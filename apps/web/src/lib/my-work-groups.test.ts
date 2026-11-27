@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import type { WorkItem } from "@rsva/protocol/my-work";
 import type { Issue, WorkflowState } from "@rsva/schema/models";
 import type { SyncStore } from "@rsva/sync";
@@ -18,12 +17,12 @@ const items = [item("a", "todo", 1), item("b", "review"), item("c", "doing", 1)]
 
 test("by status: every column, the started one by stage, items in their order", () => {
   const lanes = regroup("status", items, () => engine, () => "", false);
-  assert.deepEqual(lanes.map((l) => l.name), ["Backlog", "Todo", "In Progress", "In Review", "Approved", "Done", "Cancelled"]);
-  assert.deepEqual(lanes.map((l) => l.rows.map((x) => x.issue.id).join("")), ["", "a", "c", "b", "", "", ""]);
+  expect(lanes.map((l) => l.name)).toStrictEqual(["Backlog", "Todo", "In Progress", "In Review", "Approved", "Done", "Cancelled"]);
+  expect(lanes.map((l) => l.rows.map((x) => x.issue.id).join(""))).toStrictEqual(["", "a", "c", "b", "", "", ""]);
 });
 
 test("by priority and by project: priority columns all there, projects only those with work", () => {
-  assert.deepEqual(regroup("priority", items, () => engine, () => "", false).map((l) => l.rows.length), [2, 0, 0, 0, 1]);
+  expect(regroup("priority", items, () => engine, () => "", false).map((l) => l.rows.length)).toStrictEqual([2, 0, 0, 0, 1]);
   const projects = regroup("project", items, () => engine, (s) => s.toUpperCase(), true);
-  assert.deepEqual(projects.map((l) => [l.name, l.rows.length]), [["Planner · W", 3]]);
+  expect(projects.map((l) => [l.name, l.rows.length])).toStrictEqual([["Planner · W", 3]]);
 });

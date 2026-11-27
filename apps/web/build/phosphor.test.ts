@@ -1,8 +1,7 @@
-import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { iconModules, usedIcons, weightElements } from "./phosphor.ts";
 
 const dist = dirname(createRequire(import.meta.url).resolve("@phosphor-icons/react"));
@@ -14,10 +13,10 @@ test("weights are collected per importing file and add up across files", () => {
     `import { CaretDownIcon } from "@phosphor-icons/react";`,
     `const weight = "duotone"; // no Phosphor import here`,
   ]);
-  assert.deepEqual([...used.keys()].sort(), ["CaretDownIcon", "CheckIcon", "XIcon"]);
+  expect([...used.keys()].sort()).toStrictEqual(["CaretDownIcon", "CheckIcon", "XIcon"]);
   // Paired with fill in one file and bold in another; no file draws it without a weight.
-  assert.deepEqual([...used.get("CheckIcon")!].sort(), ["bold", "fill"]);
-  assert.deepEqual([...used.get("CaretDownIcon")!], ["regular"]);
+  expect([...used.get("CheckIcon")!].sort()).toStrictEqual(["bold", "fill"]);
+  expect([...used.get("CaretDownIcon")!]).toStrictEqual(["regular"]);
 });
 
 test("an icon paired with its weight gets just that; the file's other icons get its weights and regular", () => {
@@ -27,25 +26,25 @@ const G = { a: { Icon: CircleIcon, weight: "bold" } };
 const L = { 2: CellSignalHighIcon };
 <Look data-slot="x" weight="fill" />`,
   ]);
-  assert.deepEqual([...used.get("CircleIcon")!], ["bold"]);
-  assert.deepEqual([...used.get("EyeIcon")!], ["fill"]);
-  assert.deepEqual([...used.get("CellSignalHighIcon")!].sort(), ["bold", "fill", "regular"]);
+  expect([...used.get("CircleIcon")!]).toStrictEqual(["bold"]);
+  expect([...used.get("EyeIcon")!]).toStrictEqual(["fill"]);
+  expect([...used.get("CellSignalHighIcon")!].sort()).toStrictEqual(["bold", "fill", "regular"]);
 });
 
 test("every weight of a definition file comes out whole, with React renamed", () => {
   const els = weightElements(readFileSync(join(dist, "defs/CircleDashed.es.js"), "utf8"));
-  assert.deepEqual([...els.keys()].sort(), ["bold", "duotone", "fill", "light", "regular", "thin"]);
+  expect([...els.keys()].sort()).toStrictEqual(["bold", "duotone", "fill", "light", "regular", "thin"]);
   for (const [w, src] of els) {
-    assert.match(src, /^\/\* @__PURE__ \*\/ R\.createElement\(R\.Fragment/, w);
-    assert.equal((src.match(/\(/g) ?? []).length, (src.match(/\)/g) ?? []).length, `${w}: balanced`);
+    expect(src, w).toMatch(/^\/\* @__PURE__ \*\/ R\.createElement\(R\.Fragment/);
+    expect((src.match(/\(/g) ?? []).length, `${w}: balanced`).toBe((src.match(/\)/g) ?? []).length);
   }
 });
 
 test("one module per icon with only the weights asked for, and an index re-exporting the package", () => {
   const mods = iconModules(dist, new Map([["CheckIcon", new Set(["regular"])], ["CircleHalfIcon", new Set(["regular", "fill"])]]));
   const [index, , check, half] = [...mods.values()];
-  assert.match(index!, /export \* from ".*index\.es\.js";\nexport \{ CheckIcon \} from "\\u0000rsva-phosphor:icon:CheckIcon";/);
-  assert.match(check!, /export const CheckIcon = .*\["regular", /);
-  assert.doesNotMatch(check!, /"fill"|"bold"|"duotone"|"thin"|"light"/);
-  assert.match(half!, /\["regular", .*\["fill", /s);
+  expect(index!).toMatch(/export \* from ".*index\.es\.js";\nexport \{ CheckIcon \} from "\\u0000rsva-phosphor:icon:CheckIcon";/);
+  expect(check!).toMatch(/export const CheckIcon = .*\["regular", /);
+  expect(check!).not.toMatch(/"fill"|"bold"|"duotone"|"thin"|"light"/);
+  expect(half!).toMatch(/\["regular", .*\["fill", /s);
 });
