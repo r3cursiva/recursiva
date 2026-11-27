@@ -50,7 +50,11 @@ async function readBytes(req: Request, limit: number, readMs?: number): Promise<
   let size = 0;
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      // A client that goes away mid-body (closed its socket, lost its network) is not a fault of the server: a 400 logged
+      // as refused, not an error. Bun rejects the read with a DOMException, "The connection was closed.".
+      const { done, value } = await reader.read().catch(() => {
+        throw new HttpError(400, "aborted", "The request body was cut off");
+      });
       // A cancelled read ends as if the body did: only the flag tells a cut body from a whole one.
       if (late) throw new HttpError(408, "request_timeout", "Request body was not received in time");
       if (done) break;
