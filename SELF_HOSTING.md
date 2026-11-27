@@ -48,7 +48,7 @@ from Settings. An invitation is a mail; without a mail provider the link is in t
   in Settings › Notifications. On iPhone and iPad push comes to the app added to the Home Screen.
 
   ```sh
-  docker compose exec app node -e 'const k=require("crypto").generateKeyPairSync("ec",{namedCurve:"P-256"}).privateKey.export({format:"jwk"});const b=s=>Buffer.from(s,"base64url");console.log("RSVA_VAPID_PUBLIC_KEY="+Buffer.concat([Buffer.of(4),b(k.x),b(k.y)]).toString("base64url")+"\nRSVA_VAPID_PRIVATE_KEY="+k.d)'
+  docker compose exec app bun -e 'const k=require("crypto").generateKeyPairSync("ec",{namedCurve:"P-256"}).privateKey.export({format:"jwk"});const b=s=>Buffer.from(s,"base64url");console.log("RSVA_VAPID_PUBLIC_KEY="+Buffer.concat([Buffer.of(4),b(k.x),b(k.y)]).toString("base64url")+"\nRSVA_VAPID_PRIVATE_KEY="+k.d)'
   ```
 
   A new pair later stops push on every device until it is turned on there again.
