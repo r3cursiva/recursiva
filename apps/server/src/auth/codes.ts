@@ -29,7 +29,7 @@
 // browser they have signed in from (RSVA-464); from another, the chat only hears that a code was asked. The link, email only.
 //
 // A local run may fix the code (RSVA_DEV_CODE, mail.ts): then nothing is mailed, the code is that one.
-import { randomBytes, randomInt } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { CODE_RESEND_MS } from "@rsva/protocol";
 import { and, count, eq, gt, lt, sql as dsql } from "drizzle-orm";
 import { db, schema, type Tx } from "../db.ts";
@@ -115,7 +115,7 @@ export async function requestCode(rawEmail: string, mailer: Mailer, origin: stri
     if (over ? link : young) return;
   }
   const secret = over ? randomSecret() : (DEV_CODE ?? String(randomInt(0, 1_000_000)).padStart(6, "0"));
-  const codeHash = (over ? LINK : "") + (member ? hashCode(email, secret) : DECOY + randomBytes(32).toString("base64url"));
+  const codeHash = (over ? LINK : "") + (member ? hashCode(email, secret) : DECOY + randomSecret());
   const row = { codeHash, attempts: 0, createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + CODE_MS).toISOString() };
   await db.insert(loginCode).values({ email, ...row }).onConflictDoUpdate({ target: loginCode.email, set: row });
   // The code a chat shows is dead now.

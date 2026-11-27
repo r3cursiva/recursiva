@@ -13,14 +13,13 @@
 // short of that is dropped without an answer, since an answer to a forged From would mail a stranger. A proven sender
 // whose reply cannot post (an old address, access lost, the issue in the trash, nothing above the quote) is told why,
 // at the account's address.
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { REPLY_DAYS, uuidOf } from "@rsva/protocol";
 import { fromHtml } from "@rsva/editor/html";
 import { toMarkdown } from "@rsva/editor/markdown";
 import { COMMENT_MAX, issuePath } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
 import type { Mail, Mailer } from "../auth/mail.ts";
-import { sha256 } from "../auth/secret.ts";
+import { sameBytes, sha256 } from "../auth/secret.ts";
 import { db, schema } from "../db.ts";
 import { postReply, type ReplyOutcome } from "../notify/reply.ts";
 import { prefsOf } from "../notify/prefs.ts";
@@ -103,7 +102,7 @@ export function inboundFromEnv(env: NodeJS.ProcessEnv = process.env): InboundCon
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 /** 80 random bits as 16 letters and digits: short enough for a readable address, nothing to guess. */
 function token(): string {
-  const bytes = randomBytes(10);
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
   let out = "";
   for (let i = 0; i < 16; i++) {
     const bit = i * 5;
@@ -180,14 +179,14 @@ export function validWebhook(body: Buffer, headers: Record<string, string | stri
   const ts = one("timestamp");
   const signatures = one("signature");
   if (!id || !ts || !signatures || !/^\d{1,12}$/.test(ts) || Math.abs(nowMs / 1000 - Number(ts)) > 300) return false;
-  const want = createHmac("sha256", Buffer.from(secret.replace(/^whsec_/, ""), "base64"))
+  const want = new Bun.CryptoHasher("sha256", Buffer.from(secret.replace(/^whsec_/, ""), "base64"))
     .update(`${id}.${ts}.`)
     .update(body)
     .digest();
   return signatures.split(" ").some((s) => {
     const [version, b64] = s.split(",");
     const got = version === "v1" && b64 ? Buffer.from(b64, "base64") : null;
-    return !!got && got.length === want.length && timingSafeEqual(got, want);
+    return !!got && sameBytes(got, want);
   });
 }
 

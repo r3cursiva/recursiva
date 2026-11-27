@@ -1,9 +1,9 @@
 // A software passkey authenticator for tests: makes the same registration and assertion fields a browser sends
 // (apps/web/src/passkeys.ts), signed with a real key, so the server's WebAuthn checks run end to end.
-import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from "node:crypto";
+import { generateKeyPairSync, randomBytes, sign, type KeyObject } from "node:crypto";
 
 const b64u = (b: Uint8Array | string) => Buffer.from(b).toString("base64url");
-const sha256 = (b: Buffer | string) => createHash("sha256").update(b).digest();
+const sha256 = (b: Buffer | string) => Bun.CryptoHasher.hash("sha256", b);
 
 export interface Tamper {
   origin?: string;

@@ -20,7 +20,6 @@
 //   domain, and those two would reach its siblings.
 // - The same policy goes on every response, not only on the page: the Service Worker script (/sw.js) runs under the
 //   policy it was served with, and it fetches the shell.
-import { createHash } from "node:crypto";
 import type { GuardConfig } from "./guard.ts";
 import type { StaticFile } from "./static.ts";
 
@@ -29,7 +28,7 @@ export function inlineScriptHashes(html: string): string[] {
   const out: string[] = [];
   for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
     if (/\bsrc\s*=/i.test(attrs!)) continue;
-    out.push(`'sha256-${createHash("sha256").update(body!, "utf8").digest("base64")}'`);
+    out.push(`'sha256-${Bun.CryptoHasher.hash("sha256", body!, "base64")}'`);
   }
   return out;
 }

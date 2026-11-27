@@ -2,7 +2,7 @@
 // no sign-up. A visitor becomes a member "Visitor 4821" of it, so visitors see each other's changes live, and the whole
 // database starts over every day. It holds nothing else: the server refuses to run in this mode on a database with other
 // workspaces or people, and with mail or Telegram set up (a visitor's invite or notification must reach nobody).
-import { randomInt, randomUUID } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { appendFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DEMO } from "@rsva/protocol";
@@ -112,7 +112,7 @@ export async function enterDemo(): Promise<string> {
   if (count!.n >= VISITORS_MAX) throw new HttpError(503, "unavailable", "The demo is full for today. Try again tomorrow.");
   const [u] = await db
     .insert(user)
-    .values({ email: `visitor-${randomUUID()}@${DEMO.emailDomain}`, name: `Visitor ${randomInt(1000, 10_000)}`, kind: "human" })
+    .values({ email: `visitor-${crypto.randomUUID()}@${DEMO.emailDomain}`, name: `Visitor ${randomInt(1000, 10_000)}`, kind: "human" })
     .returning({ id: user.id });
   await applyServerChange(ws.id, u!.id, async (tx) => {
     const added = await addMember(tx, ws.id, u!.id, "member");

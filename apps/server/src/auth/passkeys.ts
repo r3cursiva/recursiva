@@ -9,7 +9,6 @@
 // thousand clients (an IPv6 one counts by its /64) within the five minutes, not one. Considered: a table per purpose
 // (keeps registration safe, not sign-in); challenges signed by the server and kept only once used, which needs no table
 // per ceremony at all, but moves the single-use check after the signature and is a larger change to this path.
-import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
 import { ALGORITHMS, b64u, verifyAssertion, verifyRegistration, WebAuthnError, type AssertionJSON, type RegistrationJSON } from "./webauthn.ts";
@@ -60,7 +59,7 @@ function issue(c: Omit<Challenge, "expires">): string {
   if (mine && mine.length >= PER_OWNER) drop(mine[0]!);
   // Still full (unused ceremonies from many clients): the oldest go first.
   if (challenges.size >= MAX_CHALLENGES) drop(challenges.keys().next().value!);
-  const challenge = b64u.encode(randomBytes(32));
+  const challenge = b64u.encode(crypto.getRandomValues(new Uint8Array(32)));
   challenges.set(challenge, { ...c, expires: now + CHALLENGE_MS });
   byOwner.set(c.owner, [...(mine ?? []), challenge]);
   return challenge;
