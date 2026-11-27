@@ -1,8 +1,7 @@
 // Two people at one row: what the server does with changes made from different versions of it, and the frames that keep a
 // client honest about its connection.
-import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import type { Op } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
 import { eq } from "drizzle-orm";
@@ -27,7 +26,7 @@ test("two people add a label each from the same list: both stay", async () => {
   const [one, two] = f.refs.labels.map((l) => l.id);
   await labels(id, [one!], []);
   await labels(id, [two!], []);
-  assert.deepEqual((await row(id)).labelIds, [one, two]);
+  expect<unknown>((await row(id)).labelIds).toStrictEqual([one, two]);
 });
 
 test("one takes a label off while another adds one: both changes stay", async () => {
@@ -36,7 +35,7 @@ test("one takes a label off while another adds one: both changes stay", async ()
   await labels(id, [one!, two!], []);
   await labels(id, [two!], [one!, two!]);
   await labels(id, [one!, two!, three!], [one!, two!]);
-  assert.deepEqual((await row(id)).labelIds, [two, three]);
+  expect<unknown>((await row(id)).labelIds).toStrictEqual([two, three]);
 });
 
 test("both add the same label: it is there once", async () => {
@@ -44,8 +43,8 @@ test("both add the same label: it is there once", async () => {
   const [one] = f.refs.labels.map((l) => l.id);
   await labels(id, [one!], []);
   const { s } = await labels(id, [one!], []);
-  assert.deepEqual((await row(id)).labelIds, [one]);
-  assert.equal(s, await lastSyncId(f.ws.workspaceId), "nothing changed: no action");
+  expect<unknown>((await row(id)).labelIds).toStrictEqual([one]);
+  expect(s, "nothing changed: no action").toBe(await lastSyncId(f.ws.workspaceId));
 });
 
 test("nobody else changed the list: it is taken as sent, its order too", async () => {
@@ -53,14 +52,14 @@ test("nobody else changed the list: it is taken as sent, its order too", async (
   const [one, two] = f.refs.labels.map((l) => l.id);
   await labels(id, [one!, two!], []);
   await labels(id, [two!, one!], [one!, two!]);
-  assert.deepEqual((await row(id)).labelIds, [two, one]);
+  expect<unknown>((await row(id)).labelIds).toStrictEqual([two, one]);
 });
 
 test("at the same moment, two lists merge under the row's lock", async () => {
   const id = await newIssue();
   const ids = f.refs.labels.map((l) => l.id);
   await Promise.all(ids.map((l) => labels(id, [l], [])));
-  assert.deepEqual(new Set((await row(id)).labelIds), new Set(ids));
+  expect(new Set((await row(id)).labelIds)).toStrictEqual(new Set(ids));
 });
 
 test("a list merged past its size is refused", async () => {
@@ -75,7 +74,7 @@ test("a change without a base replaces the list, as the API says", async () => {
   const [one, two] = f.refs.labels.map((l) => l.id);
   await labels(id, [one!], []);
   await tx([{ op: "update", m: "Issue", id, set: { labelIds: [two!] } }]);
-  assert.deepEqual((await row(id)).labelIds, [two]);
+  expect<unknown>((await row(id)).labelIds).toStrictEqual([two]);
 });
 
 const save = (id: string, text: string, base: string | null | undefined, txId: string = randomUUID()) => tx([{ op: "update", m: "Document", id, set: { doc: doc(text) }, ...(base === undefined ? {} : { base }) }], txId);
@@ -84,7 +83,7 @@ test("a save from the text as it stands goes through, and the next names it", as
   const id = await newIssue();
   const first = randomUUID();
   const r = await save(id, "first", null, first);
-  assert.equal(r.actions[0]!.d!.tx, first);
+  expect(r.actions[0]!.d!.tx).toBe(first);
   await save(id, "second", first);
 });
 
@@ -101,8 +100,8 @@ test("a save from an older text merges with the one that got in first: both peop
   const theirs = randomUUID();
   await save(id, "theirs", null, theirs);
   const r = await save(id, "mine, from the empty text", null);
-  assert.deepEqual(await texts(id), ["theirs", "mine, from the empty text"]);
-  assert.deepEqual((r.actions[0]!.d!.doc as DocJSON).content?.length, 2, "the action carries the merged text");
+  expect(await texts(id)).toStrictEqual(["theirs", "mine, from the empty text"]);
+  expect((r.actions[0]!.d!.doc as DocJSON).content?.length, "the action carries the merged text").toStrictEqual(2);
 });
 
 test("edits of different paragraphs from one text both stay", async () => {
@@ -111,7 +110,7 @@ test("edits of different paragraphs from one text both stay", async () => {
   await saveDoc(id, docOf("one", "two", "three"), null, start);
   await saveDoc(id, docOf("one", "two", "three, theirs"), start);
   await saveDoc(id, docOf("one, mine", "two", "three"), start);
-  assert.deepEqual(await texts(id), ["one, mine", "two", "three, theirs"]);
+  expect(await texts(id)).toStrictEqual(["one, mine", "two", "three, theirs"]);
 });
 
 test("a save made on top of a merged one of ours keeps what the merge took in", async () => {
@@ -123,7 +122,7 @@ test("a save made on top of a merged one of ours keeps what the merge took in", 
   const ours = randomUUID();
   await saveDoc(id, docOf("a", "b, mine"), start, ours);
   await saveDoc(id, docOf("a", "b, mine", "c, mine"), ours);
-  assert.deepEqual(await texts(id), ["a, theirs", "b, mine", "c, mine"]);
+  expect(await texts(id)).toStrictEqual(["a, theirs", "b, mine", "c, mine"]);
 });
 
 test("a save from a text no longer kept is refused, and the stored words stay", async () => {
@@ -133,7 +132,7 @@ test("a save from a text no longer kept is refused, and the stored words stay", 
   await save(id, "theirs", start);
   await db.delete(schema.documentVersion).where(eq(schema.documentVersion.txId, start));
   await rejects(save(id, "mine", start), "conflict", /someone else changed/);
-  assert.deepEqual(await texts(id), ["theirs"]);
+  expect(await texts(id)).toStrictEqual(["theirs"]);
 });
 
 test("a description keeps the texts of its last 100 saves", async () => {
@@ -145,7 +144,7 @@ test("a description keeps the texts of its last 100 saves", async () => {
     base = next;
   }
   const kept = await db.select().from(schema.documentVersion).where(eq(schema.documentVersion.documentId, id));
-  assert.equal(kept.length, 100);
+  expect(kept.length).toBe(100);
 });
 
 test("the same text is no conflict, whatever it was edited from", async () => {
@@ -173,7 +172,7 @@ test("naming a save that wrote nothing does not pass over someone's text after i
   const { id, first, noop } = await savedTwice();
   await save(id, "theirs", first);
   await save(id, "mine", noop);
-  assert.deepEqual(await texts(id), ["theirs", "mine"]);
+  expect(await texts(id)).toStrictEqual(["theirs", "mine"]);
 });
 
 test("a save with no base replaces what is there (the agent API)", async () => {
@@ -187,7 +186,7 @@ test("a save sent twice is one save: the replay is not a conflict with itself", 
   const once = randomUUID();
   const first = await save(id, "once", null, once);
   const again = await save(id, "once", null, once);
-  assert.equal(again.s, first.s);
+  expect(again.s).toBe(first.s);
 });
 
 test("the history answer says which save the text is", async () => {
@@ -196,7 +195,7 @@ test("the history answer says which save the text is", async () => {
   await save(id, "text", null, made);
   const owner = fetchAs(await asUser(f.ws.ownerId));
   const h = (await (await owner(`${f.server.url}/sync/history/${id}`)).json()) as { doc: { tx: string } };
-  assert.equal(h.doc.tx, made);
+  expect(h.doc.tx).toBe(made);
 });
 
 test("a ping is answered with the log tail once subscribed, and without it before", async () => {
@@ -204,12 +203,12 @@ test("a ping is answered with the log tail once subscribed, and without it befor
   await c.next((x) => x.t === "hello", 3000, true);
   c.send({ t: "ping" });
   const early = await c.next((x) => x.t === "pong");
-  assert.equal("s" in early, false);
+  expect("s" in early).toBe(false);
   await c.subscribe(f.ws);
   await c.next((x) => x.t === "caught-up", 3000, true);
   c.send({ t: "ping" });
   const late = await c.next((x) => x.t === "pong");
-  assert.equal((late as { s?: number }).s, await lastSyncId(f.ws.workspaceId));
+  expect((late as { s?: number }).s).toBe(await lastSyncId(f.ws.workspaceId));
   c.close();
 });
 
@@ -236,8 +235,8 @@ test("past the budget nothing overtakes the refused transaction, and when it com
     const ops = [{ op: "update", m: "Issue", id: f.refs.issue.id, set: { priority: 1 } }];
     c.send({ t: "tx", id: small, ops });
     const passed = (await c.next((x) => x.t === "rej" && x.id === small, 8000)) as { code: string; wait: number };
-    assert.equal(passed.code, "rate_limited", "a small transaction does not slip past the refused one");
-    assert.ok(passed.wait >= 1000);
+    expect(passed.code, "a small transaction does not slip past the refused one").toBe("rate_limited");
+    expect(passed.wait >= 1000).toBeTruthy();
     await delay(first.wait);
     c.send({ t: "tx", id: first.id, ops });
     await c.next((x) => (x.t === "ack" || x.t === "rej") && x.id === first.id, 8000);
@@ -253,11 +252,11 @@ test("a client that vanished without closing is let go: it does not answer the s
   try {
     // A bare socket past the upgrade: it reads nothing, so no pong ever goes back (a WebSocket answers pings itself).
     const { status, socket: dead } = await rawUpgrade(server.url, await asUser(f.ws.ownerId));
-    assert.equal(status, 101);
+    expect(status).toBe(101);
     const live = await Client.open(server.url, await asUser(f.ws.ownerId));
     await new Promise((resolve) => dead.once("close", resolve));
     await delay(120);
-    assert.equal(live.ws.readyState, live.ws.OPEN, "one that answers stays");
+    expect(live.ws.readyState, "one that answers stays").toBe(live.ws.OPEN);
     live.close();
   } finally {
     await server.close();

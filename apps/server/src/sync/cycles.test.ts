@@ -1,7 +1,6 @@
 // Cycles in the write pipeline, the snapshot, the burn-up and the agent API (PLNR-63).
-import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { addDays } from "@rsva/schema/days";
 import { uuidv7, type CycleProgress, type Op } from "@rsva/protocol";
 import { and, eq, inArray, sql as dsql } from "drizzle-orm";
@@ -28,8 +27,8 @@ test("numbers count up per project; dates are both or none, in order, and clear 
   // Fixed dates far ahead: the later tests place cycles at today plus some days, which must never land on these.
   const a = await createCycle({ name: "Cycle A", startDate: "2099-01-05", endDate: "2099-01-18" });
   const b = await createCycle({ name: "Draft" });
-  assert.equal(b.number, a.number + 1);
-  assert.equal(b.startDate, null, "a draft has no dates");
+  expect(b.number).toBe(a.number + 1);
+  expect(b.startDate, "a draft has no dates").toBe(null);
   await rejects(createCycle({ startDate: "2099-02-01" }), "invalid", /both a start and an end date/);
   await rejects(createCycle({ startDate: "2099-02-10", endDate: "2099-02-01" }), "invalid", /ends on or after/);
   await rejects(createCycle({ startDate: "2099-01-18", endDate: "2099-01-31" }), "conflict", /overlap Cycle A \(2099-01-05 – 2099-01-18\)/);
@@ -45,9 +44,9 @@ test("the snapshot carries cycles and every issue's cycleId", async () => {
   const lines = [];
   for await (const l of snapshot(f.ws.slug, f.refs.project.key)) lines.push(l);
   const cycles = lines.find((l) => l.t === "b" && l.m === "Cycle");
-  assert.ok(cycles && cycles.t === "b" && cycles.r.some((r) => r[cycles.c.indexOf("id")] === c.id));
+  expect(cycles && cycles.t === "b" && cycles.r.some((r) => r[cycles.c.indexOf("id")] === c.id)).toBeTruthy();
   const issues = lines.find((l) => l.t === "b" && l.m === "Issue");
-  assert.ok(issues && issues.t === "b" && issues.c.includes("cycleId"));
+  expect(issues && issues.t === "b" && issues.c.includes("cycleId")).toBeTruthy();
 });
 
 test("an issue goes into a cycle of its own project that is not completed; the move is in its history", async () => {
@@ -55,9 +54,9 @@ test("an issue goes into a cycle of its own project that is not completed; the m
   const elsewhere = await createCycle({ name: "Elsewhere" }, f.refs.other.id);
   const [i] = await issuesOf(1);
   const r = await tx([setCycle(i!.id, c.id)]);
-  assert.equal(r.actions[0]!.d!.cycleId, c.id);
+  expect(r.actions[0]!.d!.cycleId).toBe(c.id);
   const [logged] = await db.select({ prev: syncAction.prev }).from(syncAction).where(and(eq(syncAction.workspaceId, f.ws.workspaceId), eq(syncAction.id, r.s)));
-  assert.deepEqual(logged!.prev, { cycleId: null });
+  expect(logged!.prev).toStrictEqual({ cycleId: null });
   await rejects(tx([setCycle(i!.id, elsewhere.id)]), "bad_ref", /not in the issue's project/);
   await rejects(tx([setCycle(i!.id, randomUUID())]), "bad_ref");
   await tx([setCycle(i!.id, null)]);
@@ -83,12 +82,12 @@ test("completing: not a draft or a cycle ahead; the summary freezes the numbers 
   // Complete, then move b on; c stays behind, unfinished.
   const r = await tx([{ op: "update", m: "Cycle", id: cur.id, set: { completedAt: "2000-01-01T00:00:00Z" } }, setCycle(b!.id, next.id)]);
   const [row] = await db.select().from(cycle).where(eq(cycle.id, cur.id));
-  assert.ok(row!.completedAt && !row!.completedAt.startsWith("2000"), "the server sets the time");
-  assert.deepEqual(row!.summary!.groups, { completed: 1, started: 2 });
-  assert.deepEqual(new Set(row!.summary!.open), new Set([b!.id, c!.id]));
-  assert.equal(row!.summary!.scope.length, 12, "the first moment and the ends of 11 days");
-  assert.equal(r.actions[0]!.d!.completedAt, row!.completedAt);
-  assert.deepEqual(r.actions[0]!.d!.summary, row!.summary);
+  expect(row!.completedAt && !row!.completedAt.startsWith("2000"), "the server sets the time").toBeTruthy();
+  expect(row!.summary!.groups).toStrictEqual({ completed: 1, started: 2 });
+  expect(new Set(row!.summary!.open)).toStrictEqual(new Set([b!.id, c!.id]));
+  expect(row!.summary!.scope.length, "the first moment and the ends of 11 days").toBe(12);
+  expect(r.actions[0]!.d!.completedAt).toBe(row!.completedAt);
+  expect(r.actions[0]!.d!.summary).toStrictEqual(row!.summary);
 
   // A completed cycle keeps its dates, takes no new issues, is not deleted; issues may still leave it.
   await rejects(tx([{ op: "update", m: "Cycle", id: cur.id, set: { endDate: addDays(today(), -280) } }]), "invalid", /keeps its dates/);
@@ -105,7 +104,7 @@ test("deleting a cycle that issues are in is refused; empty, it goes", async () 
   await tx([setCycle(i!.id, c.id)]);
   await rejects(tx([{ op: "delete", m: "Cycle", id: c.id }]), "bad_ref", /move them out first/);
   const r = await tx([setCycle(i!.id, null), { op: "delete", m: "Cycle", id: c.id }]);
-  assert.deepEqual(r.actions.at(-1), { ...r.actions.at(-1)!, m: "Cycle", a: "D", d: { projectId: f.refs.project.id } });
+  expect(r.actions.at(-1)).toStrictEqual({ ...r.actions.at(-1)!, m: "Cycle", a: "D", d: { projectId: f.refs.project.id } });
 });
 
 test("burn-up: the first moment and each day that is over, in the viewer's zone, read off the log; today is left to the client", async () => {
@@ -135,23 +134,23 @@ test("burn-up: the first moment and each day that is over, in the viewer's zone,
   const owner = await asUser(f.ws.ownerId);
   const read = async (query = "") => {
     const res = await fetch(`${f.server.url}/sync/cycle-progress/${c.id}${query}`, { headers: owner });
-    assert.equal(res.status, 200);
+    expect(res.status).toBe(200);
     return (await res.json()) as CycleProgress;
   };
   const p = await read();
-  assert.equal(p.start, start);
+  expect(p.start).toBe(start);
   // The start, then the ends of days 1–3 in UTC.
-  assert.deepEqual(p.scope, [1, 1, 2, 2]);
-  assert.deepEqual(p.started, [0, 0, 0, 1]);
-  assert.deepEqual(p.done, [0, 0, 0, 1]);
+  expect(p.scope).toStrictEqual([1, 1, 2, 2]);
+  expect(p.started).toStrictEqual([0, 0, 0, 1]);
+  expect(p.done).toStrictEqual([0, 0, 0, 1]);
   // Tokyo's day 2 ends at 15:00 UTC, before a joined. Its today may be a day ahead of UTC, a fifth point.
   const tokyo = await read("?tz=asia/tokyo");
-  assert.deepEqual(tokyo.scope.slice(0, 4), [1, 1, 1, 2]);
-  assert.deepEqual(tokyo.done.slice(0, 4), [0, 0, 0, 1]);
+  expect(tokyo.scope.slice(0, 4)).toStrictEqual([1, 1, 1, 2]);
+  expect(tokyo.done.slice(0, 4)).toStrictEqual([0, 0, 0, 1]);
 
-  assert.equal((await fetch(`${f.server.url}/sync/cycle-progress/${c.id}?tz=Mars/Olympus`, { headers: owner })).status, 400);
-  assert.equal((await fetch(`${f.server.url}/sync/cycle-progress/${randomUUID()}`, { headers: owner })).status, 404);
-  assert.equal((await fetch(`${f.server.url}/sync/cycle-progress/${c.id}`)).status, 401);
+  expect((await fetch(`${f.server.url}/sync/cycle-progress/${c.id}?tz=Mars/Olympus`, { headers: owner })).status).toBe(400);
+  expect((await fetch(`${f.server.url}/sync/cycle-progress/${randomUUID()}`, { headers: owner })).status).toBe(404);
+  expect((await fetch(`${f.server.url}/sync/cycle-progress/${c.id}`)).status).toBe(401);
   await tx([setCycle(b!.id, null)]);
 });
 
@@ -164,17 +163,17 @@ test("agents plan by name: `cycle` on an issue (C-number or name), cycle:active 
   const api = (path: string, init: RequestInit = {}) =>
     fetch(`${f.server.url}/api/v1/workspaces/${f.ws.slug}${path}`, { ...init, headers: { ...agent, "content-type": "application/json", ...(init.headers as Record<string, string>) } });
 
-  assert.equal((await api(`/issues/${key}`, { method: "PATCH", body: JSON.stringify({ cycle: `C${c.number}` }) })).status, 200);
-  assert.equal(((await (await api(`/issues/${key}`)).json()) as { cycle: string }).cycle, "Agents' cycle");
+  expect((await api(`/issues/${key}`, { method: "PATCH", body: JSON.stringify({ cycle: `C${c.number}` }) })).status).toBe(200);
+  expect(((await (await api(`/issues/${key}`)).json()) as { cycle: string }).cycle).toBe("Agents' cycle");
   const bad = await api(`/issues/${key}`, { method: "PATCH", body: JSON.stringify({ cycle: "C9999" }) });
-  assert.equal(bad.status, 400);
-  assert.match(((await bad.json()) as { message: string }).message, /no cycle "C9999"/);
+  expect(bad.status).toBe(400);
+  expect(((await bad.json()) as { message: string }).message).toMatch(/no cycle "C9999"/);
 
   const listed = (await (await api(`/issues?project=${f.refs.other.key}&q=cycle:active`)).json()) as { issues: { key: string }[] };
-  assert.deepEqual(listed.issues.map((x) => x.key), [key]);
+  expect(listed.issues.map((x) => x.key)).toStrictEqual([key]);
   const cycles = (await (await api(`/cycles?project=${f.refs.other.key}`)).json()) as { name: string; status: string; issues: number }[];
-  assert.deepEqual(cycles.find((x) => x.name === "Agents' cycle"), { ...cycles.find((x) => x.name === "Agents' cycle")!, status: "active", issues: 1 });
-  assert.equal((await api(`/issues/${key}`, { method: "PATCH", body: JSON.stringify({ cycle: null }) })).status, 200);
+  expect(cycles.find((x) => x.name === "Agents' cycle")).toStrictEqual({ ...cycles.find((x) => x.name === "Agents' cycle")!, status: "active", issues: 1 });
+  expect((await api(`/issues/${key}`, { method: "PATCH", body: JSON.stringify({ cycle: null }) })).status).toBe(200);
 });
 
 test("agents manage cycles by name: create, edit, complete with a carry-over, delete; the pipeline's refusals come through", async () => {
@@ -188,62 +187,62 @@ test("agents manage cycles by name: create, edit, complete with a carry-over, de
   const inProject = (path: string) => `/cycles/${path}?project=${key}`;
   const window = { startDate: addDays(today(), 40), endDate: addDays(today(), 46) };
   // The test above leaves a cycle in progress here: it would be the next one.
-  assert.equal((await call("DELETE", inProject(encodeURIComponent("Agents' cycle")))).status, 200);
+  expect((await call("DELETE", inProject(encodeURIComponent("Agents' cycle")))).status).toBe(200);
 
   const nope = await call("POST", "/cycles", { project: key, name: "Read only", ...window }, await headers("read"));
-  assert.equal(nope.status, 403);
-  assert.equal((await call("POST", "/cycles", { project: "NOPE", name: "x" })).status, 400);
+  expect(nope.status).toBe(403);
+  expect((await call("POST", "/cycles", { project: "NOPE", name: "x" })).status).toBe(400);
 
   const first = await call("POST", "/cycles", { project: key, name: "Agents' sprint", lead: "me", ...window });
-  assert.equal(first.status, 201, first.body.message);
-  assert.equal(first.body.name, "Agents' sprint");
+  expect(first.status, first.body.message).toBe(201);
+  expect(first.body.name).toBe("Agents' sprint");
   const overlap = await call("POST", "/cycles", { project: key, name: "Clash", ...window });
-  assert.equal(overlap.status, 409);
-  assert.equal(overlap.body.error, "conflict");
-  assert.match(overlap.body.message, /overlap Agents' sprint/);
-  assert.equal((await call("POST", "/cycles", { project: key, name: "Half", startDate: addDays(today(), 60) })).body.error, "invalid", "a cycle has both dates or none");
+  expect(overlap.status).toBe(409);
+  expect(overlap.body.error).toBe("conflict");
+  expect(overlap.body.message).toMatch(/overlap Agents' sprint/);
+  expect((await call("POST", "/cycles", { project: key, name: "Half", startDate: addDays(today(), 60) })).body.error, "a cycle has both dates or none").toBe("invalid");
 
   const c = first.body.short;
-  assert.equal((await call("PATCH", inProject(c), { name: "Renamed", description: "The goal" })).status, 200);
-  assert.equal((await call("PATCH", inProject("Renamed"), {})).body.message, "nothing to change: name, description, startDate, endDate, lead");
+  expect((await call("PATCH", inProject(c), { name: "Renamed", description: "The goal" })).status).toBe(200);
+  expect((await call("PATCH", inProject("Renamed"), {})).body.message).toBe("nothing to change: name, description, startDate, endDate, lead");
   const shown = await call("GET", inProject("renamed"));
-  assert.deepEqual([shown.body.short, shown.body.description, shown.body.status, shown.body.lead], [c, "The goal", "upcoming", (await db.select().from(schema.user).where(eq(schema.user.id, f.ws.agentId)))[0]!.email]);
-  assert.match((await call("GET", inProject("C9999"))).body.message, /no cycle "C9999"/);
+  expect([shown.body.short, shown.body.description, shown.body.status, shown.body.lead]).toStrictEqual([c, "The goal", "upcoming", (await db.select().from(schema.user).where(eq(schema.user.id, f.ws.agentId)))[0]!.email]);
+  expect((await call("GET", inProject("C9999"))).body.message).toMatch(/no cycle "C9999"/);
 
   // Two upcoming cycles, three issues in the first: one kept, one carried, one finished.
   const next = await call("POST", "/cycles", { project: key, name: "After", startDate: addDays(today(), 50), endDate: addDays(today(), 56) });
   const started = await createCycle({ name: "Now", startDate: addDays(today(), -30), endDate: addDays(today(), -25) }, f.refs.other.id);
   const [a, b, d] = await issuesOf(3, f.refs.other.id);
   await tx([a!, b!, d!].map((i) => setCycle(i.id, started.id)));
-  for (const [i, state] of [[a, "In Progress"], [b, "In Progress"], [d, "Done"]] as const) assert.equal((await call("PATCH", `/issues/${key}-${i!.number}`, { state })).status, 200);
+  for (const [i, state] of [[a, "In Progress"], [b, "In Progress"], [d, "Done"]] as const) expect((await call("PATCH", `/issues/${key}-${i!.number}`, { state })).status).toBe(200);
   const now = `C${started.number}`;
-  assert.match((await call("POST", `${inProject(now).replace("?", "/complete?")}`, {})).body.message, /moveTo/, "where the open issues go is required");
-  assert.match((await call("POST", `${inProject(now).replace("?", "/complete?")}`, { moveTo: now })).body.message, /its own open issues/);
-  assert.match((await call("POST", `${inProject(now).replace("?", "/complete?")}`, { moveTo: null, keep: [`${key}-${d!.number}`] })).body.message, /is not an open issue/);
+  expect((await call("POST", `${inProject(now).replace("?", "/complete?")}`, {})).body.message, "where the open issues go is required").toMatch(/moveTo/);
+  expect((await call("POST", `${inProject(now).replace("?", "/complete?")}`, { moveTo: now })).body.message).toMatch(/its own open issues/);
+  expect((await call("POST", `${inProject(now).replace("?", "/complete?")}`, { moveTo: null, keep: [`${key}-${d!.number}`] })).body.message).toMatch(/is not an open issue/);
   const over = await createCycle({ name: "Over", startDate: addDays(today(), -20), endDate: addDays(today(), -15) }, f.refs.other.id);
-  assert.match((await call("POST", `${inProject(now).replace("?", "/complete?")}`, { moveTo: `C${over.number}` })).body.message, /Over is over/, "only a cycle ahead, as the dialog offers");
+  expect((await call("POST", `${inProject(now).replace("?", "/complete?")}`, { moveTo: `C${over.number}` })).body.message, "only a cycle ahead, as the dialog offers").toMatch(/Over is over/);
   await tx([{ op: "delete", m: "Cycle", id: over.id }]);
   const done = await call("POST", `${inProject(now).replace("?", "/complete?")}`, { moveTo: "next", keep: [`${key}-${b!.number}`.toLowerCase()] });
-  assert.equal(done.status, 200, done.body.message);
-  assert.deepEqual([done.body.moved, done.body.kept], [1, 1]);
+  expect(done.status, done.body.message).toBe(200);
+  expect([done.body.moved, done.body.kept]).toStrictEqual([1, 1]);
   const row = async (id: string) => (await db.select().from(issue).where(eq(issue.id, id)))[0]!.cycleId;
   const firstRow = (await db.select().from(cycle).where(and(eq(cycle.projectId, f.refs.other.id), eq(cycle.name, "Renamed"))))[0]!;
-  assert.equal(await row(a!.id), firstRow.id, "next: the first cycle ahead with dates");
+  expect(await row(a!.id), "next: the first cycle ahead with dates").toBe(firstRow.id);
   const frozen = (await db.select().from(cycle).where(eq(cycle.id, started.id)))[0]!.summary!;
-  assert.ok(frozen.open.includes(a!.id), "the summary is frozen before the issues move on");
-  assert.equal(await row(b!.id), started.id, "kept in the completed cycle");
-  assert.equal(await row(d!.id), started.id, "done work stays as the record");
+  expect(frozen.open.includes(a!.id), "the summary is frozen before the issues move on").toBeTruthy();
+  expect(await row(b!.id), "kept in the completed cycle").toBe(started.id);
+  expect(await row(d!.id), "done work stays as the record").toBe(started.id);
   const closed = await call("GET", inProject(now));
-  assert.deepEqual([closed.body.status, closed.body.done, closed.body.open], ["completed", 1, 1]);
-  assert.match((await call("POST", `${inProject(now).replace("?", "/complete?")}`, { moveTo: null })).body.message, /already completed/);
-  assert.match((await call("DELETE", inProject(now))).body.message, /record of its work/);
+  expect([closed.body.status, closed.body.done, closed.body.open]).toStrictEqual(["completed", 1, 1]);
+  expect((await call("POST", `${inProject(now).replace("?", "/complete?")}`, { moveTo: null })).body.message).toMatch(/already completed/);
+  expect((await call("DELETE", inProject(now))).body.message).toMatch(/record of its work/);
 
   const empty = await createCycle({ name: "Empty", startDate: addDays(today(), -14), endDate: addDays(today(), -10) }, f.refs.other.id);
-  assert.equal((await call("DELETE", inProject(c))).body.moved, 1, "its issue leaves first, as in the browser");
-  assert.equal((await call("DELETE", inProject(next.body.short))).status, 200);
-  assert.equal((await call("POST", `${inProject(`C${empty.number}`).replace("?", "/complete?")}`, { moveTo: "next" })).status, 200, "nothing to move needs no next cycle");
-  assert.equal(await row(a!.id), null);
-  assert.equal((await call("GET", inProject(c))).status, 400);
+  expect((await call("DELETE", inProject(c))).body.moved, "its issue leaves first, as in the browser").toBe(1);
+  expect((await call("DELETE", inProject(next.body.short))).status).toBe(200);
+  expect((await call("POST", `${inProject(`C${empty.number}`).replace("?", "/complete?")}`, { moveTo: "next" })).status, "nothing to move needs no next cycle").toBe(200);
+  expect(await row(a!.id)).toBe(null);
+  expect((await call("GET", inProject(c))).status).toBe(400);
 });
 
 test("agents complete and delete cycles of more than 500 issues: the ops go in several transactions; keep takes a former key (RSVA-240)", async () => {
@@ -271,18 +270,18 @@ test("agents complete and delete cycles of more than 500 issues: the ops go in s
   await db.update(schema.project).set({ formerKeys: [...p.formerKeys, "OLDKEY"] }).where(eq(schema.project.id, p.id));
   try {
     const done = await call("POST", `/cycles/C${big.number}/complete?project=${p.key}`, { moveTo: null, keep: [`oldkey-${byOldProject.number}`, was] });
-    assert.equal(done.status, 200, done.body.message);
-    assert.deepEqual([done.body.moved, done.body.kept], [598, 2]);
+    expect(done.status, done.body.message).toBe(200);
+    expect([done.body.moved, done.body.kept]).toStrictEqual([598, 2]);
   } finally {
     await db.update(schema.project).set({ formerKeys: p.formerKeys }).where(eq(schema.project.id, p.id));
   }
-  assert.equal(await inCycle(big.id), 2, "the kept ones stay in the completed cycle");
+  expect(await inCycle(big.id), "the kept ones stay in the completed cycle").toBe(2);
   const frozen = (await db.select().from(cycle).where(eq(cycle.id, big.id)))[0]!;
-  assert.ok(frozen.completedAt);
-  assert.equal(frozen.summary!.open.length, 600, "the summary is frozen before the issues move on");
+  expect(frozen.completedAt).toBeTruthy();
+  expect(frozen.summary!.open.length, "the summary is frozen before the issues move on").toBe(600);
   // A completed cycle is refused before any issue leaves it.
-  assert.match((await call("DELETE", `/cycles/C${big.number}?project=${p.key}`)).body.message, /record of its work/);
-  assert.equal(await inCycle(big.id), 2);
+  expect((await call("DELETE", `/cycles/C${big.number}?project=${p.key}`)).body.message).toMatch(/record of its work/);
+  expect(await inCycle(big.id)).toBe(2);
 
   // Archived and deleted issues leave too.
   const gone = await createCycle({ name: "Big draft" });
@@ -290,8 +289,8 @@ test("agents complete and delete cycles of more than 500 issues: the ops go in s
   await fill(gone.id, 5, { archivedAt: new Date().toISOString() });
   await fill(gone.id, 5, { deletedAt: new Date().toISOString() });
   const deleted = await call("DELETE", `/cycles/C${gone.number}?project=${p.key}`);
-  assert.equal(deleted.status, 200, deleted.body.message);
-  assert.equal(deleted.body.moved, 600);
-  assert.equal(await inCycle(gone.id), 0);
-  assert.equal((await db.select().from(cycle).where(eq(cycle.id, gone.id))).length, 0);
+  expect(deleted.status, deleted.body.message).toBe(200);
+  expect(deleted.body.moved).toBe(600);
+  expect(await inCycle(gone.id)).toBe(0);
+  expect((await db.select().from(cycle).where(eq(cycle.id, gone.id))).length).toBe(0);
 });

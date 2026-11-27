@@ -1,9 +1,8 @@
 // Shared pieces of the server integration tests. Each test file imports its own workspaces under random slugs, so
 // files can run in parallel against one database.
-import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import net from "node:net";
-import { afterAll, beforeAll } from "bun:test";
+import { afterAll, beforeAll, expect } from "bun:test";
 import { generate, type PresetName } from "@rsva/fixtures";
 import { parseServerFrame, type ClientFrame, type Fetch, type ServerFrame } from "@rsva/protocol";
 import { and, eq } from "drizzle-orm";
@@ -262,9 +261,12 @@ export async function upgradeStatus(url: string, headers: Record<string, string>
   return status;
 }
 
+/** What `p` rejects with; the test fails when it resolves. */
+export const rejection = (p: Promise<unknown>): Promise<unknown> => p.then(() => expect.unreachable("it resolved"), (e: unknown) => e);
+
 /** A transaction rejected with this code (and a message matching `msg`). */
-export const rejects = (p: Promise<unknown>, code: string, msg?: RegExp) =>
-  assert.rejects(p, (e: unknown) => e instanceof TxError && e.code === code && (!msg || msg.test(e.message)));
+export const rejects = async (p: Promise<unknown>, code: string, msg?: RegExp) =>
+  expect(await rejection(p)).toSatisfy((e: unknown) => e instanceof TxError && e.code === code && (!msg || msg.test(e.message)));
 
 export const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -274,16 +276,16 @@ export const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 export async function tenThenLimited(start: () => Promise<Response>): Promise<Response> {
   let tenth: Response | undefined;
-  for (let i = 0; i < 10; i++) assert.equal((tenth = await start()).status, 200);
+  for (let i = 0; i < 10; i++) expect((tenth = await start()).status).toBe(200);
   await limited(await start());
   return tenth!;
 }
 
 /** A 429 rate_limited answer that says how long to wait. */
 export async function limited(r: Response): Promise<void> {
-  assert.equal(r.status, 429);
-  assert.ok(Number(r.headers.get("retry-after")) >= 1);
-  assert.equal(((await r.json()) as { error: string }).error, "rate_limited");
+  expect(r.status).toBe(429);
+  expect(Number(r.headers.get("retry-after")) >= 1).toBeTruthy();
+  expect(((await r.json()) as { error: string }).error).toBe("rate_limited");
 }
 
 /** The mail a test server sends, kept to read: `mailer` for startServer, `mailTo` for the next one to an address. */

@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { CLOSE_FORBIDDEN, newProjectOps, type InviteResult, type InviteView, type PendingInvite } from "@rsva/protocol";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Mail } from "./auth/mail.ts";
@@ -31,7 +30,7 @@ const roleIn = async (workspaceId: string, userId: string) =>
 
 async function invite(email: string, role = "member", as = ws.ownerId): Promise<string> {
   const r = await post(await asUser(as), `/api/v1/workspaces/${ws.slug}/invites`, { emails: [email], role });
-  assert.equal(r.status, 201);
+  expect(r.status).toBe(201);
   return linkSecret(await mailTo(email.toLowerCase()));
 }
 
@@ -42,81 +41,81 @@ test("an invited address without an account signs in with a code, gets an accoun
 
   // The link shows the invite to anyone holding it; a made-up one says nothing.
   const view = (await (await fetch(`${server.url}/api/v1/invites/${secret}`)).json()) as InviteView;
-  assert.equal(view.email, lower);
-  assert.equal(view.workspace.slug, ws.slug);
-  assert.equal(view.role, "member");
-  assert.equal((await fetch(`${server.url}/api/v1/invites/nope`)).status, 404);
+  expect(view.email).toBe(lower);
+  expect(view.workspace.slug).toBe(ws.slug);
+  expect(view.role).toBe("member");
+  expect((await fetch(`${server.url}/api/v1/invites/nope`)).status).toBe(404);
 
   // The code goes out although the address has no account yet; the account comes with the first sign-in.
-  assert.equal((await post({ origin: ORIGIN }, "/auth/code", { email })).status, 204);
+  expect((await post({ origin: ORIGIN }, "/auth/code", { email })).status).toBe(204);
   const code = /(\d{6})/.exec((await mailTo(lower)).text)![1]!;
   const signed = await post({ origin: ORIGIN }, "/auth/verify", { email, code });
-  assert.equal(signed.status, 200);
+  expect(signed.status).toBe(200);
   const me = ((await signed.json()) as { user: { id: string; name: string } }).user;
-  assert.equal(me.name.split(" ")[0], "New");
+  expect(me.name.split(" ")[0]).toBe("New");
   const cookie = signed.headers.getSetCookie().find((c) => c.startsWith("rsva_sid="))!.split(";")[0]!;
   const asNew = { cookie, origin: ORIGIN };
 
   // Before joining, the person sees the invite in their own list.
   const mine = (await (await fetchAs(asNew)(`${server.url}/api/v1/me/invites`)).json()) as { invites: InviteView[] };
-  assert.deepEqual(mine.invites.map((i) => i.workspace.slug), [ws.slug]);
+  expect(mine.invites.map((i) => i.workspace.slug)).toStrictEqual([ws.slug]);
 
   const joined = await post(asNew, `/api/v1/invites/${secret}/accept`);
-  assert.equal(joined.status, 200);
-  assert.deepEqual(await joined.json(), { slug: ws.slug });
-  assert.equal(await roleIn(ws.workspaceId, me.id), "member");
+  expect(joined.status).toBe(200);
+  expect(await joined.json()).toStrictEqual({ slug: ws.slug });
+  expect(await roleIn(ws.workspaceId, me.id)).toBe("member");
   // A used link is dead.
-  assert.equal((await fetch(`${server.url}/api/v1/invites/${secret}`)).status, 404);
-  assert.equal((await post(asNew, `/api/v1/invites/${secret}/accept`)).status, 404);
+  expect((await fetch(`${server.url}/api/v1/invites/${secret}`)).status).toBe(404);
+  expect((await post(asNew, `/api/v1/invites/${secret}/accept`)).status).toBe(404);
 
   // The snapshot lists the new member with their role.
   for await (const l of snapshot(ws.slug, undefined)) {
     if (l.t !== "b" || l.m !== "User") continue;
     const id = l.c.indexOf("id");
     const role = l.c.indexOf("role");
-    assert.equal(l.r.find((r) => r[id] === me.id)?.[role], "member");
+    expect(l.r.find((r) => r[id] === me.id)?.[role]).toBe("member");
   }
 });
 
 test("only admins invite, from a browser; the link works only for its address", async () => {
   const plain = await addMember(ws.workspaceId, "member");
   const admin = await addMember(ws.workspaceId, "admin");
-  assert.equal((await post(await asUser(plain.id), `/api/v1/workspaces/${ws.slug}/invites`, { emails: ["x@example.test"], role: "member" })).status, 403);
-  assert.equal((await post(await asToken(ws.workspaceId, ws.ownerId), `/api/v1/workspaces/${ws.slug}/invites`, { emails: ["x@example.test"], role: "member" })).status, 403);
-  assert.equal((await post(await asUser(admin.id), `/api/v1/workspaces/${ws.slug}/invites`, { emails: ["x@example.test"], role: "owner" })).status, 400);
+  expect((await post(await asUser(plain.id), `/api/v1/workspaces/${ws.slug}/invites`, { emails: ["x@example.test"], role: "member" })).status).toBe(403);
+  expect((await post(await asToken(ws.workspaceId, ws.ownerId), `/api/v1/workspaces/${ws.slug}/invites`, { emails: ["x@example.test"], role: "member" })).status).toBe(403);
+  expect((await post(await asUser(admin.id), `/api/v1/workspaces/${ws.slug}/invites`, { emails: ["x@example.test"], role: "owner" })).status).toBe(400);
 
   // Members already in the workspace are left out, not invited.
   const r = await post(await asUser(admin.id), `/api/v1/workspaces/${ws.slug}/invites`, { emails: [plain.email, "Someone@Example.test"], role: "admin" });
   const res = (await r.json()) as InviteResult;
-  assert.deepEqual(res.members, [plain.email]);
-  assert.deepEqual(res.invited.map((i) => [i.email, i.role]), [["someone@example.test", "admin"]]);
+  expect(res.members).toStrictEqual([plain.email]);
+  expect(res.invited.map((i) => [i.email, i.role])).toStrictEqual([["someone@example.test", "admin"]]);
   const secret = linkSecret(await mailTo("someone@example.test"));
 
   // Another account cannot use it.
   const accepted = await post(await asUser(plain.id), `/api/v1/invites/${secret}/accept`);
-  assert.equal(accepted.status, 403);
-  assert.equal(((await accepted.json()) as { error: string }).error, "wrong_account");
+  expect(accepted.status).toBe(403);
+  expect(((await accepted.json()) as { error: string }).error).toBe("wrong_account");
 });
 
 test("an invite stops working when its sender is no longer an admin", async () => {
   const admin = await addMember(ws.workspaceId, "admin");
   const email = `late-${randomUUID().slice(0, 6)}@example.test`;
   const secret = await invite(email, "admin", admin.id);
-  assert.equal((await fetch(`${server.url}/api/v1/invites/${secret}`)).status, 200);
+  expect((await fetch(`${server.url}/api/v1/invites/${secret}`)).status).toBe(200);
   await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [{ op: "update", m: "User", id: admin.id, set: { role: "member" } }]);
-  assert.equal((await fetch(`${server.url}/api/v1/invites/${secret}`)).status, 404);
-  assert.equal((await post({ origin: ORIGIN }, "/auth/code", { email })).status, 204);
+  expect((await fetch(`${server.url}/api/v1/invites/${secret}`)).status).toBe(404);
+  expect((await post({ origin: ORIGIN }, "/auth/code", { email })).status).toBe(204);
   await delay(100);
-  assert.equal(mails.some((m) => m.to === email), false, "the address may not sign in on a dead invite");
+  expect(mails.some((m) => m.to === email), "the address may not sign in on a dead invite").toBe(false);
 });
 
 test("an expired link is dead for the invited person but stays in the admins' list to send again", async () => {
   const email = `old-${randomUUID().slice(0, 6)}@example.test`;
   const secret = await invite(email);
   await db.update(schema.invite).set({ expiresAt: new Date(Date.now() - 1000).toISOString() }).where(eq(schema.invite.email, email));
-  assert.equal((await fetch(`${server.url}/api/v1/invites/${secret}`)).status, 404);
+  expect((await fetch(`${server.url}/api/v1/invites/${secret}`)).status).toBe(404);
   const list = (await (await fetchAs(await asUser(ws.ownerId))(`${server.url}/api/v1/workspaces/${ws.slug}/invites`)).json()) as { invites: PendingInvite[] };
-  assert.ok(list.invites.some((i) => i.email === email));
+  expect(list.invites.some((i) => i.email === email)).toBeTruthy();
 });
 
 test("resending replaces the link, revoking kills it, declining takes it off the person's list", async () => {
@@ -126,22 +125,22 @@ test("resending replaces the link, revoking kills it, declining takes it off the
   const list = async () => ((await (await fetchAs(owner)(`${server.url}/api/v1/workspaces/${ws.slug}/invites`)).json()) as { invites: PendingInvite[] }).invites;
   const id = (await list()).find((i) => i.email === email)!.id;
 
-  assert.equal((await post(owner, `/api/v1/workspaces/${ws.slug}/invites/${id}/resend`)).status, 200);
+  expect((await post(owner, `/api/v1/workspaces/${ws.slug}/invites/${id}/resend`)).status).toBe(200);
   const second = linkSecret(await mailTo(email));
-  assert.equal((await fetch(`${server.url}/api/v1/invites/${first}`)).status, 404);
-  assert.equal((await fetch(`${server.url}/api/v1/invites/${second}`)).status, 200);
+  expect((await fetch(`${server.url}/api/v1/invites/${first}`)).status).toBe(404);
+  expect((await fetch(`${server.url}/api/v1/invites/${second}`)).status).toBe(200);
 
   // A second invite to the same address is the same invite.
   await invite(email, "admin");
-  assert.equal((await list()).filter((i) => i.email === email).length, 1);
+  expect((await list()).filter((i) => i.email === email).length).toBe(1);
 
-  assert.equal((await fetchAs(owner)(`${server.url}/api/v1/workspaces/${ws.slug}/invites/${id}`, { method: "DELETE" })).status, 204);
-  assert.equal((await list()).some((i) => i.email === email), false);
+  expect((await fetchAs(owner)(`${server.url}/api/v1/workspaces/${ws.slug}/invites/${id}`, { method: "DELETE" })).status).toBe(204);
+  expect((await list()).some((i) => i.email === email)).toBe(false);
 
   // Revoked, the address may not sign in any more: no code goes out.
-  assert.equal((await post({ origin: ORIGIN }, "/auth/code", { email })).status, 204);
+  expect((await post({ origin: ORIGIN }, "/auth/code", { email })).status).toBe(204);
   await delay(100);
-  assert.equal(mails.some((m) => m.to === email), false);
+  expect(mails.some((m) => m.to === email)).toBe(false);
 });
 
 test("roles: admins change and remove members; nobody changes the owner or their own role", async () => {
@@ -151,7 +150,7 @@ test("roles: admins change and remove members; nobody changes the owner or their
   const as = (who: string, ops: Parameters<typeof applyTx>[3]) => applyTx(ws.workspaceId, who, randomUUID(), ops);
 
   const promoted = await as(admin.id, [{ op: "update", m: "User", id: plain.id, set: { role: "admin" } }]);
-  assert.deepEqual(promoted.actions.map((a) => [a.m, a.a, a.d]), [["User", "U", { role: "admin" }]]);
+  expect(promoted.actions.map((a) => [a.m, a.a, a.d])).toStrictEqual([["User", "U", { role: "admin" }]]);
   await rejects(as(other.id, [{ op: "update", m: "User", id: admin.id, set: { role: "member" } }]), "forbidden");
   await rejects(as(admin.id, [{ op: "update", m: "User", id: ws.ownerId, set: { role: "member" } }]), "forbidden");
   await rejects(as(admin.id, [{ op: "update", m: "User", id: admin.id, set: { role: "member" } }]), "forbidden");
@@ -159,7 +158,7 @@ test("roles: admins change and remove members; nobody changes the owner or their
   await rejects(as(admin.id, [{ op: "update", m: "User", id: plain.id, set: { role: "owner" as never } }]), "invalid");
   // An agent stays at most a member, as the import keeps it: an admin agent could change the rules agents work under.
   await rejects(as(admin.id, [{ op: "update", m: "User", id: ws.agentId, set: { role: "admin" } }]), "forbidden", /agent/);
-  assert.equal(await roleIn(ws.workspaceId, ws.agentId), "member");
+  expect(await roleIn(ws.workspaceId, ws.agentId)).toBe("member");
 
   // A removed member's open socket closes at once; the others get role null and keep the name.
   const token = await asToken(ws.workspaceId, other.id);
@@ -168,16 +167,16 @@ test("roles: admins change and remove members; nobody changes the owner or their
   await theirs.next((f) => f.t === "d" || f.t === "resync", 3000).catch(() => null);
   const closed = theirs.closed;
   const removed = await as(admin.id, [{ op: "delete", m: "User", id: other.id }]);
-  assert.deepEqual(removed.actions[0]!.d, { role: null });
-  assert.equal(await closed, CLOSE_FORBIDDEN);
-  assert.equal(await roleIn(ws.workspaceId, other.id), null);
+  expect(removed.actions[0]!.d).toStrictEqual({ role: null });
+  expect(await closed).toBe(CLOSE_FORBIDDEN);
+  expect(await roleIn(ws.workspaceId, other.id)).toBe(null);
   // No workspace and no invite left: no session either, neither the old one nor a new one.
-  assert.equal((await fetchAs(await asUser(other.id))(`${server.url}/sync/bootstrap?ws=${ws.slug}`)).status, 401);
-  assert.equal((await db.select().from(schema.session).where(eq(schema.session.userId, other.id))).length, 0);
+  expect((await fetchAs(await asUser(other.id))(`${server.url}/sync/bootstrap?ws=${ws.slug}`)).status).toBe(401);
+  expect((await db.select().from(schema.session).where(eq(schema.session.userId, other.id))).length).toBe(0);
   // Their tokens end with the membership: inviting them back does not revive them.
   const live = await db.select().from(schema.apiToken).where(and(eq(schema.apiToken.userId, other.id), isNull(schema.apiToken.revokedAt)));
-  assert.equal(live.length, 0);
-  assert.equal((await fetch(`${server.url}/api/v1/workspaces/${ws.slug}/issues`, { headers: token })).status, 401);
+  expect(live.length).toBe(0);
+  expect((await fetch(`${server.url}/api/v1/workspaces/${ws.slug}/issues`, { headers: token })).status).toBe(401);
 });
 
 test("a removed member's address leaves the workspace's log; the name stays (RSVA-609)", async () => {
@@ -185,19 +184,19 @@ test("a removed member's address leaves the workspace's log; the name stays (RSV
   const [u] = await db.insert(user).values({ email, name: "Gone Person", kind: "human" }).returning({ id: user.id });
   await applyServerChange(ws.workspaceId, u!.id, async (tx) => [(await join(tx, ws.workspaceId, u!.id, "member"))!]);
   const logged = async () => JSON.stringify(await db.select({ d: syncAction.data, p: syncAction.prev }).from(syncAction).where(and(eq(syncAction.workspaceId, ws.workspaceId), eq(syncAction.modelId, u!.id))));
-  assert.ok((await logged()).includes(email), "a member's address is in the log, as in the snapshot");
+  expect((await logged()).includes(email), "a member's address is in the log, as in the snapshot").toBeTruthy();
   await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [{ op: "delete", m: "User", id: u!.id }]);
-  assert.ok(!(await logged()).includes(email), "a catch-up hands no member the address of someone who left");
-  assert.ok((await logged()).includes("Gone Person"));
+  expect(!(await logged()).includes(email), "a catch-up hands no member the address of someone who left").toBeTruthy();
+  expect((await logged()).includes("Gone Person")).toBeTruthy();
 });
 
 test("leaving: a member leaves through the API, the owner cannot", async () => {
   const leaver = await addMember(ws.workspaceId, "member");
-  assert.equal((await post(await asUser(leaver.id), `/api/v1/workspaces/${ws.slug}/leave`)).status, 204);
-  assert.equal(await roleIn(ws.workspaceId, leaver.id), null);
+  expect((await post(await asUser(leaver.id), `/api/v1/workspaces/${ws.slug}/leave`)).status).toBe(204);
+  expect(await roleIn(ws.workspaceId, leaver.id)).toBe(null);
   const owner = await post(await asUser(ws.ownerId), `/api/v1/workspaces/${ws.slug}/leave`);
-  assert.equal(owner.status, 403);
-  assert.equal(await roleIn(ws.workspaceId, ws.ownerId), "owner");
+  expect(owner.status).toBe(403);
+  expect(await roleIn(ws.workspaceId, ws.ownerId)).toBe("owner");
 });
 
 /** Lists the fixture's owner in RSVA_WORKSPACE_CREATORS for one test. */
@@ -219,49 +218,49 @@ test("only the people RSVA_WORKSPACE_CREATORS lists create workspaces; unset, no
   delete process.env.RSVA_WORKSPACE_CREATORS;
   for (const who of [owner, member]) {
     const r = await post(who, "/api/v1/workspaces", body);
-    assert.equal(r.status, 403);
-    assert.match(((await r.json()) as { message: string }).message, /limited/);
-    assert.equal((await fetchAs(who)(`${server.url}/api/v1/workspace-slugs/${body.slug}`)).status, 403);
+    expect(r.status).toBe(403);
+    expect(((await r.json()) as { message: string }).message).toMatch(/limited/);
+    expect((await fetchAs(who)(`${server.url}/api/v1/workspace-slugs/${body.slug}`)).status).toBe(403);
   }
   await asCreator(async () => {
-    assert.equal((await post(member, "/api/v1/workspaces", body)).status, 403);
-    assert.equal((await post(owner, "/api/v1/workspaces", body)).status, 201);
+    expect((await post(member, "/api/v1/workspaces", body)).status).toBe(403);
+    expect((await post(owner, "/api/v1/workspaces", body)).status).toBe(201);
   });
 });
 
 test("a new workspace: the address is checked, the creator owns it, projects get the default workflow", () => asCreator(async () => {
   const owner = await asUser(ws.ownerId);
   const check = async (s: string) => (await (await fetchAs(owner)(`${server.url}/api/v1/workspace-slugs/${s}`)).json()) as { available: boolean };
-  assert.equal((await check(ws.slug)).available, false);
-  assert.equal((await check("join")).available, false);
+  expect((await check(ws.slug)).available).toBe(false);
+  expect((await check("join")).available).toBe(false);
   // /notify/unsubscribe is the server's page (RSVA-619): a workspace at that address would sit under it.
-  assert.equal((await check("notify")).available, false);
-  assert.equal((await check("Bad Slug")).available, false);
+  expect((await check("notify")).available).toBe(false);
+  expect((await check("Bad Slug")).available).toBe(false);
   // A browser reads these as a host in "//3405803781/x".
-  for (const host of ["3405803781", "0x7f000001", "123"]) assert.equal((await check(host)).available, false, host);
-  assert.equal((await check(slug("0x"))).available, true);
+  for (const host of ["3405803781", "0x7f000001", "123"]) expect((await check(host)).available, host).toBe(false);
+  expect((await check(slug("0x"))).available).toBe(true);
   const fresh = slug("new");
-  assert.equal((await check(fresh)).available, true);
+  expect((await check(fresh)).available).toBe(true);
 
   const body = { name: "Fresh", slug: fresh, color: "teal", projects: [{ name: "Engineering", key: "ENG" }, { name: "Design", key: "DES" }] };
-  assert.equal((await post(owner, "/api/v1/workspaces", { ...body, projects: [body.projects[0], body.projects[0]] })).status, 400);
-  assert.equal((await post(await asToken(ws.workspaceId, ws.ownerId), "/api/v1/workspaces", body)).status, 403);
+  expect((await post(owner, "/api/v1/workspaces", { ...body, projects: [body.projects[0], body.projects[0]] })).status).toBe(400);
+  expect((await post(await asToken(ws.workspaceId, ws.ownerId), "/api/v1/workspaces", body)).status).toBe(403);
   // Asked for before it exists, the slug is remembered as missing (auth/access.ts): creating it forgets that at once.
-  assert.equal((await fetchAs(owner)(`${server.url}/sync/bootstrap?ws=${fresh}`)).status, 404);
+  expect((await fetchAs(owner)(`${server.url}/sync/bootstrap?ws=${fresh}`)).status).toBe(404);
   const r = await post(owner, "/api/v1/workspaces", body);
-  assert.equal(r.status, 201);
-  assert.equal((await post(owner, "/api/v1/workspaces", body)).status, 409);
+  expect(r.status).toBe(201);
+  expect((await post(owner, "/api/v1/workspaces", body)).status).toBe(409);
 
   const [w] = await db.select().from(schema.workspace).where(eq(schema.workspace.slug, fresh));
-  assert.equal(w!.color, "teal");
-  assert.equal(await roleIn(w!.id, ws.ownerId), "owner");
+  expect(w!.color).toBe("teal");
+  expect(await roleIn(w!.id, ws.ownerId)).toBe("owner");
   const projects = await db.select().from(project).where(eq(project.workspaceId, w!.id));
-  assert.deepEqual(projects.map((p) => p.key).sort(), ["DES", "ENG"]);
+  expect(projects.map((p) => p.key).sort()).toStrictEqual(["DES", "ENG"]);
   const states = await db.select().from(workflowState).where(eq(workflowState.projectId, projects[0]!.id));
-  assert.deepEqual(states.filter((s) => s.isDefault).map((s) => s.name), ["Backlog"]);
-  assert.equal(states.length, 5);
-  assert.equal((await fetchAs(owner)(`${server.url}/sync/bootstrap?ws=${fresh}`)).status, 200);
-  assert.equal((await post(owner, "/api/v1/workspaces", { ...body, slug: "3405803781" })).status, 409);
+  expect(states.filter((s) => s.isDefault).map((s) => s.name)).toStrictEqual(["Backlog"]);
+  expect(states.length).toBe(5);
+  expect((await fetchAs(owner)(`${server.url}/sync/bootstrap?ws=${fresh}`)).status).toBe(200);
+  expect((await post(owner, "/api/v1/workspaces", { ...body, slug: "3405803781" })).status).toBe(409);
 
   // A project made later, through the write pipeline (New project, the agent API), gets the very same workflow: one source
   // of the default states (RSVA-428).
@@ -269,28 +268,28 @@ test("a new workspace: the address is checked, the creator owns it, projects get
   await applyTx(w!.id, ws.ownerId, randomUUID(), newProjectOps(later, { name: "Later", key: "LAT" }, randomUUID), true);
   const shape = async (projectId: string) =>
     (await db.select().from(workflowState).where(eq(workflowState.projectId, projectId)).orderBy(workflowState.position)).map((s) => ({ name: s.name, group: s.group, position: s.position, isDefault: s.isDefault, onlyPeople: s.onlyPeople, color: s.color }));
-  assert.deepEqual(await shape(later), await shape(projects[0]!.id));
+  expect(await shape(later)).toStrictEqual(await shape(projects[0]!.id));
   const [made] = await db.select().from(project).where(eq(project.id, later));
-  assert.equal(made!.color, projects[0]!.color);
+  expect(made!.color).toBe(projects[0]!.color);
 }));
 
 test("someone without a workspace keeps a session only while invited, and signs in only while invited", async () => {
   const [u] = await db.insert(user).values({ email: `solo-${randomUUID().slice(0, 6)}@example.test`, name: "Solo" }).returning();
-  assert.equal((await post({ origin: ORIGIN }, "/auth/code", { email: u!.email })).status, 204);
+  expect((await post({ origin: ORIGIN }, "/auth/code", { email: u!.email })).status).toBe(204);
   await delay(100);
-  assert.equal(mails.some((m) => m.to === u!.email), false, "no workspace and no invite: no code");
-  assert.equal((await fetchAs(await asUser(u!.id))(`${server.url}/auth/me`)).status, 401, "nor a session");
+  expect(mails.some((m) => m.to === u!.email), "no workspace and no invite: no code").toBe(false);
+  expect((await fetchAs(await asUser(u!.id))(`${server.url}/auth/me`)).status, "nor a session").toBe(401);
   await invite(u!.email);
-  assert.equal((await post({ origin: ORIGIN }, "/auth/code", { email: u!.email })).status, 204);
-  assert.match((await mailTo(u!.email)).subject, /recursiva code/);
+  expect((await post({ origin: ORIGIN }, "/auth/code", { email: u!.email })).status).toBe(204);
+  expect((await mailTo(u!.email)).subject).toMatch(/recursiva code/);
   const me = await asUser(u!.id);
-  assert.equal((await fetchAs(me)(`${server.url}/auth/me`)).status, 200);
+  expect((await fetchAs(me)(`${server.url}/auth/me`)).status).toBe(200);
   const [mine] = await (await fetchAs(me)(`${server.url}/api/v1/me/invites`)).json().then((r) => (r as { invites: InviteView[] }).invites);
 
   // Declining the last invite ends the session at once (the cached one too).
-  assert.equal((await post(me, `/api/v1/me/invites/${mine!.id}/decline`)).status, 204);
-  assert.equal((await fetchAs(me)(`${server.url}/auth/me`)).status, 401);
-  assert.equal((await db.select().from(schema.session).where(eq(schema.session.userId, u!.id))).length, 0);
+  expect((await post(me, `/api/v1/me/invites/${mine!.id}/decline`)).status).toBe(204);
+  expect((await fetchAs(me)(`${server.url}/auth/me`)).status).toBe(401);
+  expect((await db.select().from(schema.session).where(eq(schema.session.userId, u!.id))).length).toBe(0);
 });
 
 test("a session ends when its person's last membership or invite does: removed, left, revoked, expired", async () => {
@@ -298,24 +297,24 @@ test("a session ends when its person's last membership or invite does: removed, 
   const solo = await addMember(ws.workspaceId, "member");
   const s = await asUser(solo.id);
   const status = async (h: Record<string, string>) => (await fetchAs(h)(`${server.url}/auth/me`)).status;
-  assert.equal(await status(s), 200);
+  expect(await status(s)).toBe(200);
 
   // Left the only workspace while invited elsewhere: still signed in, and the invite page works.
   const inviteBack = await post(await asUser(other.ownerId), `/api/v1/workspaces/${other.slug}/invites`, { emails: [solo.email], role: "member" });
   const [pendingInvite] = ((await inviteBack.json()) as InviteResult).invited;
   await mailTo(solo.email);
-  assert.equal((await post(s, `/api/v1/workspaces/${ws.slug}/leave`)).status, 204);
-  assert.equal(await status(s), 200);
-  assert.equal((await fetchAs(s)(`${server.url}/api/v1/me/invites`)).status, 200);
+  expect((await post(s, `/api/v1/workspaces/${ws.slug}/leave`)).status).toBe(204);
+  expect(await status(s)).toBe(200);
+  expect((await fetchAs(s)(`${server.url}/api/v1/me/invites`)).status).toBe(200);
   // Making a workspace does not bring them back: they are not a creator.
-  assert.equal((await post(s, "/api/v1/workspaces", { name: "Back door", slug: slug("bd"), color: null, projects: [] })).status, 403);
+  expect((await post(s, "/api/v1/workspaces", { name: "Back door", slug: slug("bd"), color: null, projects: [] })).status).toBe(403);
 
   // The admin revokes it: the session ends at once, every one of that person's.
   const second = await asUser(solo.id);
-  assert.equal((await fetch(`${server.url}/api/v1/workspaces/${other.slug}/invites/${pendingInvite!.id}`, { method: "DELETE", headers: await asUser(other.ownerId) })).status, 204);
-  assert.equal(await status(s), 401);
-  assert.equal(await status(second), 401);
-  assert.equal((await db.select().from(schema.session).where(eq(schema.session.userId, solo.id))).length, 0);
+  expect((await fetch(`${server.url}/api/v1/workspaces/${other.slug}/invites/${pendingInvite!.id}`, { method: "DELETE", headers: await asUser(other.ownerId) })).status).toBe(204);
+  expect(await status(s)).toBe(401);
+  expect(await status(second)).toBe(401);
+  expect((await db.select().from(schema.session).where(eq(schema.session.userId, solo.id))).length).toBe(0);
 
   // An invite that runs out ends it on the next check (cached for a minute; dropped here).
   const late = await addMember(other.workspaceId, "member");
@@ -323,17 +322,17 @@ test("a session ends when its person's last membership or invite does: removed, 
   await db.insert(schema.invite).values({ workspaceId: ws.workspaceId, email: late.email, role: "member", hash: randomUUID(), invitedById: ws.ownerId, expiresAt: new Date(Date.now() + 60_000).toISOString() });
   await db.delete(member).where(eq(member.userId, late.id));
   forgetSessions();
-  assert.equal(await status(lateSession), 200, "invited: still signed in");
+  expect(await status(lateSession), "invited: still signed in").toBe(200);
   await db.update(schema.invite).set({ expiresAt: new Date(Date.now() - 1000).toISOString() }).where(eq(schema.invite.email, late.email));
-  assert.equal(await status(lateSession), 200, "cached for up to a minute");
+  expect(await status(lateSession), "cached for up to a minute").toBe(200);
   forgetSessions();
-  assert.equal(await status(lateSession), 401);
+  expect(await status(lateSession)).toBe(401);
 
   // The hourly sweep deletes sessions of people who lost every reason while away.
   const away = await addMember(other.workspaceId, "member");
   await asUser(away.id);
   await db.delete(member).where(eq(member.userId, away.id));
   const swept = await sweepSessions();
-  assert.ok(swept.length >= 1);
-  assert.equal((await db.select().from(schema.session).where(eq(schema.session.userId, away.id))).length, 0);
+  expect(swept.length >= 1).toBeTruthy();
+  expect((await db.select().from(schema.session).where(eq(schema.session.userId, away.id))).length).toBe(0);
 });
