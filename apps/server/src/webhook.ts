@@ -1,6 +1,7 @@
 // A webhook nobody signs in to (GitHub, Resend): the raw body for its signature, and a bound on the bodies read at once.
-import type { FastifyInstance, FastifyRequest, RouteShorthandOptions } from "fastify";
 import { clientKey } from "./http.ts";
+import { answer } from "./http/reply.ts";
+import type { Ctx, RouteSpec } from "./http/route.ts";
 
 /**
  * Bodies read at once, and how long one may take: nobody is signed in yet, so without these a few hundred slow requests
@@ -14,27 +15,27 @@ const READING_PER_CLIENT = 2;
 const READ_MS = 15_000;
 
 /**
- * Makes `app`, an encapsulated plugin, read every body as raw bytes (a signature covers the bytes sent, not their JSON),
- * and gives the options of a route that reads at most `bodyLimit` of them, a few at once.
+ * The spec of a webhook route: its body as raw bytes (a signature covers the bytes sent, not their JSON), at most
+ * `bodyLimit` of them, a few bodies read at once. A body still unread after READ_MS gives its slot back; the connection
+ * itself ends with the server's idle timeout (http/serve.ts) if the client sends nothing more.
  */
-export function rawWebhook(app: FastifyInstance, bodyLimit: number): RouteShorthandOptions {
-  app.removeAllContentTypeParsers();
-  app.addContentTypeParser("*", { parseAs: "buffer" }, (_req, body, done) => done(null, body));
+export function rawWebhook(bodyLimit: number): RouteSpec {
   let reading = 0;
   /** Slots held by client; only clients holding one are in it, so it never has more than READING_MAX keys. */
   const byClient = new Map<string, number>();
-  const slots = new WeakMap<FastifyRequest, () => void>();
+  const slots = new WeakMap<Ctx, () => void>();
+  const free = (req: Ctx) => slots.get(req)?.();
   return {
+    body: "bytes",
     bodyLimit,
-    onRequest: async (req, reply) => {
+    before: (req) => {
       const client = clientKey(req.ip);
       const mine = byClient.get(client) ?? 0;
-      if (reading >= READING_MAX || mine >= READING_PER_CLIENT) return reply.code(503).header("retry-after", "5").send({ error: "busy", message: "too many deliveries at once" });
+      if (reading >= READING_MAX || mine >= READING_PER_CLIENT) return answer(503, { error: "busy", message: "too many deliveries at once" }, { "retry-after": "5" });
       reading++;
       byClient.set(client, mine + 1);
-      const timer = setTimeout(() => req.raw.destroy(), READ_MS);
       let held = true;
-      const free = () => {
+      const release = () => {
         if (held) {
           reading--;
           const left = byClient.get(client)! - 1;
@@ -44,9 +45,12 @@ export function rawWebhook(app: FastifyInstance, bodyLimit: number): RouteShorth
         held = false;
         clearTimeout(timer);
       };
-      slots.set(req, free);
-      req.raw.once("close", free);
+      const timer = setTimeout(release, READ_MS);
+      slots.set(req, release);
     },
-    preValidation: async (req) => slots.get(req)?.(),
+    // Read: the slot is free again, before the handler runs.
+    pre: (req) => free(req),
+    // Refused or failed while reading.
+    done: free,
   };
 }

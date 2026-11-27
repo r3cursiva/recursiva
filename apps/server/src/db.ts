@@ -5,41 +5,26 @@ import { emptyDoc, isEmptyDoc } from "@rsva/editor/doc";
 import * as schema from "@rsva/schema/db";
 import { and, eq, isNull, ne, or, sql as dsql, type SQL } from "drizzle-orm";
 import { PgJsonb } from "drizzle-orm/pg-core";
-import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import { migrate } from "drizzle-orm/postgres-js/migrator";
-import postgres from "postgres";
+import { drizzle } from "drizzle-orm/bun-sql";
+import { migrate } from "drizzle-orm/bun-sql/migrator";
+import { SQL as BunSQL } from "bun";
 
 const DB_URL = process.env.DATABASE_URL ?? "postgres://rsva:rsva@127.0.0.1:5438/rsva";
 const POOL = Number(process.env.DB_POOL ?? 10);
-type Db = PostgresJsDatabase<typeof schema>;
 
-/** Which client talks to Postgres (RSVA-655): Bun's own under Bun, postgres.js under Node; `postgres-js` keeps it on Bun. */
-export const dbDriver: "bun-sql" | "postgres-js" = "Bun" in globalThis && process.env.RSVA_DB_DRIVER !== "postgres-js" ? "bun-sql" : "postgres-js";
+// Bun.sql (RSVA-655) with drizzle's bun-sql driver. Two places where it stores or reads values differently from what
+// drizzle expects:
+// - Timestamps come back as Date, and drizzle's string mode writes a Date's UTC time with the process's local offset
+//   (pg-core timestamp.js), so the process runs in UTC. Columns keep milliseconds, as a Date does (RSVA-660).
+// - drizzle sends a jsonb value as JSON text, and Bun.sql encodes a string bound to jsonb as a JSON string: every object
+//   would be stored as "{...}". Bun.sql encodes the value itself as JSON (objects, arrays, strings and null); a number
+//   or boolean alone is refused by Postgres instead of stored wrong.
+process.env.TZ = "UTC";
+PgJsonb.prototype.mapToDriverValue = (value: unknown) => value as string;
 
-/**
- * Bun.sql with drizzle's bun-sql driver. The rest of the server sees the postgres.js types: the tagged template, `unsafe`
- * and `end` it uses behave alike, and drizzle's query API is the same. What differs: Bun.sql hands timestamps to drizzle
- * as Date, and drizzle's string mode writes a Date's UTC time with the process's local offset (pg-core timestamp.js), so
- * the process runs in UTC. A Date also has milliseconds where Postgres keeps microseconds (RSVA-655).
- */
-async function bunClient(): Promise<{ sql: postgres.Sql; db: Db }> {
-  process.env.TZ = "UTC";
-  // drizzle sends a jsonb value as JSON text. postgres.js passes the text through; Bun.sql encodes a string bound to jsonb
-  // as a JSON string, so every object would be stored as "{...}". Bun.sql encodes the value itself as JSON: objects,
-  // arrays, strings and null. A number or boolean alone is refused by Postgres instead of stored wrong.
-  PgJsonb.prototype.mapToDriverValue = (value: unknown) => value as string;
-  const { drizzle: bunDrizzle } = await import("drizzle-orm/bun-sql");
-  const { SQL } = (globalThis as unknown as { Bun: { SQL: new (o: { url: string; max: number }) => object } }).Bun;
-  const client = new SQL({ url: DB_URL, max: POOL });
-  return { sql: client as postgres.Sql, db: bunDrizzle({ client: client as never, schema, casing: "snake_case" }) as unknown as Db };
-}
-
-function postgresJsClient(): { sql: postgres.Sql; db: Db } {
-  const sql = postgres(DB_URL, { max: POOL, onnotice: () => {} });
-  return { sql, db: drizzle({ client: sql, schema, casing: "snake_case" }) };
-}
-
-export const { sql, db } = dbDriver === "bun-sql" ? await bunClient() : postgresJsClient();
+export const sql = new BunSQL({ url: DB_URL, max: POOL });
+export const db = drizzle({ client: sql, schema, casing: "snake_case" });
+type Db = typeof db;
 /** A drizzle transaction: same API as db. */
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 

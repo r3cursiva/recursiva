@@ -10,12 +10,14 @@ import { sortedStates } from "@rsva/query";
 import { STATE_GROUPS, TILE_COLORS, type Project, type ProjectCreate, type StateGroup, type TileColor, type WorkflowState } from "@rsva/schema/models";
 import { LABEL_COLORS, labelTree, positionAt } from "@rsva/schema/settings";
 import { and, eq, sql as dsql } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
 import { labelIds, loadNames, NameError, stateId, type Names } from "./api-names.ts";
 import { createInProject, needChange, okTx, projectOf, workspaceOf, writeAll, writeTx } from "./api-tx.ts";
 import type { Access } from "./auth/access.ts";
 import { db, schema } from "./db.ts";
 import { readViews } from "./sync/views.ts";
+import type { Registrar } from "./http/app.ts";
+import type { Ctx } from "./http/route.ts";
+import { answer } from "./http/reply.ts";
 
 type Ws = { ws: string };
 type Named = Ws & { name: string };
@@ -96,18 +98,18 @@ function statePosition(n: Names, projectId: string, group: StateGroup, b: Record
 }
 
 /** The project of `?project=` and the state of the path. */
-async function stateOf(req: FastifyRequest<{ Params: Named } & InProject>) {
+async function stateOf(req: Ctx<{ Params: Named } & InProject>) {
   const found = await projectOf(req, req.query.project);
   return { ...found, s: found.n.states.get(stateId(found.n, found.p.id, req.params.name))! };
 }
 
 /** The project of `?project=` and the label of the path, one of those the project can use. */
-async function labelOf(req: FastifyRequest<{ Params: Named } & InProject>) {
+async function labelOf(req: Ctx<{ Params: Named } & InProject>) {
   const found = await projectOf(req, req.query.project);
   return { ...found, l: found.n.labels.get(labelId(found.n, found.p.id, req.params.name))! };
 }
 
-export function settingsRoutes(app: FastifyInstance): void {
+export function settingsRoutes(app: Registrar): void {
   // ── Workspace, members, views ──────────────────────────────────────────────────────────────────────────────
 
   // The workspace and who asks: the token's person, their role, the token's scope and what it may change now (`grants`),
@@ -168,14 +170,14 @@ export function settingsRoutes(app: FastifyInstance): void {
   });
 
   // A new project with the app's default workflow: {"key": "WEB", "name": "Website", "color": "teal"}.
-  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/projects", async (req, reply) => {
+  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/projects", async (req) => {
     const w = await workspaceOf(req);
     const b = req.body ?? {};
     if (typeof b.key !== "string" || typeof b.name !== "string") throw new NameError("key and name: text");
     const set = { key: b.key.toUpperCase(), name: b.name, color: b.color === undefined ? null : tileColor(b.color) } satisfies ProjectCreate;
     const id = uuidv7();
     const r = await writeTx(req, w, newProjectOps(id, set, uuidv7));
-    return reply.code(201).send({ ok: true, key: set.key, id, lastSyncId: r.s });
+    return answer(201, { ok: true, key: set.key, id, lastSyncId: r.s });
   });
 
   // Name, key (the old one stays an alias: its links still lead here), color; `archived` true or false; `rollover` true or
@@ -206,13 +208,13 @@ export function settingsRoutes(app: FastifyInstance): void {
 
   // {"project": "PLNR", "name": "In Review", "group": "started", "after": "In Progress"}: last in its group unless
   // `before` or `after` names a state of that group.
-  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/states", async (req, reply) => {
+  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/states", async (req) => {
     const made = await createInProject(req, "WorkflowState", (n, p, b) => {
       const group = stateGroup(b.group);
       return { name: b.name, group, position: statePosition(n, p.id, group, b) };
     });
     // The name as stored: cleaned of what cannot be seen (cleanName).
-    return reply.code(201).send({ ok: true, name: made.row.name, lastSyncId: made.r.s });
+    return answer(201, { ok: true, name: made.row.name, lastSyncId: made.r.s });
   });
 
   // Name; group (last in it unless placed); `before` or `after` a state of its group; `default: true`. A default is
@@ -257,7 +259,7 @@ export function settingsRoutes(app: FastifyInstance): void {
 
   // {"project": "PLNR", "name": "security", "color": "red", "parent": "area"}. Without a color, the next of the app's
   // after the labels the project can use, as its settings screen picks it; last in the list, as there.
-  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/labels", async (req, reply) => {
+  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/labels", async (req) => {
     const made = await createInProject(req, "Label", (n, p, b) => {
       const usable = [...n.labels.values()].filter((l) => l.projectId === null || l.projectId === p.id);
       return {
@@ -267,7 +269,7 @@ export function settingsRoutes(app: FastifyInstance): void {
         position: Math.max(0, ...usable.map((l) => l.position)) + 1,
       };
     });
-    return reply.code(201).send({ ok: true, name: made.row.name, color: made.row.color, lastSyncId: made.r.s });
+    return answer(201, { ok: true, name: made.row.name, color: made.row.color, lastSyncId: made.r.s });
   });
 
   // Name, color, parent (a label's name, or null for the top level).

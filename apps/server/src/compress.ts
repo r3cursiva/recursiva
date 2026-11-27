@@ -2,7 +2,6 @@
 // (static.ts).
 // brotli 5: on our snapshot it is within 1% of brotli 9 at half the CPU; brotli 11 is 16% smaller but 70x slower
 // (docs/research/snapshot-2026-10-27.md).
-import type { FastifyInstance } from "fastify";
 import type { Readable } from "node:stream";
 import { brotliCompressSync, constants, createBrotliCompress, createGzip, gzipSync } from "node:zlib";
 
@@ -37,26 +36,9 @@ export function compressStream(src: Readable, enc: Encoding): Readable {
 
 /**
  * A body over 1 KB in the encoding asked for; a smaller one gains less than its headers cost. gzip is for clients that do
- * not ask for brotli: Node's fetch sends "gzip, deflate".
+ * not ask for brotli. The one compression path for JSON built per request: http/reply.ts `finish`.
  */
-function compressBody(body: string, enc: Encoding): Buffer | string {
+export function compressBody(body: string, enc: Encoding): Buffer | string {
   if (!enc || body.length <= 1024) return body;
   return enc === "br" ? brotliCompressSync(body, BR) : gzipSync(body, { level: 6 });
-}
-
-/**
- * The one compression path for JSON built per request (the sync routes and the agent API): an onSend hook for the whole
- * app. Only string JSON bodies are touched; streams, buffers (the snapshot, static files) and other types pass as they are.
- */
-export function compressJsonResponses(app: FastifyInstance): void {
-  app.addHook("onSend", async (req, reply, payload) => {
-    if (typeof payload !== "string" || reply.getHeader("content-encoding")) return payload;
-    if (!String(reply.getHeader("content-type") ?? "").startsWith("application/json")) return payload;
-    reply.header("vary", "accept-encoding");
-    const enc = pickEncoding(req.headers["accept-encoding"]);
-    const body = compressBody(payload, enc);
-    if (typeof body === "string") return payload;
-    reply.header("content-encoding", enc!).removeHeader("content-length");
-    return body;
-  });
 }

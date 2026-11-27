@@ -2,15 +2,15 @@
 // they are timed by. Only the changes from the defaults are stored (packages/protocol/src/notify.ts).
 import { NOTIFY_DEFAULTS, NOTIFY_ROWS, QUIET_TIME, type NotifyPrefs, type NotifySettingsView } from "@rsva/protocol";
 import { inArray, sql as dsql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { workspacesOf } from "../auth/access.ts";
-import { requireActor } from "../auth/routes.ts";
+import { signedIn } from "../auth/routes.ts";
 import { db, schema } from "../db.ts";
 import { parse } from "../http.ts";
 import { telegramView, type TelegramOptions } from "../telegram/routes.ts";
 import { pushView } from "./push.ts";
 import type { PushApi } from "./web-push.ts";
+import type { Registrar } from "../http/app.ts";
 
 const { accountSettings } = schema;
 
@@ -65,8 +65,8 @@ export async function savePrefs(userId: string, prefs: NotifyPrefs): Promise<voi
     .onConflictDoUpdate({ target: accountSettings.userId, set: { notifications: prefs, updatedAt: dsql`now()` } });
 }
 
-export function registerNotifyRoutes(app: FastifyInstance, tg: TelegramOptions | null, replyDomain: string | null, push: PushApi | null): void {
-  const session = { preHandler: requireActor({ sessionOnly: true }) };
+export function registerNotifyRoutes(app: Registrar, tg: TelegramOptions | null, replyDomain: string | null, push: PushApi | null): void {
+  const session = signedIn({ sessionOnly: true });
 
   app.get("/auth/notifications", session, async (req): Promise<NotifySettingsView> => {
     const me = req.actor!.userId;
@@ -75,7 +75,7 @@ export function registerNotifyRoutes(app: FastifyInstance, tg: TelegramOptions |
   });
 
   // The whole settings at once: the page holds them all, and a change is one cell or one preset.
-  app.put<{ Body: unknown }>("/auth/notifications", session, async (req, reply) => {
+  app.put<{ Body: unknown }>("/auth/notifications", session, async (req) => {
     const prefs = parse(notifyPrefs, req.body);
     await savePrefs(req.actor!.userId, prefs);
     return prefs;

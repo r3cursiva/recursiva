@@ -30,17 +30,9 @@ export interface Subscriber {
 
 const byWorkspace = new Map<string, Set<Subscriber>>();
 
-/**
- * Where a workspace's delta frame goes to every socket that joined its topic at once (Bun's server.publish: one call,
- * the frame copied by the runtime, not a send per socket in JavaScript). Null under Node: a send per socket.
- */
-let publish: ((topic: string, frame: string) => void) | null = null;
-export function usePublish(fn: typeof publish): void {
-  publish = fn;
-}
 const topicOf = (workspaceId: string) => `ws:${workspaceId}`;
 /** Whether the socket takes the workspace's deltas by publish: it joined the topic, which only a live subscriber does. */
-const joined = (sub: Subscriber) => !sub.buffer && !!publish && !!sub.ws.join;
+const joined = (sub: Subscriber) => !sub.buffer && !!sub.ws.publisher;
 
 /**
  * Clients receive the log strictly in order. Numbers are taken under the workspace row lock at the very end of a
@@ -144,14 +136,15 @@ function send(workspaceId: string, o: Order, actions: Action[]): void {
   const set = byWorkspace.get(workspaceId);
   if (!set) return;
   const frame = JSON.stringify({ t: "d", a: fresh } satisfies DeltaFrame);
-  let anyJoined = false;
+  // One publish per server whose sockets joined the topic (a test process may run several): Bun copies the frame to them.
+  const publishers = new Set<(topic: string, frame: string) => void>();
   for (const sub of set) {
     if (sub.buffer) sub.buffer.push(fresh);
-    else if (joined(sub)) anyJoined = true;
+    else if (joined(sub)) publishers.add(sub.ws.publisher!);
     else sendFrame(sub.ws, frame);
   }
-  // A joined socket past MAX_BUFFERED is closed by the runtime (closeOnBackpressureLimit, bun-front.ts).
-  if (anyJoined) publish!(topicOf(workspaceId), frame);
+  // A joined socket past MAX_BUFFERED is closed by the runtime (closeOnBackpressureLimit, http/serve.ts).
+  for (const publish of publishers) publish(topicOf(workspaceId), frame);
 }
 
 /** A frame for one person's sockets on the workspace: every tab and device of theirs, nobody else's. */

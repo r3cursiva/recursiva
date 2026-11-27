@@ -9,10 +9,12 @@ import { unsubscribed, type NotifyPrefs } from "@rsva/protocol";
 import { UUID } from "@rsva/schema/models";
 import type { Mail } from "../auth/mail.ts";
 import { and, eq, isNull } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
 import { randomSecret, sameSecret } from "../auth/secret.ts";
 import { db, schema } from "../db.ts";
 import { prefsOf, savePrefs } from "./prefs.ts";
+import type { Registrar } from "../http/app.ts";
+import type { RouteSpec } from "../http/route.ts";
+import { answer } from "../http/reply.ts";
 
 const { accountSettings } = schema;
 
@@ -40,32 +42,29 @@ const PAGE = (body: string) =>
   `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>recursiva notifications</title>` +
   `<body style="margin:0;font:15px/1.5 system-ui,sans-serif;background:#f6f5f1;color:#1d1c1a"><main style="max-width:420px;margin:12vh auto;padding:0 16px">${body}</main></body></html>`;
 
-export function registerUnsubscribe(root: FastifyInstance): void {
-  void root.register(async (app) => routes(app));
-}
+const HTML = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
 
-function routes(app: FastifyInstance): void {
+export function registerUnsubscribe(app: Registrar): void {
   // The form and a mail client post "List-Unsubscribe=One-Click", urlencoded or, as RFC 8058 recommends, multipart; the
-  // body says nothing the query does not.
-  app.addContentTypeParser(["application/x-www-form-urlencoded", "multipart/form-data"], { parseAs: "string", bodyLimit: 4096 }, (_req, _body, done) => done(null, {}));
+  // body says nothing the query does not, so it is read (4 KB at most) and dropped.
+  const page: RouteSpec = { body: "ignore", bodyLimit: 4096 };
 
   // The page a person opens from the link: one button, so a link scanner that follows it unsubscribes nobody.
-  app.get<{ Querystring: { u?: string; k?: string } }>("/notify/unsubscribe", async (req, reply) => {
+  app.get<{ Querystring: { u?: string; k?: string } }>("/notify/unsubscribe", page, async (req) => {
     const ok = await keyMatches(req.query.u, req.query.k);
-    reply.type("text/html; charset=utf-8").header("cache-control", "no-store");
-    if (!ok) return reply.code(404).send(PAGE("<h1 style=\"font-size:20px\">This link no longer works</h1><p>Change what reaches you by email in recursiva, Settings › Notifications.</p>"));
-    return PAGE(
+    if (!ok) return answer(404, PAGE("<h1 style=\"font-size:20px\">This link no longer works</h1><p>Change what reaches you by email in recursiva, Settings › Notifications.</p>"), HTML);
+    return answer(200, PAGE(
       `<h1 style="font-size:20px">Stop notification emails?</h1><p>Every email notification, the morning digest and the weekly summary stop. Sign-in codes and security emails still arrive. You can turn them back on in Settings › Notifications.</p>` +
         `<form method="post"><button style="font:inherit;padding:10px 18px;border:0;border-radius:6px;background:#1d1c1a;color:#fff;cursor:pointer">Unsubscribe</button></form>`,
-    );
+    ), HTML);
   });
 
   // The button above, and a mail client's one-click unsubscribe: both are POSTs to the same address.
-  app.post<{ Querystring: { u?: string; k?: string } }>("/notify/unsubscribe", async (req, reply) => {
+  app.post<{ Querystring: { u?: string; k?: string } }>("/notify/unsubscribe", page, async (req) => {
     const userId = await keyMatches(req.query.u, req.query.k);
-    if (!userId) return reply.code(404).type("text/html; charset=utf-8").send(PAGE("<h1 style=\"font-size:20px\">This link no longer works</h1>"));
+    if (!userId) return answer(404, PAGE("<h1 style=\"font-size:20px\">This link no longer works</h1>"), HTML);
     await savePrefs(userId, unsubscribed((await prefsOf([userId])).get(userId)!.prefs));
-    return reply.type("text/html; charset=utf-8").send(PAGE("<h1 style=\"font-size:20px\">Unsubscribed</h1><p>No more notification emails. Turn them back on in recursiva, Settings › Notifications.</p>"));
+    return answer(200, PAGE("<h1 style=\"font-size:20px\">Unsubscribed</h1><p>No more notification emails. Turn them back on in recursiva, Settings › Notifications.</p>"), HTML);
   });
 }
 

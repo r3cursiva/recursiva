@@ -1,8 +1,6 @@
-// The sync socket as the hub and the socket handler use it: the part of `ws`'s WebSocket they call, so a `ws` socket
-// (Node) is one as it is, and Bun's ServerWebSocket gets a thin wrapper (bun-front.ts). Only a socket that can join a
-// topic (`join`, Bun) takes the workspace's delta frames by one publish instead of a send per socket (hub.ts).
-import type { RawData } from "ws";
-
+// The sync socket as the hub and the socket handler use it: Bun's ServerWebSocket behind a thin wrapper (http/serve.ts),
+// or a test's stand-in. A socket that joined a workspace's topic takes its delta frames by one publish of its server
+// instead of a send per socket (hub.ts).
 export interface SyncSocket {
   readonly readyState: number;
   readonly OPEN: number;
@@ -14,10 +12,12 @@ export interface SyncSocket {
   /** Drops the connection without a closing handshake. */
   terminate(): void;
   ping(): void;
-  on(event: "message", fn: (data: RawData | string) => void): unknown;
+  on(event: "message", fn: (data: string | Buffer) => void): unknown;
   on(event: "pong", fn: () => void): unknown;
   on(event: "close", fn: () => void): unknown;
-  /** Starts taking what is published to `topic`; absent where publishing is not native (`ws`). */
+  /** Starts taking what is published to `topic`. */
   join?(topic: string): void;
   leave?(topic: string): void;
+  /** Its server's publish: one per server, so a frame goes once to every socket of that server on the topic. */
+  readonly publisher?: (topic: string, frame: string) => void;
 }

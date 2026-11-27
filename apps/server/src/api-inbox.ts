@@ -4,7 +4,6 @@
 import { blankMark, inboxGroups, markArchived, markRead, type InboxGroup, type InboxMark, type ServerFrame } from "@rsva/protocol";
 import { isLiveIssue } from "@rsva/schema/models";
 import { inArray } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
 import { keyOf, loadNames } from "./api-names.ts";
 import { workspaceOf } from "./api-tx.ts";
 import { RateLimited } from "./auth/limits.ts";
@@ -13,12 +12,15 @@ import { db, schema } from "./db.ts";
 import { sendToUser } from "./sync/hub.ts";
 import { INBOX_COST, MARKS_MAX, MarkError, readInbox, writeMarks } from "./sync/inbox.ts";
 import { reads } from "./sync/limits.ts";
+import type { Registrar } from "./http/app.ts";
+import type { Ctx } from "./http/route.ts";
+import { answer } from "./http/reply.ts";
 
 type Ws = { ws: string };
 const ACTIONS = ["read", "unread", "archive"] as const;
 
 /** The workspace, after the read budget the socket's inbox answer also takes. */
-async function inboxAccess(req: FastifyRequest<{ Params: Ws }>): Promise<Access> {
+async function inboxAccess(req: Ctx<{ Params: Ws }>): Promise<Access> {
   const w = await workspaceOf(req);
   const me = req.actor!.userId;
   if (!reads.take(me, INBOX_COST)) throw new RateLimited(reads.retryAfter(me, INBOX_COST), "too many inbox requests");
@@ -55,7 +57,7 @@ export async function writeLineMarks(workspaceId: string, me: string, next: Inbo
   }
 }
 
-export function inboxRoutes(app: FastifyInstance): void {
+export function inboxRoutes(app: Registrar): void {
   // The lines, newest first; snoozed ones only with ?all=1. `unread` counts what the badge in the app counts.
   app.get<{ Params: Ws; Querystring: { all?: string } }>("/api/v1/workspaces/:ws/inbox", async (req) => {
     const w = await inboxAccess(req);
@@ -83,19 +85,19 @@ export function inboxRoutes(app: FastifyInstance): void {
   });
 
   // {"read": ["PLNR-9"]}, {"unread": […]} or {"archive": […]}; "all" instead of a list: every line that is not snoozed.
-  app.post<{ Params: Ws; Body: Partial<Record<(typeof ACTIONS)[number], unknown>> | null }>("/api/v1/workspaces/:ws/inbox", async (req, reply) => {
+  app.post<{ Params: Ws; Body: Partial<Record<(typeof ACTIONS)[number], unknown>> | null }>("/api/v1/workspaces/:ws/inbox", async (req) => {
     const w = await inboxAccess(req);
-    if (w.viewer.scope === "read") return reply.code(403).send({ error: "forbidden", message: "the token is read-only" });
+    if (w.viewer.scope === "read") return answer(403, { error: "forbidden", message: "the token is read-only" });
     const body = req.body ?? {};
     const given = ACTIONS.filter((a) => body[a] !== undefined);
     const target = given.length === 1 ? body[given[0]!] : undefined;
     const keys = Array.isArray(target) && target.length && target.every((k) => typeof k === "string") ? (target as string[]).map((k) => k.toUpperCase()) : null;
-    if (target !== "all" && !keys) return reply.code(400).send({ error: "invalid", message: 'one of "read", "unread", "archive": a list of issue keys or "all"' });
+    if (target !== "all" && !keys) return answer(400, { error: "invalid", message: 'one of "read", "unread", "archive": a list of issue keys or "all"' });
     const me = req.actor!.userId;
     const { groups, marks, key } = await linesOf(w.workspaceId, me);
     const byKey = new Map(groups.map((g) => [key(g), g]));
     const missing = keys?.filter((k) => !byKey.has(k)) ?? [];
-    if (missing.length) return reply.code(400).send({ error: "bad_ref", message: `nothing in your inbox for ${missing.join(", ")}` });
+    if (missing.length) return answer(400, { error: "bad_ref", message: `nothing in your inbox for ${missing.join(", ")}` });
     const chosen = keys ? [...new Set(keys)].map((k) => byKey.get(k)!) : groups.filter((g) => !g.snoozedUntil);
     const action = given[0]!;
     const next = chosen.map((g) => {
@@ -106,7 +108,7 @@ export function inboxRoutes(app: FastifyInstance): void {
       await writeLineMarks(w.workspaceId, me, next);
     } catch (e) {
       if (!(e instanceof MarkError)) throw e;
-      return reply.code(400).send({ error: "invalid", message: e.message });
+      return answer(400, { error: "invalid", message: e.message });
     }
     return { ok: true, marked: next.length };
   });

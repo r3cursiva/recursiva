@@ -8,16 +8,16 @@
 // services' own hosts are taken, so a made-up endpoint cannot turn the server into a client of anything else.
 import type { PushDevice, PushSubscribe, PushView } from "@rsva/protocol";
 import { and, asc, eq, inArray, notInArray, sql as dsql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { deviceName } from "../auth/device.ts";
-import { requireActor } from "../auth/routes.ts";
+import { signedIn } from "../auth/routes.ts";
 import { db, schema } from "../db.ts";
 import { HttpError, parse } from "../http.ts";
 import { prefsOf } from "./prefs.ts";
 import { failed, finish, stillDue, take, type IssueFacts } from "./send.ts";
 import { clipped, headline } from "./words.ts";
 import { PAYLOAD_MAX, type PushApi, type PushTarget } from "./web-push.ts";
+import type { Registrar } from "../http/app.ts";
 
 const { pushDevice } = schema;
 
@@ -122,8 +122,8 @@ export async function sendPushDue(api: PushApi, origin: string, now = new Date()
   return rows.length;
 }
 
-export function registerPush(app: FastifyInstance, api: PushApi | null): void {
-  const session = { preHandler: requireActor({ sessionOnly: true }) };
+export function registerPush(app: Registrar, api: PushApi | null): void {
+  const session = signedIn({ sessionOnly: true });
   const ready = (): PushApi => {
     if (!api) throw new HttpError(404, "not_found", "push is not set up on this server");
     return api;

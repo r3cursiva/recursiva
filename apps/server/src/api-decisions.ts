@@ -12,12 +12,14 @@ import { decisionOpen } from "@rsva/protocol/my-work";
 import { can, mayManage, refusal } from "@rsva/policy";
 import { DECISION_KINDS, type Decision, type DecisionKind } from "@rsva/schema/models";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
 import { keyOf, loadNames } from "./api-names.ts";
 import { issueByKey, workspaceOf, writeTx, type IssueParams } from "./api-tx.ts";
 import { db, schema } from "./db.ts";
 import { HttpError } from "./http.ts";
 import { decisionColumns } from "./sync/columns.ts";
+import type { Registrar } from "./http/app.ts";
+import type { Ctx } from "./http/route.ts";
+import { answer } from "./http/reply.ts";
 
 const { decision, decisionRule, issue, project, user, workflowState } = schema;
 type Ws = { ws: string };
@@ -96,7 +98,7 @@ function askOf(b: NonNullable<Body>, issueId: string) {
 }
 
 /** A decision of the path, in the workspace; a 404 when there is none. */
-async function decisionOf(req: FastifyRequest<{ Params: Ws & { id: string } }>) {
+async function decisionOf(req: Ctx<{ Params: Ws & { id: string } }>) {
   const w = await workspaceOf(req);
   const id = req.params.id;
   const [d] = /^[0-9a-f-]{36}$/i.test(id) ? await db.select({ id: decision.id }).from(decision).where(and(eq(decision.id, id), eq(decision.workspaceId, w.workspaceId))) : [];
@@ -106,15 +108,15 @@ async function decisionOf(req: FastifyRequest<{ Params: Ws & { id: string } }>) 
 
 const one = async (workspaceId: string, id: string) => (await viewsOf(workspaceId, (await db.select(decisionColumns).from(decision).where(eq(decision.id, id))) as Decision[]))[0]!;
 
-export function decisionRoutes(app: FastifyInstance): void {
+export function decisionRoutes(app: Registrar): void {
   // {"question": "…", "options": [{"label", "detail", "why"}…], "recommend": 1, "evidence": […], "topic": "…", "kind": "close"}
-  app.post<{ Params: IssueParams; Body: Body }>("/api/v1/workspaces/:ws/issues/:key/decisions", async (req, reply) => {
+  app.post<{ Params: IssueParams; Body: Body }>("/api/v1/workspaces/:ws/issues/:key/decisions", async (req) => {
     const found = await issueByKey(req);
     const id = uuidv7();
     await writeTx(req, found.w, [{ op: "create", m: "Decision", id, set: askOf(req.body ?? {}, found.issue.id) }]);
     const d = await one(found.w.workspaceId, id);
     // A question is asked by the run's holder, and ends the run in the ask's transaction unless a rule answered it.
-    return reply.code(201).send({ decision: d, runEnded: d.kind === "question" && d.status === "open" });
+    return answer(201, { decision: d, runEnded: d.kind === "question" && d.status === "open" });
   });
 
   // An issue's decisions, every one, newest first: where an agent reads the answer to what it asked (rsva decisions KEY).

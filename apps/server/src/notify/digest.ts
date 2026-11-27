@@ -15,9 +15,8 @@ import { WEEKLY, delivery, wallClock, workspaceAllows, type NotifyEvent, type No
 import { ASK_LABELS, asksViewer } from "@rsva/protocol/my-work";
 import { settingsPath, cyclePath, isClosedGroup, issueKey, issuePath } from "@rsva/schema/models";
 import { and, arrayContains, asc, eq, gte, inArray, isNull, lt, or, sql as dsql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
 import { PUBLIC_ORIGIN, type Mail, type Mailer } from "../auth/mail.ts";
-import { requireActor } from "../auth/routes.ts";
+import { signedIn } from "../auth/routes.ts";
 import { db, schema, type Tx } from "../db.ts";
 import { digestMail, weeklyMail, type DigestItem } from "../mail/emails.ts";
 import { linesOf } from "../api-inbox.ts";
@@ -29,6 +28,8 @@ import { noticeFor, seenInApp } from "./send.ts";
 import { forPerson, unsubscribeLink } from "./unsubscribe.ts";
 import { mayRead } from "@rsva/policy";
 import { workspacesOf } from "../auth/access.ts";
+import type { Registrar } from "../http/app.ts";
+import { answer } from "../http/reply.ts";
 
 const { member, user, workspace, project, issue, workflowState, notifyOutbox, notifyDigest, syncAction, cycle } = schema;
 
@@ -329,8 +330,8 @@ async function weekly(userId: string, p: NotifyPrefs, origin: string, now: Date,
  * "See an example" on the Email page: the person's digest as it would be now, in the browser; nothing is marked. A mail
  * has inline styles and no scripts, so its page says so in a policy of its own, which the server's default leaves be.
  */
-export function registerDigestExample(app: FastifyInstance): void {
-  app.get("/auth/notifications/digest-example", { preHandler: requireActor({ sessionOnly: true }) }, async (req, reply) => {
+export function registerDigestExample(app: Registrar): void {
+  app.get("/auth/notifications/digest-example", signedIn({ sessionOnly: true }), async (req) => {
     const me = req.actor!.userId;
     const { prefs, timeZone } = (await prefsOf([me])).get(me)!;
     const tz = timeZone ?? "UTC";
@@ -338,10 +339,10 @@ export function registerDigestExample(app: FastifyInstance): void {
     const origin = PUBLIC_ORIGIN ?? `http://${req.headers.host}`;
     const now = new Date();
     const { mail } = await daily(me, prefs, origin, now, wallClock(now, tz).date, tz, 1, new Map());
-    return reply
-      .type("text/html; charset=utf-8")
-      .header("cache-control", "no-store")
-      .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-      .send(mail.html);
+    return answer(200, mail.html, {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    });
   });
 }

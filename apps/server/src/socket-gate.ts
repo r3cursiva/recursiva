@@ -1,5 +1,4 @@
-// Who may open the sync socket: the same checks for both servers that upgrade one, Node's `upgrade` event with `ws`
-// (app.ts) and Bun.serve (bun-front.ts).
+// Who may open the sync socket (http/serve.ts), and the client's address of any request (app.ts).
 import type { IncomingHttpHeaders } from "node:http";
 import proxyaddr from "@fastify/proxy-addr";
 import { CLOSE_UNAUTHORIZED } from "@rsva/protocol";
@@ -15,7 +14,7 @@ export const trustedProxies = (env: NodeJS.ProcessEnv = process.env): string[] =
 export type Trust = (addr: string, hop: number) => boolean;
 export const compileTrust = (list: string[]): Trust | null => (list.length ? proxyaddr.compile(list) : null);
 
-/** The client's address, as Fastify gives req.ip to a request: through the trusted proxies, if any. */
+/** The client's address: the socket's peer, or through the trusted proxies when there are any (proxy-addr). */
 export function clientIp(req: { headers: IncomingHttpHeaders; socket: { remoteAddress?: string | undefined } }, trust: Trust | null): string {
   return trust ? proxyaddr(req as Parameters<typeof proxyaddr>[0], trust) : (req.socket.remoteAddress ?? "");
 }
