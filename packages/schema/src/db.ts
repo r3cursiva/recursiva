@@ -24,7 +24,9 @@ import {
 import type { CloseAs, DecisionKind, DecisionOption, DecisionStatus, RunOutcome, RunStage, TileColor } from "./models.ts";
 
 const id = () => uuid().primaryKey().default(sql`uuidv7()`);
-const ts = () => timestamp({ withTimezone: true, mode: "string" });
+// Milliseconds (RSVA-660): every reader of these times is JavaScript, whose Date keeps no more, and Bun.sql reads them as
+// Date; a time with microseconds read back and sent as a cursor ("changes since") would match its own row again.
+const ts = () => timestamp({ withTimezone: true, mode: "string", precision: 3 });
 // Where an object was imported from: a repeated import finds it instead of creating a duplicate.
 const external = { externalSource: text(), externalId: text() };
 

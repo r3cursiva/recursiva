@@ -97,7 +97,8 @@ export async function readViews(workspaceId: string, me: string): Promise<ViewsF
     visibleViews(workspaceId, me),
     // Anyone's change counts: a client that starts from this cursor must not ask again for what it was just given.
     db
-      .select({ at: dsql<string | null>`max(${savedView.updatedAt})` })
+      // mapWith: through the column's own mapping, a string as drizzle reads the column (Bun.sql gives a raw time as Date).
+      .select({ at: dsql<string | null>`max(${savedView.updatedAt})`.mapWith(savedView.updatedAt) })
       .from(savedView)
       .where(eq(savedView.workspaceId, workspaceId)),
     db.select(sidebarColumns).from(projectOrder).where(ownOrder(workspaceId, me)),
