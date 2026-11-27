@@ -1,6 +1,6 @@
 // Tabs of one browser (tabs.ts): one connection for all, and a change in one shows in the others at once (RSVA-144).
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Action } from "@rsva/protocol";
 import { IDBFactory } from "fake-indexeddb";
 import type { ChannelLike, LocksLike, TabsOptions } from "../src/tabs.ts";

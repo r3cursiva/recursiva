@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 
 // router.ts starts the app's router on import: give it the browser globals it reads.
 const pushed: string[] = [];

@@ -1,6 +1,6 @@
 // parent:, is: and has: over the other issues of the workspace, grouping by parent (PLNR-51, PLNR-173, RSVA-174).
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, test } from "bun:test";
 import type { Issue } from "@rsva/schema/models";
 import { formatQuery, needsIssueIndex, parseQuery, runQuery, runQueryRows, type Filter, type IssueIndex } from "../src/index.ts";
 import { ctx as baseCtx, display, issue, S } from "./fixture.ts";

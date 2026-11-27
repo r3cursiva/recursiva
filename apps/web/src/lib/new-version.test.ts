@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, mock, test } from "node:test";
+import { afterEach, beforeEach, jest, test } from "bun:test";
 import { beforeReload, handedOver, handover, holdReload, holdReloadFor, watch } from "./new-version.ts";
 
 /** typing.ts asks the focused element whether it sits in a field or a popup; Node has no DOM. */
@@ -20,9 +20,9 @@ holdReload(() => holding);
 const log: string[] = [];
 beforeReload(() => log.push("save"));
 
-beforeEach(() => mock.timers.enable({ apis: ["Date", "setInterval"], now: 1_000_000 }));
+beforeEach(() => jest.useFakeTimers({ now: 1_000_000 }));
 afterEach(() => {
-  mock.timers.reset();
+  jest.useRealTimers();
   holding = false;
   log.length = 0;
 });
@@ -86,7 +86,7 @@ async function settle(f: () => unknown = () => {}): Promise<void> {
 
 test("a page started on the old shell reloads when the new worker takes over, before any input", async () => {
   const p = page();
-  mock.timers.tick(2000);
+  jest.advanceTimersByTime(2000);
   await p.takeover();
   assert.equal(p.reloads, 1);
 });
@@ -95,17 +95,17 @@ test("a page in use waits until it is left alone: away, and no input for 30 s (n
   const p = page();
   p.input();
   await p.takeover();
-  mock.timers.tick(5000);
+  jest.advanceTimersByTime(5000);
   assert.equal(p.reloads, 0, "in front and in use");
   p.blur();
-  mock.timers.tick(20_000);
+  jest.advanceTimersByTime(20_000);
   assert.equal(p.reloads, 0, "away, but clicked 25 s ago");
-  mock.timers.tick(5000);
+  jest.advanceTimersByTime(5000);
   assert.equal(p.reloads, 1);
   assert.deepEqual(log, ["save", "reload"], "the handover goes first");
 
   const q = page();
-  mock.timers.tick(10_001); // looked at for a while: no longer a fresh start, input or not
+  jest.advanceTimersByTime(10_001); // looked at for a while: no longer a fresh start, input or not
   await q.takeover();
   assert.equal(q.reloads, 0);
   q.hide();
@@ -115,7 +115,7 @@ test("a page in use waits until it is left alone: away, and no input for 30 s (n
 test("a page brought back after a real absence counts as fresh until the first input; one left a moment ago does not", async () => {
   const p = page();
   p.input();
-  mock.timers.tick(60_000);
+  jest.advanceTimersByTime(60_000);
   p.hide();
   p.show();
   await p.takeover();
@@ -123,15 +123,15 @@ test("a page brought back after a real absence counts as fresh until the first i
 
   const q = page();
   q.input();
-  mock.timers.tick(1000);
+  jest.advanceTimersByTime(1000);
   q.hide(); // another tab, or a picker that hides the page
   await q.takeover();
-  mock.timers.tick(5000);
+  jest.advanceTimersByTime(5000);
   q.show();
-  mock.timers.tick(5000);
+  jest.advanceTimersByTime(5000);
   assert.equal(q.reloads, 0, "not in front of the person who just came back");
   q.hide();
-  mock.timers.tick(30_000);
+  jest.advanceTimersByTime(30_000);
   assert.equal(q.reloads, 1, "hidden again, and left alone");
 });
 
@@ -142,22 +142,22 @@ test("nothing is lost: the focus in a field or popup, a holder and a write on it
   await p.takeover();
   p.hide();
   holding = false;
-  await settle(() => mock.timers.tick(1000));
+  await settle(() => jest.advanceTimersByTime(1000));
   assert.equal(p.reloads, 0, "the focus is in a field");
   let sent!: () => void;
   const write = holdReloadFor(new Promise<void>((r) => (sent = r)));
   p.doc.activeElement = new Focused(false);
-  await settle(() => mock.timers.tick(1000));
+  await settle(() => jest.advanceTimersByTime(1000));
   assert.equal(p.reloads, 0, "the write is on its way");
   sent();
   await write;
   holding = true;
-  await settle(() => mock.timers.tick(1000));
+  await settle(() => jest.advanceTimersByTime(1000));
   assert.equal(p.reloads, 0, "the holder holds");
   holding = false;
-  mock.timers.tick(1000);
+  jest.advanceTimersByTime(1000);
   assert.equal(p.reloads, 1);
-  mock.timers.tick(5000);
+  jest.advanceTimersByTime(5000);
   assert.equal(p.reloads, 1, "once");
 });
 
@@ -179,7 +179,7 @@ test("the card: shown while a page in use waits; Reload goes once nothing is los
   assert.equal(p.updater.card, "reloading");
   sent();
   await write;
-  mock.timers.tick(1000);
+  jest.advanceTimersByTime(1000);
   assert.deepEqual(log, ["save", "reload"], "the same reload as the quiet one, handover first");
 
   const q = page();
@@ -188,12 +188,12 @@ test("the card: shown while a page in use waits; Reload goes once nothing is los
   q.updater.later();
   assert.equal(q.updater.card, null);
   q.input();
-  mock.timers.tick(5000);
+  jest.advanceTimersByTime(5000);
   assert.equal(q.updater.card, null, "stays hidden");
   await q.takeover();
   assert.equal(q.updater.card, "ready", "the next version shows it again");
   q.hide();
-  mock.timers.tick(30_000);
+  jest.advanceTimersByTime(30_000);
   assert.equal(q.reloads, 1, "leaving still reloads");
 });
 

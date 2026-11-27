@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { feedHolds, feedReaches, foldEdits, joinActs, layOut, type Edit, type FeedItem } from "@rsva/display/activity-rows";
 
 const NOW = Date.parse("2026-11-01T18:00:00");

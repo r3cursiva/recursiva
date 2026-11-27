@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { WorkItem } from "@rsva/protocol/my-work";
 import type { Issue, WorkflowState } from "@rsva/schema/models";
 import type { SyncStore } from "@rsva/sync";

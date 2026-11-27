@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Action, IssueHistory, ProjectHistory } from "@rsva/protocol";
 import type { GithubEvent, GithubLink } from "@rsva/schema/models";
 import { DONE, ISSUE, online, openedFeed, PROJECT, TODO, until } from "./fake.ts";

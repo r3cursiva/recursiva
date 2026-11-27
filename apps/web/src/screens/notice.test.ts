@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
+import { afterEach, test } from "bun:test";
 import { copyName, notice } from "./notice.ts";
 
 const stubClipboard = (writeText: (text: string) => Promise<void>) =>

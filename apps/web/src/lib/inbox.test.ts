@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { InboxEvent, InboxKind, InboxRow } from "@rsva/sync";
 import type { Issue, WorkflowState } from "@rsva/schema/models";
 import { arrange, DEFAULT_INBOX_DISPLAY, dayGroup, filterCount, inboxActions, matches, reason, snoozeOptions, untilLabel } from "./inbox.ts";

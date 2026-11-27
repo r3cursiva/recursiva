@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { COMMENT_EXCERPT, type ProjectHistory } from "@rsva/protocol";
 import { DONE, ISSUE, online, PROJECT, TODO, until, WS } from "./fake.ts";
 

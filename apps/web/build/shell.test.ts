@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { FIRST_FONT, firstFontPreload, serviceWorker } from "./shell.ts";
 
 /** The generated worker run against a stub `self`: its listeners, and what it asked of the registration and the windows. */

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { test } from "bun:test"
 import { keyCaps } from "../src/lib/keys.ts"
 
 test("a press is written with ⌘ ⇧ ⌥ on a Mac and with names elsewhere", () => {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { assertLinear, growth, K, quantile, until } from "./index.ts";
 
 const linear = (xs: number[]) => xs.reduce((a, b) => a + b, 0);

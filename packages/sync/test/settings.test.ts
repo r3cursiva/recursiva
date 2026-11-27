@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { txChunks, type Action, type Op, type SnapshotLine } from "@rsva/protocol";
 import { DONE, ISSUE, online, PROJECT, reopened, snapshot, TODO, until, WS } from "./fake.ts";
 

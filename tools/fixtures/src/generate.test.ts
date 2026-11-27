@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { BundleIssue } from "@rsva/schema/bundle";
 import { toNdjson } from "@rsva/schema/bundle";
 import { generate } from "./generate.ts";

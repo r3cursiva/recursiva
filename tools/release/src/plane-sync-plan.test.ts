@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { editsFrom, parseActions, refusal } from "./plane-sync-plan.ts";
 
 test("a workspace that moved here for good, or a slug that is not one, is refused", () => {

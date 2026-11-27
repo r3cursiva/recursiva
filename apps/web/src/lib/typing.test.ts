@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { typedInto, typing } from "./typing.ts";
 
 // Node has no DOM: an event target with a tag, attributes and a parent, matching the simple selectors typing.ts uses (a tag,

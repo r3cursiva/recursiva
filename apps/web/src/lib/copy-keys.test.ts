@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { copyKeys } from "./copy-keys.ts";
 
 const press = (over: Partial<Parameters<typeof copyKeys>[0]>) => copyKeys({ metaKey: false, ctrlKey: false, shiftKey: false, key: "", code: "", ...over });

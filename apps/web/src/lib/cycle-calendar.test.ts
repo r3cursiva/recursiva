@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Cycle } from "@rsva/schema/models";
 import { clashWith, freeStart, monthGrid, monthOf, nextCycleName, shifted, suggestDates } from "./cycle-calendar.ts";
 

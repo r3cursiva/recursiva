@@ -1,15 +1,15 @@
 // The lab in `pnpm test`: every scenario against a local server of its own, with a few random runs.
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { fuzz, SCENARIOS, type Scenario } from "./scenarios.ts";
 import { FAST, runScenario } from "./run.ts";
 import { localTarget, type Target } from "./target.ts";
 
 let target: Target;
-before(async () => {
+beforeAll(async () => {
   target = await localTarget();
 });
-after(() => target.stop());
+afterAll(() => target.stop());
 
 const random = (seed: number): Scenario => ({ id: `fuzz.${seed}`, title: `random edits and faults, seed ${seed}: everyone converges`, run: (lab) => fuzz(lab, seed, 80) });
 

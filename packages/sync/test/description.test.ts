@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Action, IssueHistory } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
 import { ISSUE, ME, online, openedFeed, PROJECT, TODO, until } from "./fake.ts";

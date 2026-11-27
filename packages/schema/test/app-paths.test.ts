@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { settingsPath, cyclePath, issuePath } from "../src/models.ts";
 
 // The addresses emails, chat cards, the terminal and the web router all build: links already sent must keep opening.

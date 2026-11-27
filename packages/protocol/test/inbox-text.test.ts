@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { commentLine, inboxEvent, INBOX_TEXT_MAX, type InboxContext } from "../src/inbox.ts";
 
 test("a comment reads as one plain line: mentions and links as their text, marks off, cut to the limit", () => {

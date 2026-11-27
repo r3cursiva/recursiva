@@ -2,7 +2,7 @@
 // configures it), made for the editor comparison (docs/research/editors-2026-10-27.md); no real data.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { assertLinear } from "@rsva/test-kit";
 import { COMMENT_MAX } from "@rsva/schema/models";
 import { Node } from "prosemirror-model";

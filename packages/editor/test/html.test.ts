@@ -1,6 +1,6 @@
 // The DOM-free HTML reader on malformed input: it must stay linear in time (PLNR-32) and read what it can.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { assertLinear } from "@rsva/test-kit";
 import { docText } from "../src/doc.ts";
 import { fromHtml } from "../src/html.ts";

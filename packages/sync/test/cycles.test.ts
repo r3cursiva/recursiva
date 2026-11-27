@@ -1,6 +1,6 @@
 // Cycles in the engine (PLNR-63): created at once with a guessed number, completed with the moves after the completion.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { completeCycleOps, deleteCycleOps, txChunks, type Op } from "@rsva/protocol";
 import { DONE, ISSUE, online, PROJECT } from "./fake.ts";
 

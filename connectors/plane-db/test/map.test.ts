@@ -1,6 +1,6 @@
 // The Plane DB → bundle mapping on small synthetic rows (no real data).
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { decodeReaction, planeMarkdown } from "@rsva/connector-plane/plane";
 import type { BundleComment, BundleIssue, BundleLine, BundleReaction, BundleSubscription, BundleUser } from "@rsva/schema/bundle";
 import { archivedMoment, liveTargets, threadComments, toBundle, type PlaneComment, type PlaneRows } from "../src/map.ts";

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Issue, StateGroup } from "@rsva/schema/models";
 import { groupOfRow, hasParents, rowTotal, sortRows, structure, type StructureFacts } from "./structure.ts";
 

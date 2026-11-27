@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { gitRepo } from "./repo.ts";
 
 const MIGRATIONS = "packages/schema/migrations";
@@ -23,12 +23,12 @@ function commit(files: Record<string, string>): string {
 
 const journal = (n: number) => JSON.stringify({ entries: Array.from({ length: n }, (_, idx) => ({ idx })) });
 
-before(() => {
+beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "release-repo-"));
   git("init", "-q");
   mkdirSync(join(root, "tools/release/src"), { recursive: true });
 });
-after(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 test("changes finds migrations and the total from a subdirectory, as the CLI runs it", async () => {
   const from = commit({ "packages/protocol/src/index.ts": "export const PROTOCOL_VERSION = 13;", [`${MIGRATIONS}/0000_init.sql`]: "CREATE TABLE a (id int);", [`${MIGRATIONS}/meta/_journal.json`]: journal(1), "apps/a.ts": "1" });

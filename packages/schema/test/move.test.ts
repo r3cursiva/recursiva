@@ -1,6 +1,6 @@
 // The rules a move to another project maps state and labels by (PLNR-448), shared by the browser and the server.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { movedKeysOf, moveLabels, moveState } from "../src/models.ts";
 
 const state = (id: string, name: string, group: string, position: number, isDefault = false) => ({ id, name, group, position, isDefault });

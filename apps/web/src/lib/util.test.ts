@@ -3,7 +3,7 @@ import { capCount, errorText, groupBy, plural, seeded, shortCount, toggled } fro
 import { avatarTone } from "@rsva/display/avatar";
 import { tileTone } from "@rsva/display/tile";
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 
 // The small helpers of packages/schema/src/util.ts and the name hash behind the avatar and tile tones (packages/ui).
 

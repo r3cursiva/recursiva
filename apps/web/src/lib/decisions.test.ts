@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Decision } from "@rsva/schema/models";
 import { buildQueue, canRule, commandOf, evidenceOf, relationsOf, Sitting, UNDO_MS, unblockCounts, type Card, type Entry } from "./decisions.ts";
 

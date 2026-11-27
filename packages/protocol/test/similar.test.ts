@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { jaccard, OTHER_PROJECT, SHOWN, similarIssues, STRONG, trigrams, type SimilarCandidate } from "../src/similar.ts";
 
 let n = 0;

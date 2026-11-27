@@ -1,6 +1,6 @@
 // A new issue from one line (PLNR-438): the draft the line makes, and the card that shows it before Enter.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { issue, L, S, U } from "../../../packages/query/test/fixture.ts";
 import { draftCard, draftOf, type Creating, type CreateSource } from "./create.ts";
 

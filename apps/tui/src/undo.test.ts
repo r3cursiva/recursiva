@@ -1,6 +1,6 @@
 // Undo of what this TUI changed (PLNR-440): last change first, and a field someone changed since is left as they set it.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { IssueUpdate } from "@rsva/schema/models";
 import { beforeOf, Undo } from "./undo.ts";
 

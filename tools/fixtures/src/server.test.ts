@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { localServer, signInCookies } from "./server.ts";
 
 test("signInCookies: rsva_sid on http, __Host-rsva_sid and Secure on https, rsva_in alone without a session", () => {

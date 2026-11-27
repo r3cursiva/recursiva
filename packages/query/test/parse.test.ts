@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, test } from "bun:test";
 import { describeDateRange, formatQuery, isEmptyFilter, namesOrder, parseQuery, resolveDateExpr, withOrder, type Filter } from "../src/index.ts";
 import { ctx, L, projectMap, S, U } from "./fixture.ts";
 

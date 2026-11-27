@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { NO_GROUPS, type SidebarGroups } from "@rsva/protocol";
 import type { Project } from "@rsva/schema/models";
 import { addGroup, caption, isQuiet, keepVisible, layOut, markQuiet, moveToGroup, moveGroup, removeGroup, toggleFold, type ProjectSignals } from "./project-groups.ts";

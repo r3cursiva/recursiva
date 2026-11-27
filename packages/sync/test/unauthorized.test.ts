@@ -1,7 +1,7 @@
 // What each request does with a 401 (RSVA-423): the reads of activity stop the engine as an ended session, the snapshot
 // stops it with the status it got, and a fill of the activity to keep only fails, for the next fill to try again.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { harness, ISSUE, online, openedFeed, PROJECT, until, type Harness } from "./fake.ts";
 
 const [A] = ISSUE;

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Cycle, Issue } from "@rsva/schema/models";
 import type { CycleCounts } from "./cycles.ts";
 import { cycleDays, cycleLines, endText, type CycleWords } from "./project-milestones.ts";

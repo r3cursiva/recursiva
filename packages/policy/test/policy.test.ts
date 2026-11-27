@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { can, capRole, deniedGuardedChange, deniedOps, deniedState, deniedStateUpdate, grantable, GRANTS, mayManage, mayRead, MEMBER_RIGHTS, ROLES, tokenGrants, tokenReach, widens, type Capability, type Viewer } from "../src/index.ts";
 
 const CAPS: Capability[] = ["read", ...GRANTS, "agents.manage", "members.manage"];

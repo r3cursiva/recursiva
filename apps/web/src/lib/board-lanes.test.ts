@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { IssueGroup } from "@rsva/query";
 import type { Issue } from "@rsva/schema/models";
 import { columnIssues, columnOf, laneList, sameHeight } from "./board-lanes.ts";

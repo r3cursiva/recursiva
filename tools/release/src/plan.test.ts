@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { journalEntry, type ReleaseRecord } from "./journal.ts";
 import { compareCounts, contextOf, formatPlan, lineDiff, parseCounts, parseStatus, planOf, protocolOf, riskyLines, type Counts, type Facts, type PerfState } from "./plan.ts";
 

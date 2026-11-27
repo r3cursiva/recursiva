@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { DEFAULT_DISPLAY, type QueryContext } from "@rsva/query";
 import type { SavedView } from "@rsva/protocol";
 import { boardable, displayOf, draftState, ProjectView, WS_SCOPE, type ListSource } from "./list-state.ts";

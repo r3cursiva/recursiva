@@ -1,6 +1,6 @@
 // A new issue's fields from one line (PLNR-359, PLNR-438): what Telegram's /new and the TUI's `c` both read.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { errorSentence, issueFields, parseQuery } from "../src/index.ts";
 import { ctx, L, projectMap, S, U } from "./fixture.ts";
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { asksViewer, toTriage } from "../src/my-work.ts";
 
 test("what waits on the viewer asks them something; a proposal is to triage, never both", () => {

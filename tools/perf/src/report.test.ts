@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { judge, runCount, type Metric } from "./report.ts";
 
 const timing: Metric = { key: "t", label: "t", value: 400, unit: "ms", ratchet: false };

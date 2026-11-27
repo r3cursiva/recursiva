@@ -1,6 +1,6 @@
 // Issues' activity kept on disk (PLNR-80): opening an issue needs no request while its copy is up to date.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Action, IssueFeeds, IssueHistory, KeptFeed } from "@rsva/protocol";
 import type { Comment, GithubLink } from "@rsva/schema/models";
 import { harness, ISSUE, ME, online, reopened, snapshot, until, type Harness } from "./fake.ts";

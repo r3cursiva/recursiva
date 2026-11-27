@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Issue, Label, User, WorkflowState } from "@rsva/schema/models";
 import type { InboxRow } from "@rsva/sync";
 import { actionsFor, applyAction, before, canTriage, collect, dueText, forTriage, inScope, reviewAsk, sortGroup, waitsOnReview, type WorkSource } from "./my-work.ts";

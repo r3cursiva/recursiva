@@ -2,7 +2,7 @@
 // rules (on linkedom's DOM), the read-only renderer, Plane's HTML and the server-side check.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { parseHTML } from "linkedom";
 import { DOMParser, Node, Slice } from "prosemirror-model";
 import { undo } from "prosemirror-history";
