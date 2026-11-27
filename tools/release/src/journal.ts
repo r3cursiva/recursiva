@@ -16,7 +16,7 @@ export type Outcome =
   | "rolled-back"
   /** Verification failed, but the release brought migrations: left as it is for a person. */
   | "left-failing"
-  /** `pnpm release --rollback`. */
+  /** `bun run release --rollback`. */
   | "manual-rollback";
 
 export interface ReleaseRecord {
@@ -46,7 +46,7 @@ function headline(r: ReleaseRecord): string {
 }
 
 export function journalEntry(r: ReleaseRecord, at: Date): string {
-  const command = r.outcome === "manual-rollback" ? "pnpm release --rollback" : "pnpm release";
+  const command = r.outcome === "manual-rollback" ? "bun run release --rollback" : "bun run release";
   const what = r.commits.length ? `: ${r.commits.join("; ")}` : "";
   const parts = [`- ${moscow(at)} — ${headline(r)} (\`${command}\`)${what}.`];
   parts.push(r.migrations.length ? `Миграции ${r.migrations.map((m) => `\`${m.file}\``).join(", ")}, перед выкладкой дамп \`${r.dump}\`.` : "Миграций нет, дамп не снимался.");
@@ -57,7 +57,7 @@ export function journalEntry(r: ReleaseRecord, at: Date): string {
     const c = r.counts;
     parts.push(`После: задач ${c.issues}, проектов ${c.projects}, комментариев ${c.comments}, последняя запись \`sync_action\` ${c.lastAction}, миграций ${c.migrations}.`);
   }
-  if (r.outcome === "shipped") parts.push(`Откат: \`pnpm release --rollback\` (образ \`rsva:${r.from}\` на месте).`);
+  if (r.outcome === "shipped") parts.push(`Откат: \`bun run release --rollback\` (образ \`rsva:${r.from}\` на месте).`);
   return parts.join(" ");
 }
 

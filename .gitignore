@@ -7,7 +7,7 @@ dist/
 /test-results/
 /playwright-report/
 /.data/
-# cn's merge tables, built from the theme by `pnpm cn:tables` and the Vite plugin.
+# cn's merge tables, built from the theme by `bun run cn:tables` and the Vite plugin.
 /packages/ui/src/lib/cn-tables.ts
 # Local secrets (RESEND_API_KEY and the like): read by the server scripts, never committed.
 .env

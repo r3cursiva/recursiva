@@ -1,7 +1,7 @@
 // What a person sees when changes do not reach the server: the real app in real browsers against a real server. Needs a
-// build (`pnpm build`). Pictures of each state land in perf/out/sync.
+// build (`bun run build`). Pictures of each state land in perf/out/sync.
 //
-//   pnpm sync:browser
+//   bun run sync:browser
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";

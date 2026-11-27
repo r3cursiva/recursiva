@@ -19,7 +19,7 @@
 // (apps/server/src/cli/auth.ts) against the same database.
 //
 // PERF_URL measures a deployed server instead (the stage 1 exit check from the owner's Mac to the stand):
-// `PERF_URL=https://app.rsva.dev PERF_WS=<slug> PERF_TOKEN=rsva_… pnpm perf:net`. No local server and no throttling: the
+// `PERF_URL=https://app.rsva.dev PERF_WS=<slug> PERF_TOKEN=rsva_… bun run perf:net`. No local server and no throttling: the
 // real network, connection setup included, so "+ 3 RTT" adds nothing. The page and the fetches act as the token's member
 // (the server takes a token on every route and the socket); nothing is compared with the local baseline. The agent edit
 // renames a real issue and back, so it runs only with PERF_EDIT=1; the switch needs a second project with issues.
@@ -87,11 +87,10 @@ const localCookies = signInCookies(ORIGIN, SESSION);
 
 let server: LocalServer | null = null;
 try {
-  // The production build and flags (apps/server `start`), so memory and startup are what a deploy gets.
+  // The production build, started as apps/server `start` starts it, so memory and startup are what a deploy gets.
   if (!REMOTE)
     server = await localServer({
       entry: join(ROOT, "apps/server/dist/main.js"),
-      nodeFlags: ["--max-semi-space-size=16"],
       port: PORT,
       env: { LOG_LEVEL: "warn", RSVA_MAIL: "log" },
     });
@@ -182,7 +181,7 @@ try {
   console.log(
     (REMOTE
       ? `Remote ${ORIGIN}: real network, CPU ×${CPU}; median of ${RUNS} runs.\n`
-      : `Profile: ${LATENCY_MS} ms, ${DOWN_BPS / 1024} KB/s down, ${UP_BPS / 1024} KB/s up, CPU ×${CPU}; median of ${RUNS} runs.\n`) +
+      : `Profile: ${LATENCY_MS} ms, ${DOWN_BPS / 1024} KB/s down, ${UP_BPS / 1024} KB/s up, CPU ×${CPU}; median of ${RUNS} runs; server on Bun ${Bun.version}.\n`) +
       `Workspace ${WS}: list ${target.key} (${target.issues} issues), switch to ${target.otherKey ?? "— (one project)"}, ` +
       `edit ${EDIT ? target.issueKey : "— (PERF_EDIT=1 to run it)"}.\n` +
       `CPU benchmark ${cpu.ms.toFixed(0)} ms vs ${cpu.reference} ms on the reference Mac: (norm.) timings divided by ${factor.toFixed(2)}; ` +

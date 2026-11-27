@@ -1,5 +1,5 @@
-#!/usr/bin/env node
-// `pnpm public:internal`: the first commit of the private repository r3cursiva/recursiva-internal (RSVA-589), built in a
+#!/usr/bin/env bun
+// `bun run public:internal`: the first commit of the private repository r3cursiva/recursiva-internal (RSVA-589), built in a
 // temporary folder from docs/ and CLAUDE.md of this checkout: the repository root holds the contents of docs/, and CLAUDE.md
 // becomes its CLAUDE.md, so cloned into docs/ of the public working copy it is docs/CLAUDE.md and every docs/... path keeps
 // working. Pushes nothing: prints the commands for switch-over day (RSVA-591).

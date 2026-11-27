@@ -56,7 +56,7 @@ export interface PlanOptions {
 
 export interface Plan extends Facts {
   tag: string;
-  /** pnpm check and sync:browser on the commit before its image goes to the host (ADR 0035). */
+  /** bun run check and sync:browser on the commit before its image goes to the host (ADR 0035). */
   checks: boolean;
   blockers: string[];
   notes: string[];
@@ -108,7 +108,7 @@ export function lineDiff(host: string, target: string): string[] {
   return [...a.filter((l) => !added.has(l)).map((l) => `- ${l}`), ...b.filter((l) => !removed.has(l)).map((l) => `+ ${l}`)];
 }
 
-const SHIPPED = /^(apps\/(server|web)\/|packages\/|deploy\/|pnpm-lock\.yaml$)/;
+const SHIPPED = /^(apps\/(server|web)\/|packages\/|deploy\/|patches\/|bun\.lock$|bunfig\.toml$|package\.json$)/;
 
 export function planOf(f: Facts, o: PlanOptions): Plan {
   const blockers: string[] = [];
@@ -135,7 +135,7 @@ const perfLine = (p: PerfState) =>
 
 export function formatPlan(p: Plan): string {
   const { change } = p;
-  const checks = p.checks ? "pnpm check and sync:browser before the build" : "none, --skip-checks";
+  const checks = p.checks ? "bun run check and sync:browser before the build" : "none, --skip-checks";
   const lines = [`Live ${p.live.tag} -> ${p.tag} (checks: ${checks})`, perfLine(p.perf)];
   if (change) {
     lines.push(`Commits (${change.commits.length}):`, ...change.commits.map((c) => `  ${c}`));

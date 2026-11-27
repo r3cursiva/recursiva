@@ -8,7 +8,7 @@
 //   PLANE_KEY_FILE=.data/plane-stg/plane-key \
 //   RSVA_APPS='plnr-1030 https://plane.example.test:8445 .data/plane-stg/plnr-old-token;plnr https://plane.example.test:8446 .data/plane-stg/plnr-new-token' \
 //   PERF_LIST=… PERF_OTHER=… PERF_ISSUE=… PERF_COMMENT_ISSUE=… PERF_SEARCH=… PERF_FOUND=… PERF_LABEL=… \
-//   pnpm perf:vs-plane
+//   bun run perf:vs-plane
 //
 // PERF_DEBUG=1 prints each step, PERF_ONLY=plane,plnr limits the apps, PERF_SLOW_RUNS=0 skips the slow pass. Results:
 // perf/out/vs-plane.json or PERF_OUT (nothing is compared with a baseline or budget).

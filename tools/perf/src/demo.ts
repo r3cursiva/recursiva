@@ -1,6 +1,6 @@
-// The demo workspace "Lumen" (apps/server/src/demo) in a database of its own, ready to look at: `pnpm demo:seed` recreates
+// The demo workspace "Lumen" (apps/server/src/demo) in a database of its own, ready to look at: `bun run demo:seed` recreates
 // rsva_demo_test and starts the production build on it in demo mode (RSVA_DEMO=on), which seeds the workspace itself,
-// and leaves both for you; it prints how to sign in. `pnpm demo:shots` (shots.ts) does the same, takes the pictures and
+// and leaves both for you; it prints how to sign in. `bun run demo:shots` (shots.ts) does the same, takes the pictures and
 // drops it (RSVA-587).
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -16,7 +16,7 @@ export interface Demo {
   session: string;
 }
 
-/** Starts the demo on `port` (the production build: pnpm build); the server seeds Lumen before it listens. */
+/** Starts the demo on `port` (the production build: bun run build); the server seeds Lumen before it listens. */
 export async function startDemo(port: number): Promise<Demo> {
   const db = await fixtureDatabase("rsva_demo_test", null);
   try {

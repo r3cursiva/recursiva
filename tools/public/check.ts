@@ -1,5 +1,5 @@
-#!/usr/bin/env node
-// `pnpm public:check`: builds the public tree (tools/public/exclude.txt) into a temporary folder from `git ls-files` and
+#!/usr/bin/env bun
+// `bun run public:check`: builds the public tree (tools/public/exclude.txt) into a temporary folder from `git ls-files` and
 // fails on the owner's paths, hosts and mail (tools/public/forbidden.txt) or a secret (gitleaks) found in it (RSVA-533).
 import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";

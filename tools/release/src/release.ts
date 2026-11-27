@@ -10,7 +10,7 @@ export interface Repo {
   fileAt(ref: string, path: string): Promise<string>;
   changes(from: string, to: string): Promise<Change | null>;
   perfStatus(sha: string): Promise<PerfState>;
-  /** With `checks`, pnpm check and sync:browser on the commit first: a failure throws before anything reaches the host. */
+  /** With `checks`, bun run check and sync:browser on the commit first: a failure throws before anything reaches the host. */
   build(sha: string, log: (line: string) => void, checks: boolean): Promise<void>;
 }
 
@@ -182,12 +182,12 @@ async function ship(p: Ports, plan: Plan): Promise<number> {
   const record = { ...base, counts: v.counts, failures: v.failures, warnings: v.warnings };
   if (!v.failures.length) {
     await finish(p, tag, "shipped", record);
-    p.log(`Live: ${tag}. Rollback: pnpm release --rollback`);
+    p.log(`Live: ${tag}. Rollback: bun run release --rollback`);
     return 0;
   }
   if (migrations.length) {
     await finish(p, tag, "left-failing", record);
-    p.log(`Not rolled back: this release applied migrations, and the older image has not seen them. Decide by hand: pnpm release --rollback, or fix forward. Dump: ${dump}`);
+    p.log(`Not rolled back: this release applied migrations, and the older image has not seen them. Decide by hand: bun run release --rollback, or fix forward. Dump: ${dump}`);
     return 1;
   }
   p.log(`Rolling back to ${live.tag}`);

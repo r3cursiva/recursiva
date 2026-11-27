@@ -1,4 +1,4 @@
-// Unused files, exports and dependencies (pnpm check:dead, CI). Entries knip cannot see from package.json scripts and
+// Unused files, exports and dependencies (bun run check:dead, CI). Entries knip cannot see from package.json scripts and
 // plugins are the scripts people run by hand: benches, the import check and the editor's measurements.
 {
   "$schema": "https://unpkg.com/knip@6.42.1/schema-jsonc.json",
@@ -11,7 +11,7 @@
     "sips",
     // System binary (brew install ffmpeg): tools/perf/src/shots.ts cuts the navigation video.
     "ffmpeg",
-    // Installed globally: gives `pnpm dev` a stable https://rsva.localhost.
+    // Installed globally: gives `bun run dev` a stable https://rsva.localhost.
     "portless",
     // This repository's own CLI (apps/cli, linked as ~/.local/bin/rsva): tools/perf/src/similar.ts reads the workspace with it.
     "rsva"
