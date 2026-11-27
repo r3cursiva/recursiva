@@ -1,7 +1,9 @@
 // Compressed snapshots, reused while the log does not move. Key: workspace + open project (resolved to a real project);
 // an entry is valid for one lastSyncId. The first request at a new number builds the snapshot and sends brotli 5 at once; brotli 11 (16-18 %
-// smaller, 75-120x slower: 130 ms for our workspace, 3.4 s for 10,000 issues) then runs in the libuv thread pool and
-// replaces the entry, so later requests get the smaller body without paying for it. docs/research/snapshot-2026-10-27.md.
+// smaller, 75-120x slower: 130 ms for our workspace, 3.4 s for 10,000 issues) then runs off the event loop and replaces
+// the entry, so later requests get the smaller body without paying for it. docs/research/snapshot-2026-10-27.md.
+// node:zlib's async brotli and not Bun's CompressionStream("brotli"): the same bytes, but the stream compresses on the
+// event loop, holding it ~370 ms at a time at level 11 on 10,000 issues (2026-11-28, Bun 1.4.5).
 import { promisify } from "node:util";
 import { brotliCompress, constants } from "node:zlib";
 import type { SnapshotLine } from "@rsva/protocol";
