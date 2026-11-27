@@ -48,9 +48,6 @@
     "tools/*",
     "connectors/*"
   ],
-  "patchedDependencies": {
-    "postgres@3.4.9": "patches/postgres@3.4.9.patch"
-  },
   "trustedDependencies": [],
   "overrides": {
     "@types/node": "26.6.5"

@@ -5,10 +5,10 @@ import { mockMethod } from "../test/mock.ts";
 import type { Op } from "@rsva/protocol";
 import { TITLE_MAX } from "@rsva/schema/models";
 import { and, eq, sql } from "drizzle-orm";
-import type { WebSocket } from "ws";
 import { db, schema } from "../db.ts";
 import { addMember, importFixture, issueWithRefs, lastSyncId, rejects, type Fixture } from "../test/helpers.ts";
 import { snapshot } from "./bootstrap.ts";
+import type { SyncSocket } from "./conn.ts";
 import { subscribe } from "./hub.ts";
 import { onMembershipChange } from "./membership.ts";
 import { applyServerChange, applyTx } from "./write.ts";
@@ -99,8 +99,8 @@ test("a connection lost in the middle of a transaction: it runs again and writes
   assert.equal(runs, 2);
   assert.equal(r.s, s0 + 1);
   assert.equal(await lastSyncId(ws.workspaceId), s0 + 1);
-  // Without patches/postgres@3.4.9.patch the driver's rollback on the dead connection stops the process, and the next
-  // query on that connection gets its FATAL. More queries than the pool has connections reach it.
+  // A driver that stops the process on its rollback over the dead connection, or hands that connection's FATAL to the
+  // next query on it (postgres.js did both until patched), fails here: more queries than the pool has connections reach it.
   const rows = await Promise.all(Array.from({ length: 12 }, () => db.execute(sql`select 1 as one, pg_sleep(0.02)`)));
   assert.deepEqual(rows.map((r) => r.length), Array(12).fill(1));
 });
@@ -112,7 +112,7 @@ for (const [name, write] of [
   test(`${name} that committed but lost the answer: the next run is a replay, and the delta still goes out`, async () => {
     const s0 = await lastSyncId(ws.workspaceId);
     const sent: string[] = [];
-    const leave = subscribe(ws.workspaceId, { ws: { send: (f: string) => sent.push(f) } as unknown as WebSocket, userId: ws.ownerId, buffer: null });
+    const leave = subscribe(ws.workspaceId, { ws: { send: (f: string) => sent.push(f) } as unknown as SyncSocket, userId: ws.ownerId, buffer: null });
     onTestFinished(leave);
     const real = db.transaction.bind(db);
     let runs = 0;

@@ -1,5 +1,5 @@
 // The editor on its own (bun run perf:editor): the real component from packages/editor, toolbar included, bundled with
-// esbuild into a one-page harness and measured in Chromium.
+// Bun.build into a one-page harness and measured in Chromium.
 // - mount: time from render to a laid-out DOM on the 50 KB fixture (and the 3.5 KB one, the largest real description),
 //   median of 12 fresh pages;
 // - keys: input → next frame for 100 keystrokes in the middle of the 50 KB document at CPU ×4 (a phone), p50 and p95;
@@ -10,7 +10,6 @@ import { createServer } from "node:http";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build } from "esbuild";
 import { quantile } from "@rsva/test-kit";
 import { chromium, type Browser } from "playwright";
 import { calibrate, slowdown } from "./cpu.ts";
@@ -20,16 +19,16 @@ import { check, ROOT, runCount, type Metric } from "./report.ts";
 const RUNS = runCount("PERF_RUNS", 12);
 const KEY_ROUNDS = 5;
 const dir = mkdtempSync(join(tmpdir(), "rsva-editor-"));
-await build({
-  entryPoints: [join(ROOT, "packages/editor/perf/harness.tsx")],
+await Bun.build({
+  entrypoints: [join(ROOT, "packages/editor/perf/harness.tsx")],
   outdir: dir,
-  bundle: true,
-  minify: true,
+  target: "browser",
   format: "esm",
-  jsx: "automatic",
+  minify: true,
+  jsx: { runtime: "automatic" },
   loader: { ".html": "text" },
   define: { "process.env.NODE_ENV": '"production"' },
-  logLevel: "warning",
+  throw: true,
 });
 writeFileSync(
   join(dir, "index.html"),

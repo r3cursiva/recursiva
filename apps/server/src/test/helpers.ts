@@ -1,12 +1,12 @@
 // Shared pieces of the server integration tests. Each test file imports its own workspaces under random slugs, so
 // files can run in parallel against one database.
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import net from "node:net";
 import { afterAll, beforeAll } from "bun:test";
 import { generate, type PresetName } from "@rsva/fixtures";
 import { parseServerFrame, type ClientFrame, type Fetch, type ServerFrame } from "@rsva/protocol";
 import { and, eq } from "drizzle-orm";
-import WebSocket from "ws";
 import type { Scope } from "@rsva/policy";
 import { buildApp, type AppOptions } from "../app.ts";
 import { serve } from "../http/serve.ts";
@@ -176,10 +176,13 @@ export class Client {
   readonly frames: ServerFrame[] = [];
   private waiters: { pred: (f: ServerFrame) => boolean; resolve: (f: ServerFrame) => void }[] = [];
   readonly ws: WebSocket;
+  /** The code the socket closed with, listened for from the start: a close that comes before a test asks is not lost. */
+  readonly closed: Promise<number>;
   private constructor(ws: WebSocket) {
     this.ws = ws;
-    ws.on("message", (data) => {
-      const f = parseServerFrame(String(data));
+    this.closed = new Promise((resolve) => ws.addEventListener("close", (e) => resolve(e.code), { once: true }));
+    ws.addEventListener("message", (e) => {
+      const f = parseServerFrame(String(e.data));
       if (!f) return;
       this.frames.push(f);
       this.waiters = this.waiters.filter((w) => (w.pred(f) ? (w.resolve(f), false) : true));
@@ -190,8 +193,8 @@ export class Client {
     const ws = new WebSocket(url.replace(/^http/, "ws") + "/ws", { headers });
     const c = new Client(ws);
     await new Promise<void>((resolve, reject) => {
-      ws.once("open", () => resolve());
-      ws.once("error", reject);
+      ws.addEventListener("open", () => resolve(), { once: true });
+      ws.addEventListener("error", reject, { once: true });
     });
     return c;
   }
@@ -227,6 +230,36 @@ export class Client {
   close(): void {
     this.ws.close();
   }
+}
+
+/**
+ * Asks for /ws over a bare TCP socket: the status the server answered and the socket, with the server's frames left
+ * unread. A WebSocket shows neither: a refused upgrade reaches it as an error event only, and it answers every ping.
+ */
+export async function rawUpgrade(url: string, headers: Record<string, string> = {}): Promise<{ status: number; socket: net.Socket }> {
+  const { host, hostname, port } = new URL(url);
+  const head = { host, upgrade: "websocket", connection: "Upgrade", "sec-websocket-key": randomBytes(16).toString("base64"), "sec-websocket-version": "13", ...headers };
+  const socket = net.connect(Number(port), hostname);
+  socket.write(`GET /ws HTTP/1.1\r\n${Object.entries(head).map(([k, v]) => `${k}: ${v}\r\n`).join("")}\r\n`);
+  const answer = await new Promise<string>((resolve, reject) => {
+    let got = "";
+    socket.on("data", function read(chunk) {
+      got += chunk;
+      if (!got.includes("\r\n")) return;
+      socket.off("data", read);
+      resolve(got);
+    });
+    socket.once("error", reject);
+    socket.once("close", () => reject(new Error(`closed before a status line: ${JSON.stringify(got)}`)));
+  });
+  return { status: Number(/^HTTP\/1\.1 (\d{3})/.exec(answer)?.[1] ?? 0), socket };
+}
+
+/** The status an upgrade to /ws answered with, 101 when the server took it; the connection is dropped after. */
+export async function upgradeStatus(url: string, headers: Record<string, string> = {}): Promise<number> {
+  const { status, socket } = await rawUpgrade(url, headers);
+  socket.destroy();
+  return status;
 }
 
 /** A transaction rejected with this code (and a message matching `msg`). */

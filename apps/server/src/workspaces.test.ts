@@ -166,7 +166,7 @@ test("roles: admins change and remove members; nobody changes the owner or their
   const theirs = await Client.open(server.url, await asUser(other.id));
   theirs.send({ t: "sub", ws: ws.slug, s: 0 });
   await theirs.next((f) => f.t === "d" || f.t === "resync", 3000).catch(() => null);
-  const closed = new Promise<number>((r) => theirs.ws.once("close", (code) => r(code)));
+  const closed = theirs.closed;
   const removed = await as(admin.id, [{ op: "delete", m: "User", id: other.id }]);
   assert.deepEqual(removed.actions[0]!.d, { role: null });
   assert.equal(await closed, CLOSE_FORBIDDEN);

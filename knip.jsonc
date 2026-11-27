@@ -14,9 +14,6 @@
     // This repository's own CLI (apps/cli, linked as ~/.local/bin/rsva): tools/perf/src/similar.ts reads the workspace with it.
     "rsva"
   ],
-  // Under Bun (bunfig.toml, [run] bun) node:module's isBuiltin("ws") is true: Bun serves its own ws, so knip takes the
-  // package for a built-in and calls it unused. Goes once nothing depends on ws (the Bun port drops it, RSVA-660).
-  "ignoreDependencies": ["ws", "@types/ws"],
   "workspaces": {
     // Its tests run through src/test/run.ts (`bun test` with a database of their own), which knip does not read; the
     // workers' preload is named by path there. The CLIs are bundled by directory (build.ts).

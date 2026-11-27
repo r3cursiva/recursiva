@@ -7,8 +7,7 @@ import type { Op } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
-import WebSocket from "ws";
-import { addMember, asToken, asUser, Client, delay, fetchAs, fileFixture, lastSyncId, rejects, startServer } from "../test/helpers.ts";
+import { addMember, asToken, asUser, Client, delay, fetchAs, fileFixture, lastSyncId, rawUpgrade, rejects, startServer } from "../test/helpers.ts";
 import { applyTx } from "./write.ts";
 
 const f = fileFixture();
@@ -252,10 +251,11 @@ test("past the budget nothing overtakes the refused transaction, and when it com
 test("a client that vanished without closing is let go: it does not answer the server's ping", async () => {
   const server = await startServer({ socketLiveness: 50 });
   try {
-    const dead = new WebSocket(server.url.replace(/^http/, "ws") + "/ws", { headers: await asUser(f.ws.ownerId), autoPong: false });
+    // A bare socket past the upgrade: it reads nothing, so no pong ever goes back (a WebSocket answers pings itself).
+    const { status, socket: dead } = await rawUpgrade(server.url, await asUser(f.ws.ownerId));
+    assert.equal(status, 101);
     const live = await Client.open(server.url, await asUser(f.ws.ownerId));
-    const closed = new Promise<number>((resolve) => dead.once("close", resolve));
-    await closed;
+    await new Promise((resolve) => dead.once("close", resolve));
     await delay(120);
     assert.equal(live.ws.readyState, live.ws.OPEN, "one that answers stays");
     live.close();
