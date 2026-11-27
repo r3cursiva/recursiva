@@ -95,7 +95,7 @@ export function check(section: string, metrics: Metric[], extra: unknown): void 
   if (update) return accept(section, metrics, gitSha());
   if (failures.length) {
     console.error("\nFailed:\n  " + failures.join("\n  "));
-    console.error(`\nIf the growth is justified: pnpm perf:${section} --update and explain it in the commit.`);
+    console.error(`\nIf the growth is justified: bun run perf:${section} --update and explain it in the commit.`);
     process.exitCode = 1;
   }
 }

@@ -27,7 +27,7 @@ const DB = `rsva_lab_${process.pid}_test`;
 export async function localTarget(ws = "sync-lab", webDist = "/nonexistent"): Promise<Target> {
   const db = await fixtureDatabase(DB, "lab", ws);
   const env = { ...process.env, DATABASE_URL: db.url };
-  const auth = (...args: string[]) => execFileSync("node", [join(SERVER, "cli/auth.ts"), ...args, "--ws", ws], { env, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  const auth = (...args: string[]) => execFileSync(process.execPath, [join(SERVER, "cli/auth.ts"), ...args, "--ws", ws], { env, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
   const people = { a: `owner@${ws}.test`, b: `user1@${ws}.test` };
   const tokens = { a: auth("token", "--user", people.a, "--name", "sync-lab"), b: auth("token", "--user", people.b, "--name", "sync-lab") };
 

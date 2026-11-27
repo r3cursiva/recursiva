@@ -1,4 +1,4 @@
-// pnpm check:copies: fails on a copy of a shared pattern outside its home (copies.ts), with file:line and what to use.
+// bun run check:copies: fails on a copy of a shared pattern outside its home (copies.ts), with file:line and what to use.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,6 +1,6 @@
 // What a replica in the CLI would cost (PLNR-233, docs/research/cli-replica-2026-11-04.md): the real engine in Node
 // against a live server, cold from a snapshot and warm from its copy, and the query `rsva my` runs, on the copy.
-// node tools/sync-lab/src/replica-measure.ts [--url https://app.rsva.dev] --ws <slug>; the token is the CLI's
+// bun tools/sync-lab/src/replica-measure.ts [--url https://app.rsva.dev] --ws <slug>; the token is the CLI's
 // (RSVA_TOKEN, else the Keychain service RSVA_KEYCHAIN, default rsva-bot) and is printed nowhere.
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";

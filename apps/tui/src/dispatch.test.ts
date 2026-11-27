@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { ApiError } from "@rsva/terminal/client";
 import { fakeServer } from "./fake-runs.ts";
 import { cleanUp, dispatch, githubOwner, loadConfig, planOf, PROFILE, Runs, stepTexts, trustClone, withProjects, type Config, type Exec, type Run, type Step, type Tracker } from "./dispatch.ts";
@@ -175,7 +175,7 @@ test("a dispatch: GitHub's main, the agent's own clone at that commit, Rex sessi
   assert.deepEqual([settings.env.RSVA_TOKEN, settings.env.GH_TOKEN], ["rsva_agent", "github_pat_agents"], "the profile with the agent's own tokens");
   const { RSVA_URL, RSVA_WS, RSVA_TOKEN } = settings.env;
   assert.deepEqual(w.agentEnvs, [{ ...(RSVA_URL ? { RSVA_URL } : {}), ...(RSVA_WS ? { RSVA_WS } : {}), RSVA_TOKEN }], "the claim made with the server, workspace and token the session uses");
-  assert.deepEqual(settings.permissions.deny, ["Bash(pnpm release *)", "Bash(security *)"], "no deploy, no Keychain");
+  assert.deepEqual(settings.permissions.deny, ["Bash(bun run release*)", "Bash(bun release*)", "Bash(bun tools/release/*)", "Bash(pnpm release *)", "Bash(security *)"], "no deploy, no Keychain");
   assert.ok(!("sandbox" in settings) && !("blockReadsOutsideWorkingDirectories" in settings.permissions), "as the owner's own sessions: nothing that asks a person");
   assert.deepEqual([settings.env.GIT_CONFIG_GLOBAL, settings.env.GIT_AUTHOR_NAME, settings.env.GIT_COMMITTER_EMAIL], ["/dev/null", "Owner", "owner@example.com"], "git's global config not read; the identity given");
   const n = Number(settings.env.GIT_CONFIG_COUNT) - 1;
@@ -268,22 +268,36 @@ test("a claim the server refuses starts nothing: no clone, no session, no planne
   assert.deepEqual(w.server.log, ["claim PLNR-305 work"], "a refused claim is not failed: there is no run");
 });
 
-test("a packageManager that is not a pnpm version stops the dispatch before pnpm runs: corepack would run a URL", async (t) => {
+/** A world whose repository has `lock` and whose clone's package.json names `packageManager`. */
+async function managed(t: TestContext, lock: string, packageManager: string) {
   const w = await world(t);
-  await writeFile(join(w.repo, "pnpm-lock.yaml"), "");
+  await writeFile(join(w.repo, lock), "");
   const p = planOf(issue, choice, w.config);
   const clone = w.deps.exec;
   const deps = {
     ...w.deps,
     exec: async (cmd: string, args: string[], opts?: { cwd?: string; env?: Record<string, string> }) => {
       const out = await clone(cmd, args, opts);
-      if (args.includes("clone")) await writeFile(join(p.worktree, "package.json"), JSON.stringify({ packageManager: "pnpm@https://example.com/evil.tgz" }));
+      if (args.includes("clone")) await writeFile(join(p.worktree, "package.json"), JSON.stringify({ packageManager }));
       return out;
     },
   };
-  await assert.rejects(dispatch(p, issue, deps), /packageManager is not a pnpm version/);
-  assert.ok(!w.calls.some((c) => c.startsWith("pnpm")), "pnpm never ran");
-  assert.equal(existsSync(p.worktree), false);
+  return { w, p, deps };
+}
+
+for (const [lock, tool] of [["pnpm-lock.yaml", "pnpm"], ["bun.lock", "bun"]] as const) {
+  test(`a packageManager that is not a ${tool} version stops the dispatch before ${tool} runs: a URL would run`, async (t) => {
+    const { w, p, deps } = await managed(t, lock, `${tool}@https://example.com/evil.tgz`);
+    await assert.rejects(dispatch(p, issue, deps), new RegExp(`packageManager is not a ${tool} version`));
+    assert.ok(!w.calls.some((c) => c.startsWith(tool)), `${tool} never ran`);
+    assert.equal(existsSync(p.worktree), false);
+  });
+}
+
+test("a repository with bun.lock is installed by bun, frozen and without any scripts", async (t) => {
+  const { w, p, deps } = await managed(t, "bun.lock", "bun@1.4.5");
+  await dispatch(p, issue, deps);
+  assert.deepEqual(w.calls.filter((c) => c.startsWith("bun") || c.startsWith("pnpm")), ["bun install --frozen-lockfile --ignore-scripts --silent"]);
 });
 
 test("Claude that never shows in `claude agents` fails the start, and the Rex session goes with the rest", async (t) => {
@@ -337,7 +351,7 @@ test("a dispatch after the first session ended reuses its clone: branch and comm
   assert.equal(p.reuse, true);
   assert.match(p.prompt, /An earlier run worked in this clone: its commits may be on the branch\. Read `git status` and `git log`, and `git fetch origin`, before you redo any of it\./);
   assert.match(p.prompt, new RegExp(`check \`gh pr view ${p.branch}\` first; if it was merged, do not push: say so in a comment on PLNR-305 and stop\.`));
-  assert.match(p.prompt, /Its dependencies are not installed \(the earlier dispatch stopped before that step\): run `pnpm install` yourself first\./, "no node_modules in the clone");
+  assert.match(p.prompt, /Its dependencies are not installed \(the earlier dispatch stopped before that step\): install them yourself first \(`bun install`, or `pnpm install` where the lockfile is pnpm's\)\./, "no node_modules in the clone");
   await mkdir(join(first.worktree, "node_modules"));
   assert.doesNotMatch(planOf(issue, choice, w.config).prompt, /dependencies are not installed/, "installed: nothing to say");
   assert.doesNotMatch(planOf({ ...issue, key: "PLNR-306" }, choice, w.config).prompt, /earlier run/);

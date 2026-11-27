@@ -1,4 +1,4 @@
-// The editor on its own (pnpm perf:editor): the real component from packages/editor, toolbar included, bundled with
+// The editor on its own (bun run perf:editor): the real component from packages/editor, toolbar included, bundled with
 // esbuild into a one-page harness and measured in Chromium.
 // - mount: time from render to a laid-out DOM on the 50 KB fixture (and the 3.5 KB one, the largest real description),
 //   median of 12 fresh pages;

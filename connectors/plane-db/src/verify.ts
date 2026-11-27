@@ -1,6 +1,6 @@
 // Checks an import against the Plane database copy it came from. Prints counts only (no titles, bodies or emails).
 //
-//   node connectors/plane-db/src/verify.ts --plane postgres://…/plane_copy --planner postgres://…/planner --workspace atlas
+//   bun connectors/plane-db/src/verify.ts --plane postgres://…/plane_copy --planner postgres://…/planner --workspace atlas
 //
 // Plane's side is counted with its own SQL, not through map.ts, so a mapping mistake shows up as a difference.
 // The planner's side counts rows of the workspace that carry a Plane id ("matched") and all rows ("total": rows made

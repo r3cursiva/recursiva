@@ -8,7 +8,7 @@
 // The agent runs as the owner's own sessions do: Claude Code in auto mode, no sandbox (ADR 0047, PLNR-384). It gets the
 // same issues they get, so a sandbox here alone guarded nothing more, and it stopped on questions and broke what agents
 // need (gh, installing dependencies, a browser to check the work). Its profile (code-profile.json) only forbids
-// `pnpm release` and `security`, and makes git push with the agents' GitHub token; the two tokens it needs, that one and
+// `release` and `security`, and makes git push with the agents' GitHub token; the two tokens it needs, that one and
 // the agents' planner token, go into its session's own settings file. Owner's decisions 2026-11-05: Claude only, no
 // mode that skips permissions.
 import { randomUUID } from "node:crypto";
@@ -192,8 +192,8 @@ function promptOf(key: string, worktree: string, branch: string, context: string
         "1. Understand. Read the issue, the relevant code and the repository's CLAUDE.md. What you notice outside the issue goes",
         "   into a new issue (`rsva create … --label proposed`), not into this change.",
         "2. Brief. Write the executor's brief: the goal, the files and the approach, the acceptance criteria, the checks to run",
-        "   (in recursiva itself: `pnpm check`, and `pnpm perf` where CLAUDE.md says so). The dependencies were installed without their",
-        "   scripts: the brief says to run `pnpm run prepare` first if package.json has one.",
+        "   (in recursiva itself: `bun run check`, and `bun run perf` where CLAUDE.md says so). The dependencies were installed without",
+        "   their scripts: the brief says to run `prepare` first (`bun run prepare`, or pnpm's where the lockfile is pnpm's) if package.json has one.",
         `   Post the brief on ${key}: \`rsva comment ${key} -\`. Note the commit you start from: \`git rev-parse HEAD\`.`,
         `3. Delegate. Give the brief to the executor: the Agent tool, subagent_type \`${EXECUTOR}\`. It implements, runs the checks`,
         `   and commits on ${branch}; it does not push or write to recursiva.`,
@@ -210,8 +210,9 @@ function promptOf(key: string, worktree: string, branch: string, context: string
         "1. Understand. Read the relevant code and the repository's CLAUDE.md. What you notice outside the issue goes into a new issue",
         "   (`rsva create … --label proposed`), not into this change.",
         "2. Implement the change.",
-        "3. Verify. The dependencies were installed without their scripts: run `pnpm run prepare` first if package.json has one.",
-        "   Then the checks CLAUDE.md asks for (in recursiva itself: `pnpm check`, and `pnpm perf` where it says so).",
+        "3. Verify. The dependencies were installed without their scripts: run `prepare` first (`bun run prepare`, or pnpm's where the",
+        "   lockfile is pnpm's) if package.json has one. Then the checks CLAUDE.md asks for (in recursiva itself: `bun run check`, and",
+        "   `bun run perf` where it says so).",
         `4. Commit on ${branch}, with ${key} in the message.`,
         "5. Push (`git push`) and open a draft pull request: `gh pr create --draft`. The GitHub bot links the pull request to",
         "   the issue by the branch name.",
@@ -236,7 +237,7 @@ function promptOf(key: string, worktree: string, branch: string, context: string
       : [
           "An earlier run worked in this clone: its commits may be on the branch. Read `git status` and `git log`, and `git fetch origin`, before you redo any of it.",
           `Its pull request may be merged or closed already: check \`gh pr view ${branch}\` first; if it was merged, do not push: say so in a comment on ${key} and stop.`,
-          ...(reuse === "uninstalled" ? ["Its dependencies are not installed (the earlier dispatch stopped before that step): run `pnpm install` yourself first."] : []),
+          ...(reuse === "uninstalled" ? ["Its dependencies are not installed (the earlier dispatch stopped before that step): install them yourself first (`bun install`, or `pnpm install` where the lockfile is pnpm's)."] : []),
         ]),
     "",
     `Read the issue first: \`rsva show ${key}\`, \`rsva comments ${key}\` and what it must prove: \`rsva run criteria ${key}\`.`,
@@ -285,8 +286,8 @@ export function planOf(issue: IssueForDispatch, choice: Choice, config: Config):
   // An executor on the curator's own model saves nothing.
   if (choice.executor && choice.executor === choice.model) throw new Error(`no ${choice.executor} executor for Claude on ${choice.model}`);
   // A reused clone without node_modules: the earlier dispatch stopped (the TUI quit) between the clone and the install.
-  // Nothing of the agent's checkout runs here, pnpm included, so the agent installs them.
-  const installed = !existsSync(join(repo, "pnpm-lock.yaml")) || existsSync(join(worktree, "node_modules"));
+  // Nothing of the agent's checkout runs here, its package manager included, so the agent installs them.
+  const installed = installerOf(repo) === null || existsSync(join(worktree, "node_modules"));
   const prompt = promptOf(key, worktree, branch, choice.context.trim(), choice.executor, !reuse ? "no" : installed ? "installed" : "uninstalled");
   const settings = join(config.runs, `${sessionId}.json`);
   const pair = choice.executor ? ["--agents", executorOf(key, branch, choice.executor, config.executorEffort)] : [];
@@ -460,8 +461,32 @@ async function originHead(exec: Exec, repo: string): Promise<{ name: string; sha
   return { name: names[0]!, sha: shas[0]! };
 }
 
-/** A pnpm version as corepack takes it: a version, maybe with its hash, never a URL to run. */
-const PACKAGE_MANAGER = /^pnpm@\d+\.\d+\.\d+(\+sha(1|224|256|384|512)\.[0-9a-f]+)?$/;
+interface Installer {
+  /** The lockfile that picks it. */
+  lock: string;
+  /** What package.json's packageManager may say: a version, never a URL to run (corepack would run one). */
+  manager: RegExp;
+  command: [string, ...string[]];
+  env: Record<string, string>;
+}
+
+/**
+ * How a clone's dependencies are installed, by the repository's lockfile: recursiva's is bun's, the sites' are pnpm's.
+ * Never a dependency's or the project's own scripts: Bun runs only trustedDependencies' and --ignore-scripts drops the
+ * project's; pnpm without its .pnpmfile, and only as a version corepack fetches from npm.
+ */
+const INSTALLERS: Installer[] = [
+  { lock: "bun.lock", manager: /^bun@\d+\.\d+\.\d+$/, command: ["bun", "install", "--frozen-lockfile", "--ignore-scripts", "--silent"], env: {} },
+  {
+    lock: "pnpm-lock.yaml",
+    manager: /^pnpm@\d+\.\d+\.\d+(\+sha(1|224|256|384|512)\.[0-9a-f]+)?$/,
+    command: ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--silent", "--ignore-scripts", "--ignore-pnpmfile"],
+    env: { COREPACK_ENV_FILE: "0", COREPACK_ENABLE_UNSAFE_CUSTOM_URLS: "0" },
+  },
+];
+
+/** The installer for the repository's lockfile, or null when it has none of them. */
+const installerOf = (repo: string): Installer | null => INSTALLERS.find((i) => existsSync(join(repo, i.lock))) ?? null;
 
 /** The variables of `env` among `names` that are set. */
 const pick = (env: NodeJS.ProcessEnv, names: string[]) => Object.fromEntries(names.flatMap((n) => (env[n] ? [[n, env[n]]] : [])));
@@ -478,7 +503,7 @@ export function stepTexts(p: Plan): { fetch: string; claim: string; worktree: st
     worktree: p.reuse ? `reuse the clone in ${where}, its branch and commits kept` : `clone into ${where}`,
     // The clone is the repository's own commit, so its lockfile is the repository's. A reused one is not installed here:
     // it is the agent's checkout, and if it has no node_modules the prompt asks the agent to install them.
-    install: !p.reuse && existsSync(join(p.repo, "pnpm-lock.yaml")) ? "install dependencies" : null,
+    install: !p.reuse && installerOf(p.repo) ? "install dependencies" : null,
     rex: `Rex session ${p.session}`,
     started: `Claude started · ${choiceText(p.choice)} · auto mode`,
     start: `${p.key} → In Progress, delegated to Claude`,
@@ -641,15 +666,13 @@ export async function dispatch(
   });
   if (names.install)
     await step(names.install, async () => {
-      // Nothing of the checkout runs in the TUI: no lifecycle scripts, no .pnpmfile, no .corepack.env, and pnpm only as
-      // a version corepack fetches from npm, never a URL. What a repository's `prepare` makes (the planner's cn-tables)
+      // Nothing of the checkout runs in the TUI (INSTALLERS). What a repository's `prepare` makes (recursiva's cn-tables)
       // the agent makes in its session; the prompt says so.
+      const installer = installerOf(p.repo)!;
       const manager = (JSON.parse(await readFile(join(p.worktree, "package.json"), "utf8")) as { packageManager?: string }).packageManager;
-      if (manager !== undefined && !PACKAGE_MANAGER.test(manager)) throw new Error(`packageManager is not a pnpm version: ${manager}`);
-      await exec("pnpm", ["install", "--frozen-lockfile", "--prefer-offline", "--silent", "--ignore-scripts", "--ignore-pnpmfile"], {
-        cwd: p.worktree,
-        env: { COREPACK_ENV_FILE: "0", COREPACK_ENABLE_UNSAFE_CUSTOM_URLS: "0" },
-      });
+      const [tool, ...args] = installer.command;
+      if (manager !== undefined && !installer.manager.test(manager)) throw new Error(`packageManager is not a ${tool} version: ${manager}`);
+      await exec(tool, args, { cwd: p.worktree, env: installer.env });
     });
   const rexSession = await step(names.rex, async () => {
     // The agent's two tokens, read before the claim, into its session's own settings.

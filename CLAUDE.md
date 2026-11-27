@@ -5,19 +5,19 @@ Instructions for coding agents working in this repository. People: see [CONTRIBU
 
 ## Build and check
 
-- Node 24 or newer, pnpm (corepack installs the pinned version), Docker for Postgres. `pnpm install`, `docker compose up -d db`,
-  `pnpm build`.
-- `pnpm check` before every push: typecheck, duplicate code (`jscpd`, fails on any repeat of 50 tokens), unused files, exports and
+- Bun at the version in `packageManager` of the root package.json, Docker for Postgres. `bun install`, `docker compose up -d db`,
+  `bun run build`.
+- `bun run check` before every push: typecheck, duplicate code (`jscpd`, fails on any repeat of 50 tokens), unused files, exports and
   dependencies (`knip`), tests, build, startup-bundle size. The `pre-push` hook in `.githooks` runs it.
 - Setup details, running the server and sample data: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Speed and size
 
-- After a change to the interface, server or protocol run `pnpm perf` and put the numbers in the pull request. Phone layout:
-  `pnpm perf:phone`.
-- Growth of `perf:bundle` above 2 % fails `pnpm check`. If it is justified, `pnpm perf:<part> --update` and explain it in the
+- After a change to the interface, server or protocol run `bun run perf` and put the numbers in the pull request. Phone layout:
+  `bun run perf:phone`.
+- Growth of `perf:bundle` above 2 % fails `bun run check`. If it is justified, `bun run perf:<part> --update` and explain it in the
   commit. Budgets in `perf/budgets.json` are not raised without a maintainer's decision.
-- A new interface dependency: look at its weight in `pnpm perf:bundle` first and load heavy ones lazily.
+- A new interface dependency: look at its weight in `bun run perf:bundle` first and load heavy ones lazily.
 - Versions from npm: exact, and not newer than a week (`minimumReleaseAge`).
 
 ## Conventions

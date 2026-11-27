@@ -17,7 +17,7 @@ const ssh = (script: string) => run("ssh", [SSH_HOST, script]);
 
 /**
  * The database in its container (compose.yaml, service db). The local development stack has the same names, so these
- * serve `pnpm plane:sync`'s copies on this machine too; `db` picks one of its databases, `rsva` is the live one.
+ * serve `bun run plane:sync`'s copies on this machine too; `db` picks one of its databases, `rsva` is the live one.
  */
 export const DB_CONTAINER = "rsva-db-1";
 export const psql = (db = "rsva") => `docker exec ${DB_CONTAINER} psql -U rsva -d ${db}`;

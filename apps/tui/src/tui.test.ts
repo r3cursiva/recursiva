@@ -331,7 +331,7 @@ test("the disk: what goes in comes back with its Maps, files 0600 in folders 070
     const dir = join(root, "rsva%3Aatlas");
     assert.equal((await stat(dir)).mode & 0o777, 0o700);
     assert.equal((await stat(join(dir, "snapshot.bin"))).mode & 0o777, 0o600);
-    assert.deepEqual((await readdir(dir)).sort(), ["feeds", "snapshot.bin", "tx"], "no temporary file left");
+    assert.deepEqual((await readdir(dir)).sort(), ["feeds", "format", "snapshot.bin", "tx"], "no temporary file left");
     await disks.remove("rsva:atlas");
     assert.deepEqual(await readdir(root), []);
   } finally {

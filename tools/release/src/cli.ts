@@ -1,5 +1,5 @@
-#!/usr/bin/env node
-// `pnpm release`: ships origin/main to app.rsva.dev. ADR 0019, docs/stand-rsva.md.
+#!/usr/bin/env bun
+// `bun run release`: ships origin/main to app.rsva.dev. ADR 0019, docs/stand-rsva.md.
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { publicSite, sshHost } from "./host.ts";
@@ -8,13 +8,13 @@ import { release, rollback, status, type Ports } from "./release.ts";
 import { gitRepo } from "./repo.ts";
 import { confirm } from "./run.ts";
 
-const HELP = `pnpm release [options]      ship origin/main to app.rsva.dev
+const HELP = `bun run release [options]      ship origin/main to app.rsva.dev
 
   --dry-run             show the plan and what blocks it; change nothing
   --yes                 do not ask before releasing (needed without a terminal)
   --status              what is live, how far main is ahead
   --rollback            back to the previous tag (--dry-run shows what it undoes)
-  --skip-checks         release without pnpm check and sync:browser on the commit
+  --skip-checks         release without bun run check and sync:browser on the commit
   --allow-diverged      release although main does not contain the live tag
   --allow-destructive   release migrations an older image may not survive
   -h, --help            this text`;

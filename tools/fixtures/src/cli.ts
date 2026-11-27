@@ -1,5 +1,5 @@
-// node tools/fixtures/src/cli.ts <sample|10k> [--seed N] [--slug S] [--out file.ndjson]
-// Writes a synthetic import bundle; without --out, to stdout. Import it with `pnpm --filter @rsva/server import <file>`.
+// bun tools/fixtures/src/cli.ts <sample|10k> [--seed N] [--slug S] [--out file.ndjson]
+// Writes a synthetic import bundle; without --out, to stdout. Import it with `bun run --filter @rsva/server import <file>`.
 import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { toNdjson } from "@rsva/schema/bundle";

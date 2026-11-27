@@ -1,17 +1,15 @@
-// A server of a run's own, for the tools that measure or break one: perf:net runs the production build (dist/main.js
-// with the flags of apps/server `start`), the sync lab runs the sources and kills the process mid-burst. Both wait for
+// A server of a run's own, for the tools that measure or break one: perf:net runs the production build (dist/main.js,
+// as apps/server `start` does), the sync lab runs the sources and kills the process mid-burst. Both wait for
 // /healthz the same way and both notice when the process dies before it answers.
 import { spawn, type ChildProcess } from "node:child_process";
 import net from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 
 export interface LocalServerOptions {
-  /** The script node runs: apps/server/dist/main.js or apps/server/src/main.ts. */
+  /** The script Bun runs: apps/server/dist/main.js or apps/server/src/main.ts. */
   entry: string;
   /** Added to this process's environment (DATABASE_URL, RSVA_MAIL…); PORT is set from `port`. */
   env?: Record<string, string>;
-  /** Flags for node before the script, e.g. `--max-semi-space-size=16`. */
-  nodeFlags?: string[];
   /** A fixed port; a free one when omitted. */
   port?: number;
   /** What of the server's output shows here: all of it (the default), only stderr, or nothing. */
@@ -59,7 +57,7 @@ export async function localServer(o: LocalServerOptions): Promise<LocalServer> {
   const stdio = ["ignore", output === "inherit" ? "inherit" : "ignore", output === "quiet" ? "ignore" : "inherit"] as const;
   let proc!: ChildProcess;
   const start = async () => {
-    proc = spawn(process.execPath, [...(o.nodeFlags ?? []), o.entry], { env: { ...process.env, ...o.env, PORT: String(port) }, stdio: [...stdio] });
+    proc = spawn(process.execPath, [o.entry], { env: { ...process.env, ...o.env, PORT: String(port) }, stdio: [...stdio] });
     try {
       await waitUp(url, proc);
     } catch (e) {

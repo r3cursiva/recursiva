@@ -55,7 +55,7 @@ test("a plain release has no blockers", () => {
 test("the checks run unless skipped, and the plan's first line says which", () => {
   const first = (o = strict) => formatPlan(planOf(facts, o)).split("\n")[0];
   assert.equal(planOf(facts, strict).checks, true);
-  assert.equal(first(), "Live aaaaaaaaa -> ccccccccc (checks: pnpm check and sync:browser before the build)");
+  assert.equal(first(), "Live aaaaaaaaa -> ccccccccc (checks: bun run check and sync:browser before the build)");
   assert.equal(planOf(facts, { ...strict, skipChecks: true }).checks, false);
   assert.equal(first({ ...strict, skipChecks: true }), "Live aaaaaaaaa -> ccccccccc (checks: none, --skip-checks)");
 });

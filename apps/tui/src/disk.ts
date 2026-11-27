@@ -3,6 +3,11 @@
 // workspace in the clear, for this user only. Values go through node:v8's serialize, the structured clone IndexedDB
 // uses, so Maps and Dates come back as they went in. A write goes to a temporary file renamed over the old one: a crash
 // leaves the old copy or the new, never half of one.
+//
+// On Bun that serialize is JavaScriptCore's, another format than Node's V8: a copy Node wrote cannot be read (RSVA-663).
+// Each folder names its format, and a folder in another one is dropped on open and filled again from the server. A Node
+// copy's unsent edits go with it: quit the TUI with nothing pending before the switch. Measured on a 5000-issue
+// snapshot (2026-11-27): 4.7 ms to write and 1.3 ms to read on Bun 1.4.5, against 1.3 and 2.2 ms on Node 26.
 import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { deserialize, serialize } from "node:v8";
@@ -10,6 +15,8 @@ import type { KeptFeed } from "@rsva/protocol";
 import type { Disk, Disks } from "@rsva/sync";
 
 const missing = (e: unknown) => (e as NodeJS.ErrnoException).code === "ENOENT";
+/** What a folder's `format` file says when this code wrote it; any other folder is dropped. */
+const FORMAT = "jsc-structured-clone";
 /** A name as one path segment: ids are UUIDs, but nothing from the server becomes a path unchecked. */
 const segment = (name: string) => encodeURIComponent(name).replaceAll(".", "%2E");
 
@@ -48,7 +55,10 @@ export function fileDisks(root: string): Disks {
       const dir = folder(name);
       const tx = join(dir, "tx");
       const feeds = join(dir, "feeds");
+      const format = join(dir, "format");
+      if ((await readFile(format, "utf8").catch(() => null)) !== FORMAT) await rm(dir, { recursive: true, force: true });
       await Promise.all([mkdir(tx, { recursive: true, mode: 0o700 }), mkdir(feeds, { recursive: true, mode: 0o700 })]);
+      await writeFile(format, FORMAT, { mode: 0o600 });
       const feedFile = (issueId: string) => join(feeds, `${segment(issueId)}.bin`);
       const getFeed = (issueId: string) => read<KeptFeed>(feedFile(issueId));
       return {

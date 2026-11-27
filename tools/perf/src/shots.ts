@@ -1,5 +1,5 @@
-// Pictures of the demo workspace for the README and the Product Hunt gallery (RSVA-587): `pnpm demo:shots` (after
-// `pnpm build`) makes the workspace in a database of its own (demo.ts), opens it in Chromium as its owner and writes
+// Pictures of the demo workspace for the README and the Product Hunt gallery (RSVA-587): `bun run demo:shots` (after
+// `bun run build`) makes the workspace in a database of its own (demo.ts), opens it in Chromium as its owner and writes
 //   assets/screenshot.png, assets/screenshot-dark.png   the README's hero: the issue list, 2400×1500
 //   assets/gallery/<screen>-<light|dark>.png            1270×760, the size of Product Hunt's gallery
 //   assets/gallery/phone-<light|dark>.png               two phone screens side by side, 1270×760

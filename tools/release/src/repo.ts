@@ -63,26 +63,26 @@ export function gitRepo(cwd: string): Repo {
       await git("worktree", "add", "--quiet", "--detach", dir, sha);
       // A check prints a thousand lines when it passes: the whole output goes to a file, its tail into the error.
       const check = async (...args: string[]) => {
-        const r = await attempt("pnpm", args, dir);
+        const r = await attempt("bun", ["run", ...args], dir);
         if (r.code === 0) return;
         const out = join(tmpdir(), `rsva-release-${tag}.log`);
         await writeFile(out, `${r.stdout}\n${r.stderr}`);
-        throw new Error(`pnpm ${args.join(" ")} failed (${r.code}): not releasing. The whole output: ${out}\n${`${r.stdout}\n${r.stderr}`.trim().slice(-2000)}`);
+        throw new Error(`bun run ${args.join(" ")} failed (${r.code}): not releasing. The whole output: ${out}\n${`${r.stdout}\n${r.stderr}`.trim().slice(-2000)}`);
       };
       try {
         log("Installing dependencies");
-        await run("pnpm", ["install", "--frozen-lockfile"], dir);
+        await run("bun", ["install", "--frozen-lockfile"], dir);
         if (checks) {
-          // What CI on main ran until ADR 0035, on the Mac: pnpm check builds too.
-          log("Checking: pnpm check (types, clones, dead code, tests, build, startup size)");
+          // What CI on main ran until ADR 0035, on the Mac: bun run check builds too.
+          log("Checking: bun run check (types, clones, dead code, tests, build, startup size)");
           await check("check");
-          log("Checking: pnpm sync:browser (the app in Chromium)");
+          log("Checking: bun run sync:browser (the app in Chromium)");
           // Nothing to do while Playwright's version stays; a newer one downloads its browser here.
-          await check("--filter", "@rsva/perf", "exec", "playwright", "install", "chromium-headless-shell");
+          await check("--filter", "@rsva/perf", "browser");
           await check("sync:browser");
         } else {
           log("Building, no checks");
-          await run("pnpm", ["build"], dir);
+          await run("bun", ["run", "build"], dir);
         }
         log("Sending the build to the host");
         const context = contextOf(await fileAt(sha, "deploy/stand/Dockerfile"));

@@ -21,4 +21,4 @@ state() { echo "{\"m\":\"State\",\"ext\":\"$1\",\"project\":{\"ext\":\"p\"},\"na
   state s3 "In Progress" started '#eab308' 3
   state s4 Done completed '#22c55e' 4
   state s5 Canceled cancelled '#ef4444' 5
-} | docker compose exec -T app node apps/server/dist/import-cli.js /dev/stdin
+} | docker compose exec -T app bun apps/server/dist/import-cli.js /dev/stdin

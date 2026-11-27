@@ -1,7 +1,7 @@
 // Similar issues on our data (PLNR-295): which thresholds and which text the score should use, and what it costs. Read-only.
 //
-//   node tools/perf/src/similar.ts fetch dump.json   the workspace's issues through `rsva api` (GET only, 3 at a time)
-//   node tools/perf/src/similar.ts dump.json         the measurement: pairs found by hand, false positives, time
+//   bun tools/perf/src/similar.ts fetch dump.json   the workspace's issues through `rsva api` (GET only, 3 at a time)
+//   bun tools/perf/src/similar.ts dump.json         the measurement: pairs found by hand, false positives, time
 //
 // The dump holds the live issues (`GET /issues` leaves out the archived and the deleted) with their description,
 // relations and, for cancelled ones, comments. Result: docs/research/similar-issues-2026-11-06.md.

@@ -7,7 +7,7 @@
 // that server uses). The cycles, the comment, the saved view and the Inbox lines the screens open are made first where
 // missing (phone-seed.ts), so a fresh sample fixture is enough; the Inbox lines are mentions by another member, whose
 // token is PHONE_TOKEN (`cli/auth.ts token --ws sample --user bot@sample.test`):
-//   PHONE_URL=https://rsva.localhost PHONE_SID=… PHONE_TOKEN=… PHONE_WS=sample PHONE_OUT=/tmp/shots pnpm perf:phone [name… | --flow]
+//   PHONE_URL=https://rsva.localhost PHONE_SID=… PHONE_TOKEN=… PHONE_WS=sample PHONE_OUT=/tmp/shots bun run perf:phone [name… | --flow]
 // PHONE_WIDTH, PHONE_HEIGHT and PHONE_SCHEME=dark for other screens, PHONE_ENGINE=webkit for Safari's engine.
 // Exits 1 when the session does not sign in (every screen would be the sign-in one), a screen fails, a --flow check fails,
 // the page throws or the Content-Security-Policy blocks something on it (all but the <style> of Playwright's own
@@ -256,7 +256,7 @@ if (!only.length || only.some((n) => n !== "sign-in")) {
   const status = (await page.goto(`${URL_}/auth/me`))?.status();
   if (status !== 200) {
     console.error(`perf:phone: ${URL_}/auth/me answers ${status} to ${SESSION_COOKIE}=PHONE_SID, so every screen would be the sign-in screen.`);
-    console.error(`  PHONE_SID takes a session of the database that server uses: node apps/server/src/cli/auth.ts session --ws ${WS}`);
+    console.error(`  PHONE_SID takes a session of the database that server uses: bun apps/server/src/cli/auth.ts session --ws ${WS}`);
     await browser.close();
     process.exit(1);
   }

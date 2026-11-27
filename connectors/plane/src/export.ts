@@ -1,6 +1,6 @@
 // Plane → planner import bundle (NDJSON, packages/schema/src/bundle.ts).
 //
-//   PLANE_API_KEY=… PLANE_BASE_URL=https://plane.example.com PLANE_WORKSPACE=atlas node connectors/plane/src/export.ts > atlas.ndjson
+//   PLANE_API_KEY=… PLANE_BASE_URL=https://plane.example.com PLANE_WORKSPACE=atlas bun connectors/plane/src/export.ts > atlas.ndjson
 //   PLANE_PROJECTS=PLNR …   only these projects (identifiers, comma-separated); members come along all the same
 //
 // Reads only through Plane's public API v1: workspace members, projects, states, labels, issues with descriptions,

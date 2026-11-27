@@ -1,9 +1,9 @@
 // Plane database copy → import bundle (NDJSON, packages/schema/src/bundle.ts), one workspace per bundle.
 //
-//   node connectors/plane-db/src/export.ts --db postgres://…/plane_copy --workspace atlas --out .data/plane-db/atlas.ndjson
+//   bun connectors/plane-db/src/export.ts --db postgres://…/plane_copy --workspace atlas --out .data/plane-db/atlas.ndjson
 //
 // Reads a restored copy of Plane's PostgreSQL (never the live one: the session is read-only anyway) and writes the
-// bundle that `node apps/server/src/cli/import.ts <bundle>` imports. Ids and source match the API connector
+// bundle that `bun apps/server/src/cli/import.ts <bundle>` imports. Ids and source match the API connector
 // (connectors/plane), so either can update what the other imported.
 //
 // Options: --plane-url <https://…> is where images in descriptions and comments link to when their bytes are not here
