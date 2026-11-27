@@ -1,6 +1,5 @@
 // cycle: filter and grouping by cycle (PLNR-63).
-import assert from "node:assert/strict";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import type { Cycle } from "@rsva/schema/models";
 import { formatQuery, parseQuery, runQuery, sortedCycles, type Filter } from "../src/index.ts";
 import { ctx as baseCtx, display, issue } from "./fixture.ts";
@@ -42,34 +41,31 @@ const flat = (f: Filter) => runQuery(ISSUES, f, display({ groupBy: "none" }), ct
 
 test("cycle: names, the short C12, active, next and none", () => {
   const q = (text: string) => parseQuery(text, ctx());
-  assert.deepEqual(q("cycle:active").filter.cycle, ["active"]);
-  assert.deepEqual(q("cycle:C13,next").filter.cycle, [C.c13.id, "next"]);
-  assert.deepEqual(q('cycle:"Cycle 12" -cycle:none').filter, { cycle: [C.c12.id], not: { cycle: ["none"] } });
+  expect(q("cycle:active").filter.cycle).toStrictEqual(["active"]);
+  expect(q("cycle:C13,next").filter.cycle).toStrictEqual([C.c13.id, "next"]);
+  expect(q('cycle:"Cycle 12" -cycle:none').filter).toStrictEqual({ cycle: [C.c12.id], not: { cycle: ["none"] } });
   const bad = q("cycle:C99");
-  assert.equal(bad.errors[0]?.message, 'No cycle named "C99"');
+  expect(bad.errors[0]?.message).toBe('No cycle named "C99"');
 });
 
 test("active and next follow the calendar; none is no cycle", () => {
-  assert.deepEqual(flat({ cycle: ["active"] }), [1]);
-  assert.deepEqual(flat({ cycle: ["next"] }), [2]);
-  assert.deepEqual(flat({ cycle: ["none"] }), [4]);
-  assert.deepEqual(flat({ cycle: [C.c11.id, "none"] }), [3, 4]);
-  assert.deepEqual(flat({ not: { cycle: ["none"] } }), [1, 2, 3, 5]);
+  expect(flat({ cycle: ["active"] })).toStrictEqual([1]);
+  expect(flat({ cycle: ["next"] })).toStrictEqual([2]);
+  expect(flat({ cycle: ["none"] })).toStrictEqual([4]);
+  expect(flat({ cycle: [C.c11.id, "none"] })).toStrictEqual([3, 4]);
+  expect(flat({ not: { cycle: ["none"] } })).toStrictEqual([1, 2, 3, 5]);
 });
 
 test("formatQuery writes a cycle by name and the words as they are", () => {
-  assert.equal(formatQuery({ cycle: [C.c12.id, "next"] }, ctx()), 'cycle:"Cycle 12",next');
+  expect(formatQuery({ cycle: [C.c12.id, "next"] }, ctx())).toBe('cycle:"Cycle 12",next');
 });
 
 test("grouping by cycle: time order, drafts after dated cycles, a completed one only when used, no cycle last", () => {
   const groups = runQuery(ISSUES, {}, display({ groupBy: "cycle", showEmptyGroups: true }), ctx());
-  assert.deepEqual(
-    groups.map((g) => [g.name, g.issues.map((i) => i.number)]),
-    [["Cycle 12", [1]], ["Cycle 13", [2]], ["Cycle 14", []], ["Cycle 15", [5]], ["Cycle 11", [3]], ["No cycle", [4]]],
-  );
+  expect(groups.map((g) => [g.name, g.issues.map((i) => i.number)])).toStrictEqual([["Cycle 12", [1]], ["Cycle 13", [2]], ["Cycle 14", []], ["Cycle 15", [5]], ["Cycle 11", [3]], ["No cycle", [4]]]);
 });
 
 test("sortedCycles leaves completed cycles out unless asked", () => {
-  assert.deepEqual(sortedCycles(Object.values(C)).map((c) => c.number), [12, 13, 14, 15]);
-  assert.deepEqual(sortedCycles(Object.values(C), true).map((c) => c.number), [11, 12, 13, 14, 15]);
+  expect(sortedCycles(Object.values(C)).map((c) => c.number)).toStrictEqual([12, 13, 14, 15]);
+  expect(sortedCycles(Object.values(C), true).map((c) => c.number)).toStrictEqual([11, 12, 13, 14, 15]);
 });

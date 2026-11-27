@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, jest, test } from "bun:test";
+import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import { beforeReload, handedOver, handover, holdReload, holdReloadFor, watch } from "./new-version.ts";
 
 /** typing.ts asks the focused element whether it sits in a field or a popup; Node has no DOM. */
@@ -88,7 +87,7 @@ test("a page started on the old shell reloads when the new worker takes over, be
   const p = page();
   jest.advanceTimersByTime(2000);
   await p.takeover();
-  assert.equal(p.reloads, 1);
+  expect(p.reloads).toBe(1);
 });
 
 test("a page in use waits until it is left alone: away, and no input for 30 s (not a file picker opened by a click)", async () => {
@@ -96,20 +95,20 @@ test("a page in use waits until it is left alone: away, and no input for 30 s (n
   p.input();
   await p.takeover();
   jest.advanceTimersByTime(5000);
-  assert.equal(p.reloads, 0, "in front and in use");
+  expect(p.reloads, "in front and in use").toBe(0);
   p.blur();
   jest.advanceTimersByTime(20_000);
-  assert.equal(p.reloads, 0, "away, but clicked 25 s ago");
+  expect(p.reloads, "away, but clicked 25 s ago").toBe(0);
   jest.advanceTimersByTime(5000);
-  assert.equal(p.reloads, 1);
-  assert.deepEqual(log, ["save", "reload"], "the handover goes first");
+  expect(p.reloads).toBe(1);
+  expect(log, "the handover goes first").toStrictEqual(["save", "reload"]);
 
   const q = page();
   jest.advanceTimersByTime(10_001); // looked at for a while: no longer a fresh start, input or not
   await q.takeover();
-  assert.equal(q.reloads, 0);
+  expect(q.reloads).toBe(0);
   q.hide();
-  assert.equal(q.reloads, 1, "hidden, and no input ever");
+  expect(q.reloads, "hidden, and no input ever").toBe(1);
 });
 
 test("a page brought back after a real absence counts as fresh until the first input; one left a moment ago does not", async () => {
@@ -119,7 +118,7 @@ test("a page brought back after a real absence counts as fresh until the first i
   p.hide();
   p.show();
   await p.takeover();
-  assert.equal(p.reloads, 1);
+  expect(p.reloads).toBe(1);
 
   const q = page();
   q.input();
@@ -129,10 +128,10 @@ test("a page brought back after a real absence counts as fresh until the first i
   jest.advanceTimersByTime(5000);
   q.show();
   jest.advanceTimersByTime(5000);
-  assert.equal(q.reloads, 0, "not in front of the person who just came back");
+  expect(q.reloads, "not in front of the person who just came back").toBe(0);
   q.hide();
   jest.advanceTimersByTime(30_000);
-  assert.equal(q.reloads, 1, "hidden again, and left alone");
+  expect(q.reloads, "hidden again, and left alone").toBe(1);
 });
 
 test("nothing is lost: the focus in a field or popup, a holder and a write on its way each keep the reload back", async () => {
@@ -143,80 +142,80 @@ test("nothing is lost: the focus in a field or popup, a holder and a write on it
   p.hide();
   holding = false;
   await settle(() => jest.advanceTimersByTime(1000));
-  assert.equal(p.reloads, 0, "the focus is in a field");
+  expect(p.reloads, "the focus is in a field").toBe(0);
   let sent!: () => void;
   const write = holdReloadFor(new Promise<void>((r) => (sent = r)));
   p.doc.activeElement = new Focused(false);
   await settle(() => jest.advanceTimersByTime(1000));
-  assert.equal(p.reloads, 0, "the write is on its way");
+  expect(p.reloads, "the write is on its way").toBe(0);
   sent();
   await write;
   holding = true;
   await settle(() => jest.advanceTimersByTime(1000));
-  assert.equal(p.reloads, 0, "the holder holds");
+  expect(p.reloads, "the holder holds").toBe(0);
   holding = false;
   jest.advanceTimersByTime(1000);
-  assert.equal(p.reloads, 1);
+  expect(p.reloads).toBe(1);
   jest.advanceTimersByTime(5000);
-  assert.equal(p.reloads, 1, "once");
+  expect(p.reloads, "once").toBe(1);
 });
 
 test("the card: shown while a page in use waits; Reload goes once nothing is lost; Later hides it until the next version", async () => {
   const fresh = page();
   await fresh.takeover();
-  assert.equal(fresh.reloads, 1);
-  assert.equal(fresh.updater.card, null, "a reload at once shows nothing");
+  expect(fresh.reloads).toBe(1);
+  expect(fresh.updater.card, "a reload at once shows nothing").toBe(null);
   log.length = 0;
 
   const p = page();
   p.input();
   await p.takeover();
-  assert.equal(p.updater.card, "ready");
+  expect(p.updater.card).toBe("ready");
   let sent!: () => void;
   const write = holdReloadFor(new Promise<void>((r) => (sent = r)));
   p.updater.reloadNow();
-  assert.equal(p.reloads, 0, "a write on its way");
-  assert.equal(p.updater.card, "reloading");
+  expect(p.reloads, "a write on its way").toBe(0);
+  expect(p.updater.card).toBe("reloading");
   sent();
   await write;
   jest.advanceTimersByTime(1000);
-  assert.deepEqual(log, ["save", "reload"], "the same reload as the quiet one, handover first");
+  expect(log, "the same reload as the quiet one, handover first").toStrictEqual(["save", "reload"]);
 
   const q = page();
   q.input();
   await q.takeover();
   q.updater.later();
-  assert.equal(q.updater.card, null);
+  expect(q.updater.card).toBe(null);
   q.input();
   jest.advanceTimersByTime(5000);
-  assert.equal(q.updater.card, null, "stays hidden");
+  expect(q.updater.card, "stays hidden").toBe(null);
   await q.takeover();
-  assert.equal(q.updater.card, "ready", "the next version shows it again");
+  expect(q.updater.card, "the next version shows it again").toBe("ready");
   q.hide();
   jest.advanceTimersByTime(30_000);
-  assert.equal(q.reloads, 1, "leaving still reloads");
+  expect(q.reloads, "leaving still reloads").toBe(1);
 });
 
 test("a first visit: the first worker to take over is this very version; after a hard reload it is a newer one", async () => {
   const first = page({ controller: false });
   await settle();
   await first.takeover();
-  assert.equal(first.reloads, 0);
+  expect(first.reloads).toBe(0);
   await first.takeover();
-  assert.equal(first.reloads, 1);
+  expect(first.reloads).toBe(1);
 
   const hard = page({ controller: false, registered: true });
   await settle();
   await hard.takeover();
-  assert.equal(hard.reloads, 1);
+  expect(hard.reloads).toBe(1);
 });
 
 test("sockets coming back together ask for the new worker once", async () => {
   const p = page();
   await settle(() => [1, 2, 3].forEach(() => p.updater.check()));
-  assert.equal(p.reg.updates, 1);
+  expect(p.reg.updates).toBe(1);
   await settle(() => p.updater.check());
-  assert.equal(p.reg.updates, 2);
+  expect(p.reg.updates).toBe(2);
 });
 
 test("another protocol: reload as soon as the new worker is in, even in use; with none coming or no answer, at once", async () => {
@@ -225,30 +224,30 @@ test("another protocol: reload as soon as the new worker is in, even in use; wit
   p.input();
   p.doc.activeElement = new Focused(true);
   await settle(() => p.updater.reloadSoon());
-  assert.equal(p.reloads, 0, "waits for the takeover");
+  expect(p.reloads, "waits for the takeover").toBe(0);
   await p.takeover();
-  assert.equal(p.reloads, 1);
+  expect(p.reloads).toBe(1);
 
   for (const finds of ["nothing", "failure"] as const) {
     log.length = 0;
     const q = page();
     q.reg.finds = finds;
     await settle(() => q.updater.reloadSoon());
-    assert.deepEqual(log, ["save", "reload"], finds);
+    expect(log, finds).toStrictEqual(["save", "reload"]);
   }
 
   const behind = page();
   behind.input();
   await behind.takeover();
-  assert.equal(behind.reloads, 0);
+  expect(behind.reloads).toBe(0);
   await settle(() => behind.updater.reloadSoon());
-  assert.equal(behind.reloads, 1, "already behind: at once");
+  expect(behind.reloads, "already behind: at once").toBe(1);
 });
 
 test("what is handed over reaches only the same person's next page", () => {
   const saved = handover("a", [["issue:1", "draft"]]);
-  assert.deepEqual(handedOver(saved, "a"), [["issue:1", "draft"]]);
-  assert.equal(handedOver(saved, "b"), null, "someone else signed in meanwhile");
-  assert.equal(handedOver(saved, null), null, "signed out");
-  for (const junk of [null, [["issue:1", "draft"]], { value: 1 }, "x"]) assert.equal(handedOver(junk, "a"), null);
+  expect(handedOver(saved, "a")).toStrictEqual([["issue:1", "draft"]]);
+  expect(handedOver(saved, "b"), "someone else signed in meanwhile").toBe(null);
+  expect(handedOver(saved, null), "signed out").toBe(null);
+  for (const junk of [null, [["issue:1", "draft"]], { value: 1 }, "x"]) expect(handedOver(junk, "a")).toBe(null);
 });

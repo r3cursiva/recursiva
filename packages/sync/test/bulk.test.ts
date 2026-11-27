@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import type { Op } from "@rsva/protocol";
 import { DONE, ISSUE, online } from "./fake.ts";
 
@@ -14,15 +13,12 @@ test("a bulk change is one transaction: an issue it changes nothing on is left o
     { id: C, patch: { stateId: DONE } },
   ]);
   const [, tx] = socket().frames("tx");
-  assert.deepEqual(
-    tx!.ops.map((o: Op) => o.op === "update" && o.m === "Issue" && [o.id, o.set, o.base]),
-    [
-      [A, { stateId: DONE, labelIds: ["bug"] }, { labelIds: [] }],
-      [B, { stateId: DONE }, undefined],
-    ],
-  );
-  assert.equal(store.issues.get(B)!.stateId, DONE, "shown at once");
+  expect<unknown>(tx!.ops.map((o: Op) => o.op === "update" && o.m === "Issue" && [o.id, o.set, o.base])).toStrictEqual([
+    [A, { stateId: DONE, labelIds: ["bug"] }, { labelIds: [] }],
+    [B, { stateId: DONE }, undefined],
+  ]);
+  expect(store.issues.get(B)!.stateId, "shown at once").toBe(DONE);
   store.updateIssues([{ id: A, patch: { stateId: DONE } }]); // nothing to change: nothing sent
-  assert.equal(socket().frames("tx").length, 2);
+  expect(socket().frames("tx").length).toBe(2);
   store.dispose();
 });

@@ -1,7 +1,6 @@
 // What each request does with a 401 (RSVA-423): the reads of activity stop the engine as an ended session, the snapshot
 // stops it with the status it got, and a fill of the activity to keep only fails, for the next fill to try again.
-import assert from "node:assert/strict";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { harness, ISSUE, online, openedFeed, PROJECT, until, type Harness } from "./fake.ts";
 
 const [A] = ISSUE;
@@ -24,8 +23,8 @@ test("a 401 on the snapshot stops the engine with the status as its message", as
   const h = harness();
   h.refuse = 401;
   await h.store.start();
-  assert.equal(h.store.errorCode, "unauthorized");
-  assert.equal(h.store.error, "HTTP 401");
+  expect(h.store.errorCode).toBe("unauthorized");
+  expect(h.store.error).toBe("HTTP 401");
   h.store.dispose();
 });
 
@@ -34,9 +33,9 @@ test("a 401 on an issue's history stops the engine: the session has ended", asyn
   refuse(h, "/sync/history/");
   h.store.feed(A);
   await until(() => h.store.errorCode !== null, "stopped");
-  assert.equal(h.store.errorCode, "unauthorized");
-  assert.equal(h.store.error, ENDED);
-  assert.equal(h.store.connection, "offline");
+  expect(h.store.errorCode).toBe("unauthorized");
+  expect(h.store.error).toBe(ENDED);
+  expect(h.store.connection).toBe("offline");
   h.store.dispose();
 });
 
@@ -45,9 +44,9 @@ test("a 401 on an older page of activity stops the engine, and the feed stops wa
   refuse(h, "?until=");
   h.feed.loadOlder();
   await until(() => h.store.errorCode !== null, "stopped");
-  assert.equal(h.store.error, ENDED);
+  expect(h.store.error).toBe(ENDED);
   await until(() => !h.feed.loadingOlder, "page given up");
-  assert.equal((h.feed as unknown as { buffer: unknown }).buffer, null, "the deltas held for the page are let go");
+  expect((h.feed as unknown as { buffer: unknown }).buffer, "the deltas held for the page are let go").toBe(null);
   h.store.dispose();
 });
 
@@ -56,8 +55,8 @@ test("a 401 on a project's history stops the engine: the session has ended", asy
   refuse(h, "/sync/project-history");
   h.store.projectHistory(PROJECT, "outcomes");
   await until(() => h.store.errorCode !== null, "stopped");
-  assert.equal(h.store.errorCode, "unauthorized");
-  assert.equal(h.store.error, ENDED);
+  expect(h.store.errorCode).toBe("unauthorized");
+  expect(h.store.error).toBe(ENDED);
   h.store.dispose();
 });
 
@@ -70,7 +69,7 @@ test("a 401 on the fill of activity to keep does not stop the engine", async () 
   h.socket().push({ t: "caught-up" });
   await until(() => refused.count > 0, "fill");
   await new Promise((r) => setTimeout(r, 20));
-  assert.equal(h.store.errorCode, null);
-  assert.equal(h.store.connection, "online");
+  expect(h.store.errorCode).toBe(null);
+  expect(h.store.connection).toBe("online");
   h.store.dispose();
 });

@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { fromMarkdown } from "@rsva/editor/markdown";
 import type { Op } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
@@ -16,10 +15,10 @@ const r = rule(["plan.rsva.dev", "old.example.com"], "https://app.rsva.dev");
 const text = (s: string) => rehostText(s, r).text;
 
 test("a link to a page of the app moves; the bare address, its endpoints and the host alone stay", () => {
-  assert.equal(text("see https://plan.rsva.dev/arsen/browse/PLNR-1."), "see https://app.rsva.dev/arsen/browse/PLNR-1.");
-  assert.equal(text("[PLNR-1](https://old.example.com/arsen/browse/PLNR-1)"), "[PLNR-1](https://app.rsva.dev/arsen/browse/PLNR-1)");
-  assert.equal(text("<HTTPS://Plan.Rsva.Dev/arsen/inbox>"), "<https://app.rsva.dev/arsen/inbox>");
-  assert.equal(text("http://plan.rsva.dev/arsen/projects/PLNR/issues?x=1"), "https://app.rsva.dev/arsen/projects/PLNR/issues?x=1");
+  expect(text("see https://plan.rsva.dev/arsen/browse/PLNR-1.")).toBe("see https://app.rsva.dev/arsen/browse/PLNR-1.");
+  expect(text("[PLNR-1](https://old.example.com/arsen/browse/PLNR-1)")).toBe("[PLNR-1](https://app.rsva.dev/arsen/browse/PLNR-1)");
+  expect(text("<HTTPS://Plan.Rsva.Dev/arsen/inbox>")).toBe("<https://app.rsva.dev/arsen/inbox>");
+  expect(text("http://plan.rsva.dev/arsen/projects/PLNR/issues?x=1")).toBe("https://app.rsva.dev/arsen/projects/PLNR/issues?x=1");
   for (const kept of [
     "moved to https://plan.rsva.dev today",
     "moved to https://plan.rsva.dev/.",
@@ -31,29 +30,29 @@ test("a link to a page of the app moves; the bare address, its endpoints and the
     "https://xplan.rsva.dev/arsen",
     "https://plan.rsva.dev-old/arsen",
   ])
-    assert.equal(text(kept), kept, kept);
+    expect(text(kept), kept).toBe(kept);
   const { hits } = rehostText("a https://plan.rsva.dev/arsen/browse/PLNR-1), b https://plan.rsva.dev/healthz.", r);
-  assert.deepEqual(hits, [
+  expect(hits).toStrictEqual([
     { url: "https://plan.rsva.dev/arsen/browse/PLNR-1", to: "https://app.rsva.dev/arsen/browse/PLNR-1" },
     { url: "https://plan.rsva.dev/healthz", to: null },
   ]);
 });
 
 test("the rule takes host names and an https origin that is not one of them", () => {
-  assert.throws(() => rule([], "https://app.rsva.dev"), /old host/);
-  assert.throws(() => rule(["plan.rsva.dev/x"], "https://app.rsva.dev"), /host name/);
-  assert.throws(() => rule(["plan.*"], "https://app.rsva.dev"), /host name/);
-  assert.throws(() => rule(["plan.rsva.dev"], "http://app.rsva.dev"), /https origin/);
-  assert.throws(() => rule(["plan.rsva.dev"], "https://app.rsva.dev/arsen"), /https origin/);
-  assert.throws(() => rule(["app.rsva.dev"], "https://app.rsva.dev"), /not an old one/);
+  expect(() => rule([], "https://app.rsva.dev")).toThrow(/old host/);
+  expect(() => rule(["plan.rsva.dev/x"], "https://app.rsva.dev")).toThrow(/host name/);
+  expect(() => rule(["plan.*"], "https://app.rsva.dev")).toThrow(/host name/);
+  expect(() => rule(["plan.rsva.dev"], "http://app.rsva.dev")).toThrow(/https origin/);
+  expect(() => rule(["plan.rsva.dev"], "https://app.rsva.dev/arsen")).toThrow(/https origin/);
+  expect(() => rule(["app.rsva.dev"], "https://app.rsva.dev")).toThrow(/not an old one/);
 });
 
 test("a description: its text and a link's href move, everything else is kept as it was", () => {
   const doc = fromMarkdown("Plan: [the issue](https://plan.rsva.dev/arsen/browse/PLNR-2)\n\n- [x] https://plan.rsva.dev/arsen/inbox\n- [ ] https://plan.rsva.dev/healthz") as DocJSON;
   const out = rehostDoc(doc, r);
-  assert.deepEqual(out.doc, fromMarkdown("Plan: [the issue](https://app.rsva.dev/arsen/browse/PLNR-2)\n\n- [x] https://app.rsva.dev/arsen/inbox\n- [ ] https://plan.rsva.dev/healthz"));
-  assert.deepEqual(out.hits.map((h) => h.to !== null), [true, true, false]);
-  assert.equal(JSON.stringify(doc).includes("app.rsva.dev"), false, "the original is not changed");
+  expect(out.doc).toStrictEqual(fromMarkdown("Plan: [the issue](https://app.rsva.dev/arsen/browse/PLNR-2)\n\n- [x] https://app.rsva.dev/arsen/inbox\n- [ ] https://plan.rsva.dev/healthz"));
+  expect(out.hits.map((h) => h.to !== null)).toStrictEqual([true, true, false]);
+  expect(JSON.stringify(doc).includes("app.rsva.dev"), "the original is not changed").toBe(false);
 });
 
 test("rehost: a dry run writes nothing; a run rewrites through the log; a non-member writes nothing", async () => {
@@ -75,41 +74,37 @@ test("rehost: a dry run writes nothing; a run rewrites through the log; a non-me
 
   const before = await lastSyncId(ws.workspaceId);
   const found = await rehost(opts);
-  assert.deepEqual(found.map((f) => f.where).sort(), ["comment", "comment", "description", "link", "title"]);
-  assert.deepEqual(found.find((f) => f.id === kept)!.hits, [{ url: "https://plan.rsva.dev/healthz", to: null }]);
-  assert.equal(await lastSyncId(ws.workspaceId), before, "a dry run writes nothing");
+  expect(found.map((f) => f.where).sort()).toStrictEqual(["comment", "comment", "description", "link", "title"]);
+  expect(found.find((f) => f.id === kept)!.hits).toStrictEqual([{ url: "https://plan.rsva.dev/healthz", to: null }]);
+  expect(await lastSyncId(ws.workspaceId), "a dry run writes nothing").toBe(before);
 
   const outsider = await addMember((await importFixture()).workspaceId, "member");
-  await assert.rejects(rehost({ ...opts, as: outsider.email }), /not a member/);
-  await assert.rejects(rehost({ ...opts, as: "nobody@example.test" }), /no user/);
-  assert.equal(await lastSyncId(ws.workspaceId), before);
+  await expect(rehost({ ...opts, as: outsider.email })).rejects.toThrow(/not a member/);
+  await expect(rehost({ ...opts, as: "nobody@example.test" })).rejects.toThrow(/no user/);
+  expect(await lastSyncId(ws.workspaceId)).toBe(before);
 
   const [owner] = await db.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, ws.ownerId));
   await rehost({ ...opts, as: owner!.email });
   const moved = link.replace("plan.rsva.dev", "app.rsva.dev");
   const [row] = await db.select({ title: issue.title }).from(issue).where(eq(issue.id, i.id));
-  assert.equal(row!.title, `Moved: ${moved}`);
+  expect(row!.title).toBe(`Moved: ${moved}`);
   const [d] = await db.select({ doc: document.doc }).from(document).where(eq(document.id, i.id));
-  assert.deepEqual(d!.doc, fromMarkdown(`Read [this](${moved}) and https://plan.rsva.dev/healthz`));
+  expect(d!.doc).toStrictEqual(fromMarkdown(`Read [this](${moved}) and https://plan.rsva.dev/healthz`));
   const [c] = await db.select().from(comment).where(eq(comment.id, said));
-  assert.equal(c!.body, `By the agent: ${moved}`, "another person's comment too");
-  assert.equal(c!.authorId, ws.agentId);
-  assert.equal((await db.select({ body: comment.body }).from(comment).where(eq(comment.id, kept)))[0]!.body, "Monitor: https://plan.rsva.dev/healthz");
-  assert.equal((await db.select({ url: attachment.url }).from(attachment).where(eq(attachment.id, att)))[0]!.url, moved);
+  expect(c!.body, "another person's comment too").toBe(`By the agent: ${moved}`);
+  expect(c!.authorId).toBe(ws.agentId);
+  expect((await db.select({ body: comment.body }).from(comment).where(eq(comment.id, kept)))[0]!.body).toBe("Monitor: https://plan.rsva.dev/healthz");
+  expect((await db.select({ url: attachment.url }).from(attachment).where(eq(attachment.id, att)))[0]!.url).toBe(moved);
 
   const log = await db.select().from(syncAction).where(and(eq(syncAction.workspaceId, ws.workspaceId))).orderBy(desc(syncAction.id)).limit(4);
-  assert.equal(await lastSyncId(ws.workspaceId), before + 4, "one action per changed row, in one transaction");
-  assert.equal(new Set(log.map((a) => a.txId)).size, 1);
-  assert.ok(log.every((a) => a.actorId === ws.ownerId));
+  expect(await lastSyncId(ws.workspaceId), "one action per changed row, in one transaction").toBe(before + 4);
+  expect(new Set(log.map((a) => a.txId)).size).toBe(1);
+  expect(log.every((a) => a.actorId === ws.ownerId)).toBeTruthy();
   const docAction = log.find((a) => a.model === "Document")!;
-  assert.equal((docAction.data as { tx: string }).tx, docAction.txId, "the description's action names its transaction");
+  expect<unknown>((docAction.data as { tx: string }).tx, "the description's action names its transaction").toBe(docAction.txId);
   // The next save from a window that had this description is no conflict.
   await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [{ op: "update", m: "Document", id: i.id, set: { doc: fromMarkdown("Next") }, base: docAction.txId } as Op]);
 
-  assert.deepEqual(
-    (await rehost({ ...opts, as: owner!.email })).filter((f) => f.hits.some((h) => h.to)),
-    [],
-    "a second run finds nothing to rewrite",
-  );
-  assert.equal(await lastSyncId(ws.workspaceId), before + 5);
+  expect((await rehost({ ...opts, as: owner!.email })).filter((f) => f.hits.some((h) => h.to)), "a second run finds nothing to rewrite").toStrictEqual([]);
+  expect(await lastSyncId(ws.workspaceId)).toBe(before + 5);
 });

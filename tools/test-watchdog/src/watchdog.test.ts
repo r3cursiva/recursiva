@@ -1,10 +1,9 @@
-import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 
 const watchdog = fileURLToPath(new URL("./watchdog.ts", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "test-watchdog-"));
@@ -36,35 +35,35 @@ function run(name: string, sources: string[], extra: string[] = []): Promise<Run
 describe.concurrent("the watchdog", () => {
   test("names a blocked event loop by its file and test, and the run ends", async () => {
     const r = await run("blocked", [`test("fine", () => {});\ntest("spins", () => {\n  while (true);\n});\n`]);
-    assert.notEqual(r.status, 0);
-    assert.match(r.out, /blocked\.test\.ts is stuck in its test number 2, the one after the last test reported, no new test for 2 s/);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toMatch(/blocked\.test\.ts is stuck in its test number 2, the one after the last test reported, no new test for 2 s/);
   });
 
   test("names promises that never yield to a timer", async () => {
     const r = await run("microtasks", [`test("awaits", async () => {\n  for (;;) await null;\n});\n`]);
-    assert.notEqual(r.status, 0);
-    assert.match(r.out, /microtasks\.test\.ts is stuck in its test number 1/);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toMatch(/microtasks\.test\.ts is stuck in its test number 1/);
   });
 
   test("names a file that never reaches its first test", async () => {
     const r = await run("import", [`setInterval(() => {}, 1000);\nawait new Promise(() => {});\ntest("never", () => {});\n`]);
-    assert.notEqual(r.status, 0);
-    assert.match(r.out, /import\.test\.ts is stuck before its first test/);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toMatch(/import\.test\.ts is stuck before its first test/);
   });
 
   test("lets a file of slow tests live as long as new ones start", async () => {
     const slow = (n: number) => `test("slow ${n}", () => new Promise((r) => setTimeout(r, 600)));\n`;
     const r = await run("slow", [[1, 2, 3, 4, 5].map(slow).join("")]);
-    assert.equal(r.status, 0, r.out);
-    assert.doesNotMatch(r.out, /test watchdog/);
-    assert.ok(r.seconds > 2, "longer than the limit");
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).not.toMatch(/test watchdog/);
+    expect(r.seconds > 2, "longer than the limit").toBeTruthy();
   });
 
   test("watches each file on its own: a finished file's watchdog does not end a later one", async () => {
     const slow = (n: number) => `test("later ${n}", () => new Promise((r) => setTimeout(r, 600)));\n`;
     const r = await run("files", [`test("quick", () => {});\n`, [1, 2, 3, 4, 5].map(slow).join("")]);
-    assert.equal(r.status, 0, r.out);
-    assert.doesNotMatch(r.out, /test watchdog/);
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).not.toMatch(/test watchdog/);
   });
 
   test("ends a stuck --parallel worker whose runner died, though its stderr then leads nowhere", async () => {
@@ -89,11 +88,11 @@ describe.concurrent("the watchdog", () => {
       await Bun.sleep(100);
       pid = Number(await Bun.file(pidFile).text().catch(() => "0"));
     }
-    assert.ok(pid, "the stuck test started");
+    expect(pid, "the stuck test started").toBeTruthy();
     runner.kill("SIGKILL");
     try {
       for (let i = 0; i < 100 && alive(pid); i++) await Bun.sleep(100);
-      assert.equal(alive(pid), false, "the worker is gone within 10 s");
+      expect(alive(pid), "the worker is gone within 10 s").toBe(false);
     } finally {
       if (alive(pid)) process.kill(pid, "SIGKILL");
     }
@@ -101,7 +100,7 @@ describe.concurrent("the watchdog", () => {
 
   test("names the stuck file under --parallel too", async () => {
     const r = await run("parallel", [`test("fine", () => {});\n`, `test("spins", () => {\n  while (true);\n});\n`], ["--parallel=2", "--parallel-delay=0"]);
-    assert.notEqual(r.status, 0);
-    assert.match(r.out, /parallel1\.test\.ts is stuck in its test number 1/);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toMatch(/parallel1\.test\.ts is stuck in its test number 1/);
   });
 });

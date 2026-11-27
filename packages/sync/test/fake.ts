@@ -1,5 +1,5 @@
 // An in-memory stand-in for the server: snapshot over a fake fetch, frames over a fake socket the test drives by hand.
-import assert from "node:assert/strict";
+import { expect } from "bun:test";
 import { PROTOCOL_VERSION, VIEWER_HEADERS, settingsHeaders, type AccountSettings, type ClientFrame, type IssueFeeds, type IssueHistory, type ProjectHistory, type ServerFrame, type SnapshotLine } from "@rsva/protocol";
 import { until as waitFor } from "@rsva/test-kit";
 import { IDBFactory } from "fake-indexeddb";
@@ -191,7 +191,7 @@ export async function openedFeed(id: string, history: Partial<IssueHistory> = {}
   const h = await online();
   h.history.set(id, { s: 10, history: [], comments: [], reactions: [], github: [], doc: null, ...history });
   const feed = h.store.feed(id);
-  assert.equal(feed.status, "loading");
+  expect(feed.status).toBe("loading");
   await until(() => feed.status === "ready", "feed");
   return { ...h, feed };
 }

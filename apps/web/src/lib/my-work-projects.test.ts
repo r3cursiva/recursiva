@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import type { Cycle, Issue, Project, WorkflowState } from "@rsva/schema/models";
 import type { WorkItem } from "./my-work.ts";
 import {
@@ -63,13 +62,10 @@ test("proposals fold per project, the biggest pile first, after the rows that st
   ];
   const lone = item({ issue: { projectId: "c" } });
   const out = foldProposals([review, urgent, ...a, ...b, lone], new Set());
-  assert.deepEqual(
-    out.map((e) => (isBundle(e) ? `${e.id}:${e.items.length}` : e)),
-    [review, urgent, lone, "b:w/b:3", "b:w/a:2"],
-  );
+  expect(out.map((e) => (isBundle(e) ? `${e.id}:${e.items.length}` : e))).toStrictEqual([review, urgent, lone, "b:w/b:3", "b:w/a:2"]);
   const bundle = out.find((e) => isBundle(e) && e.projectId === "a");
-  assert.ok(bundle && isBundle(bundle));
-  assert.equal(bundle.oldest, "2026-10-20T00:00:00Z");
+  if (!(bundle && isBundle(bundle))) expect.unreachable();
+  expect(bundle.oldest).toBe("2026-10-20T00:00:00Z");
 });
 
 test("an open pile is followed by its proposals; the same project in two workspaces is two piles", () => {
@@ -82,7 +78,7 @@ test("an open pile is followed by its proposals; the same project in two workspa
     item({ ws: "v", issue: { projectId: "a" } }),
   ];
   const out = foldProposals([...a, ...other], new Set(["b:w/a"]));
-  assert.deepEqual(out.map(entryId), [
+  expect(out.map(entryId)).toStrictEqual([
     "b:w/a",
     `w/${a[0]!.issue.id}`,
     `w/${a[1]!.issue.id}`,
@@ -143,38 +139,35 @@ test("a project's row counts the viewer's work, its own late and open issues, th
     item({ group: "agents", ask: null, since: "2026-11-09T08:00:00Z" }),
   ];
   const [a, b, c] = pulses("w", source(issues, [cycle]), items, TODAY, NOW);
-  assert.deepEqual(
-    {
-      ...a,
-      project: a!.project.id,
-      cycle: a!.cycle && {
-        id: a!.cycle.cycle.id,
-        total: a!.cycle.counts.total,
-        done: a!.cycle.counts.completed,
-      },
+  expect({
+    ...a,
+    project: a!.project.id,
+    cycle: a!.cycle && {
+      id: a!.cycle.cycle.id,
+      total: a!.cycle.counts.total,
+      done: a!.cycle.counts.completed,
     },
-    {
-      ws: "w",
-      project: "a",
-      wait: 1,
-      triage: 1,
-      doing: 1,
-      agents: 2,
-      idle: 1,
-      overdue: 1,
-      review: 0,
-      parked: { proposed: 0, still: 0, todo: 1, backlog: 0 },
-      open: 1,
-      cycle: { id: "c1", total: 2, done: 1 },
-      changed: "2026-11-08T00:00:00Z",
-      quiet: false,
-    },
-  );
-  assert.equal(b!.open, 1);
-  assert.equal(b!.quiet, false, "no rule given: nothing is quiet");
+  }).toStrictEqual({
+    ws: "w",
+    project: "a",
+    wait: 1,
+    triage: 1,
+    doing: 1,
+    agents: 2,
+    idle: 1,
+    overdue: 1,
+    review: 0,
+    parked: { proposed: 0, still: 0, todo: 1, backlog: 0 },
+    open: 1,
+    cycle: { id: "c1", total: 2, done: 1 },
+    changed: "2026-11-08T00:00:00Z",
+    quiet: false,
+  });
+  expect(b!.open).toBe(1);
+  expect(b!.quiet, "no rule given: nothing is quiet").toBe(false);
   const quiet = pulses("w", source(issues, [cycle]), items, TODAY, NOW, (p) => p.project.id === "b");
-  assert.deepEqual(quiet.map((p) => p.quiet), [false, true, false], "the rule given decides");
-  assert.equal(c!.changed, null);
+  expect(quiet.map((p) => p.quiet), "the rule given decides").toStrictEqual([false, true, false]);
+  expect(c!.changed).toBe(null);
 });
 
 test("the projects' order puts what waits on the viewer first, quiet projects last, the latest change first among equals", () => {
@@ -184,12 +177,9 @@ test("the projects' order puts what waits on the viewer first, quiet projects la
   const triage = { ...base("t"), triage: 50 };
   const late = { ...base("l"), overdue: 2 };
   const waits = { ...base("w"), wait: 1 };
-  assert.deepEqual(
-    sortPulses([quietOld, triage, quietNew, late, waits]).map(
-      (p) => p.project.id,
-    ),
-    ["w", "l", "t", "q1", "q2"],
-  );
+  expect(sortPulses([quietOld, triage, quietNew, late, waits]).map(
+    (p) => p.project.id,
+  )).toStrictEqual(["w", "l", "t", "q1", "q2"]);
 });
 
 test("open issues nobody works on are parked, each once; a review that does not wait on the viewer is in review", () => {
@@ -208,9 +198,9 @@ test("open issues nobody works on are parked, each once; a review that does not 
   ];
   const waiting: WorkItem = { ...item({ ask: "review" }), issue: mine };
   const [a] = pulses("w", source(issues), [waiting], TODAY, NOW);
-  assert.deepEqual(a!.parked, { proposed: 1, still: 1, todo: 1, backlog: 2 });
-  assert.equal(parkedTotal(a!.parked), 5);
-  assert.equal(a!.review, 1);
-  assert.equal(a!.wait, 1);
-  assert.equal(a!.open, 8);
+  expect(a!.parked).toStrictEqual({ proposed: 1, still: 1, todo: 1, backlog: 2 });
+  expect(parkedTotal(a!.parked)).toBe(5);
+  expect(a!.review).toBe(1);
+  expect(a!.wait).toBe(1);
+  expect(a!.open).toBe(8);
 });

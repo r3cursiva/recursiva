@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { afterAll, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import type { Op } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
 import { db, schema, sql } from "./db.ts";
@@ -12,10 +11,10 @@ afterAll(() => sql.end({ timeout: 1 }));
 const { attachment, user } = schema;
 
 test("only an address under the old repository moves, whatever its case", () => {
-  assert.equal(moveLink("https://github.com/r3cursiva/recursiva/pull/12"), "https://github.com/r3cursiva/recursiva-archive/pull/12");
-  assert.equal(moveLink("https://GitHub.com/R3cursiva/Recursiva/commit/abc1234"), "https://github.com/r3cursiva/recursiva-archive/commit/abc1234");
+  expect(moveLink("https://github.com/r3cursiva/recursiva/pull/12")).toBe("https://github.com/r3cursiva/recursiva-archive/pull/12");
+  expect(moveLink("https://GitHub.com/R3cursiva/Recursiva/commit/abc1234")).toBe("https://github.com/r3cursiva/recursiva-archive/commit/abc1234");
   for (const kept of ["https://github.com/r3cursiva/recursiva-archive/pull/12", "https://github.com/r3cursiva/recursiva", "https://github.com/r3cursiva/recursiva-internal/pull/1", "https://example.com/r3cursiva/recursiva/pull/1"])
-    assert.equal(moveLink(kept), null, kept);
+    expect(moveLink(kept), kept).toBe(null);
 });
 
 test("relink: a dry run counts; a run rewrites through the log what was made before the switch, and nothing else", async () => {
@@ -38,21 +37,21 @@ test("relink: a dry run counts; a run rewrites through the log what was made bef
 
   const mine = (found: Awaited<ReturnType<typeof relink>>) => found.filter((f) => f.ws === ws.slug);
   const seen = mine(await relink({ before }));
-  assert.deepEqual(seen.map((f) => f.to).sort(), ["https://github.com/r3cursiva/recursiva-archive/commit/0123456789abcdef", "https://github.com/r3cursiva/recursiva-archive/pull/12"]);
+  expect(seen.map((f) => f.to).sort()).toStrictEqual(["https://github.com/r3cursiva/recursiva-archive/commit/0123456789abcdef", "https://github.com/r3cursiva/recursiva-archive/pull/12"]);
   const logged = await lastSyncId(ws.workspaceId);
 
   const outsider = await addMember((await importFixture()).workspaceId, "member");
-  await assert.rejects(relink({ before, as: outsider.email }), /not a member/);
-  await assert.rejects(relink({ before, as: "nobody@example.test" }), /no user/);
-  assert.equal((await url(old)).url, "https://github.com/r3cursiva/recursiva/pull/12", "nothing written yet");
+  await expect(relink({ before, as: outsider.email })).rejects.toThrow(/not a member/);
+  await expect(relink({ before, as: "nobody@example.test" })).rejects.toThrow(/no user/);
+  expect((await url(old)).url, "nothing written yet").toBe("https://github.com/r3cursiva/recursiva/pull/12");
 
   const [owner] = await db.select({ email: user.email }).from(user).where(eq(user.id, ws.ownerId));
   await relink({ before, as: owner!.email });
-  assert.deepEqual(await url(old), { url: "https://github.com/r3cursiva/recursiva-archive/pull/12", kind: "github_pr" });
-  assert.equal((await url(commit)).url, "https://github.com/r3cursiva/recursiva-archive/commit/0123456789abcdef");
-  assert.equal((await url(archive)).url, "https://github.com/r3cursiva/recursiva-archive/pull/3");
-  assert.equal((await url(other)).url, "https://example.com/r3cursiva/recursiva/pull/1");
-  assert.equal((await url(after_)).url, "https://github.com/r3cursiva/recursiva/pull/99", "made after the switch: the new repository's");
-  assert.equal(await lastSyncId(ws.workspaceId), logged + 2, "one action per link");
-  assert.equal(mine(await relink({ before })).length, 0, "run again: nothing left");
+  expect(await url(old)).toStrictEqual({ url: "https://github.com/r3cursiva/recursiva-archive/pull/12", kind: "github_pr" });
+  expect((await url(commit)).url).toBe("https://github.com/r3cursiva/recursiva-archive/commit/0123456789abcdef");
+  expect((await url(archive)).url).toBe("https://github.com/r3cursiva/recursiva-archive/pull/3");
+  expect((await url(other)).url).toBe("https://example.com/r3cursiva/recursiva/pull/1");
+  expect((await url(after_)).url, "made after the switch: the new repository's").toBe("https://github.com/r3cursiva/recursiva/pull/99");
+  expect(await lastSyncId(ws.workspaceId), "one action per link").toBe(logged + 2);
+  expect(mine(await relink({ before })).length, "run again: nothing left").toBe(0);
 });

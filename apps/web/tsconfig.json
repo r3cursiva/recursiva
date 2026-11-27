@@ -5,7 +5,7 @@
     "moduleResolution": "bundler",
     "lib": ["es2023", "dom", "dom.iterable"],
     "jsx": "react-jsx",
-    // bun:test for the tests, without Bun's globals: those would replace the DOM's event types. Node's types (node:assert
+    // bun:test for the tests, without Bun's globals: those would replace the DOM's event types. Node's types (node:fs
     // in the tests) come with vite's.
     "types": ["vite/client", "vite", "bun-types/test"]
   },

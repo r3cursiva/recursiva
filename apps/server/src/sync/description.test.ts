@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { fromMarkdown } from "@rsva/editor/markdown";
 import type { IssueHistory, Op } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
@@ -27,25 +26,25 @@ test("a description save: validated, stored canonical, logged once per document,
   const id = refs.issue.id;
   const r = await save(id, md("# Plan\n\n- [x] one\n- [ ] two"));
   const a = r.actions[0]!;
-  assert.equal(a.m, "Document");
-  assert.equal(a.d!.issueId, id);
-  assert.deepEqual(a.d!.doc, md("# Plan\n\n- [x] one\n- [ ] two"));
+  expect(a.m).toBe("Document");
+  expect(a.d!.issueId).toBe(id);
+  expect(a.d!.doc).toStrictEqual(md("# Plan\n\n- [x] one\n- [ ] two"));
   const [row] = await db.select().from(document).where(eq(document.id, id));
-  assert.deepEqual(row!.doc, md("# Plan\n\n- [x] one\n- [ ] two"));
+  expect(row!.doc).toStrictEqual(md("# Plan\n\n- [x] one\n- [ ] two"));
   const [i] = await db.select({ updatedAt: issue.updatedAt }).from(issue).where(eq(issue.id, id));
-  assert.equal(Date.parse(i!.updatedAt), Date.parse(a.d!.updatedAt as string), "the issue moves to the top of 'recently updated'");
+  expect(Date.parse(i!.updatedAt), "the issue moves to the top of 'recently updated'").toBe(Date.parse(a.d!.updatedAt as string));
 
-  assert.equal((await save(id, md("# Plan\n\n- [x] one\n- [ ] two"))).actions.length, 0, "the same document is no change");
+  expect((await save(id, md("# Plan\n\n- [x] one\n- [ ] two"))).actions.length, "the same document is no change").toBe(0);
   await save(id, md("# Plan\n\nrewritten"));
   const logged = await db.select({ data: syncAction.data }).from(syncAction).where(and(eq(syncAction.modelId, id), eq(syncAction.model, "Document")));
-  assert.equal(logged.length, 2);
-  assert.equal(logged.filter((l) => (l.data as { doc?: unknown }).doc).length, 1, "only the latest action keeps the document");
+  expect(logged.length).toBe(2);
+  expect(logged.filter((l) => (l.data as { doc?: unknown }).doc).length, "only the latest action keeps the document").toBe(1);
 
   const h = await history(id);
-  assert.deepEqual(h.doc?.doc, md("# Plan\n\nrewritten"));
+  expect(h.doc?.doc).toStrictEqual(md("# Plan\n\nrewritten"));
   const entries = h.history.filter((e) => "description" in e.d);
-  assert.equal(entries.length, 2);
-  assert.ok(!JSON.stringify(h.history).includes("rewritten"), "history entries carry no text");
+  expect(entries.length).toBe(2);
+  expect(!JSON.stringify(h.history).includes("rewritten"), "history entries carry no text").toBeTruthy();
 });
 
 test("rejected: not a document, unknown nodes, unsafe links, too big, too deep, another workspace's issue", async () => {
@@ -69,16 +68,16 @@ test("agent API: GET the issue with its description as Markdown, PATCH it with M
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ description: "## From an agent\n\nWith **bold** and <u>underline</u>.\n\n<details>\n<summary>More</summary>\n\nHidden.\n\n</details>" }),
   });
-  assert.equal(patch.status, 200);
+  expect(patch.status).toBe(200);
   const got = (await (await api(`/issues/${key}`)).json()) as { description: string; title: string; state: string };
   // A collapsible section is stored opened out (PLNR-378).
-  assert.equal(got.description, "## From an agent\n\nWith **bold** and <u>underline</u>.\n\n**More**\n\nHidden.\n");
-  assert.equal(got.title, refs.issue.title);
+  expect(got.description).toBe("## From an agent\n\nWith **bold** and <u>underline</u>.\n\n**More**\n\nHidden.\n");
+  expect(got.title).toBe(refs.issue.title);
   const tooBig = await api(`/issues/${key}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ description: "x".repeat(250_000) }) });
-  assert.equal(tooBig.status, 400);
+  expect(tooBig.status).toBe(400);
   const clear = await api(`/issues/${key}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ description: "" }) });
-  assert.equal(clear.status, 200);
-  assert.equal(((await (await api(`/issues/${key}`)).json()) as { description: string }).description, "");
+  expect(clear.status).toBe(200);
+  expect(((await (await api(`/issues/${key}`)).json()) as { description: string }).description).toBe("");
 });
 
 test("legacy HTML rows become documents at start, once", async () => {
@@ -86,6 +85,6 @@ test("legacy HTML rows become documents at start, once", async () => {
   await db.update(document).set({ doc: null, html: '<h2>Old</h2><p>From <strong>Plane</strong></p><div data-type="horizontalRule"><div></div></div>' }).where(eq(document.id, id));
   await migrateDb();
   const [row] = await db.select().from(document).where(eq(document.id, id));
-  assert.deepEqual(row!.doc, md("## Old\n\nFrom **Plane**\n\n---"));
-  assert.match(row!.html, /^<h2>Old/, "the HTML stays (additive)");
+  expect(row!.doc).toStrictEqual(md("## Old\n\nFrom **Plane**\n\n---"));
+  expect(row!.html, "the HTML stays (additive)").toMatch(/^<h2>Old/);
 });

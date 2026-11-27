@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { parseNdjson } from "@rsva/schema/bundle";
 import { readNdjson } from "./ndjson.ts";
 
@@ -20,13 +19,13 @@ test("reads what parseNdjson reads, wherever the chunks are cut, inside a number
   const text = '{"m":"Bundle","n":12345}\n\n{"m":"Issue","title":"Привет — ✓"}\r\n[1,2]\n{"last":true}';
   const bytes = new TextEncoder().encode(text);
   const want = parseNdjson(text);
-  for (let cut = 0; cut <= bytes.length; cut++) assert.deepEqual(await readNdjson(streamOf(bytes, [cut])), want, `cut at ${cut}`);
-  assert.deepEqual(await readNdjson(streamOf(bytes, [...bytes.keys()].slice(1))), want, "a byte per chunk");
-  assert.deepEqual(await read(""), []);
+  for (let cut = 0; cut <= bytes.length; cut++) expect(await readNdjson(streamOf(bytes, [cut])), `cut at ${cut}`).toStrictEqual(want);
+  expect(await readNdjson(streamOf(bytes, [...bytes.keys()].slice(1))), "a byte per chunk").toStrictEqual(want);
+  expect(await read("")).toStrictEqual([]);
 });
 
 test("a bad line or a last line cut short fails the whole read, as parseNdjson did", async () => {
-  await assert.rejects(read('{"a":1}\n{bad}\n{"c":3}\n'), /not NDJSON after byte 7/);
-  await assert.rejects(read('{"a":1}\n{"b":'), /not NDJSON/);
-  await assert.rejects(read('{"a":1}{"b":2}\n'), /not NDJSON/);
+  await expect(read('{"a":1}\n{bad}\n{"c":3}\n')).rejects.toThrow(/not NDJSON after byte 7/);
+  await expect(read('{"a":1}\n{"b":')).rejects.toThrow(/not NDJSON/);
+  await expect(read('{"a":1}{"b":2}\n')).rejects.toThrow(/not NDJSON/);
 });

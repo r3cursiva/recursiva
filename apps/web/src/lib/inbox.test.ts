@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import type { InboxEvent, InboxKind, InboxRow } from "@rsva/sync";
 import type { Issue, WorkflowState } from "@rsva/schema/models";
 import { arrange, DEFAULT_INBOX_DISPLAY, dayGroup, filterCount, inboxActions, matches, reason, snoozeOptions, untilLabel } from "./inbox.ts";
@@ -30,94 +29,76 @@ const row = (kinds: InboxKind[], issue: Partial<Issue> = {}, snoozedUntil: strin
 test("filter: each list needs one match, any event's actor counts", () => {
   const r = { ...row(["assigned", "reply"], { projectId: "p", priority: 2 }), ws: "atlas" };
   const group = (id: string) => STATES.find((s) => s.id === id)?.group;
-  assert.equal(matches(r, {}, group), true);
-  assert.equal(matches(r, { kind: ["reply", "review"] }, group), true);
-  assert.equal(matches(r, { kind: ["review"] }, group), false);
-  assert.equal(matches(r, { from: ["dan"], project: ["p"], priority: [2], stateGroup: ["unstarted"] }, group), true);
-  assert.equal(matches(r, { from: ["dan"], priority: [1] }, group), false);
+  expect(matches(r, {}, group)).toBe(true);
+  expect(matches(r, { kind: ["reply", "review"] }, group)).toBe(true);
+  expect(matches(r, { kind: ["review"] }, group)).toBe(false);
+  expect(matches(r, { from: ["dan"], project: ["p"], priority: [2], stateGroup: ["unstarted"] }, group)).toBe(true);
+  expect(matches(r, { from: ["dan"], priority: [1] }, group)).toBe(false);
   // RSVA-613: one inbox for every workspace, narrowed to some of them.
-  assert.equal(matches(r, { workspace: ["atlas", "beacon"] }, group), true);
-  assert.equal(matches(r, { workspace: ["beacon"], from: ["dan"] }, group), false);
-  assert.equal(filterCount({ kind: ["reply", "review"], from: ["dan"] }), 3);
+  expect(matches(r, { workspace: ["atlas", "beacon"] }, group)).toBe(true);
+  expect(matches(r, { workspace: ["beacon"], from: ["dan"] }, group)).toBe(false);
+  expect(filterCount({ kind: ["reply", "review"], from: ["dan"] })).toBe(3);
 });
 
 test("the reason line names the state it moved into", () => {
-  assert.equal(
-    reason({ ...ev("state"), stateId: "done" }, (id) => (id === "done" ? "Done" : undefined)),
-    "moved it to Done",
-  );
-  assert.equal(
-    reason(ev("review"), () => undefined),
-    "requested your review",
-  );
+  expect(reason({ ...ev("state"), stateId: "done" }, (id) => (id === "done" ? "Done" : undefined))).toBe("moved it to Done");
+  expect(reason(ev("review"), () => undefined)).toBe("requested your review");
 });
 
 test("actions: approve or send back while in review; start an assignment; done after approval", () => {
   const review = inboxActions(row(["review"], { stateId: "review", createdById: ME }), STATES, ME);
-  assert.deepEqual(
-    review.map((a) => [a.label, a.stateId, a.primary]),
-    [
-      ["Request changes", "doing", false],
-      ["Approve", "approved", true],
-    ],
-  );
+  expect(review.map((a) => [a.label, a.stateId, a.primary])).toStrictEqual([
+    ["Request changes", "doing", false],
+    ["Approve", "approved", true],
+  ]);
   // Already moved on, or not the viewer's to approve: nothing to ask.
-  assert.deepEqual(inboxActions(row(["review"], { stateId: "approved", createdById: ME }), STATES, ME), []);
-  assert.deepEqual(inboxActions(row(["review"], { stateId: "review" }), STATES, ME), []);
+  expect(inboxActions(row(["review"], { stateId: "approved", createdById: ME }), STATES, ME)).toStrictEqual([]);
+  expect(inboxActions(row(["review"], { stateId: "review" }), STATES, ME)).toStrictEqual([]);
   const assigned = inboxActions(row(["assigned"], { assigneeIds: [ME] }), STATES, ME);
-  assert.deepEqual(
-    assigned.map((a) => a.stateId),
-    ["backlog", "doing"],
-  );
-  assert.deepEqual(
-    inboxActions(row(["approved"], { stateId: "approved", assigneeIds: [ME] }), STATES, ME).map((a) => a.stateId),
-    ["done"],
-  );
+  expect(assigned.map((a) => a.stateId)).toStrictEqual(["backlog", "doing"]);
+  expect(inboxActions(row(["approved"], { stateId: "approved", assigneeIds: [ME] }), STATES, ME).map((a) => a.stateId)).toStrictEqual(["done"]);
 });
 
 test("order, groups and snooze times; days follow the local calendar", () => {
   const now = new Date(2026, 9, 28, 11, 0).getTime();
-  assert.equal(dayGroup(new Date(2026, 9, 28, 0, 5).toISOString(), now), "Today");
-  assert.equal(dayGroup(new Date(2026, 9, 27, 23, 55).toISOString(), now), "Yesterday");
-  assert.equal(dayGroup(new Date(2026, 9, 20).toISOString(), now), "Earlier");
+  expect(dayGroup(new Date(2026, 9, 28, 0, 5).toISOString(), now)).toBe("Today");
+  expect(dayGroup(new Date(2026, 9, 27, 23, 55).toISOString(), now)).toBe("Yesterday");
+  expect(dayGroup(new Date(2026, 9, 20).toISOString(), now)).toBe("Earlier");
   const at = (r: InboxRow, t: Date, p: Partial<Issue> = {}) => ({ ...r, issue: { ...r.issue, ...p }, latest: ev(r.latest.kind, t.toISOString()) });
   const today = at(row(["assigned"]), new Date(now), { id: "a", projectId: "p1", priority: 4 });
   const older = { ...at(row(["comment"]), new Date(2026, 9, 26), { id: "b", projectId: "p2", priority: 1 }), unread: false };
   const names = (gs: { name: string; rows: InboxRow[] }[]) => gs.map((g) => [g.name, g.rows.map((r) => r.issue.id).join("")]);
   const name = (id: string) => id.toUpperCase();
   const flat = { ...DEFAULT_INBOX_DISPLAY, groupBy: "none" as const };
-  assert.deepEqual(names(arrange([older, today], flat, now, name)), [["", "ab"]]);
+  expect(names(arrange([older, today], flat, now, name))).toStrictEqual([["", "ab"]]);
   // Days are the default.
-  assert.deepEqual(names(arrange([older, today], DEFAULT_INBOX_DISPLAY, now, name)), [
+  expect(names(arrange([older, today], DEFAULT_INBOX_DISPLAY, now, name))).toStrictEqual([
     ["Today", "a"],
     ["Earlier", "b"],
   ]);
-  assert.deepEqual(names(arrange([today, older], { ...DEFAULT_INBOX_DISPLAY, orderBy: "priority", groupBy: "project" }, now, name)), [
+  expect(names(arrange([today, older], { ...DEFAULT_INBOX_DISPLAY, orderBy: "priority", groupBy: "project" }, now, name))).toStrictEqual([
     ["P2", "b"],
     ["P1", "a"],
   ]);
-  assert.deepEqual(names(arrange([today, older], { ...flat, orderBy: "oldest" }, now, name)), [["", "ba"]]);
-  assert.deepEqual(names(arrange([older, today], { ...flat, orderBy: "oldest", unreadFirst: true }, now, name)), [["", "ab"]]);
+  expect(names(arrange([today, older], { ...flat, orderBy: "oldest" }, now, name))).toStrictEqual([["", "ba"]]);
+  expect(names(arrange([older, today], { ...flat, orderBy: "oldest", unreadFirst: true }, now, name))).toStrictEqual([["", "ab"]]);
 
   // Wednesday 11:00: later today 18:00, tomorrow 09:00, Monday Nov 2, a week on.
   const opts = snoozeOptions(now);
-  assert.deepEqual(
-    opts.map((o) => [o.label, o.at.getDate(), o.at.getHours()]),
-    [
-      ["Later today", 28, 18],
-      ["Tomorrow", 29, 9],
-      ["Next Monday", 2, 9],
-      ["In a week", 4, 9],
-    ],
-  );
-  assert.deepEqual(snoozeOptions(new Date(2026, 9, 28, 17, 30).getTime())[0]!.label, "Tomorrow");
-  assert.equal(untilLabel(opts[1]!.at.toISOString(), now), "Tomorrow, 09:00");
+  expect(opts.map((o) => [o.label, o.at.getDate(), o.at.getHours()])).toStrictEqual([
+    ["Later today", 28, 18],
+    ["Tomorrow", 29, 9],
+    ["Next Monday", 2, 9],
+    ["In a week", 4, 9],
+  ]);
+  expect(snoozeOptions(new Date(2026, 9, 28, 17, 30).getTime())[0]!.label).toStrictEqual("Tomorrow");
+  expect(untilLabel(opts[1]!.at.toISOString(), now)).toBe("Tomorrow, 09:00");
 });
 
 test("a comment's row says how the comment starts; one without its line says the kind", () => {
   const none = () => undefined;
-  assert.equal(reason({ ...ev("comment"), commentId: "c", text: "Tests pass" }, none), "· Tests pass");
-  assert.equal(reason({ ...ev("reply"), commentId: "c", text: "Agreed" }, none), "replied · Agreed");
-  assert.equal(reason({ ...ev("mention"), commentId: "c", text: "@Ann look" }, none), "mentioned you · @Ann look");
-  assert.equal(reason({ ...ev("comment"), commentId: "c" }, none), "commented");
+  expect(reason({ ...ev("comment"), commentId: "c", text: "Tests pass" }, none)).toBe("· Tests pass");
+  expect(reason({ ...ev("reply"), commentId: "c", text: "Agreed" }, none)).toBe("replied · Agreed");
+  expect(reason({ ...ev("mention"), commentId: "c", text: "@Ann look" }, none)).toBe("mentioned you · @Ann look");
+  expect(reason({ ...ev("comment"), commentId: "c" }, none)).toBe("commented");
 });

@@ -1,9 +1,8 @@
 // A connection reset in the middle of a transaction: Bun.sql fails it with an error the write pipeline runs again, and the
 // pool answers the next queries right (postgres.js needed a patch for this, RSVA-655). Through a small proxy, as only a
 // real RST reaches the driver's socket error path; pg_terminate_backend (sync/write.test.ts) closes cleanly.
-import assert from "node:assert/strict";
 import net, { type AddressInfo } from "node:net";
-import { afterAll, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import { SQL } from "bun";
 import { transient } from "./sync/retry.ts";
 
@@ -40,11 +39,11 @@ test("a reset connection fails its transaction and leaves the pool answering the
     setTimeout(() => sockets.forEach((s) => s.resetAndDestroy()), 30);
     await t`select pg_sleep(0.5)`;
   });
-  await assert.rejects(settled(reset, "the transaction"), transient, "an error the write pipeline runs again");
+  expect(await settled(reset, "the transaction").then(() => expect.unreachable("it resolved"), (e: unknown) => e), "an error the write pipeline runs again").toSatisfy(transient);
   const answer = await settled(
     sql.begin(async (t) => [await t`select 2 as two`, await t`select 3 as three`]),
     "the next transaction",
   );
-  assert.deepEqual(answer.map((r: object[]) => ({ ...r[0] })), [{ two: 2 }, { three: 3 }]);
-  assert.deepEqual([...(await settled(sql`select 4 as four`, "a plain query"))].map((r: object) => ({ ...r })), [{ four: 4 }]);
+  expect(answer.map((r: object[]) => ({ ...r[0] }))).toStrictEqual([{ two: 2 }, { three: 3 }]);
+  expect([...(await settled(sql`select 4 as four`, "a plain query"))].map((r: object) => ({ ...r }))).toStrictEqual([{ four: 4 }]);
 });

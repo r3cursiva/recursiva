@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
 import { randomInt, randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
 import { guardConfig } from "../guard.ts";
@@ -31,9 +30,9 @@ const address = () => `asks-${randomUUID().slice(0, 8)}@example.test`;
 
 test("the message names each new address with its note and how many wait", () => {
   const one = waitlistMessage([{ email: "a@x.test", note: "boats & <sails>" }], 12);
-  assert.equal(one, "<b>Waitlist · 12 waiting</b>\n<code>a@x.test</code> — boats &amp; &lt;sails&gt;");
+  expect(one).toBe("<b>Waitlist · 12 waiting</b>\n<code>a@x.test</code> — boats &amp; &lt;sails&gt;");
   const two = waitlistMessage([{ email: "a@x.test", note: "" }, { email: "b@x.test", note: "shop" }], 13);
-  assert.match(two, /^<b>Waitlist · 2 new · 13 waiting<\/b>\n<code>a@x.test<\/code>\n<code>b@x.test<\/code> — shop$/);
+  expect(two).toMatch(/^<b>Waitlist · 2 new · 13 waiting<\/b>\n<code>a@x.test<\/code>\n<code>b@x.test<\/code> — shop$/);
 });
 
 test("new requests go to the listed creators' chats, at most one message a window; muted chats get it silently", async () => {
@@ -48,21 +47,21 @@ test("new requests go to the listed creators' chats, at most one message a windo
   await delay(20);
   await n.sending;
   const first = tg.sent.filter((m) => m.html.includes(a));
-  assert.deepEqual(first.map((m) => m.chatId).toSorted(), [creator.chatId, muted.chatId].toSorted(), "creators only, not other members");
-  assert.equal(first.find((m) => m.chatId === muted.chatId)?.opts.silent, true);
-  assert.equal(first.find((m) => m.chatId === creator.chatId)?.opts.silent, false);
-  assert.equal(tg.sent.some((m) => m.chatId === member.chatId), false);
+  expect(first.map((m) => m.chatId).toSorted(), "creators only, not other members").toStrictEqual([creator.chatId, muted.chatId].toSorted());
+  expect(first.find((m) => m.chatId === muted.chatId)?.opts.silent).toBe(true);
+  expect(first.find((m) => m.chatId === creator.chatId)?.opts.silent).toBe(false);
+  expect(tg.sent.some((m) => m.chatId === member.chatId)).toBe(false);
 
   // Within the window: gathered, not sent yet; then one message with both.
   n.add({ email: b, note: "" });
   n.add({ email: c, note: "third" });
   await delay(50);
-  assert.equal(tg.sent.some((m) => m.html.includes(b)), false);
+  expect(tg.sent.some((m) => m.html.includes(b))).toBe(false);
   await delay(350);
   await n.sending;
   const both = tg.sent.filter((m) => m.chatId === creator.chatId && m.html.includes(b));
-  assert.equal(both.length, 1);
-  assert.match(both[0]!.html, new RegExp(`2 new[\\s\\S]*${b}[\\s\\S]*${c}`));
+  expect(both.length).toBe(1);
+  expect(both[0]!.html).toMatch(new RegExp(`2 new[\\s\\S]*${b}[\\s\\S]*${c}`));
   n.stop();
 });
 
@@ -76,7 +75,7 @@ test("a chat Telegram refuses for good is marked, as for any notification", asyn
     await n.sending;
   });
   const [row] = await db.select({ error: telegramChat.error }).from(telegramChat).where(eq(telegramChat.userId, creator.id));
-  assert.equal(row?.error, "Bot blocked");
+  expect(row?.error).toBe("Bot blocked");
   n.stop();
 });
 
@@ -91,11 +90,11 @@ test("a request from the landing reaches the creator's chat once; asking again s
   const creator = await personWithChat(true);
   const email = address();
   const ask = () => fetch(`${server.url}/api/waitlist`, { method: "POST", headers: { "content-type": "application/json", origin: LANDING }, body: JSON.stringify({ email, note: "we build boats" }) });
-  assert.equal((await ask()).status, 204);
+  expect((await ask()).status).toBe(204);
   for (let i = 0; i < 50 && !tg.sent.some((m) => m.html.includes(email)); i++) await delay(10);
-  assert.equal(tg.sent.filter((m) => m.chatId === creator.chatId && m.html.includes(email)).length, 1);
-  assert.match(tg.sent.find((m) => m.html.includes(email))!.html, /we build boats/);
-  assert.equal((await ask()).status, 204);
+  expect(tg.sent.filter((m) => m.chatId === creator.chatId && m.html.includes(email)).length).toBe(1);
+  expect(tg.sent.find((m) => m.html.includes(email))!.html).toMatch(/we build boats/);
+  expect((await ask()).status).toBe(204);
   await delay(100);
-  assert.equal(tg.sent.filter((m) => m.html.includes(email)).length, 1, "the same address again: nothing new to tell");
+  expect(tg.sent.filter((m) => m.html.includes(email)).length, "the same address again: nothing new to tell").toBe(1);
 });
