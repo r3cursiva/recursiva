@@ -51,12 +51,18 @@ export interface Actor {
  */
 export const needsOrigin = (actor: Actor): boolean => actor.via === "session" && !actor.header;
 
-/** A cookie's value from a Cookie header, or undefined. */
-function cookie(header: string | undefined, name: string): string | undefined {
-  if (!header) return undefined;
-  for (const part of header.split(";")) {
-    const eq = part.indexOf("=");
-    if (eq > 0 && part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim();
+/**
+ * The first non-empty value among `names`, in their order, from the Cookie header. Bun.CookieMap keeps the first of
+ * duplicates, as browsers send the most specific cookie first; an empty first one counts as absent and is not skipped
+ * for a later duplicate. Values come percent-decoded; tokens are base64url, so that only turns a spelled-out token into
+ * itself.
+ */
+function cookieValue(headers: IncomingHttpHeaders, names: readonly string[]): string | undefined {
+  if (!headers.cookie) return undefined;
+  const jar = new Bun.CookieMap(headers.cookie);
+  for (const name of names) {
+    const v = jar.get(name);
+    if (v) return v;
   }
   return undefined;
 }
@@ -73,8 +79,9 @@ export async function authenticate(headers: IncomingHttpHeaders): Promise<Actor 
     const t = m ? await tokenFromSecret(m[2]!) : null;
     return t ? { userId: t.userId, via: "token", credentialId: t.id, token: t } : null;
   }
+  // Each accepted name in turn: a dead __Host- cookie must not hide a live rsva_sid on plain http.
   for (const name of ACCEPTED) {
-    const v = cookie(headers.cookie, name);
+    const v = cookieValue(headers, [name]);
     if (!v) continue;
     const s = await sessionFromToken(v);
     if (s) return { userId: s.userId, via: "session", credentialId: s.id, signedInAt: s.createdAt, ...(s.terminal ? { terminal: true } : {}) };
@@ -95,7 +102,7 @@ const failures = new Limiter(300, 15 * 60_000);
 function presented(headers: IncomingHttpHeaders): string | null {
   const auth = headers.authorization;
   if (auth !== undefined) return auth.startsWith("Session ") ? "session" : "token";
-  return ACCEPTED.some((name) => cookie(headers.cookie, name)) ? "cookie" : null;
+  return cookieValue(headers, ACCEPTED) ? "cookie" : null;
 }
 
 /**
@@ -115,35 +122,34 @@ export async function authenticateFrom(headers: IncomingHttpHeaders, ip: string)
 /** Whether the cookies are Secure and the session one takes the __Host- prefix: an https page, or an https deployment. */
 const secure = (origin: string | undefined) => ACCEPTED.length === 1 || (origin?.startsWith("https://") ?? false);
 
+/**
+ * A Set-Cookie value for the whole site, SameSite=Lax, with Max-Age and never Expires or Domain (a __Host- cookie must
+ * have none). Bun.Cookie percent-encodes the value; tokens are base64url, so they go out as they are.
+ */
+const setCookie = (name: string, value: string, maxAge: number, flags: { secure: boolean; httpOnly: boolean }) =>
+  new Bun.Cookie(name, value, { path: "/", maxAge, sameSite: "lax", ...flags }).serialize();
+
 /** Set-Cookie values that open a session in the browser. */
 export function sessionCookies(token: string, expiresAt: Date, origin: string | undefined): string[] {
   const s = secure(origin);
   const maxAge = Math.floor(Math.min(MAX_MS, expiresAt.getTime() - Date.now()) / 1000);
-  const attrs = `Path=/; Max-Age=${maxAge}; SameSite=Lax${s ? "; Secure" : ""}`;
-  return [`${s ? SESSION_COOKIES[0] : SESSION_COOKIES[1]}=${token}; ${attrs}; HttpOnly`, `${SIGNED_IN_COOKIE}=1; ${attrs}`];
+  return [setCookie(s ? SESSION_COOKIES[0] : SESSION_COOKIES[1], token, maxAge, { secure: s, httpOnly: true }), setCookie(SIGNED_IN_COOKIE, "1", maxAge, { secure: s, httpOnly: false })];
 }
 
 /** The browser's device token from its cookies (devices.ts), or undefined. */
-export function deviceToken(headers: IncomingHttpHeaders): string | undefined {
-  for (const name of DEVICE_ACCEPTED) {
-    const v = cookie(headers.cookie, name);
-    if (v) return v;
-  }
-  return undefined;
-}
+export const deviceToken = (headers: IncomingHttpHeaders): string | undefined => cookieValue(headers, DEVICE_ACCEPTED);
 
 /** Set-Cookie value that keeps the browser's device token for DEVICE_MS. Signing out leaves it (clearedCookies). */
 export function deviceCookie(token: string, origin: string | undefined): string {
   const s = secure(origin);
-  return `${s ? DEVICE_COOKIES[0] : DEVICE_COOKIES[1]}=${token}; Path=/; Max-Age=${DEVICE_MS / 1000}; SameSite=Lax${s ? "; Secure" : ""}; HttpOnly`;
+  return setCookie(s ? DEVICE_COOKIES[0] : DEVICE_COOKIES[1], token, DEVICE_MS / 1000, { secure: s, httpOnly: true });
 }
 
 /** Set-Cookie values that clear every sign-in cookie, whichever variant the browser holds; the device token stays. */
 export function clearedCookies(origin: string | undefined): string[] {
-  const s = secure(origin);
   return [
-    `${SESSION_COOKIES[0]}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`,
-    `${SESSION_COOKIES[1]}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`,
-    `${SIGNED_IN_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${s ? "; Secure" : ""}`,
+    setCookie(SESSION_COOKIES[0], "", 0, { secure: true, httpOnly: true }),
+    setCookie(SESSION_COOKIES[1], "", 0, { secure: false, httpOnly: true }),
+    setCookie(SIGNED_IN_COOKIE, "", 0, { secure: secure(origin), httpOnly: false }),
   ];
 }

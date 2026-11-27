@@ -24,7 +24,6 @@ import { and, eq, inArray, sql as dsql, type SQL } from "drizzle-orm";
 import { toSnakeCase } from "drizzle-orm/casing";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { generateNKeysBetween } from "fractional-indexing";
-import type { Readable } from "node:stream";
 import { db, schema, type Tx } from "./db.ts";
 import { fileType } from "./files/sniff.ts";
 import type { BlobStore } from "./files/store.ts";
@@ -40,7 +39,7 @@ export interface ImportOptions {
   /** Roles the bundle states change existing memberships too (still capped as for new ones; the owner's stays). */
   updateRoles?: boolean;
   /** Where the bytes of the bundle's File lines come from, by SHA-256, and the store they go to. */
-  files?: { read: (sha256: string) => Readable; store: BlobStore };
+  files?: { read: (sha256: string) => ReadableStream<Uint8Array>; store: BlobStore };
   /** The log position the caller decided at: anything written to the workspace since stops the import (`plane:sync`). */
   expectSyncId?: number;
 }

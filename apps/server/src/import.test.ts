@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Readable } from "node:stream";
 import { test } from "bun:test";
 import { fromMarkdown } from "@rsva/editor/markdown";
 import { generate } from "@rsva/fixtures";
@@ -335,7 +334,7 @@ test("files: bytes go through the store, images keep their text, attachments lan
     const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
     const bytes = new Map([png, pdf].map((b) => [sha(b), b]));
     const store = new DiskBlobStore(dir);
-    const files = { read: (s: string) => Readable.from(bytes.get(s)!), store };
+    const files = { read: (s: string) => new Blob([bytes.get(s)!]).stream(), store };
     const s = slug("files");
     const header: BundleHeader = { m: "Bundle", version: 1, source: "test", workspace: { slug: s, name: s }, owner: { ext: "u" } };
     const lines: BundleLine[] = [

@@ -9,7 +9,7 @@ import { addMember, asToken, asUser, fetchAs, importFixture, issueWithRefs, star
 import { dispositionName } from "./routes.ts";
 import { fileType, imageSize, sniffImage } from "./sniff.ts";
 import { avif, gif, jpeg, png, u24le, webp } from "../test/images.ts";
-import { blobStoreFromEnv, DiskBlobStore } from "./store.ts";
+import { BlobError, blobStoreFromEnv, DiskBlobStore } from "./store.ts";
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let dir: string;
@@ -56,6 +56,24 @@ test("upload, then read: the bytes back, cached forever, an image inline", async
   assert.deepEqual(Buffer.from(await part.arrayBuffer()), PNG.subarray(1, 4));
   assert.equal(part.headers.get("content-range"), `bytes 1-3/${PNG.length}`);
   assert.equal((await owner(fileUrl(ws.slug, h), { headers: { range: "bytes=99-" } })).status, 416);
+});
+
+test("bytes go out from the disk with their length; a file lost from the disk is a 500, not a cut connection (RSVA-654)", async () => {
+  const body = Buffer.from("bytes with a length");
+  const h = sha(body);
+  assert.equal((await put(owner, ws.slug, body)).status, 201);
+  const whole = await owner(fileUrl(ws.slug, h));
+  assert.equal(whole.headers.get("content-length"), String(body.length));
+  assert.equal(whole.headers.get("transfer-encoding"), null);
+  assert.deepEqual(Buffer.from(await whole.arrayBuffer()), body);
+  const part = await owner(fileUrl(ws.slug, h), { headers: { range: "bytes=-6" } });
+  assert.equal(part.headers.get("content-length"), "6");
+  assert.equal(Buffer.from(await part.arrayBuffer()).toString(), "length");
+
+  await rm(join(dir, ws.workspaceId, h.slice(0, 2), h));
+  const lost = await owner(fileUrl(ws.slug, h));
+  assert.equal(lost.status, 500);
+  assert.equal(((await lost.json()) as { error: string }).error, "internal");
 });
 
 test("a second upload of the same file sends nothing: HEAD says it is there, PUT answers 200", async () => {
@@ -221,10 +239,10 @@ test("download names: ASCII fallback and the UTF-8 name, no quotes or path", () 
   assert.equal(dispositionName(""), `filename="file"; filename*=UTF-8''file`);
 });
 
-test("the disk store keeps nothing of a refused upload", async () => {
+test("the disk store keeps nothing of a refused upload, and says why as a BlobError", async () => {
   const s = new DiskBlobStore(dir);
-  const { Readable } = await import("node:stream");
-  await assert.rejects(s.put("x", sha(Buffer.from("big")), Readable.from([Buffer.from("big")]), 2), /at most 2 bytes/);
+  // A BlobError still, after the write: the routes answer 413 for it and 500 for anything else.
+  await assert.rejects(s.put("x", sha(Buffer.from("big")), new Blob([Buffer.from("big")]).stream(), 2), (e) => e instanceof BlobError && e.code === "too_large" && /at most 2 bytes/.test(e.message));
   assert.equal(await s.has("x", sha(Buffer.from("big"))), false);
 });
 

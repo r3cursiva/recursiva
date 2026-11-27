@@ -9,12 +9,10 @@
 // Considered (docs/research/files-2026-10-30.md): bytea rows in Postgres (no new moving part, but every dump, restore
 // and WAL carries the files) and an S3-compatible service (presigned uploads straight to it, but one more container and
 // its own backup). The disk joins the production host's existing backup as one more directory.
-import { createHash, randomUUID } from "node:crypto";
-import { createReadStream, existsSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { Transform, type Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 
 /** A byte range of a file, both ends included, as HTTP's Range header gives it. */
 export interface ByteRange {
@@ -35,9 +33,9 @@ export interface BlobStore {
    * Streams `body` in as the file `sha256` of `space`. Resolves once the bytes are stored and their hash matched; throws
    * BlobError past `maxBytes` or on a mismatch, keeping nothing. `head` is the first bytes, for telling the file's type.
    */
-  put(space: string, sha256: string, body: Readable, maxBytes: number): Promise<{ size: number; head: Buffer }>;
-  /** The file's bytes, or a range of them. */
-  get(space: string, sha256: string, range?: ByteRange): Readable;
+  put(space: string, sha256: string, body: ReadableStream<Uint8Array>, maxBytes: number): Promise<{ size: number; head: Buffer }>;
+  /** The file's bytes, or a range of them, as a Blob: nothing is read until it is sent or read. */
+  get(space: string, sha256: string, range?: ByteRange): Blob;
   has(space: string, sha256: string): Promise<boolean>;
   delete(space: string, sha256: string): Promise<void>;
 }
@@ -64,31 +62,32 @@ export class DiskBlobStore implements BlobStore {
     return join(this.root, space, sha256.slice(0, 2), sha256);
   }
 
-  async put(space: string, sha256: string, body: Readable, maxBytes: number): Promise<{ size: number; head: Buffer }> {
+  async put(space: string, sha256: string, body: ReadableStream<Uint8Array>, maxBytes: number): Promise<{ size: number; head: Buffer }> {
     const tmpDir = join(this.root, ".tmp");
     await mkdir(tmpDir, { recursive: true });
     const tmp = join(tmpDir, randomUUID());
-    const hash = createHash("sha256");
+    const hash = new Bun.CryptoHasher("sha256");
     let size = 0;
     // The head is collected as pieces and joined once: appending to one buffer per chunk copies it again each time, which
     // a client sending one byte at a time turns into quadratic work.
     const head: Buffer[] = [];
     let headLength = 0;
-    const check = new Transform({
-      transform(chunk: Buffer, _enc, done) {
+    const check = new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, out) {
         size += chunk.length;
-        if (size > maxBytes) return done(new BlobError("too_large", `a file is at most ${maxBytes} bytes`));
+        if (size > maxBytes) throw new BlobError("too_large", `a file is at most ${maxBytes} bytes`);
         if (headLength < HEAD_BYTES) {
           head.push(Buffer.from(chunk.subarray(0, HEAD_BYTES - headLength)));
           headLength += head[head.length - 1]!.length;
         }
         hash.update(chunk);
-        done(null, chunk);
+        out.enqueue(chunk);
       },
     });
-    const file = await open(tmp, "wx", 0o600);
+    // Made here, owner-only and new: Bun.write truncates the file it is given and keeps its mode.
+    await (await open(tmp, "wx", 0o600)).close();
     try {
-      await pipeline(body, check, file.createWriteStream());
+      await Bun.write(tmp, new Response(body.pipeThrough(check)));
       const got = hash.digest("hex");
       if (got !== sha256) throw new BlobError("hash_mismatch", `the bytes hash to ${got}, not ${sha256}`);
       const to = this.path(space, sha256);
@@ -98,13 +97,13 @@ export class DiskBlobStore implements BlobStore {
     } catch (e) {
       await rm(tmp, { force: true });
       throw e;
-    } finally {
-      await file.close().catch(() => {});
     }
   }
 
-  get(space: string, sha256: string, range?: ByteRange): Readable {
-    return createReadStream(this.path(space, sha256), range ? { start: range.start, end: range.end } : {});
+  get(space: string, sha256: string, range?: ByteRange): Blob {
+    // Typed here so that nothing infers one from the name: the routes say what a file is served as.
+    const file = Bun.file(this.path(space, sha256), { type: "application/octet-stream" });
+    return range ? file.slice(range.start, range.end + 1) : file;
   }
 
   async has(space: string, sha256: string): Promise<boolean> {
