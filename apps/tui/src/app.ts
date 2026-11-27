@@ -201,7 +201,7 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
   const began = host.since ?? 0;
   const { authorizedTransport, createSyncStore } = await import("@rsva/sync");
   const { autorun, observable, reaction, runInAction } = await import("mobx");
-  // Node's WebSocket (undici) takes headers: the credential goes as it goes over HTTP, never in the URL.
+  // Bun's WebSocket takes headers: the credential goes as it goes over HTTP, never in the URL.
   const authorization = await api.authorization();
   const link = authorizedTransport(authorization, WebSocket);
   const screenSeq = screenOf(host.env);

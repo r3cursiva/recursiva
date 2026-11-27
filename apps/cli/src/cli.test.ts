@@ -5,7 +5,7 @@ import { brotliCompressSync } from "node:zlib";
 import type { AddressInfo } from "node:net";
 import { execFile, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
@@ -1022,17 +1022,14 @@ probe() { words=("$@"); CURRENT=$#; PREFIX=$words[CURRENT]; IPREFIX=; _rsva; pri
   assert.deepEqual(got, cases.map(([, want]) => want));
 });
 
-test("bin/rsva.js starts the CLI with Node's compile cache in the person's cache folder", async () => {
-  const cache = await mkdtemp(join(tmpdir(), "rsva-cache-"));
-  const env = { ...process.env, XDG_CACHE_HOME: cache, RSVA_URL: url, RSVA_WS: "acme", RSVA_TOKEN: "rsva_secret" };
+test("bin/rsva.js, run as people run it (its #! line: Bun), starts the CLI", async () => {
+  const env = { ...process.env, RSVA_URL: url, RSVA_WS: "acme", RSVA_TOKEN: "rsva_secret" };
   const bin = new URL("../bin/rsva.js", import.meta.url).pathname;
-  assert.equal((await promisify(execFile)(process.execPath, [bin, "help"], { env })).stdout.trimEnd(), (await cli(["help"])).out);
-  assert.ok((await readdir(join(cache, "rsva", "node-compile-cache"))).length, "the cache is filled");
+  assert.equal((await promisify(execFile)(bin, ["help"], { env })).stdout.trimEnd(), (await cli(["help"])).out);
   answers = [{ body: { total: 0, issues: [] } }];
-  const api = await promisify(execFile)(process.execPath, [bin, "api", "GET", "/issues", "project=CORE"], { env });
+  const api = await promisify(execFile)(bin, ["api", "GET", "/issues", "project=CORE"], { env });
   assert.equal(api.stdout, '{"total":0,"issues":[]}\n');
   assert.equal(seen.at(-1)!.url, "/api/v1/workspaces/acme/issues?project=CORE");
-  await rm(cache, { recursive: true });
 });
 
 test("the command for the page before is built from the cleaned answer and quoted for the shell", async () => {

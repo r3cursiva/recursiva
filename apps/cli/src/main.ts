@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // `rsva`: see `rsva help` and docs/agents-api.md.
-// Started through bin/rsva.js, which turns Node's compile cache on first; run directly, it works the same, slower.
+// Started through bin/rsva.js, the path people link to; run directly, it works the same.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { text } from "node:stream/consumers";
