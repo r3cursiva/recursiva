@@ -1,9 +1,8 @@
 // Compression for responses built per request (snapshot, descriptions, the agent API). Static files are precompressed
 // (static.ts).
 // brotli 5: on our snapshot it is within 1% of brotli 9 at half the CPU; brotli 11 is 16% smaller but 70x slower
-// (docs/research/snapshot-2026-10-27.md).
-import type { Readable } from "node:stream";
-import { brotliCompressSync, constants, createBrotliCompress, createGzip, gzipSync } from "node:zlib";
+// (docs/research/snapshot-2026-10-27.md). Brotli is node:zlib's: Bun has no brotli function of its own.
+import { brotliCompressSync, constants } from "node:zlib";
 
 export type Encoding = "br" | "gzip" | null;
 
@@ -28,17 +27,21 @@ export function pickEncoding(accept: string | undefined): Encoding {
 
 const BR = { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } };
 
-export function compressStream(src: Readable, enc: Encoding): Readable {
-  if (enc === "br") return src.pipe(createBrotliCompress(BR));
-  if (enc === "gzip") return src.pipe(createGzip({ level: 6 }));
-  return src;
+/**
+ * A brotli body for a client that does not take brotli: decompressed as a stream, and gzipped if it takes that. The web
+ * streams work in steps of 64 KiB (Bun's highWaterMark), so even a large snapshot holds the event loop for about a
+ * millisecond at a time.
+ */
+export function fromBrotli(body: Uint8Array, enc: Exclude<Encoding, "br">): ReadableStream<Uint8Array> {
+  const plain = new Blob([body]).stream().pipeThrough(new DecompressionStream("brotli"));
+  return enc === "gzip" ? plain.pipeThrough(new CompressionStream("gzip", { level: 6 })) : plain;
 }
 
 /**
  * A body over 1 KB in the encoding asked for; a smaller one gains less than its headers cost. gzip is for clients that do
  * not ask for brotli. The one compression path for JSON built per request: http/reply.ts `finish`.
  */
-export function compressBody(body: string, enc: Encoding): Buffer | string {
+export function compressBody(body: string, enc: Encoding): Uint8Array | string {
   if (!enc || body.length <= 1024) return body;
-  return enc === "br" ? brotliCompressSync(body, BR) : gzipSync(body, { level: 6 });
+  return enc === "br" ? brotliCompressSync(body, BR) : Bun.gzipSync(body, { level: 6 });
 }

@@ -1,7 +1,7 @@
 // Undo for a change made from Telegram (PLNR-360): the fields before and after, kept in memory for ten minutes under a
 // short token that rides in the Undo button (a button holds 64 bytes, the fields may not fit). A restart forgets them:
 // Undo then says it is gone, and the change stays as made, as it would after the ten minutes.
-import { randomBytes } from "node:crypto";
+import { randomSecret } from "../auth/secret.ts";
 
 /** How long Undo works after the change. */
 const UNDO_MS = 10 * 60_000;
@@ -21,7 +21,7 @@ const kept = new Map<string, Change & { at: number }>();
 /** Keeps a change; the token for its Undo button. */
 export function keepUndo(c: Change, now = Date.now()): string {
   for (const [k, v] of kept) if (now - v.at > UNDO_MS || kept.size >= MAX) kept.delete(k);
-  const token = randomBytes(9).toString("base64url");
+  const token = randomSecret(9);
   kept.set(token, { ...c, at: now });
   return token;
 }

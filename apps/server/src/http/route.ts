@@ -3,7 +3,6 @@
 // and Origin guard), the route's `before` step, its body, its `pre` steps (sign-in), the handler, the Response with the
 // security headers and JSON compression, an error as { error, message }, and one log line. What Fastify spread over
 // hooks and scopes is visible in the route's spec.
-import type { IncomingHttpHeaders } from "node:http";
 import type { BunRequest, Server } from "bun";
 import type { Actor } from "../auth/actor.ts";
 import { rejectStatus, type GuardConfig } from "../guard.ts";
@@ -12,6 +11,10 @@ import { DEFAULT_BODY_LIMIT, readBody, type BodyKind } from "./body.ts";
 import { errorAnswer } from "./errors.ts";
 import type { Log } from "./log.ts";
 import { answer, finish, type Answer } from "./reply.ts";
+
+/** A request's headers as a plain object: lower-case names, a repeated header joined into one value (Fetch's Headers). */
+export type RequestHeaders = Readonly<Record<string, string | undefined>>;
+export const headersOf = (req: Request): RequestHeaders => Object.fromEntries(req.headers);
 
 export type Method = "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS";
 
@@ -31,8 +34,7 @@ export interface Ctx<G extends RouteGeneric = RouteGeneric> {
   readonly params: G["Params"];
   readonly query: G["Querystring"];
   readonly body: G["Body"];
-  /** Lower-case names, as Node gave them. */
-  readonly headers: IncomingHttpHeaders;
+  readonly headers: RequestHeaders;
   /** The client's address: the socket's, or through the trusted proxies. */
   readonly ip: string;
   readonly log: Log;
@@ -97,7 +99,7 @@ let requests = 0;
  * The checks every request passes before any route, 404s included: a URL that cannot be decoded (its body and the log
  * do not repeat it: it may hold an invite secret), a NUL byte (Postgres refuses NUL in text), then the guard.
  */
-function refuse(url: string, path: string, method: string, headers: IncomingHttpHeaders, guard: GuardConfig): Answer | null {
+function refuse(url: string, path: string, method: string, headers: RequestHeaders, guard: GuardConfig): Answer | null {
   try {
     decodeURIComponent(path);
   } catch {
@@ -116,7 +118,7 @@ export function compile(base: ChainBase, spec: RouteSpec, handler: Handler | nul
     const started = performance.now();
     const url = pathOf(req.url);
     const q = url.indexOf("?");
-    const headers = Object.fromEntries(req.headers) as IncomingHttpHeaders;
+    const headers = headersOf(req);
     const log = base.log.child({ reqId: `req-${++requests}` });
     const ip = base.ip(req, server);
     const ctx: Ctx = {

@@ -7,7 +7,6 @@
 //
 // Every U action also stores what its fields held before (`sync_action.prev`): the row is read for update anyway, so
 // the issue history gets "from → to" for free instead of walking the log backwards (docs/research/comments-history-2026-10-27.md).
-import { randomUUID } from "node:crypto";
 import { deniedGuardedChange, deniedState, deniedStateUpdate, isProposalLabel, isRole, mayDeleteIssue, mayManage, PEOPLE_LABELS, PEOPLE_STATES, readsAs, type GuardActor, type Guarded, type Capability } from "@rsva/policy";
 import { ISSUE_LISTS, type Action, type CommentCreate, type ListBase, type Op, type ReactionCreate, type Via } from "@rsva/protocol";
 import { emptyDoc, MENTION_SCHEME, mentionIds, sameDoc, type DocNode } from "@rsva/editor/doc";
@@ -270,7 +269,7 @@ async function currentRoles(tx: Tx, workspaceId: string, actions: Action[]): Pro
  * `committed`), and returns its actions; it gets the transaction's id, which a description's action carries.
  */
 export async function applyServerChange(workspaceId: string, actorId: string, write: (tx: Tx, txId: string) => Promise<Pending[]>): Promise<TxResult> {
-  const txId = randomUUID();
+  const txId = crypto.randomUUID();
   return committed(workspaceId, actorId, txId, async (tx) => logPending(tx, workspaceId, actorId, txId, await write(tx, txId)));
 }
 
@@ -289,7 +288,7 @@ export async function applyServerChangeIn(workspaceIds: string[], actorId: strin
       for (const workspaceId of [...pending.keys()].sort()) {
         const p = pending.get(workspaceId)!;
         if (!p.length) continue;
-        const txId = randomUUID();
+        const txId = crypto.randomUUID();
         await tx.insert(appliedTx).values({ txId, workspaceId, lastSyncId: 0 });
         out.push([workspaceId, await logPending(tx, workspaceId, actorId, txId, p)]);
       }

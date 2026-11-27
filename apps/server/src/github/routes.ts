@@ -1,10 +1,10 @@
 // The webhook GitHub calls and the settings page's answer. The webhook has no session: the signature over the raw body is
 // its whole authentication, checked before anything of the body is believed.
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { can } from "@rsva/policy";
 import type { GithubStatus } from "@rsva/protocol";
 import { and, countDistinct, desc, eq, gte, inArray, isNotNull, lt, sql as dsql } from "drizzle-orm";
 import { accessBySlug, granted } from "../auth/access.ts";
+import { sameBytes } from "../auth/secret.ts";
 import { signedIn } from "../auth/routes.ts";
 import { db, schema } from "../db.ts";
 import { githubConfig, githubFromEnv, type GithubApi, type GithubConfig } from "./api.ts";
@@ -23,9 +23,9 @@ const APP_CHECK_MS = 5 * 60_000;
 
 export function validSignature(secret: string, body: Buffer, header: string | undefined): boolean {
   if (!header?.startsWith("sha256=")) return false;
-  const want = createHmac("sha256", secret).update(body).digest();
+  const want = new Bun.CryptoHasher("sha256", secret).update(body).digest();
   const got = Buffer.from(header.slice(7), "hex");
-  return got.length === want.length && timingSafeEqual(got, want);
+  return sameBytes(got, want);
 }
 
 export interface GithubRouteOptions {

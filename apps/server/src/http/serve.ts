@@ -1,6 +1,5 @@
 // Bun.serve with the app's routes and the sync socket (RSVA-656): the socket is Bun's own, so a workspace's delta frame
 // reaches its sockets by one server.publish (sync/hub.ts).
-import type { IncomingHttpHeaders } from "node:http";
 import { MAX_FRAME_BYTES } from "@rsva/protocol";
 import type { Server, ServerWebSocket } from "bun";
 import type { Actor } from "../auth/actor.ts";
@@ -8,7 +7,7 @@ import { admit, openSocket, refusalText } from "../socket-gate.ts";
 import type { SyncSocket } from "../sync/conn.ts";
 import { MAX_BUFFERED } from "../sync/hub.ts";
 import type { App } from "./app.ts";
-import { compile } from "./route.ts";
+import { compile, headersOf, type RequestHeaders } from "./route.ts";
 
 type Event = "message" | "pong" | "close";
 
@@ -19,9 +18,9 @@ class Conn implements SyncSocket {
   ws: ServerWebSocket<Conn> | null = null;
   private readonly fns: Record<Event, ((data: string | Buffer) => void)[]> = { message: [], pong: [], close: [] };
   readonly actor: Actor | null;
-  readonly headers: IncomingHttpHeaders;
+  readonly headers: RequestHeaders;
   readonly publisher: (topic: string, frame: string) => void;
-  constructor(actor: Actor | null, headers: IncomingHttpHeaders, publisher: (topic: string, frame: string) => void) {
+  constructor(actor: Actor | null, headers: RequestHeaders, publisher: (topic: string, frame: string) => void) {
     this.actor = actor;
     this.headers = headers;
     this.publisher = publisher;
@@ -92,7 +91,7 @@ export function serve(app: App, o: ServeOptions): Listening {
     async fetch(req, srv) {
       if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return notFound(req, srv as Server<unknown>);
       if (new URL(req.url).pathname !== "/ws") return new Response(null, { status: 404 });
-      const headers = Object.fromEntries(req.headers) as IncomingHttpHeaders;
+      const headers = headersOf(req);
       try {
         const a = await admit(headers, app.base.ip(req, srv as Server<unknown>), app.base.guard);
         if ("status" in a) return new Response(null, { status: a.status, statusText: refusalText(a.status), headers: a.retryAfter ? { "retry-after": String(a.retryAfter) } : {} });

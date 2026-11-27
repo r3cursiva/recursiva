@@ -15,7 +15,6 @@
 import { PICTURE_MAX, SHA256 } from "@rsva/schema/models";
 import { and, eq, exists, or, sql as dsql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { createHash } from "node:crypto";
 import { db, schema } from "../db.ts";
 import { demoMode, NO_UPLOADS } from "../demo/mode.ts";
 import { FILE_CSP, IMMUTABLE } from "../files/routes.ts";
@@ -65,7 +64,7 @@ export function registerPictureRoutes(app: Registrar): void {
       return answer(400, { error: "invalid", message: `a picture is at most ${PICTURE_PIXELS_MAX} × ${PICTURE_PIXELS_MAX} pixels` });
     const me = req.actor!.userId;
     if (!uploads.take(me, bytes.length)) throw new RateLimited(uploads.retryAfter(me, bytes.length), "too many uploads");
-    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const sha256 = Bun.CryptoHasher.hash("sha256", bytes, "hex");
     await setPicture(me, { sha256, bytes });
     return { picture: sha256 };
   });

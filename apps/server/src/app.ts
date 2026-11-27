@@ -1,6 +1,4 @@
 // The server's routes without listening: main.ts starts them on Bun.serve (http/serve.ts), tests on a random port.
-import { Readable } from "node:stream";
-import { createBrotliDecompress } from "node:zlib";
 import { FEEDS_MAX_IDS, HISTORY_LEVELS, VIEWER_HEADERS, isHistoryLevel, settingsHeaders, type WorkspaceListItem } from "@rsva/protocol";
 import { UUID } from "@rsva/schema/models";
 import { count, eq, inArray } from "drizzle-orm";
@@ -11,7 +9,7 @@ import { RateLimited } from "./auth/limits.ts";
 import { mailerFromEnv, PUBLIC_ORIGIN, type Mailer } from "./auth/mail.ts";
 import { registerPictureRoutes } from "./auth/picture.ts";
 import { registerAuthRoutes, signedIn } from "./auth/routes.ts";
-import { compressStream, pickEncoding } from "./compress.ts";
+import { fromBrotli, pickEncoding } from "./compress.ts";
 import { db, schema } from "./db.ts";
 import { registerFileRoutes } from "./files/routes.ts";
 import { blobStoreFromEnv, type BlobStore } from "./files/store.ts";
@@ -125,7 +123,7 @@ export function buildApp(opts: AppOptions = {}): App {
       // The brotli level of this body (5 at once, 11 after the background recompression): for the perf checks.
       return answer(200, body, { ...headers, "content-encoding": "br", "x-snapshot-quality": String(quality) });
     }
-    return answer(200, compressStream(Readable.from([body]).pipe(createBrotliDecompress()), enc), enc ? { ...headers, "content-encoding": enc } : headers);
+    return answer(200, fromBrotli(body, enc), enc ? { ...headers, "content-encoding": enc } : headers);
   });
 
   const badUntil = () => answer(400, { error: "invalid", message: "until: a time from an answer's older" });

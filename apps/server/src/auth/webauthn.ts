@@ -8,7 +8,7 @@
 // Checked on both: the client data's type, the challenge (issued here, single use), the origin; the authenticator data's
 // RP ID hash and the user-present and user-verified flags. A passkey is the whole sign-in, so user verification
 // (biometrics or PIN) is required, not preferred.
-import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
+import { createPublicKey, verify, type KeyObject } from "node:crypto";
 
 /** ES256, EdDSA, RS256: what browsers create and node:crypto verifies. */
 export const ALGORITHMS = [-7, -8, -257] as const;
@@ -76,7 +76,7 @@ function parseAuthData(b: Buffer): AuthData {
 }
 
 function checkAuthData(a: AuthData, exp: Expected): void {
-  if (!a.rpIdHash.equals(createHash("sha256").update(exp.rpId).digest())) fail("the RP ID does not match");
+  if (!a.rpIdHash.equals(Bun.CryptoHasher.hash("sha256", exp.rpId))) fail("the RP ID does not match");
   if (!(a.flags & FLAG_UP)) fail("the user was not present");
   if (!(a.flags & FLAG_UV)) fail("the user was not verified");
 }
@@ -148,7 +148,7 @@ export function verifyAssertion(r: AssertionJSON, cred: StoredCredential, exp: E
   const auth = parseAuthData(authRaw);
   checkAuthData(auth, exp);
   const key = keyFor(b64u.decode(cred.publicKey), cred.algorithm);
-  const signed = Buffer.concat([authRaw, createHash("sha256").update(clientData).digest()]);
+  const signed = Buffer.concat([authRaw, Bun.CryptoHasher.hash("sha256", clientData)]);
   const sig = b64u.decode(r.signature);
   const ok = cred.algorithm === -8 ? verify(null, signed, key, sig) : verify("sha256", signed, key, sig);
   if (!ok) fail("the signature is wrong");
