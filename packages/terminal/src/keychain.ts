@@ -1,5 +1,8 @@
 // The macOS Keychain through `security`: tokens and the terminal's session. A secret goes in on stdin (`security -i`),
 // never in argv, where any process of the Mac could read it.
+// Not Bun.secrets (Bun 1.4.5, probed 2026-11-28, RSVA-654): it finds an item by service and account, and a token is kept
+// under its service with whatever account its owner typed; and a Keychain item trusts the program that wrote it:
+// `security` reading one bun wrote asked for the login password, and bun reading one `security` wrote hung past 8 s.
 import { execFile } from "node:child_process";
 
 const run = (args: string[], input?: string) =>
