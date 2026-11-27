@@ -4,10 +4,9 @@
 // The main metric is brotli: the server picks it for every modern browser (apps/server/src/static.ts).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-// Brotli has no Bun function. zstd stays here too: Bun.zstdCompressSync at level 19 came out 32 bytes larger than
-// node:zlib on one 350 KB chunk, and the build precompresses with node:zlib (apps/web/build/shell.ts). Bun.gzipSync at
-// level 9 gives node:zlib's byte count on every JS, CSS and HTML file of the build (checked 2026-11-28, RSVA-654).
-import { brotliCompressSync, constants, zstdCompressSync } from "node:zlib";
+// Brotli has no Bun function. gzip and zstd are Bun's, as in the build's own precompression (apps/web/build/shell.ts),
+// so a file measured here comes out as the one the build would write.
+import { brotliCompressSync, constants } from "node:zlib";
 import { check, fmt, printTable, ROOT, type Metric } from "./report.ts";
 
 const DIST = join(ROOT, "apps/web/dist");
@@ -100,7 +99,7 @@ function sizes(file: string): Sizes {
   return {
     raw: raw.length,
     br: pre(".br", () => brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } })),
-    zst: pre(".zst", () => zstdCompressSync(raw, { params: { [constants.ZSTD_c_compressionLevel]: 19 } })),
+    zst: pre(".zst", () => Bun.zstdCompressSync(raw, { level: 19 })),
     gz: pre(".gz", () => Bun.gzipSync(raw, { level: 9 })),
   };
 }
