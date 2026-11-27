@@ -83,6 +83,8 @@ services:
     ports:
       - "127.0.0.1:3820:3800"
     healthcheck:
+      # `node`: Node in the images before the move to Bun, Bun's own node fallback (a link to bun) after it, so a rollback
+      # across the move keeps its health check.
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3800/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 10s
       timeout: 3s
