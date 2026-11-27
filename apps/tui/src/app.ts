@@ -5,7 +5,6 @@
 //
 // The run's state and its moves are one object, App (PLNR-424): the screens' keys (keys.ts) and the palette
 // (palette-controller.ts) act through it. On the way out it prints what it measured (stats.ts).
-import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync, unlinkSync } from "node:fs";
 import type { Client } from "@rsva/terminal/client";
 import { editorArgv, pagerOf, scratchFile } from "@rsva/terminal/programs";
@@ -687,7 +686,8 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
   /** A text in the person's editor, leaving the screen while it runs; `name` says what it is in the file's name. */
   const edit = (text: string, name: string): string => {
     const file = scratchFile(name, text, host.env);
-    away(() => spawnSync(...editorArgv(host.env, file), { stdio: "inherit" }));
+    const [sh, args] = editorArgv(host.env, file);
+    away(() => Bun.spawnSync([sh, ...args], { stdio: ["inherit", "inherit", "inherit"] }));
     const out = readFileSync(file, "utf8").replace(/\n$/, "");
     unlinkSync(file);
     return out;
@@ -705,7 +705,7 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
     page(text) {
       // The screen is the TUI's: a text printed without a pager would be gone the moment it came back, so none is less here.
       const pager = pagerOf(host.env) ?? pagerOf({ ...host.env, RSVA_PAGER: "less" })!;
-      away(() => spawnSync("sh", ["-c", pager.command], { input: text, stdio: ["pipe", "inherit", "inherit"], env: pager.env }));
+      away(() => Bun.spawnSync(["sh", "-c", pager.command], { stdin: new Blob([text]), stdout: "inherit", stderr: "inherit", env: pager.env }));
     },
   });
 
