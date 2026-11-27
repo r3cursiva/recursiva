@@ -2,9 +2,12 @@
 // later, and which packages make up the startup JS.
 //
 // The main metric is brotli: the server picks it for every modern browser (apps/server/src/static.ts).
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { brotliCompressSync, constants, gzipSync, zstdCompressSync } from "node:zlib";
+// Brotli has no Bun function. zstd stays here too: Bun.zstdCompressSync at level 19 came out 32 bytes larger than
+// node:zlib on one 350 KB chunk, and the build precompresses with node:zlib (apps/web/build/shell.ts). Bun.gzipSync at
+// level 9 gives node:zlib's byte count on every JS, CSS and HTML file of the build (checked 2026-11-28, RSVA-654).
+import { brotliCompressSync, constants, zstdCompressSync } from "node:zlib";
 import { check, fmt, printTable, ROOT, type Metric } from "./report.ts";
 
 const DIST = join(ROOT, "apps/web/dist");
@@ -41,14 +44,12 @@ const walk = (c: Chunk) => {
 };
 walk(entry);
 
-const assets = readdirSync(join(DIST, "assets"))
-  .filter((f) => /\.(js|css)$/.test(f))
-  .map((f) => `assets/${f}`);
+const assets = [...new Bun.Glob("assets/*.{js,css}").scanSync(DIST)];
 const lazy = assets.filter((f) => !initial.has(f));
 // Fonts are already compressed (woff2) and fetched by unicode-range, only the subsets needed. We count every file
 // so a new weight or subset shows up in the report.
-const fonts = readdirSync(join(DIST, "assets")).filter((f) => f.endsWith(".woff2"));
-const fontBytes = fonts.reduce((n, f) => n + readFileSync(join(DIST, "assets", f)).length, 0);
+const fonts = [...new Bun.Glob("*.woff2").scanSync(join(DIST, "assets"))];
+const fontBytes = fonts.reduce((n, f) => n + Bun.file(join(DIST, "assets", f)).size, 0);
 
 const sum = (files: Iterable<string>): Sizes => {
   const t: Sizes = { raw: 0, br: 0, zst: 0, gz: 0 };
@@ -95,12 +96,12 @@ check("bundle", metrics, { initial: [...initial], lazy, composition: parts });
 function sizes(file: string): Sizes {
   const abs = join(DIST, file);
   const raw = readFileSync(abs);
-  const pre = (suffix: string, make: () => Buffer) => (existsSync(abs + suffix) ? readFileSync(abs + suffix).length : Math.min(raw.length, make().length));
+  const pre = (suffix: string, make: () => Uint8Array) => (existsSync(abs + suffix) ? Bun.file(abs + suffix).size : Math.min(raw.length, make().length));
   return {
     raw: raw.length,
     br: pre(".br", () => brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } })),
     zst: pre(".zst", () => zstdCompressSync(raw, { params: { [constants.ZSTD_c_compressionLevel]: 19 } })),
-    gz: pre(".gz", () => gzipSync(raw, { level: 9 })),
+    gz: pre(".gz", () => Bun.gzipSync(raw, { level: 9 })),
   };
 }
 

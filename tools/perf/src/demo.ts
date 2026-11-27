@@ -2,12 +2,11 @@
 // rsva_demo_test and starts the production build on it in demo mode (RSVA_DEMO=on), which seeds the workspace itself,
 // and leaves both for you; it prints how to sign in. `bun run demo:shots` (shots.ts) does the same, takes the pictures and
 // drops it (RSVA-587).
-import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { DEMO } from "@rsva/protocol";
 import { fixtureDatabase, type FixtureDatabase } from "@rsva/fixtures/database";
 import { localServer, type LocalServer } from "@rsva/fixtures/server";
-import { ROOT } from "./report.ts";
+import { exec, ROOT } from "./report.ts";
 
 export interface Demo {
   db: FixtureDatabase;
@@ -22,10 +21,9 @@ export async function startDemo(port: number): Promise<Demo> {
   try {
     // RSVA_NOTIFY=off: the seed's mentions would otherwise go to the log as mail.
     const server = await localServer({ entry: join(ROOT, "apps/server/dist/main.js"), port, env: { DATABASE_URL: db.url, LOG_LEVEL: "warn", RSVA_MAIL: "log", RSVA_NOTIFY: "off", RSVA_DEMO: "on" }, output: "stderr" });
-    const session = execFileSync(process.execPath, [join(ROOT, "apps/server/src/cli/auth.ts"), "session", "--ws", DEMO.slug], {
-      encoding: "utf8",
+    const session = exec([process.execPath, join(ROOT, "apps/server/src/cli/auth.ts"), "session", "--ws", DEMO.slug], {
       env: { ...process.env, DATABASE_URL: db.url },
-      stdio: ["ignore", "pipe", "ignore"],
+      stderr: "ignore",
     }).trim();
     return { db, server, session };
   } catch (e) {

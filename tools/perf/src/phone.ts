@@ -12,7 +12,7 @@
 // Exits 1 when the session does not sign in (every screen would be the sign-in one), a screen fails, a --flow check fails,
 // the page throws or the Content-Security-Policy blocks something on it (all but the <style> of Playwright's own
 // screenshot in WebKit); the findings of a picture (overflow, small targets…) and console errors are a report and do not.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { signInCookies } from "@rsva/fixtures/server";
 import { chromium, webkit, type BrowserContext, type Page } from "playwright";
 import { seed, SEED_VIEW } from "./phone-seed.ts";
@@ -550,7 +550,7 @@ for (const s of SCENES) {
     report[s.name] = { failed: String(e).split("\n")[0] };
   }
 }
-writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 1));
+await Bun.write(`${OUT}/report.json`, JSON.stringify(report, null, 1));
 const failedScreens: string[] = [];
 for (const [name, r] of Object.entries(report)) {
   const a = r as { overflow?: number; small?: number; cut?: string[]; zoomOnFocus?: string[]; wobbly?: string[]; failed?: string; skipped?: string };
