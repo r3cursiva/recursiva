@@ -13,7 +13,7 @@
     "./util": "./src/util.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p .",
+    "typecheck": "bun check -p .",
     "generate": "drizzle-kit generate",
     "test": "node --test --test-force-exit --test-timeout=60000 --import=../../tools/test-watchdog/src/watchdog.ts 'test/**/*.test.ts'"
   },
@@ -22,8 +22,7 @@
   },
   "devDependencies": {
     "@rsva/policy": "workspace:*",
-    "@types/node": "26.6.5",
-    "drizzle-kit": "0.31.11",
-    "typescript": "7.0.2"
+    "@types/bun": "1.4.5",
+    "drizzle-kit": "0.31.11"
   }
 }

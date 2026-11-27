@@ -3,42 +3,57 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
-  "packageManager": "pnpm@12.14.0",
+  "packageManager": "bun@1.4.5",
   "engines": {
+    "bun": ">=1.4.5",
     "node": ">=24.11"
   },
   "scripts": {
-    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true && pnpm cn:tables",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true && bun run cn:tables",
     "cn:tables": "cn build -q --css packages/ui/src/styles/globals.css --content \"apps/web/src/**/*.{ts,tsx}\" --content \"packages/*/src/**/*.{ts,tsx}\" -o packages/ui/src/lib/cn-tables.ts",
-    "dev": "pnpm -r --parallel dev",
-    "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test",
-    "check": "pnpm typecheck && pnpm check:dupes && pnpm check:copies && pnpm check:dead && pnpm test && pnpm build && pnpm perf:bundle",
+    "dev": "bun run --parallel --filter '*' dev",
+    "build": "bun run --filter '*' build",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun run --filter '*' test",
+    "check": "bun run typecheck && bun run check:dupes && bun run check:copies && bun run check:dead && bun run test && bun run build && bun run perf:bundle",
     "check:dupes": "jscpd",
     "check:dead": "knip",
-    "check:copies": "node tools/copies/src/cli.ts",
-    "sync:lab": "node tools/sync-lab/src/cli.ts",
-    "sync:browser": "node tools/sync-lab/src/browser.ts",
-    "perf:bundle": "node tools/perf/src/bundle.ts",
-    "perf:net": "node tools/perf/src/net.ts",
-    "perf:editor": "node tools/perf/src/editor.ts",
-    "perf:phone": "node tools/perf/src/phone.ts",
-    "demo:seed": "node tools/perf/src/demo.ts",
-    "demo:shots": "node tools/perf/src/shots.ts",
-    "perf:vs-plane": "node tools/perf/src/vs-plane.ts",
-    "perf:similar": "node tools/perf/src/similar.ts",
-    "perf": "pnpm build && pnpm perf:bundle && pnpm perf:net && pnpm perf:editor",
-    "public:check": "node tools/public/check.ts",
-    "public:tree": "node tools/public/build.ts",
-    "public:internal": "node tools/public/internal.ts",
-    "release": "node tools/release/src/cli.ts",
-    "plane:sync": "node tools/release/src/plane-sync.ts",
-    "dev:ts": "node tools/dev/tailnet.ts"
+    "check:copies": "bun tools/copies/src/cli.ts",
+    "sync:lab": "bun tools/sync-lab/src/cli.ts",
+    "sync:browser": "bun tools/sync-lab/src/browser.ts",
+    "perf:bundle": "bun tools/perf/src/bundle.ts",
+    "perf:net": "bun tools/perf/src/net.ts",
+    "perf:editor": "bun tools/perf/src/editor.ts",
+    "perf:phone": "bun tools/perf/src/phone.ts",
+    "demo:seed": "bun tools/perf/src/demo.ts",
+    "demo:shots": "bun tools/perf/src/shots.ts",
+    "perf:vs-plane": "bun tools/perf/src/vs-plane.ts",
+    "perf:similar": "bun tools/perf/src/similar.ts",
+    "perf": "bun run build && bun run perf:bundle && bun run perf:net && bun run perf:editor",
+    "public:check": "bun tools/public/check.ts",
+    "public:tree": "bun tools/public/build.ts",
+    "public:internal": "bun tools/public/internal.ts",
+    "release": "bun tools/release/src/cli.ts",
+    "plane:sync": "bun tools/release/src/plane-sync.ts",
+    "dev:ts": "bun tools/dev/tailnet.ts"
   },
   "devDependencies": {
     "cn": "0.5.0",
     "jscpd": "5.4.2",
-    "knip": "6.42.1"
+    "knip": "6.42.1",
+    "typescript": "7.0.2"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "tools/*",
+    "connectors/*"
+  ],
+  "patchedDependencies": {
+    "postgres@3.4.9": "patches/postgres@3.4.9.patch"
+  },
+  "trustedDependencies": [],
+  "overrides": {
+    "@types/node": "26.6.5"
   }
 }

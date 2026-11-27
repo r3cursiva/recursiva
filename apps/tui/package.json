@@ -7,7 +7,7 @@
     "rsva-tui": "./bin/rsva-tui.js"
   },
   "scripts": {
-    "typecheck": "tsc -p .",
+    "typecheck": "bun check -p .",
     "test": "node --test --test-force-exit --test-timeout=60000 --import=../../tools/test-watchdog/src/watchdog.ts 'src/**/*.test.ts'"
   },
   "dependencies": {
@@ -23,7 +23,6 @@
   },
   "devDependencies": {
     "@rsva/test-kit": "workspace:*",
-    "@types/node": "26.6.5",
-    "typescript": "7.0.2"
+    "@types/bun": "1.4.5"
   }
 }

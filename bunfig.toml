@@ -1,0 +1,9 @@
+# Bun's settings for this repository (install, run, test). https://bun.com/docs/runtime/bunfig
+
+[install]
+# Do not install versions younger than a week: protection against hijacked npm releases (was pnpm's minimumReleaseAge).
+minimumReleaseAge = 604800
+# `bun add` writes exact versions, as the repository keeps them.
+exact = true
+# Each package sees only what it declares, as with pnpm: an undeclared import fails here, not in production.
+linker = "isolated"

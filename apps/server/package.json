@@ -4,15 +4,15 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "dev": "RSVA_MAIL=${RSVA_MAIL:-log} RSVA_DEV_CODE=${RSVA_DEV_CODE-000000} RSVA_WORKSPACE_CREATORS=${RSVA_WORKSPACE_CREATORS-owner@sample.test} RSVA_ALLOWED_HOSTS=rsva.localhost RSVA_ALLOWED_ORIGINS=${RSVA_ALLOWED_ORIGINS:-https://rsva.localhost} node --env-file-if-exists=../../.env --watch src/main.ts",
-    "build": "node build.ts",
-    "start": "node --env-file-if-exists=../../.env --max-semi-space-size=16 dist/main.js",
-    "start:src": "node --max-semi-space-size=16 src/main.ts",
-    "typecheck": "tsc -p .",
+    "dev": "RSVA_MAIL=${RSVA_MAIL:-log} RSVA_DEV_CODE=${RSVA_DEV_CODE-000000} RSVA_WORKSPACE_CREATORS=${RSVA_WORKSPACE_CREATORS-owner@sample.test} RSVA_ALLOWED_HOSTS=rsva.localhost RSVA_ALLOWED_ORIGINS=${RSVA_ALLOWED_ORIGINS:-https://rsva.localhost} bun --env-file=../../.env --watch src/main.ts",
+    "build": "bun build.ts",
+    "start": "bun --env-file=../../.env dist/main.js",
+    "start:src": "bun src/main.ts",
+    "typecheck": "bun check -p .",
     "test": "node --test --test-concurrency=6 --test-force-exit --test-timeout=60000 --import=../../tools/test-watchdog/src/watchdog.ts --test-global-setup=src/test/global-setup.ts 'src/**/*.test.ts'",
-    "import": "node src/cli/import.ts",
-    "waitlist": "node src/cli/waitlist.ts",
-    "mail:preview": "node src/mail/preview.ts"
+    "import": "bun src/cli/import.ts",
+    "waitlist": "bun src/cli/waitlist.ts",
+    "mail:preview": "bun src/mail/preview.ts"
   },
   "dependencies": {
     "@fastify/proxy-addr": "5.1.2",
@@ -31,9 +31,8 @@
   },
   "devDependencies": {
     "@rsva/fixtures": "workspace:*",
-    "@types/node": "26.6.5",
+    "@types/bun": "1.4.5",
     "@types/ws": "8.18.2",
-    "esbuild": "0.28.2",
-    "typescript": "7.0.2"
+    "esbuild": "0.28.2"
   }
 }
