@@ -5,8 +5,7 @@
   "type": "module",
   "packageManager": "bun@1.4.5",
   "engines": {
-    "bun": ">=1.4.5",
-    "node": ">=24.11"
+    "bun": ">=1.4.5"
   },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true && bun run cn:tables",

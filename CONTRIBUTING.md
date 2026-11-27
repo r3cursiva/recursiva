@@ -5,8 +5,7 @@ fastest. For anything bigger than a fix, open an issue first and say what you pl
 
 ## Set up
 
-You need [Bun](https://bun.com) 1.4.5 or newer, Node 24 or newer (the server's tests still run on `node --test` until
-they move to `bun test`) and Docker for Postgres.
+You need [Bun](https://bun.com) 1.4.5 or newer and Docker for Postgres.
 
 ```sh
 bun install
