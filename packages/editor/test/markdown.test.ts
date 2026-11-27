@@ -1,8 +1,7 @@
 // Markdown and HTML conversion. Fixtures in test/fixtures are invented Plane-shaped HTML (Tiptap output as Plane
 // configures it), made for the editor comparison (docs/research/editors-2026-10-27.md); no real data.
-import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { assertLinear } from "@rsva/test-kit";
 import { COMMENT_MAX } from "@rsva/schema/models";
 import { Node } from "prosemirror-model";
@@ -17,7 +16,7 @@ const fixture = (name: string) => readFileSync(new URL(`fixtures/${name}.html`, 
 function valid(doc: DocNode): DocNode {
   const n = Node.fromJSON(schema, doc);
   n.check();
-  assert.deepEqual(plain(n), doc, "canonical");
+  expect(plain(n), "canonical").toStrictEqual(doc);
   return doc;
 }
 
@@ -40,11 +39,11 @@ function roundTrip(doc: DocNode, fixedPoint = true): string {
   const md = toMarkdown(doc);
   const back = valid(fromMarkdown(md));
   const want = withoutEmpty(markdownNormal(doc));
-  if (!sameDoc(withoutEmpty(back), want)) assert.deepEqual(withoutEmpty(back), want, `round trip of:\n${md}`);
+  if (!sameDoc(withoutEmpty(back), want)) expect(withoutEmpty(back), `round trip of:\n${md}`).toStrictEqual(want);
   // After the first trip the Markdown is a fixed point: saving a comment again does not rewrite it.
   const md2 = toMarkdown(back);
-  if (fixedPoint) assert.equal(toMarkdown(fromMarkdown(md2)), md2, "stable");
-  else assert.equal(docText(fromMarkdown(md2)), docText(back), "stable text");
+  if (fixedPoint) expect(toMarkdown(fromMarkdown(md2)), "stable").toBe(md2);
+  else expect(docText(fromMarkdown(md2)), "stable text").toBe(docText(back));
   return md;
 }
 
@@ -53,46 +52,40 @@ test("Plane descriptions: HTML → document → Markdown → the same document",
 });
 
 test("Markdown written from Plane HTML reads like hand-written Markdown", () => {
-  assert.equal(
-    toMarkdown(fromHtml(fixture("rt1"))),
-    [
-      "## Login fails after password reset",
-      "",
-      "After resetting the password the user is sent back to **/login** and sees *“Session expired”*. Reported by support, see [ticket 4812](https://example.com/tickets/4812).",
-      "",
-      "### Steps",
-      "",
-      "1. Open the reset link from the email.",
-      "2. Set a new password with at least `12` characters.",
-      "3. Submit the form and wait for the redirect.",
-      "",
-      "Expected: the user is logged in. ~~Actual: nothing happens.~~ Actual: a 401 from `/api/session`.",
-      "",
-    ].join("\n"),
-  );
-  assert.equal(
-    toMarkdown(fromHtml(fixture("rt4"))),
-    [
-      "# Onboarding redesign",
-      "",
-      "The <u>new flow</u> must keep ***both*** entry points working. Links like [this one](https://example.com/a?b=1&c=2) must survive.",
-      "",
-      "**Background and research**",
-      "",
-      "Five interviews, three of them with admins.",
-      "",
-      "- Admins want bulk invite",
-      "- Members want fewer steps",
-      "",
-      "Decision pending.",
-      "",
-    ].join("\n"),
-  );
+  expect(toMarkdown(fromHtml(fixture("rt1")))).toBe([
+    "## Login fails after password reset",
+    "",
+    "After resetting the password the user is sent back to **/login** and sees *“Session expired”*. Reported by support, see [ticket 4812](https://example.com/tickets/4812).",
+    "",
+    "### Steps",
+    "",
+    "1. Open the reset link from the email.",
+    "2. Set a new password with at least `12` characters.",
+    "3. Submit the form and wait for the redirect.",
+    "",
+    "Expected: the user is logged in. ~~Actual: nothing happens.~~ Actual: a 401 from `/api/session`.",
+    "",
+  ].join("\n"));
+  expect(toMarkdown(fromHtml(fixture("rt4")))).toBe([
+    "# Onboarding redesign",
+    "",
+    "The <u>new flow</u> must keep ***both*** entry points working. Links like [this one](https://example.com/a?b=1&c=2) must survive.",
+    "",
+    "**Background and research**",
+    "",
+    "Five interviews, three of them with admins.",
+    "",
+    "- Admins want bulk invite",
+    "- Members want fewer steps",
+    "",
+    "Decision pending.",
+    "",
+  ].join("\n"));
   const rt5 = toMarkdown(fromHtml(fixture("rt5")));
-  assert.match(rt5, /^Line one of the address\\\nLine two of the address$/m);
-  assert.match(rt5, /^- \[ \] Ask legal about the DPA\n {2}- \[x\] Send the draft\n {2}- \[ \] Get a signature\n- \[ \] Book the next call$/m);
-  assert.match(rt5, /^3\. Third item continues numbering\n4\. Fourth item$/m);
-  assert.match(rt5, /^Escaping: 2 \\\* 3 = 6, a_b_c, \\\[not a link\\\], # not a heading, 1\. not a list, \\<tag>\.$/m);
+  expect(rt5).toMatch(/^Line one of the address\\\nLine two of the address$/m);
+  expect(rt5).toMatch(/^- \[ \] Ask legal about the DPA\n {2}- \[x\] Send the draft\n {2}- \[ \] Get a signature\n- \[ \] Book the next call$/m);
+  expect(rt5).toMatch(/^3\. Third item continues numbering\n4\. Fourth item$/m);
+  expect(rt5).toMatch(/^Escaping: 2 \\\* 3 = 6, a_b_c, \\\[not a link\\\], # not a heading, 1\. not a list, \\<tag>\.$/m);
 });
 
 test("agent-written Markdown: CommonMark and GitHub forms", () => {
@@ -130,24 +123,24 @@ test("agent-written Markdown: CommonMark and GitHub forms", () => {
   );
   valid(doc);
   const types = (doc.content ?? []).map((n) => n.type);
-  assert.deepEqual(types, ["heading", "paragraph", "paragraph", "bullet_list", "task_list", "blockquote", "code_block", "paragraph", "paragraph", "horizontal_rule", "heading"]);
+  expect(types).toStrictEqual(["heading", "paragraph", "paragraph", "bullet_list", "task_list", "blockquote", "code_block", "paragraph", "paragraph", "horizontal_rule", "heading"]);
   const p = doc.content![1]!.content!;
   const marked = (t: string) => p.find((n) => n.text === t)?.marks?.map((m) => m.type + (m.attrs ? `(${m.attrs.href})` : ""));
-  assert.deepEqual(marked("em"), ["italic"]);
-  assert.deepEqual(marked("strong"), ["bold"]);
-  assert.deepEqual(marked("gone"), ["strike"]);
-  assert.deepEqual(marked("code"), ["code"]);
-  assert.deepEqual(marked("link"), ["link(https://x.dev/a_(b))"]);
-  assert.deepEqual(marked("https://x.dev/c"), ["link(https://x.dev/c)"]);
-  assert.equal(docText(doc.content![2]!), "Soft line continues.\nHard break above.");
-  assert.equal(doc.content![3]!.content![1]!.content![1]!.type, "ordered_list");
-  assert.deepEqual(doc.content![4]!.content!.map((i) => i.attrs!.checked), [true, false]);
-  assert.equal(doc.content![5]!.content![1]!.type, "blockquote");
-  assert.deepEqual(doc.content![6]!.attrs, { language: "py" });
+  expect(marked("em")).toStrictEqual(["italic"]);
+  expect(marked("strong")).toStrictEqual(["bold"]);
+  expect(marked("gone")).toStrictEqual(["strike"]);
+  expect(marked("code")).toStrictEqual(["code"]);
+  expect(marked("link")).toStrictEqual(["link(https://x.dev/a_(b))"]);
+  expect(marked("https://x.dev/c")).toStrictEqual(["link(https://x.dev/c)"]);
+  expect(docText(doc.content![2]!)).toBe("Soft line continues.\nHard break above.");
+  expect(doc.content![3]!.content![1]!.content![1]!.type).toBe("ordered_list");
+  expect(doc.content![4]!.content!.map((i) => i.attrs!.checked)).toStrictEqual([true, false]);
+  expect(doc.content![5]!.content![1]!.type).toBe("blockquote");
+  expect(doc.content![6]!.attrs).toStrictEqual({ language: "py" });
   // A collapsible section reads as its title in bold and its content (PLNR-378).
-  assert.deepEqual(doc.content![7]!.content, [{ type: "text", text: "More", marks: [{ type: "bold" }] }]);
-  assert.equal(docText(doc.content![8]!), "Hidden text.");
-  assert.deepEqual(doc.content![10]!.attrs, { level: 3 });
+  expect(doc.content![7]!.content).toStrictEqual([{ type: "text", text: "More", marks: [{ type: "bold" }] }]);
+  expect(docText(doc.content![8]!)).toBe("Hidden text.");
+  expect(doc.content![10]!.attrs).toStrictEqual({ level: 3 });
 });
 
 test("emphasis follows CommonMark: nesting, intraword, flanking, rule of three", () => {
@@ -155,28 +148,25 @@ test("emphasis follows CommonMark: nesting, intraword, flanking, rule of three",
     const content = fromMarkdown(s).content![0]!.content ?? [];
     return content.map((n) => (n.marks?.length ? `${n.marks.map((m) => m.type[0]).join("")}(${n.text})` : n.text)).join("|");
   };
-  assert.equal(md("***both***"), "bi(both)");
-  assert.equal(md("**a *b* c**"), "b(a )|bi(b)|b( c)");
-  assert.equal(md("*a **b** c*"), "i(a )|bi(b)|i( c)");
-  assert.equal(md("snake_case_name and _x_"), "snake_case_name and |i(x)");
-  assert.equal(md("un*frigging*believable"), "un|i(frigging)|believable");
-  assert.equal(md("2 * 3 * 4"), "2 * 3 * 4");
-  assert.equal(md("**bold** *it*"), "b(bold)| |i(it)");
-  assert.equal(md("*foo**bar**baz*"), "i(foo)|bi(bar)|i(baz)");
-  assert.equal(md("<u>under *it*</u>"), "u(under )|iu(it)");
-  assert.equal(md("<strong>a<em>b</strong>c</em>"), "b(a<em>b)|c</em>");
-  assert.equal(md("`**not bold**`"), "c(**not bold**)");
-  assert.equal(md("\\*not\\* \\_em\\_"), "*not* _em_");
+  expect(md("***both***")).toBe("bi(both)");
+  expect(md("**a *b* c**")).toBe("b(a )|bi(b)|b( c)");
+  expect(md("*a **b** c*")).toBe("i(a )|bi(b)|i( c)");
+  expect(md("snake_case_name and _x_")).toBe("snake_case_name and |i(x)");
+  expect(md("un*frigging*believable")).toBe("un|i(frigging)|believable");
+  expect(md("2 * 3 * 4")).toBe("2 * 3 * 4");
+  expect(md("**bold** *it*")).toBe("b(bold)| |i(it)");
+  expect(md("*foo**bar**baz*")).toBe("i(foo)|bi(bar)|i(baz)");
+  expect(md("<u>under *it*</u>")).toBe("u(under )|iu(it)");
+  expect(md("<strong>a<em>b</strong>c</em>")).toBe("b(a<em>b)|c</em>");
+  expect(md("`**not bold**`")).toBe("c(**not bold**)");
+  expect(md("\\*not\\* \\_em\\_")).toBe("*not* _em_");
 });
 
 test("unsafe links keep their text and lose the link; raw HTML stays text", () => {
   const doc = fromMarkdown('[click](javascript:alert(1)) <img src=x onerror="alert(1)"> <script>x</script> [rel](/a) <mailto:a@b.dev>');
   const p = doc.content![0]!.content!;
-  assert.equal(docText(doc), 'click <img src=x onerror="alert(1)"> <script>x</script> rel mailto:a@b.dev');
-  assert.deepEqual(
-    p.filter((n) => n.marks).map((n) => n.marks),
-    [[{ type: "link", attrs: { href: "mailto:a@b.dev" } }]],
-  );
+  expect(docText(doc)).toBe('click <img src=x onerror="alert(1)"> <script>x</script> rel mailto:a@b.dev');
+  expect(p.filter((n) => n.marks).map((n) => n.marks)).toStrictEqual([[{ type: "link", attrs: { href: "mailto:a@b.dev" } }]]);
 });
 
 test("hostile input stays linear and shallow", () => {
@@ -261,17 +251,17 @@ test("mentions: [@Name](mention:<user id>), emphasis around them, labels escaped
   const [ann, bob] = PEOPLE as [string, string];
   const md = `Hi [@Ann](mention:${ann}) and **[@Bob \\*B\\*](mention:${bob.toUpperCase()})**, [@Eve](mention:eve@x.test), ![@Img](mention:${ann})`;
   const doc = valid(fromMarkdown(md));
-  assert.deepEqual(doc.content![0]!.content, [
+  expect(doc.content![0]!.content).toStrictEqual([
     { type: "text", text: "Hi " },
     { type: "mention", attrs: { id: ann, label: "Ann" } },
     { type: "text", text: " and " },
     { type: "mention", attrs: { id: bob, label: "Bob *B*" }, marks: [{ type: "bold" }] },
     { type: "text", text: ", @Eve, @Img" },
   ]);
-  assert.equal(toMarkdown(doc), `Hi [@Ann](mention:${ann}) and **[@Bob \\*B\\*](mention:${bob})**, @Eve, @Img\n`);
+  expect(toMarkdown(doc)).toBe(`Hi [@Ann](mention:${ann}) and **[@Bob \\*B\\*](mention:${bob})**, @Eve, @Img\n`);
   roundTrip(doc);
-  assert.equal(docText(doc), "Hi @Ann and @Bob *B*, @Eve, @Img");
-  assert.deepEqual(mentionIds({ type: "doc", content: [doc, doc] }), [ann, bob]);
+  expect(docText(doc)).toBe("Hi @Ann and @Bob *B*, @Eve, @Img");
+  expect(mentionIds({ type: "doc", content: [doc, doc] })).toStrictEqual([ann, bob]);
 });
 
 test("mentions: a resolver turns other targets into people (the agent API's emails and me)", () => {
@@ -280,16 +270,16 @@ test("mentions: a resolver turns other targets into people (the agent API's emai
   const doc = fromMarkdown("[@A](mention:ann@x.test) [](mention:me) [@?](mention:nobody)", {
     mention: (t) => (seen.push(t), t === "nobody" ? null : { id: ann, ...(t === "me" ? { label: "Ann" } : {}) }),
   });
-  assert.deepEqual(seen, ["ann@x.test", "me", "nobody"]);
-  assert.deepEqual(doc.content![0]!.content, [
+  expect(seen).toStrictEqual(["ann@x.test", "me", "nobody"]);
+  expect(doc.content![0]!.content).toStrictEqual([
     { type: "mention", attrs: { id: ann, label: "A" } },
     { type: "text", text: " " },
     { type: "mention", attrs: { id: ann, label: "Ann" } },
     { type: "text", text: " @?" },
   ]);
   // Without a resolver, only a user id is a mention (in any case; stored in lower case).
-  assert.equal(fromMarkdown(`[@A](mention:${ann.toUpperCase()})`).content![0]!.content![0]!.attrs!.id, ann);
-  assert.equal(docText(fromMarkdown("[@A](mention:ann@x.test)")), "@A");
+  expect(fromMarkdown(`[@A](mention:${ann.toUpperCase()})`).content![0]!.content![0]!.attrs!.id).toBe(ann);
+  expect(docText(fromMarkdown("[@A](mention:ann@x.test)"))).toBe("@A");
 });
 
 test("mentions: a link over one closes before it, `!` before one stays text, labels keep their characters", () => {
@@ -310,21 +300,21 @@ test("mentions: a link over one closes before it, `!` before one stays text, lab
     ],
   };
   const md = toMarkdown(doc);
-  assert.equal(md, `[see ](https://x.dev/)[@\\&amp; x](mention:${ann})[ here wow!](https://x.dev/)[@Ann](mention:${ann})\n`);
-  assert.deepEqual(mentionIds(fromMarkdown(md)), [ann]);
-  assert.equal(fromMarkdown(md).content![0]!.content!.filter((n) => n.type === "mention").length, 2);
-  assert.equal(fromMarkdown(md).content![0]!.content![1]!.attrs!.label, "&amp; x");
+  expect(md).toBe(`[see ](https://x.dev/)[@\\&amp; x](mention:${ann})[ here wow!](https://x.dev/)[@Ann](mention:${ann})\n`);
+  expect(mentionIds(fromMarkdown(md))).toStrictEqual([ann]);
+  expect(fromMarkdown(md).content![0]!.content!.filter((n) => n.type === "mention").length).toBe(2);
+  expect(fromMarkdown(md).content![0]!.content![1]!.attrs!.label).toBe("&amp; x");
   const bang: DocNode = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "wow!" }, { type: "mention", attrs: { id: ann, label: "Ann" } }] }] };
-  assert.equal(toMarkdown(bang), `wow\\![@Ann](mention:${ann})\n`);
+  expect(toMarkdown(bang)).toBe(`wow\\![@Ann](mention:${ann})\n`);
   roundTrip(bang);
   // Plain text too: "wow!" before a link no longer turns it into an image.
-  assert.equal(toMarkdown(fromMarkdown("wow\\![x](https://x.dev/)")), "wow\\![x](https://x.dev/)\n");
+  expect(toMarkdown(fromMarkdown("wow\\![x](https://x.dev/)"))).toBe("wow\\![x](https://x.dev/)\n");
 });
 
 test("two lists of one kind with an empty paragraph between stay two lists", () => {
   const item = { type: "task_item", attrs: { checked: true }, content: [{ type: "paragraph", content: [{ type: "text", text: "a" }] }] };
   const doc = { type: "doc", content: [{ type: "task_list", content: [item] }, { type: "paragraph" }, { type: "task_list", content: [item] }] } as DocNode;
-  assert.equal(roundTrip(doc), "- [x] a\n\n* [x] a\n");
+  expect(roundTrip(doc)).toBe("- [x] a\n\n* [x] a\n");
 });
 
 test("property: 3000 random documents survive doc → Markdown → doc", () => {
@@ -342,28 +332,24 @@ test("images (PLNR-50): a line of its own with a workspace file; anything else s
   const { validateDoc, DocError } = await import("../src/validate.ts");
   const src = `/files/atlas/${"ab".repeat(32)}`;
   const doc = valid(fromMarkdown(`Before\n![Screen shot](${src})\nafter`));
-  assert.deepEqual(
-    doc.content!.map((n) => n.type),
-    ["paragraph", "image", "paragraph"],
-    "an image line ends the paragraph above it",
-  );
-  assert.deepEqual(doc.content![1], { type: "image", attrs: { src, alt: "Screen shot" } });
-  assert.equal(toMarkdown(doc), `Before\n\n![Screen shot](${src})\n\nafter\n`);
-  assert.ok(sameDoc(fromMarkdown(toMarkdown(doc)), doc), "round trip");
+  expect(doc.content!.map((n) => n.type), "an image line ends the paragraph above it").toStrictEqual(["paragraph", "image", "paragraph"]);
+  expect(doc.content![1]).toStrictEqual({ type: "image", attrs: { src, alt: "Screen shot" } });
+  expect(toMarkdown(doc)).toBe(`Before\n\n![Screen shot](${src})\n\nafter\n`);
+  expect(sameDoc(fromMarkdown(toMarkdown(doc)), doc), "round trip").toBeTruthy();
   // In a list item, after its paragraph.
   const item = valid(fromMarkdown(`- one\n\n  ![](${src})`));
-  assert.ok(sameDoc(fromMarkdown(toMarkdown(item)), item));
+  expect(sameDoc(fromMarkdown(toMarkdown(item)), item)).toBeTruthy();
   // Another address, an inline image, a bad hash: text, never an image.
   for (const md of ["![x](https://evil.test/a.png)", `text ![x](${src}) more`, "![x](/files/atlas/abc)", "![x](javascript:alert(1))"]) {
-    assert.ok(!JSON.stringify(fromMarkdown(md)).includes('"image"'), md);
+    expect(!JSON.stringify(fromMarkdown(md)).includes('"image"'), md).toBeTruthy();
   }
   // The text "![x](/files/…)" typed into a paragraph stays text through a round trip.
   const typed: DocNode = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `![x](${src})` }] }] };
-  assert.ok(sameDoc(fromMarkdown(toMarkdown(typed)), typed), toMarkdown(typed));
+  expect(sameDoc(fromMarkdown(toMarkdown(typed)), typed), toMarkdown(typed)).toBeTruthy();
   // The server refuses an image of any other source.
-  assert.throws(() => validateDoc({ type: "doc", content: [{ type: "image", attrs: { src: "https://evil.test/x.png", alt: "" } }] }), DocError);
-  assert.deepEqual(validateDoc({ type: "doc", content: [{ type: "image", attrs: { src, alt: "a" } }] }).content![0], { type: "image", attrs: { src, alt: "a" } });
-  assert.equal(docText(doc), "Before\n\nafter");
+  expect(() => validateDoc({ type: "doc", content: [{ type: "image", attrs: { src: "https://evil.test/x.png", alt: "" } }] })).toThrow(DocError);
+  expect(validateDoc({ type: "doc", content: [{ type: "image", attrs: { src, alt: "a" } }] }).content![0]).toStrictEqual({ type: "image", attrs: { src, alt: "a" } });
+  expect(docText(doc)).toBe("Before\n\nafter");
 });
 
 test("hostile Markdown at the size limit parses in linear time", () => {
@@ -405,7 +391,7 @@ test("bare URLs that do not parse cost their host, not the window (RSVA-623)", (
   });
   // What still links: a host that parses, its path, a query after punctuation, a balanced parenthesis.
   const links = (md: string) => fromMarkdown(md).content![0]!.content!.filter((t) => t.marks).map((t) => t.text);
-  assert.deepEqual(links("(http://[ http://x:80;? (https://x.dev/a_(b)) http://\\\\x.dev/p?q=1. https://[::1]/"), [
+  expect(links("(http://[ http://x:80;? (https://x.dev/a_(b)) http://\\\\x.dev/p?q=1. https://[::1]/")).toStrictEqual([
     "http://x:80",
     "https://x.dev/a_(b)",
     "http://\\\\x.dev/p?q=1",
@@ -419,32 +405,29 @@ test("bare URLs that do not parse cost their host, not the window (RSVA-623)", (
  */
 function linearAt(n: number, shapes: Record<string, (n: number) => string>): void {
   for (const [name, shape] of Object.entries(shapes)) {
-    assert.ok(fromMarkdown(shape(n)).content?.length, name);
+    expect(fromMarkdown(shape(n)).content?.length, name).toBeTruthy();
     assertLinear(name, shape, fromMarkdown, n);
   }
 }
 
 test("tables (PLNR-367): GitHub's, alignments, escaped pipes, short and long rows, a table interrupting a paragraph", () => {
   const doc = valid(fromMarkdown("Stages\n| # | What | Risk |\n|:-|:-:|--:|\n| 1 | **Repo** \\| app | 0 |\n| 2 |\n| 3 | a | b | extra |\n\nafter"));
-  assert.deepEqual(doc.content!.map((n) => n.type), ["paragraph", "table", "paragraph"]);
+  expect(doc.content!.map((n) => n.type)).toStrictEqual(["paragraph", "table", "paragraph"]);
   const rows = doc.content![1]!.content!;
-  assert.deepEqual(rows.map((r) => r.content!.length), [3, 3, 3, 3], "short rows filled, long ones cut");
-  assert.deepEqual(rows[0]!.content!.map((c) => c.attrs!.align), ["left", "center", "right"]);
-  assert.equal(docText(doc.content![1]!), "# | What | Risk\n1 | Repo | app | 0\n2 |  | \n3 | a | b");
-  assert.equal(
-    toMarkdown(doc),
-    "Stages\n\n| # | What | Risk |\n| :--- | :---: | ---: |\n| 1 | **Repo** \\| app | 0 |\n| 2 |  |  |\n| 3 | a | b |\n\nafter\n",
-  );
+  expect(rows.map((r) => r.content!.length), "short rows filled, long ones cut").toStrictEqual([3, 3, 3, 3]);
+  expect(rows[0]!.content!.map((c) => c.attrs!.align)).toStrictEqual(["left", "center", "right"]);
+  expect(docText(doc.content![1]!)).toBe("# | What | Risk\n1 | Repo | app | 0\n2 |  | \n3 | a | b");
+  expect(toMarkdown(doc)).toBe("Stages\n\n| # | What | Risk |\n| :--- | :---: | ---: |\n| 1 | **Repo** \\| app | 0 |\n| 2 |  |  |\n| 3 | a | b |\n\nafter\n");
   roundTrip(doc);
   // A table in a list item and a quote.
   roundTrip(valid(fromMarkdown("- item\n\n  | a |\n  | --- |\n  | 1 |\n\n> | q |\n> | --- |")));
   // Not tables: no delimiter row, cell counts that differ, no pipe, a delimiter row alone, too many columns.
   for (const md of ["| a | b |\n| c | d |", "| a | b |\n| --- |", "a\n---", "| --- |", `|${"x|".repeat(65)}\n|${"-|".repeat(65)}`]) {
-    assert.ok(!JSON.stringify(fromMarkdown(md)).includes('"table"'), md);
+    expect(!JSON.stringify(fromMarkdown(md)).includes('"table"'), md).toBeTruthy();
   }
   // A pipe in code splits the cell, as on GitHub; escaped, it stays in the code.
   const code = valid(fromMarkdown("| `a|b` | `c\\|d` |\n| - | - | - |"));
-  assert.deepEqual(code.content![0]!.content![0]!.content!.map((c) => docText(c)), ["`a", "b`", "c|d"]);
+  expect(code.content![0]!.content![0]!.content!.map((c) => docText(c))).toStrictEqual(["`a", "b`", "c|d"]);
 });
 
 test("tables stay within their caps: one cell budget for a document, wide and huge stored tables refused", async () => {
@@ -454,11 +437,11 @@ test("tables stay within their caps: one cell budget for a document, wide and hu
   const header = `|${"a|".repeat(64)}\n|${"-|".repeat(64)}\n`;
   const many = (header + "|\n".repeat(150) + "\n").repeat(300);
   const cells = (d: DocNode): number => (d.type === "table_cell" ? 1 : (d.content ?? []).reduce((n, c) => n + cells(c), 0));
-  assert.ok(cells(fromMarkdown(many)) <= TABLE_CELLS_MAX, "within the budget");
+  expect(cells(fromMarkdown(many)) <= TABLE_CELLS_MAX, "within the budget").toBeTruthy();
   assertLinear("small tables", (n) => (header + "|\n".repeat(150) + "\n").repeat(Math.ceil(n / 600)), fromMarkdown, 200_000);
   // Stored: one wide row and many short ones would be filled out when written as Markdown.
   const row = (n: number) => ({ type: "table_row", content: Array.from({ length: n }, () => ({ type: "table_cell", attrs: { align: "" } })) });
-  assert.throws(() => validateDoc({ type: "doc", content: [{ type: "table", content: [row(65)] }] }), DocError, "too wide");
-  assert.throws(() => validateDoc({ type: "doc", content: [{ type: "table", content: [row(64), ...Array.from({ length: 200 }, () => row(1))] }] }), DocError, "too many cells once filled");
-  assert.ok(validateDoc({ type: "doc", content: [{ type: "table", content: [row(64), row(1)] }] }));
+  expect(() => validateDoc({ type: "doc", content: [{ type: "table", content: [row(65)] }] }), "too wide").toThrow(DocError);
+  expect(() => validateDoc({ type: "doc", content: [{ type: "table", content: [row(64), ...Array.from({ length: 200 }, () => row(1))] }] }), "too many cells once filled").toThrow(DocError);
+  expect(validateDoc({ type: "doc", content: [{ type: "table", content: [row(64), row(1)] }] })).toBeTruthy();
 });

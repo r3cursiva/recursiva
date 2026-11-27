@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import type { Action, IssueHistory } from "@rsva/protocol";
 import type { Comment, Reaction } from "@rsva/schema/models";
 import { autorun } from "mobx";
@@ -30,12 +29,12 @@ test("a feed loads once on first read: threads with replies, tombstones only whi
     reactions: [reaction(cid(10), { commentId: top.id }), reaction(cid(11), { commentId: top.id, userId: ME }), reaction(cid(12), { emoji: "🎉" })],
     history: [{ id: 7, a: "U", by: OTHER, at: T0, d: { stateId: DONE }, p: { stateId: TODO } }],
   });
-  assert.deepEqual(feed.threads.map((t) => [t.comment.id, t.replies.map((r) => r.id)]), [[goneWithReply.id, [kept.id]], [top.id, [reply.id]]]);
-  assert.deepEqual(feed.reactions(top.id), [{ emoji: "👍", userIds: [OTHER, ME], mine: true }]);
-  assert.deepEqual(feed.reactions(A), [{ emoji: "🎉", userIds: [OTHER], mine: false }], "the issue's own reactions");
-  assert.deepEqual(feed.history.map((e) => e.d), [{ stateId: DONE }]);
+  expect(feed.threads.map((t) => [t.comment.id, t.replies.map((r) => r.id)])).toStrictEqual([[goneWithReply.id, [kept.id]], [top.id, [reply.id]]]);
+  expect(feed.reactions(top.id)).toStrictEqual([{ emoji: "👍", userIds: [OTHER, ME], mine: true }]);
+  expect(feed.reactions(A), "the issue's own reactions").toStrictEqual([{ emoji: "🎉", userIds: [OTHER], mine: false }]);
+  expect(feed.history.map((e) => e.d)).toStrictEqual([{ stateId: DONE }]);
   store.feed(A);
-  assert.equal(requests.filter((u) => u.includes("/sync/history/")).length, 1, "loaded once");
+  expect(requests.filter((u) => u.includes("/sync/history/")).length, "loaded once").toBe(1);
   store.dispose();
 });
 
@@ -46,27 +45,27 @@ test("the reads of one render send one request", async () => {
   store.feed(A);
   store.feed(A);
   await until(() => feed.status === "ready", "feed");
-  assert.equal(requests.filter((u) => u.includes("/sync/history/")).length, 1);
+  expect(requests.filter((u) => u.includes("/sync/history/")).length).toBe(1);
   store.dispose();
 });
 
 test("addComment shows at once, is sent, and settles on its echo and ack", async () => {
   const { store, feed, socket } = await opened();
   const c = store.addComment(A, "Hello **there**");
-  assert.equal(c.authorId, ME);
-  assert.deepEqual(feed.threads.map((t) => t.comment.body), ["Hello **there**"]);
-  assert.ok(store.isPending(c.id));
+  expect(c.authorId).toBe(ME);
+  expect(feed.threads.map((t) => t.comment.body)).toStrictEqual(["Hello **there**"]);
+  expect(store.isPending(c.id)).toBeTruthy();
   const tx = socket().frames("tx")[0]!;
-  assert.deepEqual(tx.ops, [{ op: "create", m: "Comment", id: c.id, set: { issueId: A, body: "Hello **there**" } }]);
+  expect(tx.ops).toStrictEqual([{ op: "create", m: "Comment", id: c.id, set: { issueId: A, body: "Hello **there**" } }]);
 
   const reply = store.addComment(A, "Reply", c.id);
-  assert.deepEqual(feed.threads[0]!.replies.map((r) => r.id), [reply.id]);
+  expect(feed.threads[0]!.replies.map((r) => r.id)).toStrictEqual([reply.id]);
 
   socket().push({ t: "d", a: [I(11, "Comment", comment(c.id, { authorId: ME, body: "Hello **there**", createdAt: T1 }), ME)] });
   socket().push({ t: "ack", id: tx.id, s: 11 });
-  assert.equal(store.isPending(c.id), false);
-  assert.equal(feed.threads[0]!.comment.createdAt, T1, "the server's time replaces the local one");
-  assert.equal(store.pendingCount, 1, "the reply is still in flight");
+  expect(store.isPending(c.id)).toBe(false);
+  expect(feed.threads[0]!.comment.createdAt, "the server's time replaces the local one").toBe(T1);
+  expect(store.pendingCount, "the reply is still in flight").toBe(1);
   store.dispose();
 });
 
@@ -80,14 +79,14 @@ test("a refused new comment stays in its feed as it stands now, with the reason 
   const [txAdd, , txGone] = socket().frames("tx");
   socket().push({ t: "rej", id: txAdd!.id, code: "forbidden", msg: "not allowed" });
   await until(() => feed.notSent.length === 1, "kept");
-  assert.deepEqual({ ...feed.notSent[0], at: "" }, { id: lost.id, issueId: A, parentId: mine.id, body: "the text, edited", at: "", reason: "not allowed" });
-  assert.equal(store.lastRejection?.message, "not allowed", "a toast too: the feed may be off the screen");
-  assert.equal(feed.threads[0]!.replies.length, 0, "not a comment any more");
+  expect({ ...feed.notSent[0], at: "" }).toStrictEqual({ id: lost.id, issueId: A, parentId: mine.id, body: "the text, edited", at: "", reason: "not allowed" });
+  expect(store.lastRejection?.message, "a toast too: the feed may be off the screen").toBe("not allowed");
+  expect(feed.threads[0]!.replies.length, "not a comment any more").toBe(0);
   socket().push({ t: "rej", id: txGone!.id, code: "forbidden", msg: "no" });
   await until(() => store.lastRejection?.message === "no", "second refusal");
-  assert.equal(feed.notSent.length, 1, "what the author deleted stays deleted");
+  expect(feed.notSent.length, "what the author deleted stays deleted").toBe(1);
   feed.dropNotSent(lost.id);
-  assert.equal(feed.notSent.length, 0);
+  expect(feed.notSent.length).toBe(0);
   store.dispose();
 });
 
@@ -97,7 +96,7 @@ test("a refused comment reaches a feed nobody has open", async () => {
   const lost = store.addComment(A, "the text");
   socket().push({ t: "rej", id: socket().frames("tx")[0]!.id, code: "forbidden", msg: "no" });
   await until(() => store.lastRejection !== null, "refused");
-  assert.deepEqual(store.feed(A).notSent.map((c) => c.id), [lost.id]);
+  expect(store.feed(A).notSent.map((c) => c.id)).toStrictEqual([lost.id]);
   store.dispose();
 });
 
@@ -106,23 +105,23 @@ test("rejections revert: a new comment goes, an edit and a delete return to the 
   const { store, feed, socket } = await opened({ comments: [theirs] });
   const lost = store.addComment(A, "lost");
   store.editComment(theirs.id, "mine");
-  assert.equal(store.feed(A).threads[0]!.comment.body, "mine");
-  assert.ok(feed.threads[0]!.comment.editedAt, "shown as edited at once");
+  expect(store.feed(A).threads[0]!.comment.body).toBe("mine");
+  expect(feed.threads[0]!.comment.editedAt, "shown as edited at once").toBeTruthy();
   const [txAdd, txEdit] = socket().frames("tx");
   // Another tab of the same user edits the comment before ours is rejected.
   socket().push({ t: "d", a: [{ id: 11, m: "Comment", mid: theirs.id, a: "U", d: { issueId: A, body: "v2", editedAt: T1 }, by: ME }] });
-  assert.equal(feed.threads[0]!.comment.body, "mine", "the pending edit stays on top");
+  expect(feed.threads[0]!.comment.body, "the pending edit stays on top").toBe("mine");
   socket().push({ t: "rej", id: txAdd!.id, code: "bad_ref", msg: "no" });
   socket().push({ t: "rej", id: txEdit!.id, code: "forbidden", msg: "no" });
-  assert.equal(store.feed(A).threads.some((t) => t.comment.id === lost.id), false);
-  assert.equal(feed.threads[0]!.comment.body, "v2", "not the value from before the edit");
-  assert.equal(feed.threads[0]!.comment.editedAt, T1);
+  expect(store.feed(A).threads.some((t) => t.comment.id === lost.id)).toBe(false);
+  expect(feed.threads[0]!.comment.body, "not the value from before the edit").toBe("v2");
+  expect(feed.threads[0]!.comment.editedAt).toBe(T1);
 
   store.deleteComment(theirs.id);
-  assert.equal(feed.threads.length, 0, "a deleted comment without replies is hidden");
+  expect(feed.threads.length, "a deleted comment without replies is hidden").toBe(0);
   socket().push({ t: "rej", id: socket().frames("tx")[2]!.id, code: "forbidden", msg: "no" });
-  assert.equal(feed.threads[0]!.comment.body, "v2");
-  assert.equal(store.pendingCount, 0);
+  expect(feed.threads[0]!.comment.body).toBe("v2");
+  expect(store.pendingCount).toBe(0);
   store.dispose();
 });
 
@@ -132,16 +131,16 @@ test("deltas from another client: tracked for an opened issue, ignored for other
   const stop = autorun(() => void (feed.threads, runs++));
   const c = comment(cid(1));
   socket().push({ t: "d", a: [I(11, "Comment", c), I(12, "Comment", comment(cid(2), { issueId: B }))] });
-  assert.deepEqual(feed.threads.map((t) => t.comment.id), [c.id]);
-  assert.equal(store.feed(B).threads.length, 0, "B was not loaded: its comment was not kept");
+  expect(feed.threads.map((t) => t.comment.id)).toStrictEqual([c.id]);
+  expect(store.feed(B).threads.length, "B was not loaded: its comment was not kept").toBe(0);
   socket().push({ t: "d", a: [{ id: 13, m: "Comment", mid: c.id, a: "U", d: { issueId: A, body: "edited", editedAt: T1 }, by: OTHER }] });
-  assert.equal(feed.threads[0]!.comment.body, "edited");
+  expect(feed.threads[0]!.comment.body).toBe("edited");
   const r = reaction(cid(3), { commentId: c.id });
   socket().push({ t: "d", a: [I(14, "Reaction", r)] });
-  assert.deepEqual(feed.reactions(c.id).map((g) => g.userIds), [[OTHER]]);
+  expect(feed.reactions(c.id).map((g) => g.userIds)).toStrictEqual([[OTHER]]);
   socket().push({ t: "d", a: [{ id: 15, m: "Reaction", mid: r.id, a: "D", d: { issueId: A }, by: OTHER }] });
-  assert.deepEqual(feed.reactions(c.id), []);
-  assert.equal(runs, 2, "threads re-ran for the new comment only: an edit or a reaction does not change the thread list");
+  expect(feed.reactions(c.id)).toStrictEqual([]);
+  expect(runs, "threads re-ran for the new comment only: an edit or a reaction does not change the thread list").toBe(2);
   stop();
   store.dispose();
 });
@@ -156,12 +155,12 @@ test("deltas during the load wait in a buffer; those past the answer's cut are a
   const late = comment(cid(2), { createdAt: T1 });
   h.socket().push({ t: "d", a: [I(11, "Comment", early), { id: 12, m: "Issue", mid: A, a: "U", d: { title: "Renamed", updatedAt: T1 }, by: OTHER }] });
   h.socket().push({ t: "d", a: [I(13, "Comment", late), { id: 14, m: "Issue", mid: A, a: "U", d: { priority: 2, updatedAt: T1 }, by: OTHER }] });
-  assert.equal(h.store.issues.get(A)!.title, "Renamed", "issue deltas apply at once");
+  expect(h.store.issues.get(A)!.title, "issue deltas apply at once").toBe("Renamed");
   // The server read at 12: it has the early comment and the rename, not what came after.
   answer({ s: 12, comments: [early], reactions: [], github: [], doc: null, history: [{ id: 12, a: "U", by: OTHER, at: T1, d: { title: "Renamed" }, p: { title: "First" } }] });
   await until(() => feed.status === "ready", "ready");
-  assert.deepEqual(feed.threads.map((t) => t.comment.id), [early.id, late.id]);
-  assert.deepEqual(feed.history.map((e) => [e.id, e.d, e.p]), [[12, { title: "Renamed" }, { title: "First" }], [14, { priority: 2 }, { priority: 0 }]]);
+  expect(feed.threads.map((t) => t.comment.id)).toStrictEqual([early.id, late.id]);
+  expect(feed.history.map((e) => [e.id, e.d, e.p])).toStrictEqual([[12, { title: "Renamed" }, { title: "First" }], [14, { priority: 2 }, { priority: 0 }]]);
   h.store.dispose();
 });
 
@@ -170,7 +169,7 @@ test("live history: another client's change records the server value it replaced
   store.updateIssue(A, { title: "Mine" });
   socket().push({ t: "d", a: [{ id: 11, m: "Issue", mid: A, a: "U", d: { title: "Theirs", sortOrder: "zz", updatedAt: T1 }, by: OTHER }] });
   socket().push({ t: "d", a: [{ id: 12, m: "Issue", mid: A, a: "U", d: { sortOrder: "a5", updatedAt: T1 }, by: OTHER }] });
-  assert.deepEqual(feed.history.map((e) => [e.by, e.at, e.d, e.p]), [[OTHER, T1, { title: "Theirs" }, { title: "First" }]], "a move alone is not history");
+  expect(feed.history.map((e) => [e.by, e.at, e.d, e.p]), "a move alone is not history").toStrictEqual([[OTHER, T1, { title: "Theirs" }, { title: "First" }]]);
   store.dispose();
 });
 
@@ -178,22 +177,22 @@ test("toggleReaction: add and remove at once; a duplicate add settles away, a re
   const mine = reaction(cid(1), { userId: ME, emoji: "🎉" });
   const { store, feed, socket } = await opened({ reactions: [mine] });
   store.toggleReaction(A, null, "👍");
-  assert.deepEqual(feed.reactions(A).map((g) => [g.emoji, g.mine]), [["🎉", true], ["👍", true]]);
+  expect(feed.reactions(A).map((g) => [g.emoji, g.mine])).toStrictEqual([["🎉", true], ["👍", true]]);
   // The server already had this reaction (another tab): no action, just the ack.
   socket().push({ t: "ack", id: socket().frames("tx")[0]!.id, s: 10 });
-  assert.deepEqual(feed.reactions(A).map((g) => g.emoji), ["🎉"], "the unechoed row goes");
+  expect(feed.reactions(A).map((g) => g.emoji), "the unechoed row goes").toStrictEqual(["🎉"]);
 
   store.toggleReaction(A, null, "🎉");
-  assert.deepEqual(feed.reactions(A), []);
-  assert.deepEqual(socket().frames("tx")[1]!.ops, [{ op: "delete", m: "Reaction", id: mine.id }]);
+  expect(feed.reactions(A)).toStrictEqual([]);
+  expect(socket().frames("tx")[1]!.ops).toStrictEqual([{ op: "delete", m: "Reaction", id: mine.id }]);
   socket().push({ t: "rej", id: socket().frames("tx")[1]!.id, code: "forbidden", msg: "no" });
-  assert.deepEqual(feed.reactions(A).map((g) => g.emoji), ["🎉"]);
+  expect(feed.reactions(A).map((g) => g.emoji)).toStrictEqual(["🎉"]);
 
   store.toggleReaction(A, null, "🎉");
   socket().push({ t: "d", a: [{ id: 11, m: "Reaction", mid: mine.id, a: "D", d: { issueId: A }, by: ME }] });
   socket().push({ t: "ack", id: socket().frames("tx")[2]!.id, s: 11 });
-  assert.deepEqual(feed.reactions(A), []);
-  assert.equal(store.pendingCount, 0);
+  expect(feed.reactions(A)).toStrictEqual([]);
+  expect(store.pendingCount).toBe(0);
   store.dispose();
 });
 
@@ -203,7 +202,7 @@ test("a new snapshot reloads opened feeds: what changed meanwhile is picked up",
   h.serve = (await import("./fake.ts")).snapshot(40);
   h.socket().push({ t: "resync" });
   await until(() => h.feed.threads[0]?.comment.id === cid(2), "reloaded feed");
-  assert.equal(h.feed.threads.length, 1, "the comment deleted meanwhile is gone");
+  expect(h.feed.threads.length, "the comment deleted meanwhile is gone").toBe(1);
   h.store.dispose();
 });
 
@@ -216,22 +215,22 @@ test("older activity comes in pages: loadOlder puts the page under what is loade
     history: [{ id: 9, a: "U", by: OTHER, at: T1, d: { priority: 1 }, p: { priority: 0 } }],
     older: TOLD,
   });
-  assert.equal(h.feed.hasOlder, true);
+  expect(h.feed.hasOlder).toBe(true);
   const old = comment(cid(1), { body: "old text" });
   let answer!: (x: IssueHistory) => void;
   h.history.set(`${A}?until=${encodeURIComponent(TOLD)}`, new Promise<IssueHistory>((r) => (answer = r)));
   h.feed.loadOlder();
   await until(() => h.requests.some((u) => u.includes("until=")), "older request");
-  assert.equal(h.feed.loadingOlder, true);
+  expect(h.feed.loadingOlder).toBe(true);
   // While the page is on its way: an edit of the old comment the page already has, and a new reply.
   const reply = comment(cid(4), { parentId: old.id, createdAt: T1 });
   h.socket().push({ t: "d", a: [{ id: 11, m: "Comment", mid: old.id, a: "U", d: { issueId: A, body: "old text, edited" }, by: OTHER }, I(12, "Comment", reply)] });
   answer({ s: 11, comments: [{ ...old, body: "old text, edited" }], reactions: [], github: [], doc: null, history: [{ id: 3, a: "U", by: OTHER, at: T0, d: { title: "B" }, p: { title: "A" } }], older: null });
   await until(() => !h.feed.loadingOlder, "older loaded");
-  assert.equal(h.feed.hasOlder, false);
-  assert.deepEqual(h.feed.history.map((e) => e.id), [3, 9], "the older page goes before what was loaded");
+  expect(h.feed.hasOlder).toBe(false);
+  expect(h.feed.history.map((e) => e.id), "the older page goes before what was loaded").toStrictEqual([3, 9]);
   const threads = h.feed.threads;
-  assert.deepEqual(threads.map((t) => [t.comment.id, t.comment.body, t.replies.map((r) => r.id)]), [
+  expect(threads.map((t) => [t.comment.id, t.comment.body, t.replies.map((r) => r.id)])).toStrictEqual([
     [old.id, "old text, edited", [reply.id]],
     [newer.id, newer.body, []],
   ]);

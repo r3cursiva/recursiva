@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { HOME_PRESETS, HOME_TEMPLATES, HOME_WIDGETS_MAX, homeWidgets, isDefaultHome, newWidget, pickHome, presetWidget, templateWidgets, widgetTitle } from "../src/home.ts";
 
 test("a stored home is read back into widgets: unknown kinds and values dropped, the rest filled in", () => {
@@ -12,53 +11,53 @@ test("a stored home is read back into widgets: unknown kinds and values dropped,
       null,
     ],
   });
-  assert.deepEqual(got, [
+  expect(got).toStrictEqual([
     { id: "a", kind: "list", title: "", query: "group:started", width: 8, rows: 10, by: "state" },
     { id: "a_", kind: "count", title: "", query: "", width: 3, rows: 5, by: "state" },
   ]);
-  assert.deepEqual(homeWidgets(undefined), []);
-  assert.deepEqual(homeWidgets({ widgets: "x" }), []);
+  expect(homeWidgets(undefined)).toStrictEqual([]);
+  expect(homeWidgets({ widgets: "x" })).toStrictEqual([]);
 });
 
 test("a home holds at most HOME_WIDGETS_MAX widgets", () => {
   const many = Array.from({ length: HOME_WIDGETS_MAX + 5 }, (_, i) => newWidget(`w${i}`, "count"));
-  assert.equal(homeWidgets({ widgets: many }).length, HOME_WIDGETS_MAX);
+  expect(homeWidgets({ widgets: many }).length).toBe(HOME_WIDGETS_MAX);
 });
 
 test("templates: widgets with unique ids and a title for each", () => {
   for (const t of HOME_TEMPLATES) {
     const ws = templateWidgets(t);
-    assert.ok(ws.length > 0);
-    assert.equal(new Set(ws.map((w) => w.id)).size, ws.length);
-    assert.deepEqual(homeWidgets({ widgets: ws }), ws, "a template survives the round trip");
-    for (const w of ws) assert.ok(widgetTitle(w));
+    expect(ws.length > 0).toBeTruthy();
+    expect(new Set(ws.map((w) => w.id)).size).toBe(ws.length);
+    expect(homeWidgets({ widgets: ws }), "a template survives the round trip").toStrictEqual(ws);
+    for (const w of ws) expect(widgetTitle(w)).toBeTruthy();
   }
-  assert.equal(widgetTitle(newWidget("c", "chart", { by: "priority" })), "By priority");
-  assert.equal(widgetTitle(newWidget("c", "chart")), "By status");
+  expect(widgetTitle(newWidget("c", "chart", { by: "priority" }))).toBe("By priority");
+  expect(widgetTitle(newWidget("c", "chart"))).toBe("By status");
 });
 
 test("ready queries: distinct, each a titled widget of its kind that survives the round trip (RSVA-523)", () => {
-  assert.equal(new Set(HOME_PRESETS.map((p) => p.id)).size, HOME_PRESETS.length);
-  assert.equal(new Set(HOME_PRESETS.map((p) => p.query)).size, HOME_PRESETS.length);
+  expect(new Set(HOME_PRESETS.map((p) => p.id)).size).toBe(HOME_PRESETS.length);
+  expect(new Set(HOME_PRESETS.map((p) => p.query)).size).toBe(HOME_PRESETS.length);
   for (const p of HOME_PRESETS) {
     const w = presetWidget("x", p);
-    assert.deepEqual([w.kind, w.title, w.query], [p.kind, p.name, p.query]);
-    assert.deepEqual(homeWidgets({ widgets: [w] }), [w]);
+    expect([w.kind, w.title, w.query]).toStrictEqual([p.kind, p.name, p.query]);
+    expect(homeWidgets({ widgets: [w] })).toStrictEqual([w]);
   }
 });
 
 test("the default home (RSVA-577): a home with no project in its query; a project shows its own before the default, and a private home is not read", () => {
   const home = (id: string, query: string, shared = true) => ({ id, layout: "home", query, shared });
-  assert.ok(isDefaultHome(home("d", " ")));
-  assert.ok(!isDefaultHome(home("p", "project:RSVA")));
-  assert.ok(!isDefaultHome({ ...home("v", ""), layout: "list" }));
+  expect(isDefaultHome(home("d", " "))).toBeTruthy();
+  expect(!isDefaultHome(home("p", "project:RSVA"))).toBeTruthy();
+  expect(!isDefaultHome({ ...home("v", ""), layout: "list" })).toBeTruthy();
   const here = home("here", "project:RSVA");
   const all = home("all", "");
   const seen = (project: (typeof here)[], defaults: (typeof here)[]) => {
     const got = pickHome({ project, all: defaults });
     return got && [got.view.id, got.scope];
   };
-  assert.deepEqual(seen([here], [all]), ["here", "project"]);
-  assert.deepEqual(seen([home("mine", "project:RSVA", false)], [all]), ["all", "all"]);
-  assert.equal(seen([], [home("mine", "", false)]), undefined);
+  expect(seen([here], [all])).toStrictEqual(["here", "project"]);
+  expect(seen([home("mine", "project:RSVA", false)], [all])).toStrictEqual(["all", "all"]);
+  expect(seen([], [home("mine", "", false)])).toBe(undefined);
 });

@@ -1,6 +1,5 @@
 // A link that fails without saying so, and everything that must not cost the user a change because of it.
-import assert from "node:assert/strict";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { CLOSE_FORBIDDEN, CLOSE_TOO_BIG, MAX_FRAME_BYTES, type Action } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
 import { IDBFactory } from "fake-indexeddb";
@@ -53,7 +52,7 @@ test("a repeated `hello` leaves one probe timer, and dispose stops it", async ()
     const h = await live();
     h.socket().hello();
     h.store.dispose();
-    assert.equal(made.size, 0);
+    expect(made.size).toBe(0);
   } finally {
     globalThis.setInterval = start;
     globalThis.clearInterval = stop;
@@ -67,9 +66,9 @@ test("a quiet connection is asked after `every`; an answer keeps it, silence end
   await until(() => first.frames("ping").length === 1, "a ping");
   first.push({ t: "pong" });
   await until(() => first.frames("ping").length === 2, "the next ping");
-  assert.equal(h.store.connection, "online");
+  expect(h.store.connection).toBe("online");
   await until(() => h.store.connection !== "online", "silence read as a dead link");
-  assert.ok(!first.closed || first.onclose === null, "the old socket is left alone: its close could take minutes");
+  expect(!first.closed || first.onclose === null, "the old socket is left alone: its close could take minutes").toBeTruthy();
   await until(() => h.sockets.length === 2, "a new socket");
   h.store.dispose();
 });
@@ -78,7 +77,7 @@ test("a sent change with no answer pings at once instead of waiting for the next
   const h = await live({ link: { ...FAST, every: 60_000 } });
   h.store.updateIssue(A, { title: "edit" });
   await until(() => h.socket().frames("ping").length === 1, "a ping after the ack was overdue");
-  assert.equal(h.store.pendingCount, 1);
+  expect(h.store.pendingCount).toBe(1);
   h.store.dispose();
 });
 
@@ -86,23 +85,23 @@ test("a socket that never says hello is given up on", async () => {
   const h = harness({ link: FAST });
   await h.store.start();
   await until(() => h.sockets.length >= 2, "another try");
-  assert.notEqual(h.store.connection, "online");
+  expect(h.store.connection).not.toBe("online");
   h.store.dispose();
 });
 
 test("save state: saving, then stalled with no answer even on a live link, then saved; offline says so", async () => {
   const h = await live({ link: { ...FAST, every: 60_000, ack: 60_000 } });
-  assert.equal(h.store.saveState, "saved");
+  expect(h.store.saveState).toBe("saved");
   h.store.updateIssue(A, { title: "edit" });
-  assert.equal(h.store.saveState, "saving");
+  expect(h.store.saveState).toBe("saving");
   await until(() => h.store.saveState === "stalled", "stalled");
   const [tx] = h.socket().frames("tx");
   h.socket().push({ t: "d", a: [{ id: 11, m: "Issue", mid: A, a: "U", d: { title: "edit" } }] });
   h.socket().push({ t: "ack", id: tx!.id, s: 11 });
-  assert.equal(h.store.saveState, "saved");
+  expect(h.store.saveState).toBe("saved");
   h.store.updateIssue(B, { title: "offline" });
   h.socket().closeBy(1006);
-  assert.equal(h.store.saveState, "offline");
+  expect(h.store.saveState).toBe("offline");
   h.store.dispose();
 });
 
@@ -114,13 +113,13 @@ test("rate_limited keeps the change, reports nothing, stops sending, then sends 
   const [t1, t2] = h.socket().frames("tx");
   h.socket().push({ t: "rej", id: t1!.id, code: "rate_limited", msg: "too many", wait: 30 });
   h.socket().push({ t: "rej", id: t2!.id, code: "rate_limited", msg: "too many", wait: 30 });
-  assert.equal(store.issues.get(A)!.title, "one", "not reverted");
-  assert.equal(store.lastRejection, null);
-  assert.equal(store.pendingCount, 2);
+  expect(store.issues.get(A)!.title, "not reverted").toBe("one");
+  expect(store.lastRejection).toBe(null);
+  expect(store.pendingCount).toBe(2);
   store.updateIssue(A, { priority: 1 });
-  assert.equal(h.socket().frames("tx").length, 2, "nothing goes out during the wait");
+  expect(h.socket().frames("tx").length, "nothing goes out during the wait").toBe(2);
   await until(() => h.socket().frames("tx").length === 5, "the queue again");
-  assert.deepEqual(h.socket().frames("tx").slice(2, 4).map((f) => f.id), [t1!.id, t2!.id], "the refused one first");
+  expect(h.socket().frames("tx").slice(2, 4).map((f) => f.id), "the refused one first").toStrictEqual([t1!.id, t2!.id]);
   store.dispose();
 });
 
@@ -135,7 +134,7 @@ test("the longest wait asked for holds: refusals behind the first one come with 
   await until(() => h.socket().frames("tx").length === 4, "the queue again");
   // When it came back, not a look at one moment: on a busy runner a 20 ms sleep outlasted the 60 ms wait (PLNR-220).
   // A slow machine only makes this later; a hold cut to the 1 ms wait comes back within a few ms.
-  assert.ok(Date.now() - refused >= 50, `back after ${Date.now() - refused} ms, before the longest wait`);
+  expect(Date.now() - refused >= 50, `back after ${Date.now() - refused} ms, before the longest wait`).toBeTruthy();
   h.store.dispose();
 });
 
@@ -149,7 +148,7 @@ test("a view or a mark refused for the rate stays unconfirmed and goes again; re
   const asked = h.socket().frames("views").length;
   await until(() => h.socket().frames("views").length >= asked, "asked again");
   h.store.views.pin(`view:${id}`, true);
-  assert.equal(h.socket().frames("view").length, 3);
+  expect(h.socket().frames("view").length).toBe(3);
   h.socket().push({ t: "rej", id: "mark", code: "rate_limited", msg: "too many", wait: 5 });
   await until(() => h.socket().frames("inbox").length > 1, "marks go again with the inbox request");
   h.store.dispose();
@@ -159,12 +158,12 @@ test("a change over the frame limit is refused here, with the text kept, and the
   const h = await live();
   const big = doc("я".repeat(MAX_FRAME_BYTES));
   h.store.updateDescription(A, big);
-  assert.equal(h.socket().frames("tx").length, 0, "it never reaches the socket");
-  assert.equal(h.store.pendingCount, 0);
-  assert.equal(h.store.lastRejection?.code, "too_large");
-  assert.equal(h.store.lastRejection?.lost[0]?.doc, big);
+  expect(h.socket().frames("tx").length, "it never reaches the socket").toBe(0);
+  expect(h.store.pendingCount).toBe(0);
+  expect(h.store.lastRejection?.code).toBe("too_large");
+  expect(h.store.lastRejection?.lost[0]?.doc).toBe(big);
   h.store.updateIssue(B, { title: "behind it" });
-  assert.equal(h.socket().frames("tx").length, 1);
+  expect(h.socket().frames("tx").length).toBe(1);
   h.store.dispose();
 });
 
@@ -180,13 +179,13 @@ test("the server closing on a frame too big refuses the frame that is, not the f
   });
   db.close();
   const h = await live({ idb });
-  assert.equal(h.socket().frames("tx").length, 2);
+  expect(h.socket().frames("tx").length).toBe(2);
   h.socket().closeBy(CLOSE_TOO_BIG);
-  assert.equal(h.store.lastRejection?.code, "too_large");
-  assert.equal(h.store.issues.get(A)!.title, "small", "the innocent one stays");
+  expect(h.store.lastRejection?.code).toBe("too_large");
+  expect(h.store.issues.get(A)!.title, "the innocent one stays").toBe("small");
   await until(() => h.sockets.length === 2, "reconnect");
   h.socket().hello();
-  assert.deepEqual(h.socket().frames("tx").map((f) => f.id), ["00000000-0000-7000-8000-000000000001"]);
+  expect(h.socket().frames("tx").map((f) => f.id)).toStrictEqual(["00000000-0000-7000-8000-000000000001"]);
   h.store.dispose();
 });
 
@@ -201,7 +200,7 @@ test("a socket that dies right after hello backs off: hello alone is no sign of 
   }
   const t0 = performance.now();
   await until(() => h.sockets.length === 7 || performance.now() - t0 > 120, "the seventh try");
-  assert.equal(h.sockets.length, 6, "the wait has grown to hundreds of ms");
+  expect(h.sockets.length, "the wait has grown to hundreds of ms").toBe(6);
   h.store.dispose();
 });
 
@@ -210,8 +209,8 @@ test("any frame ends the wait for a pong: a slow link is alive as long as someth
   const stop = setInterval(() => h.socket().push({ t: "marks", m: [], at: "2026-11-01T10:00:00Z" }), 5);
   await wait(80);
   clearInterval(stop);
-  assert.equal(h.sockets.length, 1);
-  assert.equal(h.store.connection, "online");
+  expect(h.sockets.length).toBe(1);
+  expect(h.store.connection).toBe("online");
   h.store.dispose();
 });
 
@@ -228,7 +227,7 @@ test("a big frame still going up is no dead link; bytes that stop moving are", a
   h.store.updateIssue(A, { title: "big" });
   await until(() => s.frames("ping").length === 1, "a ping");
   await until(() => looks > 3, "several timeouts of the pong");
-  assert.equal(h.store.connection, "online", "the bytes are moving");
+  expect(h.store.connection, "the bytes are moving").toBe("online");
   moving = false;
   await until(() => h.store.connection !== "online", "they stopped");
   h.store.dispose();
@@ -238,7 +237,7 @@ test("a catch-up gets several waits: it is one frame, and on a slow link the ans
   const h = await live({ link: { ...FAST, every: 5, pong: 20 } });
   await until(() => h.socket().frames("ping").length === 1, "a ping");
   await wait(50);
-  assert.equal(h.store.connection, "online", "still catching up");
+  expect(h.store.connection, "still catching up").toBe("online");
   await until(() => h.store.connection !== "online", "not for ever");
   h.store.dispose();
 });
@@ -248,7 +247,7 @@ test("a pong behind the client is no reason to start over: another write may hav
   await until(() => h.socket().frames("ping").length > 0, "a ping");
   h.socket().push({ t: "pong", s: 3 });
   await wait(20);
-  assert.equal(h.requests.filter((u) => u.includes("bootstrap")).length, 1);
+  expect(h.requests.filter((u) => u.includes("bootstrap")).length).toBe(1);
   h.store.dispose();
 });
 
@@ -256,10 +255,10 @@ test("two pongs ahead of the client, with no delta between: it asks for what it 
   const h = await live({ link: { ...FAST, every: 5 } });
   await until(() => h.socket().frames("ping").length === 1, "a ping");
   h.socket().push({ t: "pong", s: 15 });
-  assert.equal(h.socket().frames("sub").length, 1, "one pong may simply have overtaken a delta");
+  expect(h.socket().frames("sub").length, "one pong may simply have overtaken a delta").toBe(1);
   await until(() => h.socket().frames("ping").length === 2, "the next ping");
   h.socket().push({ t: "pong", s: 15 });
-  assert.deepEqual(h.socket().frames("sub").at(-1), { t: "sub", ws: "atlas", s: 10 });
+  expect(h.socket().frames("sub").at(-1)).toStrictEqual({ t: "sub", ws: "atlas", s: 10 });
   h.store.dispose();
 });
 
@@ -273,12 +272,12 @@ test("an action this code cannot apply does not freeze the copy: a new snapshot 
 
 test("a description names the text it was edited from, and a second save names the first", async () => {
   const { store, socket, feed } = await openedFeed(A, { doc: { id: A, doc: null, updatedAt: "2026-10-27T00:00:00Z", tx: "00000000-0000-7000-8000-00000000aaaa" } });
-  assert.equal(feed.status, "ready");
+  expect(feed.status).toBe("ready");
   store.updateDescription(A, doc("one"));
   store.updateDescription(A, doc("two"));
   const [t1, t2] = socket().frames("tx");
-  assert.equal((t1!.ops[0] as { base?: string }).base, "00000000-0000-7000-8000-00000000aaaa");
-  assert.equal((t2!.ops[0] as { base?: string }).base, t1!.id);
+  expect((t1!.ops[0] as { base?: string }).base).toBe("00000000-0000-7000-8000-00000000aaaa");
+  expect((t2!.ops[0] as { base?: string }).base).toBe(t1!.id);
   store.dispose();
 });
 
@@ -286,11 +285,11 @@ test("a refused description: the text goes back to theirs and the refusal holds 
   const { store, socket } = await openedFeed(A, { doc: { id: A, doc: doc("old") as never, updatedAt: "2026-10-27T00:00:00Z", tx: null } });
   store.updateDescription(A, doc("mine"));
   socket().push({ t: "d", a: [{ id: 11, m: "Document", mid: A, a: "U", d: { issueId: A, doc: doc("theirs"), updatedAt: "2026-10-27T01:00:00Z", tx: "00000000-0000-7000-8000-00000000bbbb" } }] });
-  assert.deepEqual(store.description(A)!.doc, doc("mine"), "until the answer, what is being typed stays");
+  expect(store.description(A)!.doc, "until the answer, what is being typed stays").toStrictEqual(doc("mine"));
   socket().push({ t: "rej", id: socket().frames("tx")[0]!.id, code: "conflict", msg: "someone else changed the description meanwhile" });
-  assert.deepEqual(store.description(A)!.doc, doc("theirs"));
-  assert.deepEqual(store.lastRejection?.lost[0]?.doc, doc("mine"));
-  assert.equal(store.description(A)!.tx, "00000000-0000-7000-8000-00000000bbbb", "the next save starts from theirs");
+  expect(store.description(A)!.doc).toStrictEqual(doc("theirs"));
+  expect(store.lastRejection?.lost[0]?.doc).toStrictEqual(doc("mine"));
+  expect(store.description(A)!.tx, "the next save starts from theirs").toBe("00000000-0000-7000-8000-00000000bbbb");
   store.dispose();
 });
 
@@ -302,13 +301,13 @@ test("offline, description saves that never left replace each other; one that le
   h.socket().closeBy(1006);
   for (const t of ["a", "b", "c"]) store.updateDescription(A, doc(t));
   store.updateDescription(B, doc("other issue"));
-  assert.equal(store.pendingCount, 3, "the sent one, one for all the offline saves of A, one for B");
+  expect(store.pendingCount, "the sent one, one for all the offline saves of A, one for B").toBe(3);
   await until(() => h.sockets.length === 2, "reconnect");
   h.socket().hello();
   const out = h.socket().frames("tx");
-  assert.equal(out[0]!.id, sent!.id);
-  assert.deepEqual((out[0]!.ops[0] as { set: { doc: unknown } }).set.doc, doc("sent"), "one that may have reached the server keeps its text");
-  assert.deepEqual((out[1]!.ops[0] as { set: { doc: unknown } }).set.doc, doc("c"), "only the last offline text goes");
+  expect(out[0]!.id).toBe(sent!.id);
+  expect((out[0]!.ops[0] as { set: { doc: unknown } }).set.doc, "one that may have reached the server keeps its text").toStrictEqual(doc("sent"));
+  expect((out[1]!.ops[0] as { set: { doc: unknown } }).set.doc, "only the last offline text goes").toStrictEqual(doc("c"));
   store.dispose();
 });
 
@@ -321,7 +320,7 @@ test("a save read from the disk may have left: a later one does not replace it",
   const again = harness({ idb: h.idb });
   await again.store.start();
   again.store.updateDescription(A, doc("two"));
-  assert.equal(again.store.pendingCount, 2, "the save from the disk stays as it was");
+  expect(again.store.pendingCount, "the save from the disk stays as it was").toBe(2);
   again.store.dispose();
 });
 
@@ -334,8 +333,8 @@ test("offline saves replaced in the queue take a new id: another tab may hold th
   h.store.updateDescription(A, doc("two"));
   await wait(10);
   const after = await txIds(h.idb);
-  assert.equal(after.length, 1);
-  assert.notEqual(after[0], before[0]);
+  expect(after.length).toBe(1);
+  expect(after[0]).not.toBe(before[0]);
   h.store.dispose();
 });
 
@@ -344,8 +343,8 @@ test("offline, a save that grows past the frame limit is refused, not queued", a
   h.socket().closeBy(1006);
   h.store.updateDescription(A, doc("small"));
   h.store.updateDescription(A, doc("я".repeat(MAX_FRAME_BYTES)));
-  assert.equal(h.store.lastRejection?.code, "too_large");
-  assert.equal(h.store.pendingCount, 0);
+  expect(h.store.lastRejection?.code).toBe("too_large");
+  expect(h.store.pendingCount).toBe(0);
   h.store.dispose();
 });
 
@@ -358,10 +357,10 @@ test("a save built on a refused one stands on what that one stood on", async () 
   // A wait the server asked for keeps the second save in the queue, unsent.
   h.socket().push({ t: "rej", id: "view", code: "rate_limited", msg: "too many", wait: 20 });
   store.updateDescription(A, doc("two"));
-  assert.equal(h.socket().frames("tx").length, 1);
+  expect(h.socket().frames("tx").length).toBe(1);
   h.socket().push({ t: "rej", id: t1!.id, code: "invalid", msg: "no" });
   await until(() => h.socket().frames("tx").length === 2, "the second goes");
-  assert.equal((h.socket().frames("tx")[1]!.ops[0] as { base?: string }).base, old);
+  expect((h.socket().frames("tx")[1]!.ops[0] as { base?: string }).base).toBe(old);
   store.dispose();
 });
 
@@ -370,9 +369,9 @@ test("two lists change at once: every change of a list says what it replaced", a
   const other = "00000000-0000-7000-8000-0000000000e1";
   h.store.updateIssue(A, { labelIds: [other], title: "with a label" });
   const [tx] = h.socket().frames("tx");
-  assert.deepEqual(tx!.ops[0], { op: "update", m: "Issue", id: A, set: { labelIds: [other], title: "with a label" }, base: { labelIds: [] } });
+  expect(tx!.ops[0]).toStrictEqual({ op: "update", m: "Issue", id: A, set: { labelIds: [other], title: "with a label" }, base: { labelIds: [] } });
   h.store.updateIssue(A, { title: "no list" });
-  assert.equal("base" in h.socket().frames("tx")[1]!.ops[0]!, false);
+  expect("base" in h.socket().frames("tx")[1]!.ops[0]!).toBe(false);
   h.store.dispose();
 });
 
@@ -380,8 +379,8 @@ test("a refused new issue leaves its title and description with the refusal", as
   const h = await online();
   h.store.createIssue(PROJECT, { title: "Written offline", stateId: TODO }, doc("all this text"));
   h.socket().push({ t: "rej", id: h.socket().frames("tx")[0]!.id, code: "forbidden", msg: "no" });
-  assert.equal(h.store.lastRejection?.lost[0]?.text, "Written offline");
-  assert.deepEqual(h.store.lastRejection?.lost[0]?.doc, doc("all this text"));
+  expect(h.store.lastRejection?.lost[0]?.text).toBe("Written offline");
+  expect(h.store.lastRejection?.lost[0]?.doc).toStrictEqual(doc("all this text"));
   h.store.dispose();
 });
 
@@ -392,7 +391,7 @@ test("several refusals are counted, not overwritten", async () => {
   const [t1, t2] = h.socket().frames("tx");
   h.socket().push({ t: "rej", id: t1!.id, code: "bad_ref", msg: "no" });
   h.socket().push({ t: "rej", id: t2!.id, code: "bad_ref", msg: "no" });
-  assert.equal(h.store.lastRejection?.count, 2);
+  expect(h.store.lastRejection?.count).toBe(2);
   h.store.dispose();
 });
 
@@ -403,7 +402,7 @@ test("every refused text stays with the refusal, not only the last", async () =>
   const [t1, t2] = h.socket().frames("tx");
   h.socket().push({ t: "rej", id: t1!.id, code: "conflict", msg: "no" });
   h.socket().push({ t: "rej", id: t2!.id, code: "conflict", msg: "no" });
-  assert.deepEqual(h.store.lastRejection?.lost.map((l) => l.doc), [doc("first text"), doc("second text")]);
+  expect(h.store.lastRejection?.lost.map((l) => l.doc)).toStrictEqual([doc("first text"), doc("second text")]);
   h.store.dispose();
 });
 
@@ -411,9 +410,9 @@ test("losing access says how many unsent changes went with the copy", async () =
   const h = await online();
   h.store.updateIssue(A, { title: "unsent" });
   h.socket().closeBy(CLOSE_FORBIDDEN);
-  assert.match(h.store.lastRejection!.message, /1 unsent changes could not be saved/);
-  assert.equal(h.store.pendingCount, 0, "gone, not waiting: nothing promises to send them");
-  assert.equal(h.store.saveState, "saved");
+  expect(h.store.lastRejection!.message).toMatch(/1 unsent changes could not be saved/);
+  expect(h.store.pendingCount, "gone, not waiting: nothing promises to send them").toBe(0);
+  expect(h.store.saveState).toBe("saved");
   h.store.dispose();
 });
 
@@ -428,8 +427,8 @@ test("a queue shared by two tabs comes back in time order: each tab counts its o
   });
   db.close();
   const h = await online({ idb });
-  assert.deepEqual(h.socket().frames("tx").map((f) => f.ops[0]!.id && (f.ops[0] as { set: { title: string } }).set.title), ["older, tab with many", "newer, new tab"]);
-  assert.equal(h.store.issues.get(A)!.title, "newer, new tab");
+  expect(h.socket().frames("tx").map((f) => f.ops[0]!.id && (f.ops[0] as { set: { title: string } }).set.title)).toStrictEqual(["older, tab with many", "newer, new tab"]);
+  expect(h.store.issues.get(A)!.title).toBe("newer, new tab");
   h.store.dispose();
 });
 
@@ -444,9 +443,9 @@ test("a local copy that cannot be read is dropped whole: the snapshot does not m
   });
   const h = harness({ idb: cold.idb });
   await h.store.start();
-  assert.equal(h.store.status, "ready");
-  assert.equal(h.store.users.has("00000000-0000-7000-8000-00000000dead"), false);
-  assert.ok(h.store.users.has(ME));
+  expect(h.store.status).toBe("ready");
+  expect(h.store.users.has("00000000-0000-7000-8000-00000000dead")).toBe(false);
+  expect(h.store.users.has(ME)).toBeTruthy();
   h.store.dispose();
 });
 
@@ -470,7 +469,7 @@ test("a queue from the disk that gets no answer shows as stalled, with no new ch
   await first.store.persist();
   first.store.dispose();
   const h = await live({ idb: first.idb, link: { ...FAST, every: 60_000, ack: 60_000 } });
-  assert.equal(h.store.pendingCount, 1);
+  expect(h.store.pendingCount).toBe(1);
   await until(() => h.store.saveState === "stalled", "stalled");
   h.store.dispose();
 });
@@ -486,10 +485,10 @@ test("a write that cannot reach the disk marks the changes unsafe, and the brows
     await until(() => h.store.unsafe, "unsafe");
     h.store.updateIssue(B, { title: "memory too" });
     await wait(5);
-    assert.equal(h.store.unsafe, true, "a later result does not clear it while the first is still only in memory");
+    expect(h.store.unsafe, "a later result does not clear it while the first is still only in memory").toBe(true);
     const leave = new Event("beforeunload", { cancelable: true });
     events.dispatchEvent(leave);
-    assert.equal(leave.defaultPrevented, true);
+    expect(leave.defaultPrevented).toBe(true);
     h.store.dispose();
   }));
 
@@ -497,37 +496,37 @@ test("waking up: a live socket is checked at once, one waiting to reconnect stop
   withWindow(async (events) => {
     const h = await live({ link: { ...FAST, every: 60_000 }, backoff: [60_000, 60_000] });
     events.dispatchEvent(new Event("focus"));
-    assert.equal(h.socket().frames("ping").length, 1);
+    expect(h.socket().frames("ping").length).toBe(1);
     h.socket().push({ t: "pong" });
     events.dispatchEvent(new Event("offline"));
-    assert.equal(h.store.connection, "offline");
-    assert.equal(h.sockets.length, 1, "the backoff is a minute");
+    expect(h.store.connection).toBe("offline");
+    expect(h.sockets.length, "the backoff is a minute").toBe(1);
     events.dispatchEvent(new Event("online"));
-    assert.equal(h.sockets.length, 2, "not waited out");
+    expect(h.sockets.length, "not waited out").toBe(2);
     h.store.dispose();
   }));
 
 test("the panel's numbers: a ping's round trip, how far behind, a change's time to its ack, and none of them after a drop", async () => {
   const h = await live({ link: { ...FAST, every: 60_000, pong: 60_000 } });
-  assert.deepEqual(h.store.link, { pingMs: null, saveMs: null, behind: null, drops: 0, lostAt: null });
+  expect(h.store.link).toStrictEqual({ pingMs: null, saveMs: null, behind: null, drops: 0, lostAt: null });
   h.store.measureLink();
   h.store.measureLink(); // the first is unanswered: no second frame
-  assert.equal(h.socket().frames("ping").length, 1);
+  expect(h.socket().frames("ping").length).toBe(1);
   await wait(5);
   h.socket().push({ t: "pong", s: h.store.lastSyncId + 3 });
-  assert.ok(h.store.link.pingMs! >= 4, "the time from the ping to its pong");
-  assert.equal(h.store.link.behind, 3);
+  expect(h.store.link.pingMs! >= 4, "the time from the ping to its pong").toBeTruthy();
+  expect(h.store.link.behind).toBe(3);
 
   h.store.updateIssue(A, { title: "edit" });
   await wait(5);
   h.socket().push({ t: "ack", id: h.socket().frames("tx")[0]!.id, s: h.store.lastSyncId + 1 });
-  assert.ok(h.store.link.saveMs! >= 4, "the time from the change to its ack");
+  expect(h.store.link.saveMs! >= 4, "the time from the change to its ack").toBeTruthy();
 
   h.socket().closeBy(1006);
   const { pingMs, saveMs, behind, drops, lostAt } = h.store.link;
-  assert.deepEqual({ pingMs, behind, drops }, { pingMs: null, behind: null, drops: 1 });
-  assert.ok(lostAt);
-  assert.ok(saveMs! >= 4, "the last save time stays: it says how the link was before it went");
+  expect({ pingMs, behind, drops }).toStrictEqual({ pingMs: null, behind: null, drops: 1 });
+  expect(lostAt).toBeTruthy();
+  expect(saveMs! >= 4, "the last save time stays: it says how the link was before it went").toBeTruthy();
   h.store.dispose();
 });
 
@@ -537,13 +536,13 @@ test("a pong answers the first ping when two went out, and a failed attempt to c
   await wait(10);
   h.socket().push({ t: "d", a: [] }); // any frame ends the wait, so the next look pings again
   h.store.measureLink();
-  assert.equal(h.socket().frames("ping").length, 2);
+  expect(h.socket().frames("ping").length).toBe(2);
   h.socket().push({ t: "pong" });
-  assert.ok(h.store.link.pingMs! >= 9, "from the first ping, not the second");
+  expect(h.store.link.pingMs! >= 9, "from the first ping, not the second").toBeTruthy();
 
   h.socket().closeBy(1006);
   await until(() => h.sockets.length === 2, "a new socket");
   h.socket().closeBy(1006); // never said hello
-  assert.equal(h.store.link.drops, 1);
+  expect(h.store.link.drops).toBe(1);
   h.store.dispose();
 });

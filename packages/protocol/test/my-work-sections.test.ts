@@ -1,16 +1,15 @@
-import assert from "node:assert/strict";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { DEFAULT_FOLDED, myWorkFolds, sectionTitle } from "../src/my-work.ts";
 
 test("nothing stored is Later and Done this week folded", () => {
-  assert.deepEqual(myWorkFolds(null), ["later", "done"]);
-  assert.deepEqual(myWorkFolds("nonsense"), ["later", "done"]);
-  assert.deepEqual(DEFAULT_FOLDED, ["later", "done"]);
+  expect(myWorkFolds(null)).toStrictEqual(["later", "done"]);
+  expect(myWorkFolds("nonsense")).toStrictEqual(["later", "done"]);
+  expect(DEFAULT_FOLDED).toStrictEqual(["later", "done"]);
 });
 
 test("read back: group ids in their order, each once, junk dropped; an empty list is nothing folded", () => {
-  assert.deepEqual(myWorkFolds(["done", "wait", "wait", "brief", 7, null]), ["wait", "done"]);
-  assert.deepEqual(myWorkFolds([]), []);
+  expect(myWorkFolds(["done", "wait", "wait", "brief", 7, null])).toStrictEqual(["wait", "done"]);
+  expect(myWorkFolds([])).toStrictEqual([]);
 });
 
 test("a list from before the sections went is read for the groups it folded", () => {
@@ -20,11 +19,11 @@ test("a list from before the sections went is read for the groups it folded", ()
     { id: "q1", kind: "query", title: "Mine", query: "assignee:me", rows: 10, folded: true, hidden: false, hideEmpty: false },
     { id: "later", kind: "later", folded: true },
   ];
-  assert.deepEqual(myWorkFolds(old), ["next", "later"]);
+  expect(myWorkFolds(old)).toStrictEqual(["next", "later"]);
 });
 
 test("a section's name: its title, else a group's name", () => {
-  assert.equal(sectionTitle({ kind: "doing", title: "" }), "You’re doing");
-  assert.equal(sectionTitle({ kind: "lane", title: "Urgent" }), "Urgent");
-  assert.equal(sectionTitle({ kind: "lane", title: "" }), "");
+  expect(sectionTitle({ kind: "doing", title: "" })).toBe("You’re doing");
+  expect(sectionTitle({ kind: "lane", title: "Urgent" })).toBe("Urgent");
+  expect(sectionTitle({ kind: "lane", title: "" })).toBe("");
 });
