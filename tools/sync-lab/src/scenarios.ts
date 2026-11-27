@@ -2,7 +2,6 @@
 // network. The same list runs against a local server (CI) and against production. Every scenario ends with the check
 // that matters: all computers hold the same data, nothing is pending, and nothing was lost without the user being told.
 import assert from "node:assert/strict";
-import { setTimeout as sleep } from "node:timers/promises";
 import type { DocJSON, Issue } from "@rsva/schema/models";
 import { seeded } from "@rsva/schema/util";
 import { until } from "@rsva/test-kit";
@@ -202,7 +201,7 @@ export const SCENARIOS: Scenario[] = [
       const { a } = lab;
       a.relay.hang();
       lab.note("toldMs", await until(() => told(a), lab.bound, "A is offline"));
-      await sleep(200);
+      await Bun.sleep(200);
       a.relay.heal();
       lab.note("backMs", await until(() => online(a), lab.bound * 2, "A connects after the hang"));
     },
@@ -217,7 +216,7 @@ export const SCENARIOS: Scenario[] = [
         a.store.updateIssue(i.id, { title: `burst ${n}` });
         a.store.addComment(i.id, `flap ${n}`);
         if (n % 2) a.relay.cut();
-        await sleep(40);
+        await Bun.sleep(40);
       }
       await settled(lab, a, b);
       assert.equal(b.store.issues.get(i.id)!.title, "burst 7");
@@ -262,7 +261,7 @@ export const SCENARIOS: Scenario[] = [
     async run(lab) {
       const { a, b } = lab;
       const i = await editedOffline(lab, "survives a crash");
-      await sleep(50);
+      await Bun.sleep(50);
       await a.crash();
       assert.equal(a.store.pendingCount, 1);
       a.connect();
@@ -460,7 +459,7 @@ export const SCENARIOS: Scenario[] = [
       await until(() => a.store.errorCode !== null || (online(a) && pendingZero(a)), lab.bound * 3, "A stops or sends");
       assert.equal(a.store.errorCode, "unauthorized", `A sent its change as B: B sees "${b.store.issues.get(i.id)!.title}"`);
       assert.equal(a.store.pendingCount, 1, "the change waits for its own person");
-      await sleep(lab.bound);
+      await Bun.sleep(lab.bound);
       assert.notEqual(b.store.issues.get(i.id)!.title, "made by A offline", "B's credential did not carry A's change");
     },
   },
@@ -521,7 +520,7 @@ export const SCENARIOS: Scenario[] = [
       for (const [n, t] of titles.entries()) {
         a.store.addComment(i.id, t);
         if (n === 15) void target.restart!();
-        await sleep(15);
+        await Bun.sleep(15);
       }
       await settled(lab, a, b);
       const feed = await feedReady(lab, b, i.id);
@@ -582,7 +581,7 @@ export async function fuzz(lab: Lab, seed: number, steps: number): Promise<void>
         await c.reload();
         break;
     }
-    await sleep(rand(40));
+    await Bun.sleep(rand(40));
   }
   for (const c of computers) c.connect();
   await settled(lab, a, b);
