@@ -1,9 +1,9 @@
 // Who may open the sync socket (http/serve.ts), and the client's address of any request (app.ts).
-import type { IncomingHttpHeaders } from "node:http";
 import proxyaddr from "@fastify/proxy-addr";
 import { CLOSE_UNAUTHORIZED } from "@rsva/protocol";
 import { authenticate, authenticateFrom, needsOrigin, type Actor } from "./auth/actor.ts";
 import { rejectStatus, type GuardConfig } from "./guard.ts";
+import type { RequestHeaders } from "./http/route.ts";
 import type { SyncSocket } from "./sync/conn.ts";
 import { handleSocket } from "./sync/socket.ts";
 
@@ -15,7 +15,7 @@ export type Trust = (addr: string, hop: number) => boolean;
 export const compileTrust = (list: string[]): Trust | null => (list.length ? proxyaddr.compile(list) : null);
 
 /** The client's address: the socket's peer, or through the trusted proxies when there are any (proxy-addr). */
-export function clientIp(req: { headers: IncomingHttpHeaders; socket: { remoteAddress?: string | undefined } }, trust: Trust | null): string {
+export function clientIp(req: { headers: RequestHeaders; socket: { remoteAddress?: string | undefined } }, trust: Trust | null): string {
   return trust ? proxyaddr(req as Parameters<typeof proxyaddr>[0], trust) : (req.socket.remoteAddress ?? "");
 }
 
@@ -28,7 +28,7 @@ export type Admission = { status: number; retryAfter?: number } | { actor: Actor
  * CLOSE_UNAUTHORIZED): a browser cannot read the status of a refused upgrade, and the client must tell "sign in again"
  * from "the network is down".
  */
-export async function admit(headers: IncomingHttpHeaders, ip: string, guard: GuardConfig): Promise<Admission> {
+export async function admit(headers: RequestHeaders, ip: string, guard: GuardConfig): Promise<Admission> {
   const status = rejectStatus(headers, guard);
   if (status) return { status };
   const { actor, retryAfter } = await authenticateFrom(headers, ip);
@@ -38,7 +38,7 @@ export async function admit(headers: IncomingHttpHeaders, ip: string, guard: Gua
 export const refusalText = (status: number) => (status === 429 ? "Too Many Requests" : status === 421 ? "Misdirected Request" : "Forbidden");
 
 /** Serves an upgraded socket as the actor admit found. */
-export function openSocket(ws: SyncSocket, actor: Actor | null, headers: IncomingHttpHeaders, livenessMs?: number): void {
+export function openSocket(ws: SyncSocket, actor: Actor | null, headers: RequestHeaders, livenessMs?: number): void {
   // A browser always sends Origin on a WebSocket; a cookie without one is not a page of ours.
   if (!actor || (needsOrigin(actor) && !headers.origin)) ws.close(CLOSE_UNAUTHORIZED, "sign in first");
   else handleSocket(ws, actor, () => authenticate(headers), livenessMs);

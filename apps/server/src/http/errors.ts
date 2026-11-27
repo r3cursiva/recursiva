@@ -1,6 +1,5 @@
 // A thrown error as the client sees it: { error, message }, like the routes' own refusals. A 5xx says only "internal":
 // drizzle puts the query text and its parameters in the message, so the details go to the log alone.
-import { STATUS_CODES } from "node:http";
 import { RateLimited } from "../auth/limits.ts";
 import { HttpError, txStatus } from "../http.ts";
 import { transient } from "../sync/retry.ts";
@@ -14,8 +13,22 @@ const statusOf = (e: unknown): number => {
   return typeof s === "number" && s >= 400 && s < 600 ? s : 500;
 };
 
+/**
+ * The snake_case names of the 4xx statuses, from their reason phrases (node:http's STATUS_CODES, errors.test.ts holds
+ * them equal); a 5xx is always "internal". A table and not that import: node:http is the server's only use of it, and
+ * loading it costs ~5 ms at every start under Bun.
+ */
+const NAMES: Record<number, string> = {
+  401: "unauthorized", 402: "payment_required", 403: "forbidden", 404: "not_found", 405: "method_not_allowed", 406: "not_acceptable",
+  407: "proxy_authentication_required", 408: "request_timeout", 409: "conflict", 410: "gone", 411: "length_required",
+  412: "precondition_failed", 413: "payload_too_large", 414: "uri_too_long", 415: "unsupported_media_type", 416: "range_not_satisfiable",
+  417: "expectation_failed", 418: "i_m_a_teapot", 421: "misdirected_request", 422: "unprocessable_entity", 423: "locked",
+  424: "failed_dependency", 425: "too_early", 426: "upgrade_required", 428: "precondition_required", 429: "too_many_requests",
+  431: "request_header_fields_too_large", 451: "unavailable_for_legal_reasons",
+};
+
 /** The snake_case name of a status: "payload_too_large", "not_found". */
-const statusName = (status: number) => (status === 400 ? "invalid" : (STATUS_CODES[status] ?? "error").toLowerCase().replace(/\W+/g, "_"));
+const statusName = (status: number) => (status === 400 ? "invalid" : (NAMES[status] ?? "error"));
 
 export function errorAnswer(err: unknown, log: Log): Answer {
   // A deadlock or a lost connection that outlasted the write pipeline's retries: as a rule nothing was written (only a

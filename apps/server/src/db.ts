@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import type { DocJSON } from "@rsva/schema/models";
 import { fromHtml } from "@rsva/editor/html";
 import { emptyDoc, isEmptyDoc } from "@rsva/editor/doc";
@@ -29,7 +28,7 @@ type Db = typeof db;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export async function migrateDb(): Promise<void> {
-  const folder = fileURLToPath(new URL("../../../packages/schema/migrations", import.meta.url));
+  const folder = Bun.fileURLToPath(new URL("../../../packages/schema/migrations", import.meta.url));
   await migrate(db, { migrationsFolder: folder });
   await convertLegacyDescriptions();
 }
