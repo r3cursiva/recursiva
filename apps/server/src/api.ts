@@ -151,7 +151,7 @@ function movedKeys(actions: Action[], to: Project | undefined): { key: string; w
 }
 
 /** The issues with these ids as one bound parameter: sub-issues at any depth can be more than the 65k a statement binds. */
-const idIn = (ids: Iterable<string>): SQL => dsql`${schema.issue.id} in (select value::uuid from jsonb_array_elements_text(${JSON.stringify([...ids])}::jsonb))`;
+const idIn = (ids: Iterable<string>): SQL => dsql`${schema.issue.id} in (select value::uuid from jsonb_array_elements_text(${JSON.stringify([...ids])}::text::jsonb))`;
 
 /** Sub-issues of these issues at any depth, deleted ones too (the caller decides), not the issues themselves. */
 async function descendants(workspaceId: string, ids: string[]): Promise<string[]> {

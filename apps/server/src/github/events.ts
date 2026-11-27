@@ -316,7 +316,7 @@ async function applyReview(repo: RepoRow, body: Payload): Promise<void> {
     const before = row ?? (await savePull(tx, repo, body.pull_request!, null)).pull;
     const [after] = await tx
       .update(githubPull)
-      .set({ reviews: dsql`${githubPull.reviews} || ${JSON.stringify({ [name]: verdict })}::jsonb` })
+      .set({ reviews: dsql`${githubPull.reviews} || ${JSON.stringify({ [name]: verdict })}::text::jsonb` })
       .where(eq(githubPull.id, before.id))
       .returning();
     return pullActions(tx, repo, before, after!);
@@ -331,7 +331,7 @@ async function applyCheck(repo: RepoRow, sha: string, name: string, result: "pas
     for (const before of pulls) {
       const [after] = await tx
         .update(githubPull)
-        .set({ checks: dsql`${githubPull.checks} || ${JSON.stringify({ [name]: result })}::jsonb` })
+        .set({ checks: dsql`${githubPull.checks} || ${JSON.stringify({ [name]: result })}::text::jsonb` })
         .where(eq(githubPull.id, before.id))
         .returning();
       out.push(...(await pullActions(tx, repo, before, after!)));
@@ -604,7 +604,7 @@ async function movePull(api: GithubApi, repo: RepoRow, number: number, links: Im
     // What a webhook stored is newer than these lists.
     const [after] = await tx
       .update(githubPull)
-      .set({ reviews: dsql`${JSON.stringify(reviews)}::jsonb || ${githubPull.reviews}`, checks: dsql`${JSON.stringify(checks)}::jsonb || ${githubPull.checks}` })
+      .set({ reviews: dsql`${JSON.stringify(reviews)}::text::jsonb || ${githubPull.reviews}`, checks: dsql`${JSON.stringify(checks)}::text::jsonb || ${githubPull.checks}` })
       .where(eq(githubPull.id, pull.id))
       .returning();
     const out = await pullActions(tx, repo, pull, after!);

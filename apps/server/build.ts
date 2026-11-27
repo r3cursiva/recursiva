@@ -6,7 +6,19 @@
 // build resolve the same way from both. The CLIs a deployed server needs (sign-in tokens and sessions, import) are
 // bundled beside it, as dist/auth-cli.js, dist/import-cli.js, dist/github-cli.js, dist/rehost-cli.js and dist/waitlist-cli.js: the image has no
 // node_modules.
-import { build } from "esbuild";
+import { build, type Plugin } from "esbuild";
+
+/**
+ * drizzle's bun-sql driver imports `SQL` from "bun" (db.ts loads it only under Bun, RSVA-655). Left as an import, esbuild
+ * would hoist it to the top of dist/main.js and Node would refuse to start; Bun's global carries the same class.
+ */
+const bunGlobal: Plugin = {
+  name: "bun-global",
+  setup(b) {
+    b.onResolve({ filter: /^bun$/ }, () => ({ path: "bun", namespace: "bun-global" }));
+    b.onLoad({ filter: /.*/, namespace: "bun-global" }, () => ({ contents: "export const SQL = globalThis.Bun?.SQL;", loader: "js" }));
+  },
+};
 
 const started = performance.now();
 const result = await build({
@@ -32,6 +44,7 @@ const result = await build({
   // Bundled CommonJS packages (fastify, postgres) call require for Node built-ins.
   banner: { js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);' },
   logLevel: "warning",
+  plugins: [bunGlobal],
 });
 const main = Object.entries(result.metafile.outputs).find(([file]) => file.endsWith("dist/main.js"))![1];
 console.log(`dist/main.js: ${(main.bytes / 1024).toFixed(0)} KB, ${Object.keys(main.inputs).length} modules, ${Math.round(performance.now() - started)} ms (with the CLIs)`);

@@ -8,15 +8,24 @@
 
 /** SQLSTATE: serialization_failure, deadlock_detected; admin_shutdown, crash_shutdown, cannot_connect_now. */
 const SQLSTATES = new Set(["40001", "40P01", "57P01", "57P02", "57P03"]);
-/** postgres.js's own codes for a connection that went away, and the socket errors under them; a host name stops resolving while its container restarts. */
-const CONNECTION = new Set(["CONNECTION_CLOSED", "CONNECTION_ENDED", "CONNECTION_DESTROYED", "CONNECT_TIMEOUT", "ECONNRESET", "ECONNREFUSED", "EPIPE", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH"]);
+/**
+ * The drivers' own codes for a connection that went away (postgres.js, then Bun.sql under Bun, RSVA-655), and the socket
+ * errors under them; a host name stops resolving while its container restarts.
+ */
+const CONNECTION = new Set([
+  "CONNECTION_CLOSED", "CONNECTION_ENDED", "CONNECTION_DESTROYED", "CONNECT_TIMEOUT",
+  "ERR_POSTGRES_CONNECTION_CLOSED", "ERR_POSTGRES_CONNECTION_FAILED", "ERR_POSTGRES_CONNECTION_REFUSED", "ERR_POSTGRES_CONNECTION_TIMEOUT",
+  "ECONNRESET", "ECONNREFUSED", "EPIPE", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH",
+]);
 
-/** The string codes of `e` and of what it wraps, outermost first: drizzle puts the driver's error in `cause`. */
+/**
+ * The string codes of `e` and of what it wraps, outermost first: drizzle puts the driver's error in `cause`. postgres.js
+ * puts the SQLSTATE in `code`; Bun.sql puts it in `errno` and its own ERR_POSTGRES_* in `code`.
+ */
 function errorCodes(e: unknown): string[] {
   const out: string[] = [];
   for (let x = e, depth = 0; x && typeof x === "object" && depth < 5; x = (x as { cause?: unknown }).cause, depth++) {
-    const code = (x as { code?: unknown }).code;
-    if (typeof code === "string") out.push(code);
+    for (const code of [(x as { code?: unknown }).code, (x as { errno?: unknown }).errno]) if (typeof code === "string") out.push(code);
   }
   return out;
 }
