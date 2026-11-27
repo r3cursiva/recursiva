@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { and, eq, or, sql as dsql } from "drizzle-orm";
+import type { Fetch } from "@rsva/protocol";
 import { db, schema } from "./db.ts";
 import { createToken } from "./auth/tokens.ts";
 import { applyTx } from "./sync/write.ts";
@@ -9,7 +10,7 @@ import { addMember, apiFixture, asToken, fetchAs } from "./test/helpers.ts";
 
 const f = apiFixture();
 const json = async <T>(r: Promise<Response>) => (await (await r).json()) as T;
-const post = (as: typeof fetch, path: string, b: unknown = {}) => as(f.api(path), { method: "POST", body: JSON.stringify(b) });
+const post = (as: Fetch, path: string, b: unknown = {}) => as(f.api(path), { method: "POST", body: JSON.stringify(b) });
 const tokenOf = async (userId: string, scope: "read" | "write" = "write") => fetchAs({ ...(await asToken(f.ws.workspaceId, userId, scope)), "content-type": "application/json" });
 
 interface View {

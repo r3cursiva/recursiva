@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import type { Fetch } from "@rsva/protocol";
 import { asToken, fetchAs, importFixture, jsonTokens, startServer, type Fixture } from "./test/helpers.ts";
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let ws: Fixture;
 /** The agent writes; the owner reads their inbox with a token of their own, as a person at the CLI does. */
-let agent: typeof fetch;
-let owner: typeof fetch;
-let ownerRead: typeof fetch;
+let agent: Fetch;
+let owner: Fetch;
+let ownerRead: Fetch;
 before(async () => {
   [server, ws] = await Promise.all([startServer(), importFixture()]);
   const json = { "content-type": "application/json" };

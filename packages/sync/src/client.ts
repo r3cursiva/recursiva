@@ -41,6 +41,7 @@ import {
   type SnapshotLine,
   type SnapshotMeta,
   type SplitOps,
+  type Fetch,
 } from "@rsva/protocol";
 import { blankIssueFields, cleanName, cleanUrl, filePath, isFileCreate, readLink } from "@rsva/schema/models";
 import type {
@@ -104,7 +105,7 @@ export interface SyncStoreOptions {
   baseUrl?: string;
   /** Defaults to baseUrl with ws(s): and the /ws path. */
   socketUrl?: string;
-  fetch?: typeof fetch;
+  fetch?: Fetch;
   WebSocket?: new (url: string) => SocketLike;
   /** null keeps nothing on disk (a CLI without storage). Defaults to globalThis.indexedDB. */
   indexedDB?: IDBFactory | null;
@@ -357,7 +358,7 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
   readonly slug: string;
   private readonly project: string | undefined;
   private readonly base: string;
-  private readonly http: typeof fetch;
+  private readonly http: Fetch;
   private readonly disks: Disks | null;
   private readonly reload: () => void;
   private readonly onReconnect: (() => void) | undefined;

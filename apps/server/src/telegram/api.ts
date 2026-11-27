@@ -3,6 +3,7 @@
 // without it Telegram is "not set up on this server" and nothing here runs. `fetch` is a parameter, so tests answer as
 // Telegram would and no test reaches the network.
 import { createHmac } from "node:crypto";
+import type { Fetch } from "@rsva/protocol";
 
 /** The part of a refusal's `parameters` the server reads, as the Bot API names it (ResponseParameters). */
 interface ResponseParameters {
@@ -109,7 +110,7 @@ const FAILED_MS = 60_000;
  */
 export const webhookSecret = (token: string): string => createHmac("sha256", token).update("rsva telegram webhook").digest("base64url");
 
-export function telegramApi(token: string, fetchFn: typeof fetch = fetch): TelegramApi {
+export function telegramApi(token: string, fetchFn: Fetch = fetch): TelegramApi {
   /** A form is an upload (multipart/form-data, which fetch writes itself) and gets the time a download does. */
   async function method<T>(name: string, body: Record<string, unknown> | FormData): Promise<T> {
     const upload = body instanceof FormData;

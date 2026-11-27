@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { get as httpGet } from "node:http";
+import type { Fetch } from "@rsva/protocol";
 import { addMember, asToken, asUser, fetchAs, importFixture, issueWithRefs, startServer, type Fixture } from "./test/helpers.ts";
 import { takeWrite } from "./sync/limits.ts";
 import { writeView } from "./sync/views.ts";
@@ -9,9 +10,9 @@ import { writeView } from "./sync/views.ts";
 let server: Awaited<ReturnType<typeof startServer>>;
 let ws: Fixture;
 /** The agent's token and the owner's browser. */
-let agent: typeof fetch;
+let agent: Fetch;
 let agentHeaders: Record<string, string>;
-let owner: typeof fetch;
+let owner: Fetch;
 before(async () => {
   [server, ws] = await Promise.all([startServer(), importFixture()]);
   agentHeaders = await asToken(ws.workspaceId, ws.agentId);

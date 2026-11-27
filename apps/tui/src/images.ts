@@ -15,6 +15,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readFilePath } from "@rsva/schema/models";
+import type { Fetch } from "@rsva/protocol";
 
 /** A cell's size in pixels, as Rex reports it (CSI 16 t: 8 × 16). Only the ratio matters: c and r scale the image. */
 const CELL_W = 8;
@@ -33,7 +34,7 @@ const CHUNK = 4096;
  * credential never leaves for it. The origin is compared as URL parses it, not as a string's prefix; a redirect fails
  * the load, as Client.send's do, rather than be followed with the credential (Node drops it only across origins).
  */
-export function serverImages(origin: string, authorization: string, get: typeof fetch = fetch): (src: string) => Promise<Uint8Array> {
+export function serverImages(origin: string, authorization: string, get: Fetch = fetch): (src: string) => Promise<Uint8Array> {
   const own = new URL(origin).origin;
   return async (src) => {
     const url = readFilePath(src) ? new URL(src, own) : null;

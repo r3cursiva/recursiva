@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Fetch } from "@rsva/protocol";
 import { TelegramError, telegramApi, webhookSecret } from "./api.ts";
 
 /** Telegram as a fetch: records the request and answers with `body`. */
@@ -8,7 +9,7 @@ function fake(body: unknown) {
   const fetchFn = (async (url: string, init: RequestInit) => {
     calls.push({ url, body: JSON.parse(init.body as string) as Record<string, unknown> });
     return new Response(JSON.stringify(body));
-  }) as typeof fetch;
+  }) as Fetch;
   return { calls, fetchFn };
 }
 
@@ -67,7 +68,7 @@ test("pictures go as an upload under their message, silently: one as a photo, mo
   const api = telegramApi("123:abc", (async (url: string, init: RequestInit) => {
     calls.push({ url, form: init.body as FormData });
     return new Response(JSON.stringify({ ok: true, result: answers.shift() }));
-  }) as typeof fetch);
+  }) as Fetch);
   const png = { bytes: Buffer.from("png bytes"), mime: "image/png" };
   const jpeg = { bytes: Buffer.from("jpeg bytes"), mime: "image/jpeg" };
 

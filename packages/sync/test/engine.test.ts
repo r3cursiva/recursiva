@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CLOSE_FORBIDDEN, CLOSE_TRY_AGAIN, CLOSE_UNAUTHORIZED, PROTOCOL_VERSION, type AccountSettings, type Action } from "@rsva/protocol";
+import { CLOSE_FORBIDDEN, CLOSE_TRY_AGAIN, CLOSE_UNAUTHORIZED, PROTOCOL_VERSION, type AccountSettings, type Action, type Fetch } from "@rsva/protocol";
 import { autorun } from "mobx";
 import { OTHER_PERSON } from "../src/client.ts";
 import { lines } from "../src/lines.ts";
@@ -361,7 +361,7 @@ test("a failed cold snapshot reports an error, then retries", async () => {
   let calls = 0;
   const body = snapshot(10).map((l) => JSON.stringify(l)).join("\n");
   const h = harness({
-    fetch: (async () => (calls++ === 0 ? new Response(null, { status: 503 }) : new Response(body))) as typeof fetch,
+    fetch: (async () => (calls++ === 0 ? new Response(null, { status: 503 }) : new Response(body))) as Fetch,
   });
   await h.store.start();
   assert.equal(h.store.status, "error");

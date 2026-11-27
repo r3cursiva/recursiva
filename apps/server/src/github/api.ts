@@ -1,6 +1,7 @@
 // GitHub's REST API as the App: a short JWT signed with the App's key, exchanged for an installation's token.
 // `fetch` and the clock are parameters, so tests answer as GitHub would and no test reaches the network.
 import { createPrivateKey, createSign, type KeyObject } from "node:crypto";
+import type { Fetch } from "@rsva/protocol";
 import type { PullPayload } from "./events.ts";
 
 /** What the server holds; null until the variable is set. */
@@ -67,7 +68,7 @@ export function appJwt(appId: string, key: KeyObject, now = Date.now()): string 
   return `${unsigned}.${createSign("RSA-SHA256").update(unsigned).sign(key, "base64url")}`;
 }
 
-export function githubApi(cfg: { appId: string; privateKey: string }, fetchFn: typeof fetch = fetch): GithubApi {
+export function githubApi(cfg: { appId: string; privateKey: string }, fetchFn: Fetch = fetch): GithubApi {
   // Parsed on first use: a damaged key fails that call, which reports it, and never the server's start.
   let parsed: KeyObject | undefined;
   const jwt = () => appJwt(cfg.appId, (parsed ??= createPrivateKey(cfg.privateKey)));

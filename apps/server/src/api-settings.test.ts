@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { LABEL_COLORS } from "@rsva/schema/settings";
 import { eq, sql } from "drizzle-orm";
+import type { Fetch } from "@rsva/protocol";
 import { db, schema } from "./db.ts";
 import { applyTx } from "./sync/write.ts";
 import { importFixture, jsonTokens, startServer, type Fixture } from "./test/helpers.ts";
@@ -11,8 +12,8 @@ import { importFixture, jsonTokens, startServer, type Fixture } from "./test/hel
 let server: Awaited<ReturnType<typeof startServer>>;
 let ws: Fixture;
 /** The agent's token (a member at most) and the owner's own token. */
-let agent: typeof fetch;
-let owner: typeof fetch;
+let agent: Fetch;
+let owner: Fetch;
 before(async () => {
   [server, ws] = await Promise.all([startServer(), importFixture()]);
   ({ agent, owner } = await jsonTokens(ws));
@@ -20,11 +21,11 @@ before(async () => {
 after(() => server.close());
 
 const api = (path: string) => `${server.url}/api/v1/workspaces/${ws.slug}${path}`;
-const call = async <T = Record<string, unknown>>(as: typeof fetch, method: string, path: string, body?: unknown) => {
+const call = async <T = Record<string, unknown>>(as: Fetch, method: string, path: string, body?: unknown) => {
   const r = await as(api(path), { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: r.status, data: (await r.json()) as T & { error?: string; message?: string } };
 };
-const ok = async <T = Record<string, unknown>>(as: typeof fetch, method: string, path: string, body?: unknown) => {
+const ok = async <T = Record<string, unknown>>(as: Fetch, method: string, path: string, body?: unknown) => {
   const r = await call<T>(as, method, path, body);
   assert.ok(r.status < 300, `${method} ${path}: ${r.status} ${JSON.stringify(r.data)}`);
   return r.data;

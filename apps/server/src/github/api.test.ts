@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createPrivateKey, createVerify, generateKeyPairSync } from "node:crypto";
 import { test } from "node:test";
+import type { Fetch } from "@rsva/protocol";
 import { appJwt, githubApi, githubConfig } from "./api.ts";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", {
@@ -13,7 +14,7 @@ type Call = { url: string; method: string; auth: string; body?: string };
 
 function fakeGithub(answer: (c: Call) => unknown) {
   const calls: Call[] = [];
-  const f: typeof fetch = async (url, init) => {
+  const f: Fetch = async (url, init) => {
     const c: Call = { url: String(url), method: init?.method ?? "GET", auth: (init?.headers as Record<string, string>).authorization!, ...(init?.body ? { body: String(init.body) } : {}) };
     calls.push(c);
     const a = answer(c);

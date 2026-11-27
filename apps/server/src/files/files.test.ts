@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import type { Fetch } from "@rsva/protocol";
 import { addMember, asToken, asUser, fetchAs, importFixture, issueWithRefs, startServer, type Fixture } from "../test/helpers.ts";
 import { dispositionName } from "./routes.ts";
 import { fileType, imageSize, sniffImage } from "./sniff.ts";
@@ -14,7 +15,7 @@ let server: Awaited<ReturnType<typeof startServer>>;
 let dir: string;
 let ws: Fixture;
 let other: Fixture;
-let owner: typeof fetch;
+let owner: Fetch;
 before(async () => {
   dir = await mkdtemp(join(tmpdir(), "rsva-files-"));
   [server, ws, other] = await Promise.all([startServer({ blobs: new DiskBlobStore(dir) }), importFixture(), importFixture()]);
@@ -28,7 +29,7 @@ after(async () => {
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const PNG = png(64, 64, "rest of a png");
 const fileUrl = (slug: string, hash: string) => `${server.url}/files/${slug}/${hash}`;
-const put = (f: typeof fetch, slug: string, body: Buffer, type = "application/octet-stream", hash = sha(body)) =>
+const put = (f: Fetch, slug: string, body: Buffer, type = "application/octet-stream", hash = sha(body)) =>
   f(fileUrl(slug, hash), { method: "PUT", body, headers: { "content-type": type } });
 
 test("upload, then read: the bytes back, cached forever, an image inline", async () => {

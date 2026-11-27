@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
+import type { Fetch } from "@rsva/protocol";
 import { serverImages } from "./images.ts";
 
 const ORIGIN = "https://app.rsva.dev";
@@ -13,7 +14,7 @@ function recording() {
   const get = (async (input: string | URL | Request, init?: RequestInit) => {
     calls.push({ url: String(input), init });
     return new Response(new Uint8Array([1, 2, 3]));
-  }) as typeof fetch;
+  }) as Fetch;
   return { calls, load: serverImages(ORIGIN, "Bearer secret", get) };
 }
 

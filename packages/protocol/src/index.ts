@@ -26,6 +26,9 @@ import type {
 import type { InboxFrame, InboxRequestFrame, MarkFrame, MarksFrame } from "./inbox.ts";
 import type { ViewsFrame, ViewsRequestFrame, ViewWriteFrame } from "./views.ts";
 
+/** A function shaped like `fetch`: Bun's `typeof fetch` also carries `fetch.preconnect`, which a wrapper or a test double has no use for. */
+export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
 export * from "./account.ts";
 export * from "./api.ts";
 export * from "./cycles.ts";

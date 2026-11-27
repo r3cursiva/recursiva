@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AccountSettings } from "@rsva/protocol";
+import type { AccountSettings, Fetch } from "@rsva/protocol";
 
 /** A server whose answers the test releases in any order. */
 function server() {
@@ -11,7 +11,7 @@ function server() {
         body: init?.body ? JSON.parse(String(init.body)) : null,
         release: (s) => resolve(s ? Response.json({ settings: s }) : Response.json({ error: "invalid", message: "no" }, { status: 400 })),
       });
-    })) as typeof fetch;
+    })) as Fetch;
   return held;
 }
 const tick = () => new Promise((r) => setTimeout(r, 0));

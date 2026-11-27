@@ -2,12 +2,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { and, eq, isNull, sql as dsql } from "drizzle-orm";
+import type { Fetch } from "@rsva/protocol";
 import { db, schema } from "./db.ts";
 import { doneComment } from "./runs.ts";
 import { addMember, apiFixture, asToken, fetchAs } from "./test/helpers.ts";
 
 /** A second agent of the workspace, with its own token. */
-let other: typeof fetch;
+let other: Fetch;
 let otherEmail: string;
 let agentEmail: string;
 const f = apiFixture(async (ws) => {
@@ -30,13 +31,13 @@ type Answer = {
   };
 };
 
-const call = async (as: typeof fetch, method: string, path: string, body?: unknown): Promise<Answer> => {
+const call = async (as: Fetch, method: string, path: string, body?: unknown): Promise<Answer> => {
   const r = await as(f.api(path), { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: r.status, body: (await r.json()) as Answer["body"] };
 };
 const runs = (key: string, tail = "") => `/issues/${key}/runs${tail}`;
-const claim = (as: typeof fetch, key: string, body: Record<string, unknown> = {}) => call(as, "POST", runs(key), body);
-const fail = (as: typeof fetch, key: string, error: string, note?: string, env?: unknown) => call(as, "POST", runs(key, "/fail"), { error, ...(note ? { note } : {}), ...(env === undefined ? {} : { env }) });
+const claim = (as: Fetch, key: string, body: Record<string, unknown> = {}) => call(as, "POST", runs(key), body);
+const fail = (as: Fetch, key: string, error: string, note?: string, env?: unknown) => call(as, "POST", runs(key, "/fail"), { error, ...(note ? { note } : {}), ...(env === undefined ? {} : { env }) });
 
 async function newIssue(title: string, more: Record<string, unknown> = {}): Promise<string> {
   const r = await call(f.agent, "POST", "/issues", { project: "CORE", title, force: true, ...more });
@@ -61,7 +62,7 @@ async function failTwice(key: string): Promise<void> {
 const stateOf = async (key: string) => (await call(f.owner, "GET", `/issues/${key}`)).body.state as string;
 const commentsStarting = async (key: string, start: string) => ((await call(f.owner, "GET", `/issues/${key}/comments`)).body.comments as { body: string; author: string }[]).filter((c) => c.body.startsWith(start));
 const stopComments = (key: string) => commentsStarting(key, "Stopped the");
-const complete = (as: typeof fetch, key: string, body: Record<string, unknown> = {}) => call(as, "POST", runs(key, "/complete"), body);
+const complete = (as: Fetch, key: string, body: Record<string, unknown> = {}) => call(as, "POST", runs(key, "/complete"), body);
 
 test("a claim is a live run; a second claim on the issue is refused, naming who holds it and until when", async () => {
   const key = await newIssue("Claimed by one agent");

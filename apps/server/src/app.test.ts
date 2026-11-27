@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { after, before, test } from "node:test";
 import type { FastifyInstance } from "fastify";
-import type { IssueHistory, WorkspaceListItem } from "@rsva/protocol";
+import type { IssueHistory, WorkspaceListItem, Fetch } from "@rsva/protocol";
 import { SERVER_PATHS } from "@rsva/schema/models";
 import { buildApp } from "./app.ts";
 import { addMember, asUser, fetchAs, importFixture, issueWithRefs, limited, startServer, type Fixture } from "./test/helpers.ts";
@@ -11,7 +11,7 @@ import { snapshotCacheStats } from "./sync/snapshot-cache.ts";
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let ws: Fixture;
-let owner: typeof fetch;
+let owner: Fetch;
 before(async () => {
   [server, ws] = await Promise.all([startServer(), importFixture()]);
   owner = fetchAs(await asUser(ws.ownerId));

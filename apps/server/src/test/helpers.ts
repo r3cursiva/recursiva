@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { after, before } from "node:test";
 import { generate, type PresetName } from "@rsva/fixtures";
-import { parseServerFrame, type ClientFrame, type ServerFrame } from "@rsva/protocol";
+import { parseServerFrame, type ClientFrame, type Fetch, type ServerFrame } from "@rsva/protocol";
 import { and, eq } from "drizzle-orm";
 import WebSocket from "ws";
 import type { Scope } from "@rsva/policy";
@@ -93,7 +93,7 @@ export function fileFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fix
  * `then` once they are; `api(path)` is a URL under the workspace (or under another one given by its slug). Read the fields
  * inside tests.
  */
-export function apiFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fixture; server: Awaited<ReturnType<typeof startServer>>; agent: typeof fetch; owner: typeof fetch; api(path: string, slug?: string): string } {
+export function apiFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fixture; server: Awaited<ReturnType<typeof startServer>>; agent: Fetch; owner: Fetch; api(path: string, slug?: string): string } {
   const f = {} as ReturnType<typeof apiFixture>;
   before(async () => {
     [f.ws, f.server] = await Promise.all([importFixture(), startServer()]);
@@ -131,7 +131,7 @@ export async function asToken(workspaceId: string, userId: string, scope: Scope 
 }
 
 /** fetch that sends JSON with the agent's token, and with the owner's own token. */
-export async function jsonTokens(ws: Fixture): Promise<{ agent: typeof fetch; owner: typeof fetch }> {
+export async function jsonTokens(ws: Fixture): Promise<{ agent: Fetch; owner: Fetch }> {
   const json = { "content-type": "application/json" };
   return {
     agent: fetchAs({ ...(await asToken(ws.workspaceId, ws.agentId)), ...json }),
@@ -141,7 +141,7 @@ export async function jsonTokens(ws: Fixture): Promise<{ agent: typeof fetch; ow
 
 /** fetch with these headers added to every request. */
 export const fetchAs =
-  (headers: Record<string, string>): typeof fetch =>
+  (headers: Record<string, string>): Fetch =>
   (url, init = {}) =>
     fetch(url, { ...init, headers: { ...headers, ...(init.headers as Record<string, string> | undefined) } });
 
