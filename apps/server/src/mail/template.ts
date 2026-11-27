@@ -128,8 +128,20 @@ export function codeCells(code: string): Html {
 }
 
 /** Nov 2, 09:12 UTC: the server knows no one's time zone yet. */
+const WHEN = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
+
+/**
+ * A time in UTC as mails show it, "Nov 3, 09:22 UTC", and its clock alone, "09:22 UTC". Put together from the parts:
+ * engines join a date and a time differently (", " in V8, " at " in JavaScriptCore).
+ */
+export function whenParts(d: Date): { date: string; clock: string } {
+  const p = Object.fromEntries(WHEN.formatToParts(d).map((x) => [x.type, x.value]));
+  return { date: `${p.month} ${p.day}`, clock: `${p.hour}:${p.minute} UTC` };
+}
+
 export function when(d: Date): string {
-  return `${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }).format(d)} UTC`;
+  const { date, clock } = whenParts(d);
+  return `${date}, ${clock}`;
 }
 
 export interface Page {

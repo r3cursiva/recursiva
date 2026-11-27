@@ -3,9 +3,9 @@
 // before they reach either part; `html` escapes them again for the HTML.
 import { mailText, type Mail } from "../auth/mail.ts";
 import { clipped, headline, noticeItem } from "../notify/words.ts";
-import { button, codeCells, heading, html, issueList, ledger, linkInstead, mono, page, para, quote, strong, when, type Html, type Part } from "./template.ts";
+import { button, codeCells, heading, html, issueList, ledger, linkInstead, mono, page, para, quote, strong, when, whenParts, type Html, type Part } from "./template.ts";
 
-const clock = (d: Date) => when(d).split(", ")[1]!;
+const clock = (d: Date) => whenParts(d).clock;
 /** A day as an invite's end or a token's expiry shows it: "Nov 9, 2026". */
 const day = (d: Date) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(d);
 
