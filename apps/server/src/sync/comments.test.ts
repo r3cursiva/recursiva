@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import type { IssueHistory, Op } from "@rsva/protocol";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
@@ -12,8 +12,8 @@ const { comment, reaction, syncAction, issue } = schema;
 
 // owner: the owner's browser, agent: the agent's API token.
 let { server, ws, refs, owner, agent } = {} as ServerWithIssue;
-before(async () => ({ server, ws, refs, owner, agent } = await serverWithIssue()));
-after(() => server.close());
+beforeAll(async () => ({ server, ws, refs, owner, agent } = await serverWithIssue()));
+afterAll(() => server.close());
 
 const as = (actor: string, ops: Op[]) => applyTx(ws.workspaceId, actor, randomUUID(), ops);
 const tx = (ops: Op[]) => as(ws.ownerId, ops);

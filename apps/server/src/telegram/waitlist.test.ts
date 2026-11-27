@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomInt, randomUUID } from "node:crypto";
-import { after, afterEach, before, test } from "node:test";
+import { afterAll, afterEach, beforeAll, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
 import { guardConfig } from "../guard.ts";
@@ -82,10 +82,10 @@ test("a chat Telegram refuses for good is marked, as for any notification", asyn
 
 let server: Awaited<ReturnType<typeof startServer>>;
 const tg = fakeTelegram();
-before(async () => {
+beforeAll(async () => {
   server = await startServer({ telegram: { api: tg.api, secret: "s" }, guard: guardConfig({ RSVA_WAITLIST_ORIGINS: LANDING }) });
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 test("a request from the landing reaches the creator's chat once; asking again sends nothing", async () => {
   const creator = await personWithChat(true);

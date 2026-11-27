@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import type { DeltaFrame, TerminalCode } from "@rsva/protocol";
 import { and, eq, isNull } from "drizzle-orm";
-import postgres from "postgres";
-import { db, schema } from "../db.ts";
+import { db, schema, sql } from "../db.ts";
 import { addMember, agedSession, asToken, asUser, Client, delay, fetchAs, importFixture, startServer, type Fixture } from "../test/helpers.ts";
 import type { Mail } from "./mail.ts";
 import { sha256 } from "./secret.ts";
@@ -16,10 +15,10 @@ const mails: Mail[] = [];
 let server: Awaited<ReturnType<typeof startServer>>;
 let a: Fixture;
 let b: Fixture;
-before(async () => {
+beforeAll(async () => {
   [server, a, b] = await Promise.all([startServer({ mailer: async (m) => void mails.push(m) }), importFixture(), importFixture()]);
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 const post = (headers: Record<string, string>, path: string, body: unknown) =>
   fetchAs(headers)(`${server.url}${path}`, { method: "POST", headers: { "content-type": "application/json", origin: "http://127.0.0.1" }, body: JSON.stringify(body) });
@@ -232,15 +231,22 @@ test("a code confirmed while the owner takes the address back changes nothing", 
   const code = codeIn(await mailTo(next, /confirms/));
 
   // The person's row held from another connection: the link back takes it first, the code waits behind it.
-  const lock = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
-  await lock.unsafe("begin");
-  await lock`select 1 from "user" where id = ${p.id} for update`;
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let locked!: () => void;
+  const isLocked = new Promise<void>((r) => (locked = r));
+  const lock = sql.begin(async (t) => {
+    await t`select 1 from "user" where id = ${p.id} for update`;
+    locked();
+    await held;
+  });
+  await isLocked;
   const back = post({}, "/auth/email/revert", { secret });
   await delay(200);
   const confirmed = post(p.headers, "/auth/email/confirm", { code });
   await delay(200);
-  await lock.unsafe("commit");
-  await lock.end();
+  release();
+  await lock;
   assert.equal((await back).status, 200);
   assert.notEqual((await confirmed).status, 200);
   assert.equal(await emailOf(p.id), p.email);

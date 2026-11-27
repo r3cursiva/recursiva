@@ -1,7 +1,7 @@
 // Cycles in the write pipeline, the snapshot, the burn-up and the agent API (PLNR-63).
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { addDays } from "@rsva/schema/days";
 import { uuidv7, type CycleProgress, type Op } from "@rsva/protocol";
 import { and, eq, inArray, sql as dsql } from "drizzle-orm";

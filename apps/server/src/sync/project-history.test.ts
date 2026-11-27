@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { COMMENT_EXCERPT, type HistoryLevel, type Op, type ProjectHistory } from "@rsva/protocol";
 import { fromMarkdown } from "@rsva/editor/markdown";
 import type { DocJSON, GithubEvent } from "@rsva/schema/models";
@@ -8,8 +8,8 @@ import { importFixture, issueWithRefs, serverWithIssue, type ServerWithIssue } f
 import { applyServerChange, applyTx } from "./write.ts";
 
 let { server, ws, refs, owner } = {} as ServerWithIssue;
-before(async () => ({ server, ws, refs, owner } = await serverWithIssue()));
-after(() => server.close());
+beforeAll(async () => ({ server, ws, refs, owner } = await serverWithIssue()));
+afterAll(() => server.close());
 
 const as = (actor: string, ops: Op[]) => applyTx(ws.workspaceId, actor, randomUUID(), ops);
 const say = (issueId: string, body: string): Op => ({ op: "create", m: "Comment", id: randomUUID(), set: { issueId, body } });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { deviceName } from "./device.ts";
 
 test("device names: browser and system from the User-Agent, nothing of the client's own text", () => {

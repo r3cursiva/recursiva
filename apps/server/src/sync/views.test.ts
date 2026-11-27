@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { PROJECT_ORDER_MAX, type ViewFields, type ViewsFrame } from "@rsva/protocol";
 import type { Grant } from "@rsva/policy";
 import { eq } from "drizzle-orm";
@@ -15,11 +15,11 @@ let other: Fixture;
 let mate: { id: string };
 let admin: { id: string };
 const clients: Client[] = [];
-before(async () => {
+beforeAll(async () => {
   [server, ws, other] = await Promise.all([startServer(), importFixture(), importFixture()]);
   [mate, admin] = await Promise.all([addMember(ws.workspaceId, "member"), addMember(ws.workspaceId, "admin")]);
 });
-after(async () => {
+afterAll(async () => {
   for (const c of clients) c.close();
   await server.close();
 });

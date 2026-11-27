@@ -5,25 +5,27 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { afterAll, test } from "bun:test";
 import { DEMO } from "@rsva/protocol";
 
 process.env.RSVA_DEMO = "on";
 const { sql } = await import("../db.ts");
 const { buildApp } = await import("../app.ts");
 const { checkDemo, keepDemoDay, seedDemo } = await import("./demo.ts");
-const { importFixture } = await import("../test/helpers.ts");
+const { importFixture, request } = await import("../test/helpers.ts");
+const { serve } = await import("../http/serve.ts");
 const { takeWrite } = await import("../sync/limits.ts");
 
-const app = buildApp({ logLevel: "warn", mailer: async () => {} });
-after(() => app.close());
+const server = serve(buildApp({ logLevel: "warn", mailer: async () => {} }), { port: 0, host: "127.0.0.1" });
+afterAll(() => server.close());
+const inject = (o: Parameters<typeof request>[1]) => request(server.url, o);
 
 const lumen = async () => (await sql<{ id: string }[]>`select id from workspace where slug = ${DEMO.slug}`)[0]!.id;
 const count = async (q: Promise<{ n: number }[]>) => (await q)[0]!.n;
 
 test("a demo instance seeds Lumen once: cycles under way, finished issues, delegations and the agents' questions", async () => {
-  assert.equal(await seedDemo(app), true);
-  assert.equal(await seedDemo(app), false, "a second start finds it");
+  assert.equal(await seedDemo(server.url), true);
+  assert.equal(await seedDemo(server.url), false, "a second start finds it");
   const ws = await lumen();
   assert.equal(await count(sql`select count(*)::int as n from cycle c join project p on p.id = c.project_id where p.workspace_id = ${ws}`), 4);
   assert.equal(await count(sql`select count(*)::int as n from issue where workspace_id = ${ws} and delegate_id is not null`), 7);
@@ -36,9 +38,9 @@ test("a demo instance seeds Lumen once: cycles under way, finished issues, deleg
 });
 
 test("a visitor walks in with no sign-up, as a member of their own, and may upload nothing", async () => {
-  await seedDemo(app);
-  assert.deepEqual((await app.inject({ method: "GET", url: "/auth/demo" })).json(), { workspace: DEMO.slug });
-  const r = await app.inject({ method: "POST", url: "/auth/demo", payload: {} });
+  await seedDemo(server.url);
+  assert.deepEqual((await inject({ method: "GET", url: "/auth/demo" })).json(), { workspace: DEMO.slug });
+  const r = await inject({ method: "POST", url: "/auth/demo", payload: {} });
   assert.equal(r.statusCode, 200, r.body);
   const me = r.json<{ user: { id: string; email: string; name: string }; mayCreateWorkspaces: boolean }>();
   assert.ok(me.user.email.endsWith(`@${DEMO.emailDomain}`));
@@ -46,24 +48,24 @@ test("a visitor walks in with no sign-up, as a member of their own, and may uplo
   assert.equal(me.mayCreateWorkspaces, false);
   const [m] = await sql<{ role: string }[]>`select role from member where user_id = ${me.user.id} and workspace_id = ${await lumen()}`;
   assert.equal(m?.role, "member");
-  const cookie = [r.headers["set-cookie"]].flat().map((c) => String(c).split(";")[0]).join("; ");
+  const cookie = r.cookies.map((c) => c.split(";")[0]).join("; ");
   const bytes = Buffer.from("hello");
   const sha = createHash("sha256").update(bytes).digest("hex");
-  const up = await app.inject({ method: "PUT", url: `/files/${DEMO.slug}/${sha}`, headers: { cookie, origin: "http://localhost", "content-type": "text/plain" }, payload: bytes });
+  const up = await inject({ method: "PUT", url: `/files/${DEMO.slug}/${sha}`, headers: { cookie, origin: "http://localhost", "content-type": "text/plain" }, payload: bytes });
   assert.match(up.json<{ message: string }>().message, /in the demo/, up.body);
-  const pic = await app.inject({ method: "PUT", url: "/auth/me/picture", headers: { cookie, origin: "http://localhost", "content-type": "image/png" }, payload: bytes });
+  const pic = await inject({ method: "PUT", url: "/auth/me/picture", headers: { cookie, origin: "http://localhost", "content-type": "image/png" }, payload: bytes });
   assert.match(pic.json<{ message: string }>().message, /in the demo/, pic.body);
 });
 
 test("the day is kept before the reset: who walked in, how many changed something, and how many changes", async () => {
-  await seedDemo(app);
+  await seedDemo(server.url);
   const enter = async () => {
-    const r = await app.inject({ method: "POST", url: "/auth/demo", payload: {} });
-    return [r.headers["set-cookie"]].flat().map((c) => String(c).split(";")[0]).join("; ");
+    const r = await inject({ method: "POST", url: "/auth/demo", payload: {} });
+    return r.cookies.map((c) => c.split(";")[0]).join("; ");
   };
   const busy = await enter();
   await enter(); // walks in and does nothing
-  const change = await app.inject({ method: "PATCH", url: `/api/v1/workspaces/${DEMO.slug}/issues/WEB-4`, headers: { cookie: busy, origin: "http://localhost" }, payload: { title: "Changed by a visitor" } });
+  const change = await inject({ method: "PATCH", url: `/api/v1/workspaces/${DEMO.slug}/issues/WEB-4`, headers: { cookie: busy, origin: "http://localhost" }, payload: { title: "Changed by a visitor" } });
   assert.equal(change.statusCode, 200, change.body);
   const dir = mkdtempSync(join(tmpdir(), "rsva-demo-"));
   const logged: object[] = [];
@@ -85,7 +87,7 @@ test("the demo refuses a database with anything else in it, and mail or Telegram
 
 test("in the demo email sign-in is off: its codes would be in the log", async () => {
   for (const url of ["/auth/code", "/auth/verify", "/auth/link"]) {
-    const r = await app.inject({ method: "POST", url, payload: { email: "maya@example.com", code: "123456", secret: "x".repeat(43) } });
+    const r = await inject({ method: "POST", url, payload: { email: "maya@example.com", code: "123456", secret: "x".repeat(43) } });
     assert.equal(r.statusCode, 404, `${url}: ${r.body}`);
   }
 });

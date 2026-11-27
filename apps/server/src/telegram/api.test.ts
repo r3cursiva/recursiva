@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Fetch } from "@rsva/protocol";
 import { TelegramError, telegramApi, webhookSecret } from "./api.ts";
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { retrying, transient, uniqueViolation } from "./retry.ts";
 import { TxError } from "./tx-error.ts";
 

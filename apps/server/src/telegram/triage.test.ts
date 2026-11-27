@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { TELEGRAM_COMMANDS } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";

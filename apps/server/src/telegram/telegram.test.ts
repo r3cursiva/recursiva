@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { NOTIFY_DEFAULTS, type NotifyPrefs, type NotifySettingsView, type TelegramLink, type TelegramView } from "@rsva/protocol";
 import { ISSUE_KEY } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
@@ -33,8 +33,8 @@ const mails: Mail[] = [];
 
 const { f, tx, newIssue, mentionedInThread } = notifyFixture();
 let server: Awaited<ReturnType<typeof startServer>>;
-before(async () => void (server = await startServer({ telegram: { api, secret: SECRET }, signInTelegram: api, mailer: async (m) => void mails.push(m) })));
-after(() => server.close());
+beforeAll(async () => void (server = await startServer({ telegram: { api, secret: SECRET }, signInTelegram: api, mailer: async (m) => void mails.push(m) })));
+afterAll(() => server.close());
 
 const post = (body: unknown, secret = SECRET) =>
   fetch(`${server.url}/api/telegram/webhook`, { method: "POST", headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": secret }, body: JSON.stringify(body) });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import type { Op } from "@rsva/protocol";
 import { DEFAULT_WORKFLOW, NAME_MAX, cleanName } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
@@ -14,11 +14,11 @@ const { project, workflowState, label, issue } = schema;
 let ws: Fixture;
 let refs: Awaited<ReturnType<typeof issueWithRefs>>;
 let server: Awaited<ReturnType<typeof startServer>>;
-before(async () => {
+beforeAll(async () => {
   [ws, server] = await Promise.all([importFixture(), startServer()]);
   refs = await issueWithRefs(ws.workspaceId);
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 const tx = (ops: Op[]) => applyTx(ws.workspaceId, ws.ownerId, randomUUID(), ops);
 const projectRow = async (id = refs.project.id) => (await db.select().from(project).where(eq(project.id, id)))[0]!;

@@ -2,7 +2,7 @@
 // client honest about its connection.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Op } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
 import { eq } from "drizzle-orm";

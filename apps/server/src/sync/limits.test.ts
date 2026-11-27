@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { Budget } from "./limits.ts";
 
 test("a budget lets a minute's worth through at once, refills at its rate, and gives back what a read did not use", () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { type NotifySettingsView, type PushView } from "@rsva/protocol";
 import { ISSUE_KEY } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
@@ -34,8 +34,8 @@ const { api, pushed, answers } = fakePush();
 const { f, tx, newIssue, person } = notifyFixture();
 let server: Awaited<ReturnType<typeof startServer>>;
 let bare: Awaited<ReturnType<typeof startServer>>;
-before(async () => void ([server, bare] = await Promise.all([startServer({ push: api }), startServer({ push: null })])));
-after(() => Promise.all([server.close(), bare.close()]));
+beforeAll(async () => void ([server, bare] = await Promise.all([startServer({ push: api }), startServer({ push: null })])));
+afterAll(() => Promise.all([server.close(), bare.close()]));
 
 /** What a browser's PushSubscription.toJSON() gives, at Apple's push service. */
 const subscription = (host = "web.push.apple.com") => ({

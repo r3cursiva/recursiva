@@ -1,7 +1,7 @@
 // Relations between issues and links on an issue: the write pipeline's rules (PLNR-49).
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { before, test } from "node:test";
+import { beforeAll, test } from "bun:test";
 import type { Op } from "@rsva/protocol";
 import { relationPatches, type IssuePatch } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
@@ -13,7 +13,7 @@ const { issue, attachment, syncAction } = schema;
 
 let ws: Fixture;
 let refs: Awaited<ReturnType<typeof issueWithRefs>>;
-before(async () => {
+beforeAll(async () => {
   ws = await importFixture();
   refs = await issueWithRefs(ws.workspaceId);
 });

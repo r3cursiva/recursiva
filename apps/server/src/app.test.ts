@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { subscribe, unsubscribe } from "node:diagnostics_channel";
-import { after, before, test } from "node:test";
-import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, test } from "bun:test";
+import { freezeTime } from "./test/mock.ts";
 import type { IssueHistory, WorkspaceListItem, Fetch } from "@rsva/protocol";
 import { SERVER_PATHS } from "@rsva/schema/models";
 import { buildApp } from "./app.ts";
@@ -12,11 +11,11 @@ import { snapshotCacheStats } from "./sync/snapshot-cache.ts";
 let server: Awaited<ReturnType<typeof startServer>>;
 let ws: Fixture;
 let owner: Fetch;
-before(async () => {
+beforeAll(async () => {
   [server, ws] = await Promise.all([startServer(), importFixture()]);
   owner = fetchAs(await asUser(ws.ownerId));
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 test("GET /sync/history: 404 for a malformed or unknown id; the description comes with the history", async () => {
   assert.equal((await owner(`${server.url}/sync/history/not-a-uuid`)).status, 404);
@@ -72,8 +71,8 @@ test("GET /sync/bootstrap without brotli is the cached snapshot too, the same ND
   assert.deepEqual([snapshotCacheStats.builds, snapshotCacheStats.hits], [builds, hits + 2]);
 });
 
-test("GET /sync/bootstrap is held to a budget per person: past a minute's worth, 429 with retry-after", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+test("GET /sync/bootstrap is held to a budget per person: past a minute's worth, 429 with retry-after", async () => {
+  freezeTime();
   const m = await addMember(ws.workspaceId, "member");
   const member = fetchAs(await asUser(m.id));
   const bootstrap = () => member(`${server.url}/sync/bootstrap?ws=${ws.slug}`, { headers: { "accept-encoding": "br" } });
@@ -97,29 +96,15 @@ test("GET /sync/workspaces: the viewer's workspaces with their role and member c
 
 test("close() returns while a WebSocket client is connected", async () => {
   const { WebSocket } = await import("ws");
-  const app = buildApp({ logLevel: "silent", mailer: async () => {} });
-  await app.listen({ port: 0, host: "127.0.0.1" });
-  const { port } = app.server.address() as import("node:net").AddressInfo;
-  const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: await asUser(ws.ownerId) });
+  const s = await startServer({ logLevel: "silent" });
+  const socket = new WebSocket(`${s.url.replace(/^http/, "ws")}/ws`, { headers: await asUser(ws.ownerId) });
   await new Promise((r) => socket.once("open", r));
-  const closed = await Promise.race([app.close().then(() => true), new Promise((r) => setTimeout(() => r(false), 3000))]);
-  assert.equal(closed, true, "app.close() hung with an open socket");
+  const closed = await Promise.race([s.close().then(() => true), new Promise((r) => setTimeout(() => r(false), 3000))]);
+  assert.equal(closed, true, "close() hung with an open socket");
 });
 
 test("every route the server registers starts with a SERVER_PATHS segment, or the Service Worker serves the shell for it (RSVA-619)", async () => {
-  // Fastify announces each new instance on this channel inside its constructor: the hook is in before buildApp adds a route.
-  const urls: string[] = [];
-  const onInit = (msg: unknown) => (msg as { fastify: FastifyInstance }).fastify.addHook("onRoute", (r) => void urls.push(r.url));
-  subscribe("fastify.initialization", onInit);
-  let app: FastifyInstance;
-  try {
-    app = buildApp({ logLevel: "silent", mailer: async () => {} });
-  } finally {
-    unsubscribe("fastify.initialization", onInit);
-  }
-  // Routes of plugins (the notify ones among them) are added when the instance loads them.
-  await app.ready();
-  await app.close();
+  const urls = Object.keys(buildApp({ logLevel: "silent", mailer: async () => {} }).table);
   assert.ok(urls.length > 50, `${urls.length} routes seen: the hook missed some`);
   // "/*" is the shell itself.
   const outside = [...new Set(urls.filter((u) => u !== "/*").map((u) => u.split("/")[1]!))].filter((seg) => !(SERVER_PATHS as readonly string[]).includes(seg));

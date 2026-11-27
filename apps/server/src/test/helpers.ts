@@ -2,14 +2,14 @@
 // files can run in parallel against one database.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import type { AddressInfo } from "node:net";
-import { after, before } from "node:test";
+import { afterAll, beforeAll } from "bun:test";
 import { generate, type PresetName } from "@rsva/fixtures";
 import { parseServerFrame, type ClientFrame, type Fetch, type ServerFrame } from "@rsva/protocol";
 import { and, eq } from "drizzle-orm";
 import WebSocket from "ws";
 import type { Scope } from "@rsva/policy";
 import { buildApp, type AppOptions } from "../app.ts";
+import { serve } from "../http/serve.ts";
 import type { Mail } from "../auth/mail.ts";
 import { sha256 } from "../auth/secret.ts";
 import { createSession, forgetSessions } from "../auth/sessions.ts";
@@ -19,7 +19,7 @@ import { importBundle } from "../import.ts";
 import { TxError } from "../sync/write.ts";
 
 // The pool keeps the process alive: close it when the file's tests are done.
-after(() => sql.end({ timeout: 1 }));
+afterAll(() => sql.end({ timeout: 1 }));
 
 export const slug = (prefix = "t") => `${prefix}-${randomUUID().slice(0, 8)}`;
 
@@ -78,13 +78,13 @@ export async function issueWithRefs(workspaceId: string, projectKey?: string) {
  */
 export function fileFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fixture; refs: Awaited<ReturnType<typeof issueWithRefs>>; server: Awaited<ReturnType<typeof startServer>> } {
   const f = {} as ReturnType<typeof fileFixture>;
-  before(async () => {
+  beforeAll(async () => {
     [f.ws, f.server] = await Promise.all([importFixture(), startServer()]);
     f.refs = await issueWithRefs(f.ws.workspaceId);
     // In the same hook: the next hook of a file does not wait for this one.
     await then?.(f.ws);
   });
-  after(() => f.server.close());
+  afterAll(() => f.server.close());
   return f;
 }
 
@@ -95,13 +95,13 @@ export function fileFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fix
  */
 export function apiFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fixture; server: Awaited<ReturnType<typeof startServer>>; agent: Fetch; owner: Fetch; api(path: string, slug?: string): string } {
   const f = {} as ReturnType<typeof apiFixture>;
-  before(async () => {
+  beforeAll(async () => {
     [f.ws, f.server] = await Promise.all([importFixture(), startServer()]);
     ({ agent: f.agent, owner: f.owner } = await jsonTokens(f.ws));
     // In the same hook: the next hook of a file does not wait for this one.
     await then?.(f.ws);
   });
-  after(() => f.server.close());
+  afterAll(() => f.server.close());
   f.api = (path, slug = f.ws.slug) => `${f.server.url}/api/v1/workspaces/${slug}${path}`;
   return f;
 }
@@ -146,10 +146,19 @@ export const fetchAs =
     fetch(url, { ...init, headers: { ...headers, ...(init.headers as Record<string, string> | undefined) } });
 
 export async function startServer(opts: AppOptions = {}): Promise<{ url: string; close: () => Promise<void> }> {
-  const app = buildApp({ logLevel: "warn", mailer: async () => {}, ...opts });
-  await app.listen({ port: 0, host: "127.0.0.1" });
-  const { port } = app.server.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}`, close: () => app.close() };
+  const { url, close } = serve(buildApp({ logLevel: "warn", mailer: async () => {}, ...opts }), { port: 0, host: "127.0.0.1" });
+  return { url, close };
+}
+
+/** A request to a test server, answered in full: `payload` goes as JSON, or as it is when it is bytes. */
+export async function request(base: string, o: string | { method?: string; url: string; headers?: Record<string, string>; body?: string; payload?: object | Uint8Array }) {
+  const r = typeof o === "string" ? { url: o } : o;
+  const bytes = r.payload instanceof Uint8Array;
+  const headers = { ...(r.payload && !bytes ? { "content-type": "application/json" } : {}), ...r.headers };
+  const body = r.payload ? (bytes ? (r.payload as Uint8Array) : JSON.stringify(r.payload)) : r.body;
+  const res = await fetch(base + r.url, { method: r.method ?? "GET", headers, ...(body !== undefined ? { body } : {}) });
+  const text = await res.text();
+  return { statusCode: res.status, headers: Object.fromEntries(res.headers), cookies: res.headers.getSetCookie(), body: text, json: <T = Record<string, unknown>>() => JSON.parse(text) as T };
 }
 
 /** A server and an imported workspace with its first issue's refs; fetch as the owner's browser and as the agent's token. */

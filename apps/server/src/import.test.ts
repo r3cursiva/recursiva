@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { fromMarkdown } from "@rsva/editor/markdown";
 import { generate } from "@rsva/fixtures";
 import type { BundleHeader, BundleIssue, BundleLine, BundleUser } from "@rsva/schema/bundle";

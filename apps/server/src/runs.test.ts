@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { DocNode } from "@rsva/editor/doc";
 import { fromMarkdown } from "@rsva/editor/markdown";
 import { attemptsOf, doneComment, doneCommentMax, fingerprint, leaseSeconds, LEASE_MAX, stopComment, stopReason, type RunFacts } from "./runs.ts";

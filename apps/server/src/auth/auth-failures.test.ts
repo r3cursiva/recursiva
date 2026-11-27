@@ -2,16 +2,16 @@
 // (actor.ts, authenticateFrom), over HTTP and WebSocket alike. Its own file: the limit is per process and the flood would
 // hold back the other tests.
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import WebSocket from "ws";
 import { asToken, asUser, Client, importFixture, startServer, type Fixture } from "../test/helpers.ts";
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let ws: Fixture;
-before(async () => {
+beforeAll(async () => {
   [server, ws] = await Promise.all([startServer(), importFixture()]);
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 /** The status a refused WebSocket upgrade answered with; 101 when it opened. */
 const upgrade = (headers: Record<string, string>) =>

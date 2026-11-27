@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, test } from "node:test";
+import { afterAll, test } from "bun:test";
 import type { Op } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
 import { db, schema, sql } from "./db.ts";
@@ -8,7 +8,7 @@ import { moveLink, relink } from "./relink.ts";
 import { applyTx } from "./sync/write.ts";
 import { addMember, importFixture, issueWithRefs, lastSyncId } from "./test/helpers.ts";
 
-after(() => sql.end({ timeout: 1 }));
+afterAll(() => sql.end({ timeout: 1 }));
 const { attachment, user } = schema;
 
 test("only an address under the old repository moves, whatever its case", () => {

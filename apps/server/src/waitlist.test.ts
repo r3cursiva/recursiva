@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { db, schema } from "./db.ts";
 import { guardConfig } from "./guard.ts";
@@ -13,10 +13,10 @@ const json = { "content-type": "application/json" };
 
 let server: Awaited<ReturnType<typeof startServer>>;
 const { mailer, mailTo } = mailbox();
-before(async () => {
+beforeAll(async () => {
   server = await startServer({ mailer, guard: guardConfig({ RSVA_WAITLIST_ORIGINS: LANDING }) });
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 const address = (name = "person") => `${name}-${randomUUID().slice(0, 8)}@example.test`;
 const ask = (body: unknown, origin = LANDING) => fetch(`${server.url}/api/waitlist`, { method: "POST", headers: { ...json, origin }, body: JSON.stringify(body) });

@@ -1,17 +1,18 @@
 // A database that stays down past the write pipeline's retries (retry.ts): what the caller is told, so nothing is lost.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
+import { mockMethod } from "../test/mock.ts";
 import { CLOSE_TRY_AGAIN } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
 import { asUser, Client, delay, ORIGIN, serverWithIssue, type ServerWithIssue } from "../test/helpers.ts";
 
 let s: ServerWithIssue;
-before(async () => {
+beforeAll(async () => {
   s = await serverWithIssue();
 });
-after(() => s.server.close());
+afterAll(() => s.server.close());
 
 /** How drizzle reports a deadlock: its own error, the driver's in `cause`. */
 const deadlock = () => Object.assign(new Error("Failed query"), { cause: Object.assign(new Error("deadlock detected"), { code: "40P01" }) });
@@ -27,8 +28,8 @@ const priority = (priority: number) => ({ op: "update", m: "Issue", id: s.refs.i
 const closing = (c: Client) =>
   Promise.race([new Promise<number>((resolve) => c.ws.once("close", resolve)), delay(5000).then(() => assert.fail("the socket stayed open"))]);
 
-test("the agent API answers 503 with retry-after, not 500", async (t) => {
-  t.mock.method(db, "transaction", () => Promise.reject(deadlock()));
+test("the agent API answers 503 with retry-after, not 500", async () => {
+  mockMethod(db, "transaction", () => Promise.reject(deadlock()));
   const key = `${s.refs.project.key}-${s.refs.issue.number}`;
   const r = await s.agent(`${s.server.url}/api/v1/workspaces/${s.ws.slug}/issues/${key}`, { method: "PATCH", body: JSON.stringify({ priority: "high" }), headers: { "content-type": "application/json", origin: ORIGIN } });
   assert.equal(r.status, 503);
@@ -36,20 +37,20 @@ test("the agent API answers 503 with retry-after, not 500", async (t) => {
   assert.equal(((await r.json()) as { error: string }).error, "unavailable");
 });
 
-test("the socket closes to have the write sent again, and does not reject it", async (t) => {
+test("the socket closes to have the write sent again, and does not reject it", async () => {
   const c = await subscribed();
-  t.mock.method(db, "transaction", () => Promise.reject(deadlock()));
+  mockMethod(db, "transaction", () => Promise.reject(deadlock()));
   const closed = closing(c);
   c.send({ t: "tx", id: randomUUID(), ops: [priority(3)] });
   assert.equal(await closed, CLOSE_TRY_AGAIN);
   assert.deepEqual(c.frames.filter((f) => f.t === "rej"), []);
 });
 
-test("a frame queued behind that close is not applied: the client sends both again, in order", async (t) => {
+test("a frame queued behind that close is not applied: the client sends both again, in order", async () => {
   const c = await subscribed();
   const real = db.transaction.bind(db);
   let runs = 0;
-  t.mock.method(db, "transaction", (...args: Parameters<typeof db.transaction>) => (++runs <= 3 ? Promise.reject(deadlock()) : real(...args)));
+  mockMethod(db, "transaction", (...args: Parameters<typeof db.transaction>) => (++runs <= 3 ? Promise.reject(deadlock()) : real(...args)));
   const closed = closing(c);
   const newer = randomUUID();
   c.send({ t: "tx", id: randomUUID(), ops: [priority(1)] });

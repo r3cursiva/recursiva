@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { and, eq, or, sql as dsql } from "drizzle-orm";
 import type { Fetch } from "@rsva/protocol";
 import { db, schema } from "./db.ts";

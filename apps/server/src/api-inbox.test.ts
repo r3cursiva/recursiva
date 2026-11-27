@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import type { Fetch } from "@rsva/protocol";
 import { asToken, fetchAs, importFixture, jsonTokens, startServer, type Fixture } from "./test/helpers.ts";
 
@@ -9,13 +9,13 @@ let ws: Fixture;
 let agent: Fetch;
 let owner: Fetch;
 let ownerRead: Fetch;
-before(async () => {
+beforeAll(async () => {
   [server, ws] = await Promise.all([startServer(), importFixture()]);
   const json = { "content-type": "application/json" };
   ({ agent, owner } = await jsonTokens(ws));
   ownerRead = fetchAs({ ...(await asToken(ws.workspaceId, ws.ownerId, "read")), ...json });
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 const api = (path: string) => `${server.url}/api/v1/workspaces/${ws.slug}${path}`;
 const body = async <T>(r: Promise<Response>) => (await (await r).json()) as T;
