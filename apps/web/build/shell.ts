@@ -4,11 +4,11 @@
 //    `font-display: optional` (globals.css), so that load paints in Onest from the first frame, and a first visit keeps
 //    the system font instead of swapping to Onest a moment later (PLNR-209).
 // 3. Every text file precompressed (brotli 11, zstd 19, gzip 9): the server serves them as is, at levels higher than
-//    on-the-fly compression. Measured on Plane's bundles: brotli 11 is 19% smaller than Caddy's zstd.
-import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+//    on-the-fly compression. Measured on Plane's bundles: brotli 11 is 19% smaller than Caddy's zstd. gzip and zstd are
+//    Bun's own; brotli is node:zlib's, Bun has none.
+import { readdirSync } from "node:fs";
 import { extname, join, relative, sep } from "node:path";
-import { brotliCompressSync, constants, gzipSync, zstdCompressSync } from "node:zlib";
+import { brotliCompressSync, constants } from "node:zlib";
 import { PRECOMPRESSED, SERVER_PATHS } from "@rsva/schema/models";
 import type { Plugin, ResolvedConfig } from "vite";
 
@@ -26,10 +26,10 @@ export const FIRST_FONT = /^onest-latin-wght-normal-[\w-]+\.woff2$/;
 const COMPRESSIBLE = new Set([".html", ".js", ".css", ".svg", ".json", ".webmanifest", ".txt"]);
 
 /** Each copy of PRECOMPRESSED at its highest level. */
-const COMPRESS: Record<(typeof PRECOMPRESSED)[number][0], (raw: Buffer) => Buffer> = {
+const COMPRESS: Record<(typeof PRECOMPRESSED)[number][0], (raw: Uint8Array<ArrayBuffer>) => Uint8Array> = {
   br: (raw) => brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }),
-  zstd: (raw) => zstdCompressSync(raw, { params: { [constants.ZSTD_c_compressionLevel]: 19 } }),
-  gzip: (raw) => gzipSync(raw, { level: 9 }),
+  zstd: (raw) => Bun.zstdCompressSync(raw, { level: 19 }),
+  gzip: (raw) => Bun.gzipSync(raw, { level: 9 }),
 };
 
 export function shell(): Plugin {
@@ -49,7 +49,7 @@ export function shell(): Plugin {
         return [{ tag: "script", children: firstFontPreload(config.base + font), injectTo: "head" }];
       },
     },
-    closeBundle() {
+    async closeBundle() {
       const out = config.build.outDir;
       const files = [...walk(out)].map((p) => "/" + relative(out, p).split(sep).join("/"));
       // Of the fonts only FIRST_FONT is precached: the others are needed by unicode-range, a few at most, and
@@ -63,19 +63,19 @@ export function shell(): Plugin {
           !f.endsWith(".png") &&
           !f.endsWith(".webmanifest"),
       );
-      const version = createHash("sha256")
-        .update(shellFiles.map((f) => f + ":" + statSync(join(out, f)).size).join("\n"))
-        .update(readFileSync(join(out, "index.html")))
+      const version = new Bun.CryptoHasher("sha256")
+        .update(shellFiles.map((f) => f + ":" + Bun.file(join(out, f)).size).join("\n"))
+        .update(await Bun.file(join(out, "index.html")).bytes())
         .digest("base64url")
         .slice(0, 12);
-      writeFileSync(join(out, "sw.js"), serviceWorker(version, shellFiles));
+      await Bun.write(join(out, "sw.js"), serviceWorker(version, shellFiles));
 
       for (const abs of walk(out)) {
         if (!COMPRESSIBLE.has(extname(abs)) || abs.includes(`${sep}.vite${sep}`)) continue;
-        const raw = readFileSync(abs);
+        const raw = await Bun.file(abs).bytes();
         for (const [encoding, suffix] of PRECOMPRESSED) {
           const body = COMPRESS[encoding](raw);
-          if (body.length < raw.length) writeFileSync(abs + suffix, body);
+          if (body.length < raw.length) await Bun.write(abs + suffix, body);
         }
       }
     },
