@@ -26,7 +26,7 @@ const subscribed = async () => {
 const priority = (priority: number) => ({ op: "update", m: "Issue", id: s.refs.issue.id, set: { priority } });
 /** The close code; a socket that stays open fails the test instead of hanging it. */
 const closing = (c: Client) =>
-  Promise.race([new Promise<number>((resolve) => c.ws.once("close", resolve)), delay(5000).then(() => assert.fail("the socket stayed open"))]);
+  Promise.race([c.closed, delay(5000).then(() => assert.fail("the socket stayed open"))]);
 
 test("the agent API answers 503 with retry-after, not 500", async () => {
   mockMethod(db, "transaction", () => Promise.reject(deadlock()));

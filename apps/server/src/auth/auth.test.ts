@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, test } from "bun:test";
 import { CLOSE_FORBIDDEN, CLOSE_NOT_FOUND, CLOSE_UNAUTHORIZED, type AccountSecurity, type ServerFrame, type TerminalCode, type TerminalSession } from "@rsva/protocol";
 import { and, eq } from "drizzle-orm";
-import WebSocket from "ws";
 import { db, schema } from "../db.ts";
 import { SoftAuthenticator } from "../test/authenticator.ts";
 import { addMember, agedSession, asToken, asUser, Client, fetchAs, importFixture, issueWithRefs, ORIGIN, startServer, tenThenLimited, type Fixture } from "../test/helpers.ts";
@@ -72,9 +71,9 @@ const cookieOf = (r: Response) =>
 function socketOutcome(headers: Record<string, string>, sub?: string): Promise<number | "open"> {
   return new Promise((resolve) => {
     const s = new WebSocket(url("/ws").replace(/^http/, "ws"), { headers });
-    s.on("close", (code) => resolve(code));
-    s.on("message", (data) => {
-      const f = JSON.parse(String(data)) as ServerFrame;
+    s.addEventListener("close", (e) => resolve(e.code));
+    s.addEventListener("message", (e) => {
+      const f = JSON.parse(String(e.data)) as ServerFrame;
       if (f.t === "hello" && sub) s.send(JSON.stringify({ t: "sub", ws: sub, s: 0 }));
       else if (f.t === "hello" || f.t === "d" || f.t === "resync") {
         resolve("open");
@@ -268,7 +267,7 @@ test("within the minute a member's address and an unknown one answer alike, gues
 test("sign-out ends the session, clears the cookies and closes its sockets", async () => {
   const headers = await asUser(ws.ownerId);
   const c = await Client.open(server.url, headers);
-  const closed = new Promise<number>((r) => c.ws.once("close", (code) => r(code)));
+  const closed = c.closed;
   await c.next((f) => f.t === "hello", 3000, true);
   const r = await post("/auth/sign-out", {}, headers);
   assert.equal(r.status, 204);
@@ -475,7 +474,7 @@ test("tokens: one workspace, read or write, revocable, never minting tokens", as
   assert.ok(list.tokens.some((x) => x.id === t.id && x.user === `bot@${ws.slug}.test`));
   assert.ok(!JSON.stringify(list).includes(t.secret));
   const sock = await Client.open(server.url, write);
-  const closed = new Promise<number>((r) => sock.ws.once("close", (code) => r(code)));
+  const closed = sock.closed;
   assert.equal((await fetch(url(`/api/v1/workspaces/${ws.slug}/tokens/${t.id}`), { method: "DELETE", headers: owner })).status, 204);
   assert.equal(await closed, CLOSE_UNAUTHORIZED);
   assert.equal((await fetch(issueUrl, { headers: write })).status, 401);
@@ -696,7 +695,7 @@ test("tokens: Read or Write per resource, never past the member; member rights o
   assert.equal(((await widen.json()) as { error: string }).error, "reauth_required");
   const fresh = await asUser(admin.id);
   const sock = await Client.open(server.url, agent);
-  const reconnect = new Promise<number>((r) => sock.ws.once("close", (code) => r(code)));
+  const reconnect = sock.closed;
   assert.equal((await send("PATCH", `${tokens}/${t.id}`, { scope: "custom", grants: ["issues.write", "labels.write"] }, fresh)).status, 204);
   await reconnect;
   assert.equal((await send("POST", labels, { project: project.key, name: "made-d" }, agent)).status, 201);
@@ -806,7 +805,7 @@ test("sessions: a person sees their own, ends them by a handle that is not the k
   // told by the list: `current` from each of their own requests.
   const [victim, survivor] = (await sessions(phone)).find((s) => s.current)!.id === other.id ? [phone, tablet] : [tablet, phone];
   const sock = await Client.open(server.url, victim);
-  const closed = new Promise<number>((r) => sock.ws.once("close", (code) => r(code)));
+  const closed = sock.closed;
   assert.equal((await del(other.id, here)).status, 204);
   assert.equal(await closed, CLOSE_UNAUTHORIZED);
   assert.equal((await fetch(url("/auth/me"), { headers: victim })).status, 401);
@@ -814,7 +813,7 @@ test("sessions: a person sees their own, ends them by a handle that is not the k
 
   // Every other device at once.
   const left = await Client.open(server.url, survivor);
-  const leftClosed = new Promise<number>((r) => left.ws.once("close", (code) => r(code)));
+  const leftClosed = left.closed;
   const ended = await fetch(url("/auth/sessions/end-others"), { method: "POST", headers: { ...here, origin: ORIGIN } });
   assert.deepEqual(await ended.json(), { ended: 1 });
   assert.equal(await leftClosed, CLOSE_UNAUTHORIZED);
@@ -851,7 +850,7 @@ test("sessions: a socket that never subscribed does not outlive its session: a l
   const { id } = await addMember(ws.workspaceId, "member");
   const headers = await asUser(id);
   const sock = await Client.open(server.url, headers);
-  const closed = new Promise<number>((r) => sock.ws.once("close", (code) => r(code)));
+  const closed = sock.closed;
   // The session ends with nothing closing its sockets, as a replaced one does for a moment.
   const rows = await db.select({ id: schema.session.id }).from(schema.session).where(eq(schema.session.userId, id));
   await endSession(rows[0]!.id);
@@ -864,7 +863,7 @@ test("sessions: replacing a session closes its sockets a moment later, once the 
   const { id, email } = await addMember(ws.workspaceId, "member");
   const old = await asUser(id);
   const sock = await Client.open(own.url, old);
-  const closed = new Promise<number>((r) => sock.ws.once("close", (code) => r(code)));
+  const closed = sock.closed;
   await own.post("/auth/code", { email });
   const started = Date.now();
   assert.equal((await own.post("/auth/verify", { email, code: await codeFor(email) }, old)).status, 200);
@@ -981,7 +980,7 @@ test("an open socket follows role changes: demoted to guest, its next transactio
   const m = await addMember(ws.workspaceId, "member");
   const { issue } = await issueWithRefs(ws.workspaceId);
   const c = await Client.open(server.url, await asUser(m.id));
-  const closed = new Promise<number>((r) => c.ws.once("close", (code) => r(code)));
+  const closed = c.closed;
   await c.next((f) => f.t === "hello", 3000, true);
   c.send({ t: "sub", ws: ws.slug, s: 0 });
   await db.update(schema.member).set({ role: "guest" }).where(eq(schema.member.userId, m.id));

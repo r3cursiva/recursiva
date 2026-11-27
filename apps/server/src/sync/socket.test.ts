@@ -1,17 +1,16 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
-import net from "node:net";
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, test } from "bun:test";
 import { freezeTime } from "../test/mock.ts";
 import { CLOSE_TRY_AGAIN, CLOSE_UNAUTHORIZED, type Op } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
-import type { WebSocket } from "ws";
 import { createSession } from "../auth/sessions.ts";
 import { sha256 } from "../auth/secret.ts";
 import { createToken } from "../auth/tokens.ts";
 import { db, schema } from "../db.ts";
-import { addMember, asUser, Client, delay, importFixture, issueWithRefs, lastSyncId, ORIGIN, startServer, type Fixture } from "../test/helpers.ts";
+import { addMember, asUser, Client, delay, importFixture, issueWithRefs, lastSyncId, ORIGIN, rawUpgrade, startServer, type Fixture } from "../test/helpers.ts";
 import { reads, takeWrite } from "./limits.ts";
+import type { SyncSocket } from "./conn.ts";
 import { handleSocket } from "./socket.ts";
 import { applyTx } from "./write.ts";
 
@@ -113,7 +112,7 @@ test("invalid transactions are rejected, the connection stays usable", async () 
 
 test("a malformed frame closes the connection with 1003; a client ahead of the log is told to resync", async () => {
   const c = await open();
-  const closed = new Promise<number>((r) => c.ws.once("close", (code) => r(code)));
+  const closed = c.closed;
   c.send({ t: "sub", ws: ws.slug });
   assert.equal(await closed, 1003);
 
@@ -186,7 +185,7 @@ test("a reply to a socket that stopped reading closes it, as a delta does: the s
   let ended = 0;
   const reader = { bufferedAmount: 2 ** 30, readyState: 1, OPEN: 1, CLOSING: 2, send: () => sent++, terminate: () => ended++, on: () => {}, ping: () => {} };
   // The first reply is hello, sent as the socket opens.
-  handleSocket(reader as unknown as WebSocket, { userId: ws.ownerId, via: "session", credentialId: randomUUID() }, async () => null);
+  handleSocket(reader as unknown as SyncSocket, { userId: ws.ownerId, via: "session", credentialId: randomUUID() }, async () => null);
   assert.deepEqual([sent, ended], [0, 1]);
 });
 
@@ -221,7 +220,7 @@ test("subscribes are charged to the reader's budget before the log is sized; a f
   const m = await addMember(ws.workspaceId, "member");
   const c = await Client.open(server.url, await asUser(m.id));
   clients.push(c);
-  const closed = new Promise<number>((r) => c.ws.once("close", (code) => r(code)));
+  const closed = c.closed;
   for (let i = 0; i < 16; i++) {
     c.send({ t: "sub", ws: ws.slug, s: 0 });
     await c.next((f) => f.t === "resync", 3000, true);
@@ -242,7 +241,7 @@ test("a socket closes when its session or token reaches its expiry, not at the n
   await db.update(schema.session).set({ expiresAt: soon() }).where(eq(schema.session.id, sha256(token)));
   const { secret } = await createToken({ workspaceId: ws.workspaceId, userId: m.id, name: "short", scope: "write", createdById: null, expiresAt: new Date(Date.now() + 1200) });
   const sockets = [await Client.open(server.url, { cookie: `rsva_sid=${token}`, origin: ORIGIN }), await Client.open(server.url, { authorization: `Bearer ${secret}` })];
-  const closed = sockets.map((c) => new Promise<number>((r) => c.ws.once("close", (code) => r(code))));
+  const closed = sockets.map((c) => c.closed);
   for (const c of sockets) {
     clients.push(c);
     await c.subscribe(ws);
@@ -252,16 +251,6 @@ test("a socket closes when its session or token reaches its expiry, not at the n
   assert.ok(Date.now() - started < 3000, "within moments of the expiry");
 });
 
-/** Upgrades a raw socket to /ws and hands it back: frames written to it reach the server exactly as given. */
-async function rawSocket(headers = ""): Promise<net.Socket> {
-  const { hostname, port } = new URL(server.url);
-  const s = net.connect(Number(port), hostname);
-  s.write(`GET /ws HTTP/1.1\r\nHost: ${hostname}\r\nOrigin: ${ORIGIN}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${randomBytes(16).toString("base64")}\r\nSec-WebSocket-Version: 13\r\n${headers}\r\n`);
-  await new Promise<void>((resolve, reject) => {
-    s.once("data", (d) => (String(d).startsWith("HTTP/1.1 101") ? resolve() : reject(new Error(String(d)))));
-  });
-  return s;
-}
 
 /** The server still answers: an unhandled socket error would have ended the process, and this file with it. */
 async function serverAlive(): Promise<void> {
@@ -271,16 +260,17 @@ async function serverAlive(): Promise<void> {
 
 test("a frame over the size limit closes that socket and the server stays up", async () => {
   const c = await open();
-  const closed = new Promise<number>((resolve) => c.ws.once("close", resolve));
-  c.ws.on("error", () => {});
+  const closed = c.closed;
   c.ws.send("x".repeat((1 << 20) + 1));
   assert.equal(await closed, 1009);
   await serverAlive();
 });
 
 /** Sends a frame with reserved bits and an opcode that does not exist, then checks the server is up. */
-async function malformedFrame(headers?: string) {
-  const s = await rawSocket(headers);
+async function malformedFrame(headers: Record<string, string> = {}) {
+  // A raw socket: frames written to it reach the server exactly as given.
+  const { status, socket: s } = await rawUpgrade(server.url, { origin: ORIGIN, ...headers });
+  assert.equal(status, 101);
   s.on("error", () => {});
   s.write(Buffer.from([0xff, 0x80, 0, 0, 0, 0]));
   await serverAlive();
@@ -288,8 +278,7 @@ async function malformedFrame(headers?: string) {
 }
 
 test("a malformed frame from a signed-in socket closes it and the server stays up", async () => {
-  const { cookie } = await asUser(ws.ownerId);
-  await malformedFrame(`Cookie: ${cookie}\r\n`);
+  await malformedFrame(await asUser(ws.ownerId));
 });
 
 test("a malformed frame on a socket that was refused sign-in cannot take the server down", async () => {

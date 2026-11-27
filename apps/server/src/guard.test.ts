@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { request } from "node:http";
 import { afterAll, beforeAll, test } from "bun:test";
-import WebSocket from "ws";
 import { guardConfig, hostAllowed, originAllowed } from "./guard.ts";
-import { startServer } from "./test/helpers.ts";
+import { startServer, upgradeStatus } from "./test/helpers.ts";
 
 const cfg = guardConfig({});
 
@@ -33,14 +32,7 @@ function get(path: string, headers: Record<string, string>): Promise<number> {
   });
 }
 
-function upgrade(headers: Record<string, string>): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const ws = new WebSocket(server.url.replace("http", "ws") + "/ws", { headers });
-    ws.once("open", () => (ws.close(), resolve(101)));
-    ws.once("unexpected-response", (_req, res) => resolve(res.statusCode!));
-    ws.once("error", reject);
-  });
-}
+const upgrade = (headers: Record<string, string>) => upgradeStatus(server.url, headers);
 
 test("HTTP: a rebinding Host is rejected, a foreign Origin too", async () => {
   const port = new URL(server.url).port;
@@ -93,13 +85,7 @@ test("a deployment refuses a loopback Host and Origin over HTTP and WebSocket; h
     assert.equal(await status("/auth/me"), 421);
     assert.equal(await status("/auth/me", { host: "plan.example.com", origin: "http://localhost:5173" }), 403);
     assert.equal(await status("/auth/me", { host: "plan.example.com" }), 401);
-    const ws = (headers: Record<string, string>) =>
-      new Promise<number>((resolve, reject) => {
-        const s = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers });
-        s.once("open", () => (s.close(), resolve(101)));
-        s.once("unexpected-response", (_req, res) => resolve(res.statusCode!));
-        s.once("error", reject);
-      });
+    const ws = (headers: Record<string, string>) => upgradeStatus(`http://127.0.0.1:${port}`, headers);
     assert.equal(await ws({}), 421);
     assert.equal(await ws({ host: "plan.example.com", origin: "http://localhost:5173" }), 403);
   } finally {

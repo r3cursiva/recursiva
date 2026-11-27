@@ -95,10 +95,9 @@ test("GET /sync/workspaces: the viewer's workspaces with their role and member c
 });
 
 test("close() returns while a WebSocket client is connected", async () => {
-  const { WebSocket } = await import("ws");
   const s = await startServer({ logLevel: "silent" });
   const socket = new WebSocket(`${s.url.replace(/^http/, "ws")}/ws`, { headers: await asUser(ws.ownerId) });
-  await new Promise((r) => socket.once("open", r));
+  await new Promise((r) => socket.addEventListener("open", r, { once: true }));
   const closed = await Promise.race([s.close().then(() => true), new Promise((r) => setTimeout(() => r(false), 3000))]);
   assert.equal(closed, true, "close() hung with an open socket");
 });

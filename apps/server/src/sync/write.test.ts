@@ -5,10 +5,10 @@ import { mockMethod } from "../test/mock.ts";
 import type { Op } from "@rsva/protocol";
 import { TITLE_MAX } from "@rsva/schema/models";
 import { and, eq, sql } from "drizzle-orm";
-import type { WebSocket } from "ws";
 import { db, schema } from "../db.ts";
 import { addMember, importFixture, issueWithRefs, lastSyncId, rejects, type Fixture } from "../test/helpers.ts";
 import { snapshot } from "./bootstrap.ts";
+import type { SyncSocket } from "./conn.ts";
 import { subscribe } from "./hub.ts";
 import { onMembershipChange } from "./membership.ts";
 import { applyServerChange, applyTx } from "./write.ts";
@@ -112,7 +112,7 @@ for (const [name, write] of [
   test(`${name} that committed but lost the answer: the next run is a replay, and the delta still goes out`, async () => {
     const s0 = await lastSyncId(ws.workspaceId);
     const sent: string[] = [];
-    const leave = subscribe(ws.workspaceId, { ws: { send: (f: string) => sent.push(f) } as unknown as WebSocket, userId: ws.ownerId, buffer: null });
+    const leave = subscribe(ws.workspaceId, { ws: { send: (f: string) => sent.push(f) } as unknown as SyncSocket, userId: ws.ownerId, buffer: null });
     onTestFinished(leave);
     const real = db.transaction.bind(db);
     let runs = 0;

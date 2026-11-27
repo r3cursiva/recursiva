@@ -11,7 +11,6 @@ const ms = (t: number) => Math.round(performance.now() - t);
 const t0 = performance.now();
 const { authorizedTransport, createSyncStore } = await import("@rsva/sync");
 const tSync = ms(t0);
-const { default: WebSocket } = await import("ws");
 const { IDBFactory } = await import("fake-indexeddb");
 const t1 = performance.now();
 const q = await import("@rsva/query");
@@ -36,8 +35,8 @@ class Socket extends link.WebSocket {
   constructor(address: string) {
     const t = performance.now();
     super(address);
-    this.on("open", () => (wsOpenMs ||= ms(t)));
-    this.on("message", (d: Buffer) => (net.ws += d.length));
+    this.addEventListener("open", () => (wsOpenMs ||= ms(t)));
+    this.addEventListener("message", (e) => (net.ws += typeof e.data === "string" ? Buffer.byteLength(e.data) : (e.data as ArrayBuffer).byteLength));
   }
 }
 const idb = new IDBFactory();

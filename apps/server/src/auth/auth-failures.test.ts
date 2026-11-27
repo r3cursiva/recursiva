@@ -3,8 +3,7 @@
 // hold back the other tests.
 import assert from "node:assert/strict";
 import { afterAll, beforeAll, test } from "bun:test";
-import WebSocket from "ws";
-import { asToken, asUser, Client, importFixture, startServer, type Fixture } from "../test/helpers.ts";
+import { asToken, asUser, Client, importFixture, startServer, upgradeStatus, type Fixture } from "../test/helpers.ts";
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let ws: Fixture;
@@ -12,15 +11,6 @@ beforeAll(async () => {
   [server, ws] = await Promise.all([startServer(), importFixture()]);
 });
 afterAll(() => server.close());
-
-/** The status a refused WebSocket upgrade answered with; 101 when it opened. */
-const upgrade = (headers: Record<string, string>) =>
-  new Promise<number>((resolve, reject) => {
-    const s = new WebSocket(`${server.url.replace(/^http/, "ws")}/ws`, { headers });
-    s.once("unexpected-response", (_req, res) => resolve(res.statusCode ?? 0));
-    s.once("open", () => (s.close(), resolve(101)));
-    s.once("error", reject);
-  });
 
 test("a flood of wrong credentials from one address is refused with 429, over HTTP and WebSocket; only its kind of credential is", async () => {
   const url = `${server.url}/sync/workspaces`;
@@ -38,7 +28,7 @@ test("a flood of wrong credentials from one address is refused with 429, over HT
   // For the window no token from the address is looked up, a right one either: the price of stopping the flood.
   assert.equal((await fetch(url, { headers: await asToken(ws.workspaceId, ws.ownerId) })).status, 429);
   // The WebSocket is behind the same count: refused before the upgrade.
-  assert.equal(await upgrade({ authorization: "Bearer rsva_" + "9".repeat(43) }), 429);
+  assert.equal(await upgradeStatus(server.url, { authorization: "Bearer rsva_" + "9".repeat(43) }), 429);
   // A cookie or a terminal's session is another kind: agents with revoked tokens do not lock the owner's browser out.
   const cookie = await asUser(ws.ownerId);
   assert.equal((await fetch(url, { headers: cookie })).status, 200);
