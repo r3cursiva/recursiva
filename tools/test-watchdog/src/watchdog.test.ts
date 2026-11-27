@@ -67,6 +67,38 @@ describe.concurrent("the watchdog", () => {
     assert.doesNotMatch(r.out, /test watchdog/);
   });
 
+  test("ends a stuck --parallel worker whose runner died, though its stderr then leads nowhere", async () => {
+    // A worker's stdio is a socket to the runner: with the runner gone, writing the line fails, and a watchdog that
+    // killed only after a successful write left the worker spinning for good.
+    const pidFile = join(dir, "orphan.pid");
+    const stuck = join(dir, "orphan.test.ts");
+    const fine = join(dir, "orphan1.test.ts");
+    writeFileSync(stuck, `import { writeFileSync } from "node:fs";\nimport { test } from "bun:test";\ntest("spins", () => {\n  writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));\n  while (true);\n});\n`);
+    writeFileSync(fine, `import { test } from "bun:test";\ntest("fine", () => {});\n`);
+    const args = ["test", "--isolate", "--parallel=2", "--parallel-delay=0", `--preload=${watchdog}`, stuck, fine];
+    const runner = spawn(process.execPath, args, { cwd: dir, env: { ...process.env, TEST_STALL_S: "2" }, stdio: "ignore" });
+    const alive = (pid: number) => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    let pid = 0;
+    for (let i = 0; i < 100 && !pid; i++) {
+      await Bun.sleep(100);
+      pid = Number(await Bun.file(pidFile).text().catch(() => "0"));
+    }
+    assert.ok(pid, "the stuck test started");
+    runner.kill("SIGKILL");
+    try {
+      for (let i = 0; i < 100 && alive(pid); i++) await Bun.sleep(100);
+      assert.equal(alive(pid), false, "the worker is gone within 10 s");
+    } finally {
+      if (alive(pid)) process.kill(pid, "SIGKILL");
+    }
+  });
+
   test("names the stuck file under --parallel too", async () => {
     const r = await run("parallel", [`test("fine", () => {});\n`, `test("spins", () => {\n  while (true);\n});\n`], ["--parallel=2", "--parallel-delay=0"]);
     assert.notEqual(r.status, 0);
