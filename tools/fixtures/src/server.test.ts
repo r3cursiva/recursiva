@@ -1,20 +1,19 @@
-import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { localServer, signInCookies } from "./server.ts";
 
 test("signInCookies: rsva_sid on http, __Host-rsva_sid and Secure on https, rsva_in alone without a session", () => {
-  assert.deepEqual(signInCookies("http://127.0.0.1:3899", "s1").map((c) => [c.name, c.secure, c.httpOnly ?? false]), [
+  expect(signInCookies("http://127.0.0.1:3899", "s1").map((c) => [c.name, c.secure, c.httpOnly ?? false])).toStrictEqual([
     ["rsva_sid", false, true],
     ["rsva_in", false, false],
   ]);
-  assert.deepEqual(signInCookies("https://app.rsva.dev", "s1").map((c) => [c.name, c.secure]), [
+  expect(signInCookies("https://app.rsva.dev", "s1").map((c) => [c.name, c.secure])).toStrictEqual([
     ["__Host-rsva_sid", true],
     ["rsva_in", true],
   ]);
-  assert.deepEqual(signInCookies("https://app.rsva.dev").map((c) => c.name), ["rsva_in"]);
+  expect(signInCookies("https://app.rsva.dev").map((c) => c.name)).toStrictEqual(["rsva_in"]);
 });
 
 /** A stand-in for apps/server: answers /healthz, or exits at once with FAIL set. */
@@ -32,17 +31,17 @@ function fakeServer(): string {
 test("localServer: up on a free port, restarts on the same one, kill waits for the exit", async () => {
   const s = await localServer({ entry: fakeServer(), output: "quiet" });
   const first = s.pid;
-  assert.equal((await fetch(`${s.url}/healthz`)).status, 200);
+  expect((await fetch(`${s.url}/healthz`)).status).toBe(200);
   await s.restart();
-  assert.notEqual(s.pid, first);
-  assert.equal((await fetch(`${s.url}/`)).status, 404);
+  expect(s.pid).not.toBe(first);
+  expect((await fetch(`${s.url}/`)).status).toBe(404);
   await s.kill();
   await s.kill();
-  assert.equal(await fetch(`${s.url}/healthz`).then(() => "up", () => "down"), "down");
+  expect(await fetch(`${s.url}/healthz`).then(() => "up", () => "down")).toBe("down");
 });
 
 test("localServer: a server that dies before answering fails at once, not after the wait", async () => {
   const t0 = performance.now();
-  await assert.rejects(localServer({ entry: fakeServer(), env: { FAIL: "1" }, output: "quiet" }), /exited with 3/);
-  assert.ok(performance.now() - t0 < 10_000);
+  await expect(localServer({ entry: fakeServer(), env: { FAIL: "1" }, output: "quiet" })).rejects.toThrow(/exited with 3/);
+  expect(performance.now() - t0 < 10_000).toBeTruthy();
 });

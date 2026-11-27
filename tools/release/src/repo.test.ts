@@ -1,10 +1,9 @@
 // The real git behind Repo.changes, in a repository of its own: release.test.ts stands in for all of it.
-import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterAll, beforeAll, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { gitRepo } from "./repo.ts";
 
 const MIGRATIONS = "packages/schema/migrations";
@@ -40,17 +39,17 @@ test("changes finds migrations and the total from a subdirectory, as the CLI run
     [`${MIGRATIONS}/meta/_journal.json`]: journal(3),
   });
   const change = await gitRepo(join(root, "tools/release/src")).changes(from, to);
-  assert.deepEqual(change?.migrations, [
+  expect(change?.migrations).toStrictEqual([
     { file: "0001_more.sql", risky: [] },
     { file: "0002_drop.sql", risky: ["DROP TABLE a;"] },
   ]);
-  assert.equal(change?.schema, 3);
+  expect(change?.schema).toBe(3);
 });
 
 test("no migrations between two commits, the total stays", async () => {
   const from = git("rev-parse", "HEAD");
   const to = commit({ "apps/a.ts": "2" });
   const change = await gitRepo(root).changes(from, to);
-  assert.deepEqual(change?.migrations, []);
-  assert.equal(change?.schema, 3);
+  expect(change?.migrations).toStrictEqual([]);
+  expect(change?.schema).toBe(3);
 });
