@@ -778,7 +778,7 @@ test("what the TUI remembers: the workspace last open, each workspace's own quer
   rmSync(dir, { recursive: true });
 });
 
-/** The head of a PNG `w` × `h`: all images.ts reads of one that needs no `sips`. */
+/** The head of a PNG `w` × `h`: all images.ts reads of one it sends as it is. */
 const pngHead = (w: number, h: number) => {
   const b = new Uint8Array(24);
   b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
@@ -828,6 +828,34 @@ test("images: sent once in chunks, placed where they are, cropped when the scrol
   assert.equal(p.frame([{ ...at, y: 9, skip: 1, shown: 3 }]), "\x1b[10;6H\x1b_Ga=p,i=1,p=1,c=20,r=3,x=0,y=16,w=160,h=48,C=1,q=2\x1b\\");
   assert.equal(p.frame([]), "\x1b_Ga=d,d=i,i=1,p=1,q=2\x1b\\");
   assert.equal(p.free(), "\x1b_Ga=d,d=I,i=1,q=2\x1b\\");
+});
+
+test("images: a WebP larger than 1200 px is sent as a PNG of 1200 px a side with no program to run, so on Linux too; bytes that are no image, the caption (RSVA-654)", async () => {
+  const webp = await new Bun.Image(Bun.file(new URL("../../../assets/screenshot.png", import.meta.url))).resize(2000, 1000).webp().bytes();
+  const path = process.env.PATH;
+  // A `sips` that fails comes first, as none is there on Linux: the conversion must not need it.
+  const bin = mkdtempSync(join(tmpdir(), "rsva-no-sips-"));
+  writeFileSync(join(bin, "sips"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  process.env.PATH = `${bin}:${path}`;
+  try {
+    let ready = () => {};
+    let loaded = new Promise<void>((r) => (ready = r));
+    const p = new Pictures(async (src) => (src.endsWith("a") ? webp : new Uint8Array(500).fill(7)), () => ready());
+    p.size("/files/acme/a", 300);
+    await loaded;
+    // The layout has the original's size: 2000 × 1000 at most 24 rows high.
+    assert.deepEqual(p.size("/files/acme/a", 300), { cols: 96, rows: 24 });
+    const sent = Buffer.from([...p.frame([{ src: "/files/acme/a", x: 0, y: 0, cols: 96, rows: 24, skip: 0, shown: 24 }]).matchAll(/\x1b_G[^;]*;([^\x1b]*)/g)].map((m) => m[1]).join(""), "base64");
+    assert.deepEqual(pngSize(sent), { w: 1200, h: 600 });
+    assert.deepEqual(await new Bun.Image(sent).metadata().then((m) => [m.format, m.width, m.height]), ["png", 1200, 600]);
+    loaded = new Promise<void>((r) => (ready = r));
+    p.size("/files/acme/b", 300);
+    await loaded;
+    assert.equal(p.size("/files/acme/b", 300), null, "failed: the caption");
+  } finally {
+    process.env.PATH = path;
+    rmSync(bin, { recursive: true });
+  }
 });
 
 test("the issue screen keeps an image's rows and says where it is; scrolled, the rows above are cut from it", () => {

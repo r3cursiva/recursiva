@@ -1,6 +1,6 @@
 // Images of a description or a comment on the issue screen (PLNR-327), drawn with the kitty graphics protocol: Rex,
 // Ghostty and kitty speak it (Rex answered a=q, a transmit, a cropped placement and a virtual one OK, 2026-11-06).
-// An image is fetched once with the TUI's credential, made a PNG of at most MAX_PX by `sips` when it is not one or is
+// An image is fetched once with the TUI's credential, made a PNG of at most MAX_PX by Bun.Image when it is not one or is
 // larger, sent to the terminal once, and placed over the blank rows the layout keeps for it. A frame places what is in
 // view, crops what the scroll cuts, and deletes what left; a row the grid wrote again gets its image placed again.
 //
@@ -10,10 +10,6 @@
 //   seeing the screen, and one wrong entry shifts every row after it.
 // - Half blocks in 24-bit colour: any terminal, two pixels a cell; needs the pixels, a later fallback.
 // Placements over the grid need neither: what they need, Rex confirmed.
-import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { readFilePath } from "@rsva/schema/models";
 import type { Fetch } from "@rsva/protocol";
 
@@ -71,26 +67,19 @@ export function pngSize(b: Uint8Array): { w: number; h: number } | null {
   return { w: v.getUint32(16), h: v.getUint32(20) };
 }
 
-const sips = (args: string[]) => new Promise<string>((resolve, reject) => execFile("sips", args, (err, out) => (err ? reject(err) : resolve(out))));
-
-/** The bytes as a PNG of at most MAX_PX a side, with the original's size: `sips` (macOS) when it is not one or larger. */
+/**
+ * The bytes as a PNG of at most MAX_PX a side, with the original's size (RSVA-654). Bun.Image decodes in the process, so
+ * no `sips` (macOS only) and no temporary file holding what the issue shows: the TUI draws images on Linux too. A JPEG's
+ * EXIF orientation is applied, and metadata() reports the size turned the same way, so the layout keeps the PNG's shape.
+ * Bytes it cannot decode reject (ERR_IMAGE_UNKNOWN_FORMAT, ERR_IMAGE_DECODE_FAILED), and the layout shows the caption.
+ */
 async function asPng(bytes: Uint8Array): Promise<{ png: Uint8Array; w: number; h: number }> {
   const size = pngSize(bytes);
   if (size && Math.max(size.w, size.h) <= MAX_PX) return { png: bytes, ...size };
-  // In a folder of this user only: the image may say what its issue says.
-  const dir = await mkdtemp(join(tmpdir(), "rsva-tui-image-"));
-  try {
-    const src = join(dir, "in");
-    const out = join(dir, "out.png");
-    await writeFile(src, bytes, { mode: 0o600 });
-    const dims = /pixelWidth: (\d+)[\s\S]*pixelHeight: (\d+)/.exec(await sips(["-g", "pixelWidth", "-g", "pixelHeight", src]));
-    if (!dims) throw new Error("not an image");
-    const [w, h] = [Number(dims[1]), Number(dims[2])];
-    await sips(["-s", "format", "png", ...(Math.max(w, h) > MAX_PX ? ["-Z", String(MAX_PX)] : []), src, "--out", out]);
-    return { png: await readFile(out), w, h };
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+  const image = new Bun.Image(bytes);
+  const { width: w, height: h } = await image.metadata();
+  const png = await image.resize(MAX_PX, MAX_PX, { fit: "inside", withoutEnlargement: true }).png().bytes();
+  return { png, w, h };
 }
 
 /** Where an image goes on this frame: its cells, and which of its rows the scroll leaves in view. */
