@@ -1,6 +1,5 @@
 #!/usr/bin/env bun
 // `bun run release`: ships origin/main to app.rsva.dev. ADR 0019, docs/stand-rsva.md.
-import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { publicSite, sshHost } from "./host.ts";
 import { writeJournal } from "./journal.ts";
@@ -39,7 +38,7 @@ const ports: Ports = {
   log: (line) => console.log(line),
   confirm: (question) => confirm(question, v.yes),
   journal: writeJournal,
-  sleep: (ms) => sleep(ms),
+  sleep: (ms) => Bun.sleep(ms),
   today: () => new Date(),
 };
 

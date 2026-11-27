@@ -1,5 +1,4 @@
 // Runs a command and returns its stdout. stdout and stderr stay quiet until it fails: then they are the message.
-import { execFile } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 
 export interface Result {
@@ -10,27 +9,31 @@ export interface Result {
 
 const LIMIT = 2 ** 28;
 
-/** Whatever the exit code: the caller decides what it means. */
-export const attempt = (command: string, args: string[], cwd?: string): Promise<Result> =>
-  new Promise((resolve, reject) => {
-    execFile(command, args, { cwd, maxBuffer: LIMIT }, (error, stdout, stderr) => {
-      if (error && typeof error.code !== "number") return reject(error);
-      resolve({ code: typeof error?.code === "number" ? error.code : 0, stdout, stderr });
-    });
+/**
+ * Whatever the exit code: the caller decides what it means. A command that does not start, or ends by a signal (as
+ * one past LIMIT bytes of output does), rejects. `input`, when given, is its stdin; otherwise stdin is empty.
+ */
+export async function attempt(command: string, args: string[], cwd?: string, input?: string): Promise<Result> {
+  const child = Bun.spawn([command, ...args], {
+    ...(cwd ? { cwd } : {}),
+    // As it is now: Bun's default is the environment the process started with.
+    env: { ...process.env },
+    stdin: input === undefined ? "ignore" : new TextEncoder().encode(input),
+    stdout: "pipe",
+    stderr: "pipe",
+    maxBuffer: LIMIT,
   });
+  const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+  const code = await child.exited;
+  if (child.signalCode !== null) throw new Error(`${command} ${args[0] ?? ""} ended by ${child.signalCode}`);
+  return { code, stdout, stderr };
+}
 
 /** Like `run`, with `input` on the command's stdin. */
-export const runWithInput = (command: string, args: string[], input: string): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const child = execFile(command, args, { maxBuffer: LIMIT }, (error, stdout, stderr) => {
-      if (error) return reject(new Error(`${command} ${args[0] ?? ""} failed (${error.code ?? error.message}):\n${(stderr || stdout).trim().slice(-2000)}`));
-      resolve(stdout);
-    });
-    child.stdin!.end(input);
-  });
+export const runWithInput = (command: string, args: string[], input: string): Promise<string> => run(command, args, undefined, input);
 
-export async function run(command: string, args: string[], cwd?: string): Promise<string> {
-  const r = await attempt(command, args, cwd);
+export async function run(command: string, args: string[], cwd?: string, input?: string): Promise<string> {
+  const r = await attempt(command, args, cwd, input);
   if (r.code !== 0) throw new Error(`${command} ${args[0] ?? ""} failed (${r.code}):\n${(r.stderr || r.stdout).trim().slice(-2000)}`);
   return r.stdout;
 }

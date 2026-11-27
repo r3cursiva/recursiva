@@ -1,5 +1,4 @@
 // The repository side of a release: git, the checks and the image of one exact commit, and the Perf report on it.
-import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { contextOf, migrationCount, protocolOf, riskyLines, toTag, type Change, type PerfState } from "./plan.ts";
@@ -66,7 +65,7 @@ export function gitRepo(cwd: string): Repo {
         const r = await attempt("bun", ["run", ...args], dir);
         if (r.code === 0) return;
         const out = join(tmpdir(), `rsva-release-${tag}.log`);
-        await writeFile(out, `${r.stdout}\n${r.stderr}`);
+        await Bun.write(out, `${r.stdout}\n${r.stderr}`);
         throw new Error(`bun run ${args.join(" ")} failed (${r.code}): not releasing. The whole output: ${out}\n${`${r.stdout}\n${r.stderr}`.trim().slice(-2000)}`);
       };
       try {
