@@ -1,5 +1,4 @@
 // The host side of a release: every command run on rsva over ssh, as root (docs/stand-rsva.md). Secrets stay there.
-import { spawn } from "node:child_process";
 import { parseCounts, parseStatus } from "./plan.ts";
 import { attempt, run, runWithInput } from "./run.ts";
 import type { Host, Site } from "./release.ts";
@@ -64,23 +63,23 @@ export const sshHost: Host = {
    * Held by this ssh connection, so it cannot go stale: the remote `cat` ends with the connection, however this
    * process dies, and flock lets go.
    */
-  lock() {
-    return new Promise((resolve, reject) => {
-      const child = spawn("ssh", [SSH_HOST, `flock -n ${LOCK} -c 'echo locked; exec cat' || echo busy`], { stdio: ["pipe", "pipe", "inherit"] });
-      child.once("error", reject);
-      child.once("exit", (code) => reject(new Error(`ssh for the lock ended early (${code})`)));
-      child.stdout.setEncoding("utf8").once("data", (line: string) => {
-        if (!line.startsWith("locked")) return resolve(null);
-        child.removeAllListeners("exit");
-        resolve({
-          release: () =>
-            new Promise((done) => {
-              child.once("exit", () => done());
-              child.stdin.end();
-            }),
-        });
-      });
+  async lock() {
+    const child = Bun.spawn(["ssh", SSH_HOST, `flock -n ${LOCK} -c 'echo locked; exec cat' || echo busy`], {
+      env: { ...process.env },
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "inherit",
     });
+    // The first thing the host says; nothing at all means ssh ended before it got there.
+    const { value } = await child.stdout.getReader().read();
+    if (!value) throw new Error(`ssh for the lock ended early (${await child.exited})`);
+    if (!new TextDecoder().decode(value).startsWith("locked")) return null;
+    return {
+      release: async () => {
+        await child.stdin.end();
+        await child.exited;
+      },
+    };
   },
   async dump(tag) {
     const script = `set -e; umask 077; f=${DUMPS}/pre-deploy-${tag}-$(date -u +%Y%m%d-%H%M%S).dump

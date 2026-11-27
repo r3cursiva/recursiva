@@ -5,7 +5,6 @@
 // of the cost, so they compare the code with itself at the same moment: k runs on an input k times smaller against one
 // run on the full input. Equal work on both sides, sampled in alternation, so a busy machine slows both alike.
 import assert from "node:assert/strict";
-import { setTimeout as sleep } from "node:timers/promises";
 
 /** Linear code reads about 1, n log n a little more, quadratic about k. */
 export function growth(small: () => unknown, large: () => unknown, k: number, samples = 9): number {
@@ -50,6 +49,6 @@ export async function until(cond: () => boolean, ms: number, what: string, every
   for (;;) {
     if (cond()) return Math.round(performance.now() - t0);
     if (performance.now() - t0 > ms) throw new Error(`not within ${ms} ms: ${what}`);
-    await sleep(every);
+    await Bun.sleep(every);
   }
 }

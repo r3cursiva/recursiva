@@ -1,6 +1,5 @@
 // The order of a release. Every step goes through the ports below, so each way a release can end is tested without a
 // host (release.test.ts); repo.ts and host.ts are the real ones.
-import { createHash } from "node:crypto";
 import { journalEntry, type Outcome, type ReleaseRecord } from "./journal.ts";
 import { compareCounts, formatPlan, lineDiff, planOf, toTag, type Change, type Counts, type Drift, type LiveState, type PerfState, type Plan, type PlanOptions } from "./plan.ts";
 
@@ -79,7 +78,7 @@ interface HostFile extends Drift {
   hostHash: string;
 }
 
-const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+const sha256 = (s: string) => new Bun.CryptoHasher("sha256").update(s).digest("hex");
 
 async function driftOf(p: Ports, liveTag: string, sha: string): Promise<HostFile[]> {
   const drift = await Promise.all(

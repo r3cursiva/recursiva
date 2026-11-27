@@ -3,16 +3,8 @@
 {
   "$schema": "https://unpkg.com/knip@6.42.1/schema-jsonc.json",
   "ignoreBinaries": [
-    // A system binary (tools/dev/tailnet.ts).
-    "tailscale",
-    // A system binary (brew install gitleaks): tools/public/check.ts looks for secrets in the public tree.
-    "gitleaks",
-    // System binary (brew install ffmpeg): tools/perf/src/shots.ts cuts the navigation video.
-    "ffmpeg",
     // Installed globally: gives `bun run dev` a stable https://rsva.localhost.
-    "portless",
-    // This repository's own CLI (apps/cli, linked as ~/.local/bin/rsva): tools/perf/src/similar.ts reads the workspace with it.
-    "rsva"
+    "portless"
   ],
   "workspaces": {
     // Its tests run through src/test/run.ts (`bun test` with a database of their own), which knip does not read; the

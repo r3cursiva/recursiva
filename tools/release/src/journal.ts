@@ -1,11 +1,8 @@
 // The line about a release in the host's journal. The journal is a Russian document (CLAUDE.md), so this text is too.
-import { execFile } from "node:child_process";
-import { appendFile, access } from "node:fs/promises";
+import { appendFile } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import type { Counts, Migration } from "./plan.ts";
-
-const exec = promisify(execFile);
+import { run } from "./run.ts";
 
 export type Outcome =
   /** Live and verified. */
@@ -67,13 +64,12 @@ const JOURNAL = process.env.RSVA_JOURNAL_FILE || "journal.md";
 /** Appends the line to the journal file of RSVA_JOURNAL_REPO and pushes it. Says so when it cannot. */
 export async function writeJournal(entry: string, tag: string): Promise<string> {
   const repo = process.env.RSVA_JOURNAL_REPO ?? "";
-  const git = (...args: string[]) => exec("git", ["-C", repo, ...args]);
+  const git = (...args: string[]) => run("git", args, repo);
   const byHand = (why: string) => `Journal not written (${why}), add it to the journal by hand:\n${entry}`;
   if (!repo) return byHand("RSVA_JOURNAL_REPO is not set");
   try {
-    await access(join(repo, JOURNAL));
-    const { stdout } = await git("status", "--porcelain", "--", JOURNAL);
-    if (stdout.trim()) return byHand(`${JOURNAL} has uncommitted changes`);
+    if (!(await Bun.file(join(repo, JOURNAL)).exists())) return byHand(`${repo}/${JOURNAL} does not exist`);
+    if ((await git("status", "--porcelain", "--", JOURNAL)).trim()) return byHand(`${JOURNAL} has uncommitted changes`);
     await appendFile(join(repo, JOURNAL), `${entry}\n`);
     await git("commit", "-q", "-m", `rsva: release ${tag}`, "--", JOURNAL);
     await git("pull", "-q", "--rebase", "--autostash");

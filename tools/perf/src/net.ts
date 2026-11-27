@@ -23,9 +23,7 @@
 // real network, connection setup included, so "+ 3 RTT" adds nothing. The page and the fetches act as the token's member
 // (the server takes a token on every route and the socket); nothing is compared with the local baseline. The agent edit
 // renames a real issue and back, so it runs only with PERF_EDIT=1; the switch needs a second project with issues.
-import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import { fixtureDatabase } from "@rsva/fixtures/database";
 import { localServer, signInCookies, type LocalServer } from "@rsva/fixtures/server";
 import { parseNdjson } from "@rsva/schema/bundle";
@@ -33,7 +31,7 @@ import { quantile } from "@rsva/test-kit";
 import { chromium, type BrowserContext, type Page } from "playwright";
 import { calibrate, slowdown } from "./cpu.ts";
 import { profiledPage } from "./page.ts";
-import { acceptFromCi, check, ROOT, runCount, type Metric } from "./report.ts";
+import { acceptFromCi, check, exec, ROOT, runCount, type Metric } from "./report.ts";
 import { checkStartupCss } from "./startup-css.ts";
 
 const LATENCY_MS = 280;
@@ -49,8 +47,7 @@ const CPU = Number(process.env.PERF_CPU ?? 1);
 const REMOTE = process.env.PERF_URL?.replace(/\/+$/, "");
 const ORIGIN = REMOTE ?? `http://127.0.0.1:${PORT}`;
 const EDIT = !REMOTE || process.env.PERF_EDIT === "1";
-const cli = (...args: string[]) =>
-  execFileSync(process.execPath, [join(ROOT, "apps/server/src/cli/auth.ts"), ...args, "--ws", WS], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
+const cli = (...args: string[]) => exec([process.execPath, join(ROOT, "apps/server/src/cli/auth.ts"), ...args, "--ws", WS]).trim();
 if (REMOTE && !process.env.PERF_TOKEN) throw new Error("PERF_URL needs PERF_TOKEN, an API token of the workspace");
 if (REMOTE && process.argv.includes("--update")) throw new Error("a remote measurement does not update the baseline");
 if (process.argv.includes("--update") && !process.env.CI) {
@@ -143,7 +140,7 @@ try {
   }
   for (const b of browsers) await b.close();
   // Resident memory of the server process (ps reports KiB): /healthz no longer tells it to anyone who asks (PLNR-32).
-  const rss = server ? Math.round(Number(execFileSync("ps", ["-o", "rss=", "-p", String(server.pid)], { encoding: "utf8" }).trim()) / 1024) : 0;
+  const rss = server ? Math.round(Number(exec(["ps", "-o", "rss=", "-p", String(server.pid)]).trim()) / 1024) : 0;
 
   const med = (xs: number[]) => quantile(xs, 0.5);
   // CPU-bound timings (switch, warm start, opening an issue, which needs no network) are normalized to the owner's Mac, where the budgets were set: a slower
@@ -253,7 +250,7 @@ async function primeSnapshotCache(projectKey: string): Promise<number> {
     const size = Number(res.headers.get("content-length"));
     await res.arrayBuffer();
     if (res.headers.get("x-snapshot-quality") === "11") return size;
-    await sleep(200);
+    await Bun.sleep(200);
   }
   throw new Error("the snapshot cache never reached brotli 11");
 }

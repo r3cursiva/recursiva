@@ -5,8 +5,6 @@
 //
 // The dump holds the live issues (`GET /issues` leaves out the archived and the deleted) with their description,
 // relations and, for cancelled ones, comments. Result: docs/research/similar-issues-2026-11-06.md.
-import { execFile } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
 import { jaccard, OTHER_PROJECT, similarIssues, trigrams } from "../../../packages/protocol/src/similar.ts";
 import { ISSUE_KEY } from "@rsva/schema/models";
 import { seeded } from "@rsva/schema/util";
@@ -30,10 +28,12 @@ interface Row {
 
 /** The project keys to fetch: RSVA_SIMILAR_PROJECTS, comma-separated. */
 const PROJECTS = (process.env.RSVA_SIMILAR_PROJECTS ?? "").split(",").filter(Boolean);
-const rsva = (path: string, ...query: string[]) =>
-  new Promise<any>((resolve, reject) =>
-    execFile("rsva", ["api", "GET", path, ...query], { maxBuffer: 1 << 27 }, (e, out, err) => (e ? reject(new Error(`${path}: ${err}`)) : resolve(JSON.parse(out)))),
-  );
+const rsva = async (path: string, ...query: string[]): Promise<any> => {
+  const p = Bun.spawn(["rsva", "api", "GET", path, ...query], { stderr: "pipe", env: { ...process.env } });
+  const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+  if (code !== 0) throw new Error(`${path}: ${err}`);
+  return JSON.parse(out);
+};
 
 async function fetchDump(file: string): Promise<void> {
   const keys: string[] = [];
@@ -48,11 +48,11 @@ async function fetchDump(file: string): Promise<void> {
       const row: Row = { key, title: i.title, state: i.state, stateGroup: i.stateGroup, createdAt: i.createdAt, completedAt: i.completedAt, relations: i.relations, description: i.description };
       if (i.stateGroup === "cancelled") row.comments = (await rsva(`/issues/${key}/comments`)).comments.map((c: { body: string }) => c.body);
       rows.push(row);
-      await new Promise((r) => setTimeout(r, 400));
+      await Bun.sleep(400);
     }
   };
   await Promise.all([worker(), worker(), worker()]);
-  writeFileSync(file, JSON.stringify(rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt))));
+  await Bun.write(file, JSON.stringify(rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt))));
   console.log(`${rows.length} issues → ${file}`);
 }
 
@@ -163,7 +163,7 @@ function timing(rows: readonly Row[]): void {
 const [, , first, second] = process.argv;
 if (first === "fetch") await fetchDump(second ?? "similar-dump.json");
 else if (first) {
-  const rows = (JSON.parse(readFileSync(first, "utf8")) as Row[]).sort((a, b) => at(a) - at(b));
+  const rows = ((await Bun.file(first).json()) as Row[]).sort((a, b) => at(a) - at(b));
   console.log(`${rows.length} issues\n`);
 
   const pairs = handPairs(rows);

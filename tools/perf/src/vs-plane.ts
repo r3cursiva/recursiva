@@ -28,7 +28,7 @@
 // It writes: the state change flips PERF_ISSUE to PERF_STATE and back, the REST part renames it and back, every run
 // creates an issue in PERF_LIST and comments on PERF_COMMENT_ISSUE. The issues are deleted afterwards (to the trash in
 // the planner), Plane's comments too; the planner's comments stay (the API of the 2026-10-30 build cannot delete them).
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { quantile } from "@rsva/test-kit";
@@ -829,8 +829,8 @@ const unit = (k: string) => (/Bytes|bytes/.test(k) ? "B" : /Requests|requests/.t
 console.log(`\nMedian of ${RUNS} runs (slow pass: ${SLOW_RUNS}, REST: ${REST_RUNS}); list ${LIST}, switch to ${OTHER}, issue ${ISSUE}, search "${SEARCH}" → ${FOUND}, filter label ${LABEL}\n`);
 printTable(["metric", ...names], (rows as [string, ...number[]][]).map(([k, ...vs]) => [k, ...vs.map((v) => fmt(v, unit(k)))]));
 const out = process.env.PERF_OUT ?? join(ROOT, "perf/out/vs-plane.json");
-mkdirSync(join(out, ".."), { recursive: true });
-writeFileSync(
+// Bun.write makes the folder.
+await Bun.write(
   out,
   JSON.stringify(
     {

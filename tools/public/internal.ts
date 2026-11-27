@@ -3,7 +3,6 @@
 // temporary folder from docs/ and CLAUDE.md of this checkout: the repository root holds the contents of docs/, and CLAUDE.md
 // becomes its CLAUDE.md, so cloned into docs/ of the public working copy it is docs/CLAUDE.md and every docs/... path keeps
 // working. Pushes nothing: prints the commands for switch-over day (RSVA-591).
-import { spawnSync } from "node:child_process";
 import { cp, mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -11,9 +10,9 @@ import { repoRoot } from "./tree.ts";
 
 const root = repoRoot();
 const git = (cwd: string, ...args: string[]) => {
-  const r = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8", maxBuffer: 1 << 28 });
-  if (r.status) (console.error(r.stderr), process.exit(1));
-  return r.stdout;
+  const r = Bun.spawnSync(["git", "-C", cwd, ...args]);
+  if (!r.success) (console.error(r.stderr.toString()), process.exit(1));
+  return r.stdout.toString();
 };
 
 const tracked = git(root, "ls-files", "-z", "--", "docs/", "CLAUDE.md").split("\0").filter(Boolean);

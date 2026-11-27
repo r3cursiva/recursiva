@@ -1,9 +1,7 @@
 // A server of a run's own, for the tools that measure or break one: perf:net runs the production build (dist/main.js,
 // as apps/server `start` does), the sync lab runs the sources and kills the process mid-burst. Both wait for
 // /healthz the same way and both notice when the process dies before it answers.
-import { spawn, type ChildProcess } from "node:child_process";
-import net from "node:net";
-import { setTimeout as sleep } from "node:timers/promises";
+import type { Subprocess } from "bun";
 
 export interface LocalServerOptions {
   /** The script Bun runs: apps/server/dist/main.js or apps/server/src/main.ts. */
@@ -30,34 +28,32 @@ export interface LocalServer {
 /** Up to 30 s for /healthz, in steps of 100 ms. */
 const UP_TRIES = 300;
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = net.createServer().listen(0, "127.0.0.1", () => {
-      const { port } = s.address() as net.AddressInfo;
-      s.close(() => resolve(port));
-    });
-    s.once("error", reject);
-  });
+/** A port the system hands out for a listener on port 0, closed again at once. */
+function freePort(): number {
+  const s = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
+  const { port } = s;
+  s.stop(true);
+  return port;
 }
 
-async function waitUp(url: string, proc: ChildProcess): Promise<void> {
+async function waitUp(url: string, proc: Subprocess): Promise<void> {
   for (let i = 0; i < UP_TRIES; i++) {
     if (proc.exitCode !== null || proc.signalCode !== null) throw new Error(`the server exited with ${proc.exitCode ?? proc.signalCode}`);
     if (await fetch(`${url}/healthz`).then((r) => r.ok, () => false)) return;
-    await sleep(100);
+    await Bun.sleep(100);
   }
   throw new Error("the server did not come up");
 }
 
 /** Starts the server and resolves once /healthz answers. */
 export async function localServer(o: LocalServerOptions): Promise<LocalServer> {
-  const port = o.port ?? (await freePort());
+  const port = o.port ?? freePort();
   const url = `http://127.0.0.1:${port}`;
   const output = o.output ?? "inherit";
   const stdio = ["ignore", output === "inherit" ? "inherit" : "ignore", output === "quiet" ? "ignore" : "inherit"] as const;
-  let proc!: ChildProcess;
+  let proc!: Subprocess;
   const start = async () => {
-    proc = spawn(process.execPath, [o.entry], { env: { ...process.env, ...o.env, PORT: String(port) }, stdio: [...stdio] });
+    proc = Bun.spawn([process.execPath, o.entry], { env: { ...process.env, ...o.env, PORT: String(port) }, stdio: [...stdio] });
     try {
       await waitUp(url, proc);
     } catch (e) {
@@ -67,16 +63,15 @@ export async function localServer(o: LocalServerOptions): Promise<LocalServer> {
   };
   const kill = async (signal: NodeJS.Signals = "SIGTERM") => {
     if (proc.exitCode !== null || proc.signalCode !== null) return;
-    const gone = new Promise((r) => proc.once("exit", r));
     proc.kill(signal);
-    await gone;
+    await proc.exited;
   };
   await start();
   return {
     url,
     port,
     get pid() {
-      return proc.pid!;
+      return proc.pid;
     },
     kill,
     async restart(down) {

@@ -3,7 +3,6 @@
 // bun run sync:lab --url https://app.rsva.dev --ws sync-lab
 //                                             production, in the lab's workspace; tokens in LAB_TOKEN_A and LAB_TOKEN_B
 // --json <file> writes the outcomes.
-import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { FAST, runAll, type Outcome } from "./run.ts";
 import { localTarget, prodTarget } from "./target.ts";
@@ -27,7 +26,7 @@ const outcomes = await runAll(target, {
   log: line,
 });
 await target.stop();
-if (values.json) writeFileSync(values.json, JSON.stringify(outcomes, null, 2));
+if (values.json) await Bun.write(values.json, JSON.stringify(outcomes, null, 2));
 const failed = outcomes.filter((o) => !o.ok);
 console.log(`\n${outcomes.length - failed.length} of ${outcomes.length} passed`);
 process.exit(failed.length ? 1 : 0);

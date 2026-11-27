@@ -10,8 +10,7 @@
 //
 // A repeated import overwrites what it imported, so work done here on the workspace since the last import stops the
 // script (--overwrite-edits lets it through), and a workspace that moved here for good is refused outright.
-import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -64,15 +63,16 @@ let stopped = false;
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => (stopped = true));
 
 /** Runs a bash pipeline; a failure anywhere in it, or a signal, stops the script. */
-function bash(script: string, stdio: "inherit" | ["ignore", "pipe", "inherit"], env: Record<string, string> = {}): string {
-  const r = spawnSync("bash", ["-c", `set -euo pipefail; ${script}`], { stdio, encoding: "utf8", maxBuffer: 2 ** 26, env: { ...process.env, ...env } });
+function bash(script: string, stdio: ["inherit", "inherit", "inherit"] | ["ignore", "pipe", "inherit"], env: Record<string, string> = {}): string {
+  const r = Bun.spawnSync(["bash", "-c", `set -euo pipefail; ${script}`], { stdio, maxBuffer: 2 ** 26, env: { ...process.env, ...env } });
   if (stopped) throw new Error("stopped");
-  if (r.status !== 0) throw new Error(`failed (${r.status}): ${script.slice(0, 200)}`);
-  return r.stdout ?? "";
+  // A signal (and output past maxBuffer, which ends it with SIGTERM) leaves no exit code: a failure all the same.
+  if (!r.success) throw new Error(`failed (${r.exitCode}): ${script.slice(0, 200)}`);
+  return r.stdout?.toString() ?? "";
 }
 
 /** Output shows. */
-const sh = (script: string, env?: Record<string, string>) => void bash(script, "inherit", env);
+const sh = (script: string, env?: Record<string, string>) => void bash(script, ["inherit", "inherit", "inherit"], env);
 /** Returns stdout. */
 const out = (script: string) => bash(script, ["ignore", "pipe", "inherit"]);
 
@@ -162,13 +162,13 @@ async function importLive(): Promise<void> {
 async function cleanUp(): Promise<void> {
   const left: string[] = [];
   for (const db of Object.values(databases)) {
-    const r = spawnSync("bash", ["-c", psqlLocal("postgres", `drop database if exists ${db} with (force)`)], { stdio: ["ignore", "ignore", "inherit"] });
-    if (r.status !== 0) left.push(`database ${db} in rsva-db-1`);
+    const r = Bun.spawnSync(["bash", "-c", psqlLocal("postgres", `drop database if exists ${db} with (force)`)], { stdio: ["ignore", "ignore", "inherit"] });
+    if (!r.success) left.push(`database ${db} in rsva-db-1`);
   }
   await rm(dir, { recursive: true, force: true }).catch(() => left.push(dir));
   if (touchedLive) {
-    const r = spawnSync("ssh", ["-o", "ConnectTimeout=15", SSH_HOST, `rm -rf ${incoming}`], { stdio: "inherit" });
-    if (r.status !== 0) left.push(`${incoming} on ${SSH_HOST}`);
+    const r = Bun.spawnSync(["ssh", "-o", "ConnectTimeout=15", SSH_HOST, `rm -rf ${incoming}`], { stdio: ["inherit", "inherit", "inherit"] });
+    if (!r.success) left.push(`${incoming} on ${SSH_HOST}`);
   }
   if (left.length) {
     console.error(`Not removed:\n  ${left.join("\n  ")}`);
@@ -183,7 +183,7 @@ try {
   sh(`ssh ${PLANE_HOST} ${quote(DUMP_PLANE)} > ${quote(join(dir, "plane.dump"))}`);
   restore(databases.plane, join(dir, "plane.dump"));
   await mkdir(assets, { mode: 0o700 });
-  const script = await readFile("connectors/plane-db/assets.py", "utf8");
+  const script = await Bun.file("connectors/plane-db/assets.py").text();
   const uploads = `select f.id, f.asset from file_assets f join workspaces w on w.id = f.workspace_id where w.slug = '${slug}' and f.is_uploaded
     and f.deleted_at is null and not f.is_deleted and f.entity_type in ('ISSUE_DESCRIPTION', 'COMMENT_DESCRIPTION', 'ISSUE_ATTACHMENT')`;
   const api = `$(docker ps -qf name='^plane-ce-api-[0-9]+$' | head -1)`;
