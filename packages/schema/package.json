@@ -14,8 +14,8 @@
   },
   "scripts": {
     "typecheck": "bun check -p .",
-    "generate": "drizzle-kit generate",
-    "test": "node --test --test-force-exit --test-timeout=60000 --import=../../tools/test-watchdog/src/watchdog.ts 'test/**/*.test.ts'"
+    "generate": "bun --bun drizzle-kit generate",
+    "test": "bun test --parallel --timeout=60000 --preload=../../tools/test-watchdog/src/watchdog.ts ./test"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4"
