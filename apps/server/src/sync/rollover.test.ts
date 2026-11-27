@@ -1,7 +1,7 @@
 // Cycle rollover (PLNR-64): the project switch, the sweep, what it leaves behind, and what it does not do.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { addDays } from "@rsva/schema/days";
 import { uuidv7, type Op } from "@rsva/protocol";
 import { APP_BOT, type CycleSummary } from "@rsva/schema/models";

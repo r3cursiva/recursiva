@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { CLOSE_FORBIDDEN, CLOSE_NOT_FOUND, CLOSE_UNAUTHORIZED, type AccountSecurity, type ServerFrame, type TerminalCode, type TerminalSession } from "@rsva/protocol";
 import { and, eq } from "drizzle-orm";
 import WebSocket from "ws";
@@ -23,11 +23,11 @@ let ws: Fixture;
 let other: Fixture;
 let ownerEmail: string;
 const mails: Mail[] = [];
-before(async () => {
+beforeAll(async () => {
   [server, ws, other] = await Promise.all([startServer({ mailer: async (m) => void mails.push(m) }), importFixture(), importFixture()]);
   ownerEmail = (await db.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, ws.ownerId)))[0]!.email;
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 const url = (path: string, base = server.url) => `${base}${path}`;
 const json = (body: unknown, headers: Record<string, string> = {}) => ({
@@ -40,7 +40,7 @@ const post = (path: string, body: unknown, headers?: Record<string, string>, bas
 /** A server of its own, for tests that would use up the shared one's per-IP sign-in limits. */
 async function ownServer(): Promise<{ url: string; post: (path: string, body: unknown, headers?: Record<string, string>) => Promise<Response> }> {
   const own = await startServer({ mailer: async (m) => void mails.push(m) });
-  after(() => own.close());
+  afterAll(() => own.close());
   return { url: own.url, post: (path, body, headers) => post(path, body, headers, own.url) };
 }
 
@@ -620,7 +620,7 @@ test("tokens: widening counts under the per-person limit of mailed steps, narrow
 
 test("tokens: a failed notice does not fail making or widening the token (RSVA-188, RSVA-507)", async () => {
   const own = await startServer({ mailer: async () => Promise.reject(new Error("mail down")) });
-  after(() => own.close());
+  afterAll(() => own.close());
   const cookie = await asUser((await addMember(ws.workspaceId, "member")).id);
   const r = await post(`/api/v1/workspaces/${ws.slug}/tokens`, { name: "x", scope: "read" }, cookie, own.url);
   assert.equal(r.status, 201);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { NOTIFY_DEFAULTS, NOTIFY_PRESETS, NOTIFY_ROWS, TELEGRAM_STARTS, afterQuiet, delivery, notifyEvent, unsubscribed, withCell, withPreset, workspaceAllows } from "@rsva/protocol";
 
 test("a cell set back to its default leaves the person's changes", () => {

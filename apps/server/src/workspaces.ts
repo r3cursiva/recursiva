@@ -10,14 +10,13 @@ import { can, mayManage } from "@rsva/policy";
 import { DEFAULT_STATES, type CreateWorkspace, type InviteResult, type InviteView, type PendingInvite } from "@rsva/protocol";
 import { ASSIGNABLE_ROLES, PROJECT_KEY, RESERVED_SLUGS, TILE_COLORS, UUID, WORKSPACE_SLUG, type AssignableRole } from "@rsva/schema/models";
 import { and, desc, eq, inArray, sql as dsql, type SQL } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { accessBySlug, forgetMissing, granted, type Access } from "./auth/access.ts";
 import { listedCreator, mayCreateWorkspaces, openInvite, usableInvite } from "./auth/eligibility.ts";
 import { Limiter } from "./auth/limits.ts";
 import { linkOrigin, mailLater, type Mailer } from "./auth/mail.ts";
 import { inviteMail } from "./mail/emails.ts";
-import { requireActor } from "./auth/routes.ts";
+import { signedIn } from "./auth/routes.ts";
 import { randomSecret, sha256 } from "./auth/secret.ts";
 import { endSessionsIfIneligible } from "./auth/sessions.ts";
 import { db, schema, type Tx } from "./db.ts";
@@ -27,6 +26,9 @@ import { uniqueViolation } from "./sync/retry.ts";
 import { TxError } from "./sync/tx-error.ts";
 import { GROUP_COLOR } from "./sync/settings.ts";
 import { applyServerChange } from "./sync/write.ts";
+import type { Registrar } from "./http/app.ts";
+import type { Ctx } from "./http/route.ts";
+import { answer } from "./http/reply.ts";
 
 const { workspace, member, user, invite, project, workflowState } = schema;
 
@@ -139,12 +141,8 @@ function inviteNotice(origin: string, secret: string, to: string, inviterName: s
   return inviteMail({ to, link: `${origin}/join/${secret}`, inviterName, workspaceName, role, expiresAt: new Date(expiresAt), origin });
 }
 
-export function registerWorkspaceApi(root: FastifyInstance, mailer: Mailer): void {
-  void root.register(async (app) => routes(app, mailer));
-}
-
-function routes(app: FastifyInstance, mailer: Mailer): void {
-  const session = { preHandler: requireActor({ sessionOnly: true }) };
+export function registerWorkspaceApi(app: Registrar, mailer: Mailer): void {
+  const session = signedIn({ sessionOnly: true });
   const invitesByWorkspace = new Limiter(100, 60 * MIN);
   // Per sender across all their workspaces: an admin of many workspaces still sends a bounded number of mails from our
   // address (and only listed people create workspaces, RSVA_WORKSPACE_CREATORS).
@@ -154,7 +152,7 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
   const linksByIp = new Limiter(60, 15 * MIN);
 
   /** The workspace of the path; a 404 or 403 unless the viewer may manage its members. */
-  async function managed(req: FastifyRequest<{ Params: { ws: string } }>): Promise<Access> {
+  async function managed(req: Ctx<{ Params: { ws: string } }>): Promise<Access> {
     const a = granted(await accessBySlug(req.actor!, req.params.ws));
     if (!can(a.viewer, "members.manage")) throw new HttpError(403, "forbidden", `a ${a.role} cannot manage members`);
     return a;
@@ -179,7 +177,7 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
     return { invites: await pending(w.workspaceId) };
   });
 
-  app.post<{ Params: { ws: string }; Body: unknown }>("/api/v1/workspaces/:ws/invites", session, async (req, reply) => {
+  app.post<{ Params: { ws: string }; Body: unknown }>("/api/v1/workspaces/:ws/invites", session, async (req) => {
     const w = await managed(req);
     const body = parse(z.object({ emails: z.array(lowerEmail).min(1).max(50), role }).strict(), req.body);
     const emails = [...new Set(body.emails)];
@@ -213,20 +211,20 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
       });
     } catch (e) {
       // Another admin invited the same address at the same moment: the live-invite index answers for the second.
-      if (uniqueViolation(e)) return reply.code(409).send({ error: "conflict", message: "Someone invited this address at the same moment. Try again." });
+      if (uniqueViolation(e)) return answer(409, { error: "conflict", message: "Someone invited this address at the same moment. Try again." });
       throw e;
     }
     const names = await inviteNames(w.workspaceId, req.actor!.userId);
     for (const e of toInvite) mailLater(mailer, inviteNotice(linkOrigin(req.headers.origin), secrets.get(e)!, e, names.inviter, names.workspace, body.role, expiresAt), req.log, "invite");
     const result: InviteResult = { invited: ids.length ? await pending(w.workspaceId, ids) : [], members };
-    return reply.code(201).send(result);
+    return answer(201, result);
   });
 
-  app.post<{ Params: { ws: string; id: string } }>("/api/v1/workspaces/:ws/invites/:id/resend", session, async (req, reply) => {
+  app.post<{ Params: { ws: string; id: string } }>("/api/v1/workspaces/:ws/invites/:id/resend", session, async (req) => {
     const w = await managed(req);
     limit(invitesByWorkspace, w.workspaceId);
     limit(invitesBySender, req.actor!.userId);
-    if (!UUID.test(req.params.id)) return reply.code(404).send({ error: "not_found", message: "no such invite" });
+    if (!UUID.test(req.params.id)) return answer(404, { error: "not_found", message: "no such invite" });
     const secret = randomSecret();
     const expiresAt = new Date(Date.now() + INVITE_MS).toISOString();
     const [i] = await db
@@ -234,41 +232,41 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
       .set({ hash: sha256(secret), invitedById: req.actor!.userId, createdAt: dsql`now()`, expiresAt })
       .where(and(eq(invite.id, req.params.id), eq(invite.workspaceId, w.workspaceId), openInvite()))
       .returning({ email: invite.email, role: invite.role });
-    if (!i) return reply.code(404).send({ error: "not_found", message: "no such invite" });
+    if (!i) return answer(404, { error: "not_found", message: "no such invite" });
     const names = await inviteNames(w.workspaceId, req.actor!.userId);
     mailLater(mailer, inviteNotice(linkOrigin(req.headers.origin), secret, i.email, names.inviter, names.workspace, i.role as AssignableRole, expiresAt), req.log, "invite");
     return (await pending(w.workspaceId, [req.params.id]))[0];
   });
 
-  app.delete<{ Params: { ws: string; id: string } }>("/api/v1/workspaces/:ws/invites/:id", session, async (req, reply) => {
+  app.delete<{ Params: { ws: string; id: string } }>("/api/v1/workspaces/:ws/invites/:id", session, async (req) => {
     const w = await managed(req);
     const done = await revokeInvite(req.params.id, eq(invite.workspaceId, w.workspaceId));
-    if (!done) return reply.code(404).send({ error: "not_found", message: "no such invite" });
+    if (!done) return answer(404, { error: "not_found", message: "no such invite" });
     // The invite may have been the address's last reason to be signed in.
     await endSessionsIfIneligible({ email: done.email });
-    return reply.code(204).send();
+    return answer(204);
   });
 
   // ── The invited person ──────────────────────────────────────────────────────────────────────────────────────
 
   // By the link, signed in or not: what the invite page shows. Anything but a live invite is the same 404.
-  app.get<{ Params: { secret: string } }>("/api/v1/invites/:secret", async (req, reply) => {
+  app.get<{ Params: { secret: string } }>("/api/v1/invites/:secret", async (req) => {
     limit(linksByIp, clientKey(req.ip));
     const [v] = req.params.secret.length <= 64 ? await inviteViews(and(eq(invite.hash, sha256(req.params.secret)), usableInvite())) : [];
-    if (!v) return reply.code(404).send({ error: "not_found", message: "This invite link no longer works." });
+    if (!v) return answer(404, { error: "not_found", message: "This invite link no longer works." });
     const { workspaceId: _, ...view } = v;
-    return reply.header("cache-control", "no-store").send(view);
+    return answer(200, view, { "cache-control": "no-store" });
   });
 
-  app.post<{ Params: { secret: string } }>("/api/v1/invites/:secret/accept", session, async (req, reply) => {
+  app.post<{ Params: { secret: string } }>("/api/v1/invites/:secret/accept", session, async (req) => {
     limit(linksByIp, clientKey(req.ip));
     const [i] = req.params.secret.length <= 64 ? await db.select({ id: invite.id }).from(invite).where(eq(invite.hash, sha256(req.params.secret))) : [];
-    if (!i) return reply.code(404).send({ error: "not_found", message: "This invite link no longer works." });
+    if (!i) return answer(404, { error: "not_found", message: "This invite link no longer works." });
     return accept(i.id, req.actor!.userId);
   });
 
   /** The signed-in person's address, lower-cased. */
-  const myEmail = async (req: FastifyRequest) => (await db.select({ email: user.email }).from(user).where(eq(user.id, req.actor!.userId)))[0]!.email.toLowerCase();
+  const myEmail = async (req: Ctx) => (await db.select({ email: user.email }).from(user).where(eq(user.id, req.actor!.userId)))[0]!.email.toLowerCase();
 
   // Invites to the signed-in person's address: for the "no workspace yet" screen and "Join" in the create dialog.
   app.get("/api/v1/me/invites", session, async (req) => {
@@ -276,53 +274,52 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
     return { invites: views.map(({ workspaceId: _, ...v }) => v) };
   });
 
-  app.post<{ Params: { id: string } }>("/api/v1/me/invites/:id/accept", session, async (req, reply) => {
-    if (!UUID.test(req.params.id)) return reply.code(404).send({ error: "not_found", message: "no such invite" });
+  app.post<{ Params: { id: string } }>("/api/v1/me/invites/:id/accept", session, async (req) => {
+    if (!UUID.test(req.params.id)) return answer(404, { error: "not_found", message: "no such invite" });
     return accept(req.params.id, req.actor!.userId);
   });
 
   // Declining the last invite without a workspace ends the session too (eligibility.ts).
-  app.post<{ Params: { id: string } }>("/api/v1/me/invites/:id/decline", session, async (req, reply) => {
-    if (!(await revokeInvite(req.params.id, eq(invite.email, await myEmail(req))))) return reply.code(404).send({ error: "not_found", message: "no such invite" });
+  app.post<{ Params: { id: string } }>("/api/v1/me/invites/:id/decline", session, async (req) => {
+    if (!(await revokeInvite(req.params.id, eq(invite.email, await myEmail(req))))) return answer(404, { error: "not_found", message: "no such invite" });
     await endSessionsIfIneligible({ userId: req.actor!.userId });
-    return reply.code(204).send();
+    return answer(204);
   });
 
   // ── Leaving and new workspaces ──────────────────────────────────────────────────────────────────────────────
 
-  app.post<{ Params: { ws: string } }>("/api/v1/workspaces/:ws/leave", session, async (req, reply) => {
+  app.post<{ Params: { ws: string } }>("/api/v1/workspaces/:ws/leave", session, async (req) => {
     const a = await accessBySlug(req.actor!, req.params.ws);
-    if ("status" in a) return reply.code(404).send({ error: "not_found", message: a.error });
+    if ("status" in a) return answer(404, { error: "not_found", message: a.error });
     const me = req.actor!.userId;
     await applyServerChange(a.workspaceId, me, async (tx) => {
       const left = await setMemberRole(tx, a.workspaceId, me, me, null);
       return left ? [left] : [];
     });
-    return reply.code(204).send();
+    return answer(204);
   });
 
-  /** True after replying 403 when the signed-in person may not create workspaces (a boolean: a reply is a thenable). */
-  async function notCreator(req: FastifyRequest, reply: FastifyReply): Promise<boolean> {
-    if (await mayCreateWorkspaces(await myEmail(req))) return false;
-    reply.code(403).send({ error: "forbidden", message: "Creating workspaces is limited to the people this server lists. Ask its admin, or join one you were invited to." });
-    return true;
+  /** Throws a 403 when the signed-in person may not create workspaces. */
+  async function onlyCreators(req: Ctx): Promise<void> {
+    if (!(await mayCreateWorkspaces(await myEmail(req))))
+      throw new HttpError(403, "forbidden", "Creating workspaces is limited to the people this server lists. Ask its admin, or join one you were invited to.");
   }
 
   // Creators only: the check tells taken addresses, and nobody else needs it.
-  app.get<{ Params: { slug: string } }>("/api/v1/workspace-slugs/:slug", session, async (req, reply) => {
-    if (await notCreator(req, reply)) return reply;
+  app.get<{ Params: { slug: string } }>("/api/v1/workspace-slugs/:slug", session, async (req) => {
+    await onlyCreators(req);
     limit(slugChecks, req.actor!.userId);
     const problem = await slugProblem(req.params.slug);
     return problem ? { available: false, reason: problem } : { available: true };
   });
 
-  app.post<{ Body: unknown }>("/api/v1/workspaces", session, async (req, reply) => {
-    if (await notCreator(req, reply)) return reply;
+  app.post<{ Body: unknown }>("/api/v1/workspaces", session, async (req) => {
+    await onlyCreators(req);
     const body = parse(createBody, req.body) as CreateWorkspace;
     const keys = body.projects.map((p) => p.key);
-    if (new Set(keys).size !== keys.length) return reply.code(400).send({ error: "invalid", message: "two projects have the same key" });
+    if (new Set(keys).size !== keys.length) return answer(400, { error: "invalid", message: "two projects have the same key" });
     const problem = await slugProblem(body.slug);
-    if (problem) return reply.code(409).send({ error: "conflict", message: problem });
+    if (problem) return answer(409, { error: "conflict", message: problem });
     limit(createByUser, req.actor!.userId);
     const mine = await myEmail(req);
     try {
@@ -349,10 +346,10 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
       });
     } catch (e) {
       // Two people took the same address at once: the unique index answers for the second.
-      if (uniqueViolation(e)) return reply.code(409).send({ error: "conflict", message: "This address is taken." });
+      if (uniqueViolation(e)) return answer(409, { error: "conflict", message: "This address is taken." });
       throw e;
     }
     forgetMissing(body.slug);
-    return reply.code(201).send({ slug: body.slug });
+    return answer(201, { slug: body.slug });
   });
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import type { InboxEvent, InboxFrame, MarksFrame, Op } from "@rsva/protocol";
 import { addMember, asToken, asUser, Client, delay, importFixture, issueWithRefs, lastSyncId, startServer, type Fixture } from "../test/helpers.ts";
 import { fromMarkdown } from "@rsva/editor/markdown";
@@ -16,12 +16,12 @@ let other: Fixture;
 let refs: Awaited<ReturnType<typeof issueWithRefs>>;
 let mate: { id: string };
 const clients: Client[] = [];
-before(async () => {
+beforeAll(async () => {
   [server, ws, other] = await Promise.all([startServer(), importFixture(), importFixture()]);
   refs = await issueWithRefs(ws.workspaceId);
   mate = await addMember(ws.workspaceId, "member");
 });
-after(async () => {
+afterAll(async () => {
   for (const c of clients) c.close();
   await server.close();
 });

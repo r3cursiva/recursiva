@@ -1,7 +1,7 @@
 // The agent API's settings (PLNR-239): projects, states, labels, the workspace, members, views, comment edits.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { LABEL_COLORS } from "@rsva/schema/settings";
 import { eq, sql } from "drizzle-orm";
 import type { Fetch } from "@rsva/protocol";
@@ -14,11 +14,11 @@ let ws: Fixture;
 /** The agent's token (a member at most) and the owner's own token. */
 let agent: Fetch;
 let owner: Fetch;
-before(async () => {
+beforeAll(async () => {
   [server, ws] = await Promise.all([startServer(), importFixture()]);
   ({ agent, owner } = await jsonTokens(ws));
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 const api = (path: string) => `${server.url}/api/v1/workspaces/${ws.slug}${path}`;
 const call = async <T = Record<string, unknown>>(as: Fetch, method: string, path: string, body?: unknown) => {

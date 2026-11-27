@@ -7,7 +7,6 @@ import { appendFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DEMO } from "@rsva/protocol";
 import { and, eq, like, ne, notLike, sql as dsql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
 import { createToken, revokeToken } from "../auth/tokens.ts";
 import { db, schema, sql } from "../db.ts";
 import { HttpError } from "../http.ts";
@@ -57,9 +56,10 @@ const madeAt = (id: string): number => parseInt(id.replace(/-/g, "").slice(0, 12
 /**
  * Makes the demo workspace if there is none: the bundle, then what a bundle cannot carry through the agents' API, as the
  * people of the demo (cycles, finished issues, delegations, the agents' questions to Maya), then the log's dates moved
- * back so the cycle's burn-up has a past. Before the server listens: nothing has read the log yet.
+ * back so the cycle's burn-up has a past. Through `url`, a server of its own on loopback before the real one listens
+ * (main.ts): nothing has read the log yet.
  */
-export async function seedDemo(app: FastifyInstance): Promise<boolean> {
+export async function seedDemo(url: string): Promise<boolean> {
   if (await demoWorkspace()) return false;
   await importBundle(demo());
   const ws = (await demoWorkspace())!;
@@ -75,8 +75,12 @@ export async function seedDemo(app: FastifyInstance): Promise<boolean> {
   // A host the guard lets in (guard.ts): a deployed server takes only its own.
   const host = process.env.RSVA_ALLOWED_HOSTS?.split(",")[0]?.trim() || "localhost";
   const api = async (token: string, method: "POST" | "PATCH", path: string, body: unknown) => {
-    const r = await app.inject({ method, url: `/api/v1/workspaces/${DEMO.slug}${path}`, headers: { host, authorization: `Bearer ${token}` }, payload: body as object });
-    if (r.statusCode >= 300) throw new Error(`demo seed: ${method} ${path}: HTTP ${r.statusCode} ${r.body}`);
+    const r = await fetch(`${url}/api/v1/workspaces/${DEMO.slug}${path}`, {
+      method,
+      headers: { host, authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (r.status >= 300) throw new Error(`demo seed: ${method} ${path}: HTTP ${r.status} ${await r.text()}`);
   };
   try {
     const day = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);

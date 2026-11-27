@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { NOTIFY_DEFAULTS, TELEGRAM_COMMANDS } from "@rsva/protocol";
 import { ISSUE_KEY } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import type { AccountMe, DeltaFrame } from "@rsva/protocol";
 import { PICTURE_MAX } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
@@ -14,10 +14,10 @@ const { syncAction, user } = schema;
 let server: Awaited<ReturnType<typeof startServer>>;
 let a: Fixture;
 let b: Fixture;
-before(async () => {
+beforeAll(async () => {
   [server, a, b] = await Promise.all([startServer(), importFixture(), importFixture()]);
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 const patch = async (headers: Record<string, string>, body: unknown) =>
   fetchAs(headers)(`${server.url}/auth/me`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

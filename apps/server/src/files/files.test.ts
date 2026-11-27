@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import type { Fetch } from "@rsva/protocol";
 import { addMember, asToken, asUser, fetchAs, importFixture, issueWithRefs, startServer, type Fixture } from "../test/helpers.ts";
 import { dispositionName } from "./routes.ts";
@@ -16,12 +16,12 @@ let dir: string;
 let ws: Fixture;
 let other: Fixture;
 let owner: Fetch;
-before(async () => {
+beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "rsva-files-"));
   [server, ws, other] = await Promise.all([startServer({ blobs: new DiskBlobStore(dir) }), importFixture(), importFixture()]);
   owner = fetchAs(await asUser(ws.ownerId));
 });
-after(async () => {
+afterAll(async () => {
   await server.close();
   await rm(dir, { recursive: true, force: true });
 });

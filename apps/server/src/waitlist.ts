@@ -6,7 +6,6 @@
 // nobody who asked. It is the one path a page at RSVA_WAITLIST_ORIGINS may call (guard.ts), and only such a page gets
 // the CORS headers that let it read the answer.
 import { and, asc, desc, inArray, isNull, sql as dsql } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { Limiter } from "./auth/limits.ts";
 import type { Mailer } from "./auth/mail.ts";
@@ -15,6 +14,9 @@ import { WAITLIST_PATH, waitlistOrigin, type GuardConfig } from "./guard.ts";
 import { clientKey, email, limit, parse } from "./http.ts";
 import { admittedMail } from "./mail/emails.ts";
 import type { WaitlistNotifier } from "./telegram/waitlist.ts";
+import type { Registrar } from "./http/app.ts";
+import type { RouteSpec } from "./http/route.ts";
+import { answer } from "./http/reply.ts";
 
 const { waitlist } = schema;
 
@@ -33,22 +35,24 @@ const body = z.object({ email, note: z.string().max(NOTE_MAX * 4).optional() });
 const oneLine = (s: string | undefined) =>
   [...(s ?? "").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim()].slice(0, NOTE_MAX).join("");
 
-function cors(req: FastifyRequest, reply: FastifyReply, guard: GuardConfig): void {
-  const origin = req.headers.origin;
-  if (!waitlistOrigin(origin, guard)) return;
-  reply.header("access-control-allow-origin", origin!).header("vary", "origin");
+/** CORS for the landing's origin, on every answer, refusals included. */
+function cors(guard: GuardConfig): RouteSpec {
+  return {
+    headersFor: (req) => {
+      const origin = req.headers.origin;
+      return waitlistOrigin(origin, guard) ? { "access-control-allow-origin": origin!, vary: "origin" } : undefined;
+    },
+  };
 }
 
 /** `notifier`: new requests to the creators' Telegram (RSVA-553), none without a bot. */
-export function registerWaitlist(app: FastifyInstance, guard: GuardConfig, notifier: WaitlistNotifier | null): void {
+export function registerWaitlist(app: Registrar, guard: GuardConfig, notifier: WaitlistNotifier | null): void {
   // The preflight of a JSON POST from the landing.
-  app.options(WAITLIST_PATH, async (req, reply) => {
-    cors(req, reply, guard);
-    return reply.header("access-control-allow-methods", "POST").header("access-control-allow-headers", "content-type").header("access-control-max-age", "86400").code(204).send();
-  });
+  app.options(WAITLIST_PATH, cors(guard), () =>
+    answer(204, undefined, { "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" }),
+  );
 
-  app.post<{ Body: unknown }>(WAITLIST_PATH, async (req, reply) => {
-    cors(req, reply, guard);
+  app.post<{ Body: unknown }>(WAITLIST_PATH, cors(guard), async (req) => {
     const b = parse(body, req.body);
     const address = b.email.toLowerCase();
     limit(byIp, clientKey(req.ip));
@@ -58,7 +62,7 @@ export function registerWaitlist(app: FastifyInstance, guard: GuardConfig, notif
     const added = await db.insert(waitlist).values({ email: address, note }).onConflictDoNothing().returning({ id: waitlist.id });
     // Only a new address: asking again tells nobody anything, the owner included.
     if (added.length) notifier?.add({ email: address, note });
-    return reply.code(204).send();
+    return answer(204);
   });
 }
 

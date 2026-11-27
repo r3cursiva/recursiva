@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
+import { freezeTime } from "./test/mock.ts";
 import { randomUUID } from "node:crypto";
 import { get as httpGet } from "node:http";
 import type { Fetch } from "@rsva/protocol";
@@ -13,13 +14,13 @@ let ws: Fixture;
 let agent: Fetch;
 let agentHeaders: Record<string, string>;
 let owner: Fetch;
-before(async () => {
+beforeAll(async () => {
   [server, ws] = await Promise.all([startServer(), importFixture()]);
   agentHeaders = await asToken(ws.workspaceId, ws.agentId);
   agent = fetchAs({ ...agentHeaders, "content-type": "application/json" });
   owner = fetchAs({ ...(await asUser(ws.ownerId)), "content-type": "application/json" });
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 const api = (path: string) => `${server.url}/api/v1/workspaces/${ws.slug}${path}`;
 const json = async <T = Record<string, unknown>>(r: Response | Promise<Response>) => (await (await r).json()) as T;
@@ -262,9 +263,9 @@ test("delete into the trash and restore; a deleted issue is out of lists and tak
   assert.equal((await json<{ error: string }>(theirs)).error, "forbidden");
 });
 
-test("past the write budget a write answers 429 rate_limited with retry-after, and nothing is written (PLNR-411)", async (t) => {
+test("past the write budget a write answers 429 rate_limited with retry-after, and nothing is written (PLNR-411)", async () => {
   // The budget refills all the time: stop the clock it reads, so the drained budget stays drained.
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  freezeTime();
   // A member of their own: the budget is per person, and the agent's is used by the other tests.
   const m = await addMember(ws.workspaceId, "member");
   const as = fetchAs({ ...(await asToken(ws.workspaceId, m.id)), "content-type": "application/json" });

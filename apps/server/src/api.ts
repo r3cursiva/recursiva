@@ -8,7 +8,6 @@ import { movedFrom, uuidv7, type Action, type Op, type SavedView } from "@rsva/p
 import { DEFAULT_DISPLAY, needsIssueIndex, ORDER_BYS, parseQuery, runQueryRows, type OrderBy } from "@rsva/query";
 import { COMMENT_MAX, RELATION_TYPES, branchName, type Project, commitUrl, issueKey, pullUrl, relationPatches, UUID, type AttachmentCreate, type DocJSON, type GithubLink, type Issue, type RelationType } from "@rsva/schema/models";
 import { and, eq, inArray, sql as dsql, type SQL } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
 import { readSettings } from "./auth/account.ts";
 import { cycleRoutes } from "./api-cycles.ts";
 import { inboxRoutes } from "./api-inbox.ts";
@@ -41,7 +40,7 @@ import {
 import { inTrash, issueByKey, needChange, okTx, projectOf, workspaceOf, writeAll, writeTx, type IssueParams } from "./api-tx.ts";
 import { RateLimited } from "./auth/limits.ts";
 import type { Mailer } from "./auth/mail.ts";
-import { requireActor } from "./auth/routes.ts";
+import { signedIn } from "./auth/routes.ts";
 import { db, issueKeySql, schema } from "./db.ts";
 import { issueLinks } from "./github/pull.ts";
 import { HttpError, MARKDOWN_PUNCTUATION } from "./http.ts";
@@ -50,6 +49,9 @@ import { readHistory } from "./sync/history.ts";
 import { isServerTime } from "./sync/log.ts";
 import { findView } from "./sync/views.ts";
 import { TX_OPS_MAX } from "./sync/write.ts";
+import type { Registrar } from "./http/app.ts";
+import type { Ctx } from "./http/route.ts";
+import { answer } from "./http/reply.ts";
 
 /**
  * Mentions in an agent's Markdown name a member by email, `me` or user id: `[@Ann](mention:ann@x.dev)`. An unknown one is
@@ -151,7 +153,7 @@ function movedKeys(actions: Action[], to: Project | undefined): { key: string; w
 }
 
 /** The issues with these ids as one bound parameter: sub-issues at any depth can be more than the 65k a statement binds. */
-const idIn = (ids: Iterable<string>): SQL => dsql`${schema.issue.id} in (select value::uuid from jsonb_array_elements_text(${JSON.stringify([...ids])}::jsonb))`;
+const idIn = (ids: Iterable<string>): SQL => dsql`${schema.issue.id} in (select value::uuid from jsonb_array_elements_text(${JSON.stringify([...ids])}::text::jsonb))`;
 
 /** Sub-issues of these issues at any depth, deleted ones too (the caller decides), not the issues themselves. */
 async function descendants(workspaceId: string, ids: string[]): Promise<string[]> {
@@ -165,15 +167,9 @@ async function descendants(workspaceId: string, ids: string[]): Promise<string[]
   return rows.map((r) => r.id).filter((id) => !ids.includes(id));
 }
 
-export function registerAgentApi(root: FastifyInstance, mailer: Mailer): void {
-  // Its own plugin scope: the hooks below apply to these routes only.
-  void root.register(async (app) => {
-    routes(app, mailer);
-  });
-}
-
-function routes(app: FastifyInstance, mailer: Mailer): void {
-  app.addHook("preHandler", requireActor());
+export function registerAgentApi(root: Registrar, mailer: Mailer): void {
+  // Every route of the agent API is for the signed-in.
+  const app = root.scope(signedIn());
 
   // Issues of a project (or the workspace) for agents. `q` is the browser's query language (packages/query):
   // state:"In Review" label:proposed -label:security assignee:me updated:last-7-days text; an error comes back with
@@ -181,7 +177,7 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
   // `order:priority` in the query orders the list as ?order=priority does (PLNR-401); ?order= wins.
   app.get<{ Params: { ws: string }; Querystring: { project?: string; q?: string; view?: string; order?: string; limit?: string } }>(
     "/api/v1/workspaces/:ws/issues",
-    async (req, reply) => {
+    async (req) => {
       const w = await workspaceOf(req);
       const n = await loadNames(w.workspaceId);
       const p = req.query.project ? n.byKey.get(req.query.project.toUpperCase()) : undefined;
@@ -197,7 +193,7 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
       const ctx = queryContext(n, req.actor!.userId, p?.id, needsIssueIndex(query) ? await loadIssueIndex(n, w.workspaceId) : undefined, await readSettings(req.actor!.userId));
       const parsed = parseQuery(query, ctx);
       if (parsed.errors.length)
-        return reply.code(400).send({ error: "invalid_query", message: parsed.errors.map((e) => e.message).join("; "), errors: parsed.errors.map(({ message, suggestions }) => ({ message, suggestions })) });
+        return answer(400, { error: "invalid_query", message: parsed.errors.map((e) => e.message).join("; "), errors: parsed.errors.map(({ message, suggestions }) => ({ message, suggestions })) });
       // The order: ?order= as given, else the query's order: (q's after the view's, PLNR-401), else the view's display.
       const viewOrder = view && typeof view.display.orderBy === "string" && view.display.orderBy !== "manual" ? view.display.orderBy : null;
       const order = (req.query.order ?? parsed.order ?? viewOrder ?? "updatedAt") as OrderBy;
@@ -243,7 +239,7 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
 
   const pick = ({ blockedByIds, relatedIds }: { blockedByIds: string[]; relatedIds: string[] }) => ({ blockedByIds, relatedIds });
 
-  async function relate(req: FastifyRequest<{ Params: IssueParams }>, otherKey: string, type: RelationType | null) {
+  async function relate(req: Ctx<{ Params: IssueParams }>, otherKey: string, type: RelationType | null) {
     const found = await issueByKey(req);
     const { issue } = schema;
     const otherId = await issueIdByKey(await loadNames(found.w.workspaceId), found.w.workspaceId, otherKey);
@@ -266,12 +262,12 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
     ["files", (issueId, b) => ({ issueId, sha256: b?.sha256 as string, title: b?.name as string })],
   ];
   for (const [path, setOf] of attachRoutes) {
-    app.post<{ Params: IssueParams; Body: AttachBody }>(`/api/v1/workspaces/:ws/issues/:key/${path}`, async (req, reply) => {
+    app.post<{ Params: IssueParams; Body: AttachBody }>(`/api/v1/workspaces/:ws/issues/:key/${path}`, async (req) => {
       const found = await issueByKey(req);
       if (found.issue.deletedAt) throw inTrash(found.issue.key);
       const id = uuidv7();
       const r = await writeTx(req, found.w, [{ op: "create", m: "Attachment", id, set: setOf(found.issue.id, req.body) }]);
-      return reply.code(201).send({ ok: true, id, lastSyncId: r.s });
+      return answer(201, { ok: true, id, lastSyncId: r.s });
     });
   }
 
@@ -290,7 +286,7 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
   }
 
   // A new issue: project by key, state by name (the project's default when left out), labels by name, people by email.
-  app.post<{ Params: { ws: string }; Body: Record<string, unknown> | null }>("/api/v1/workspaces/:ws/issues", async (req, reply) => {
+  app.post<{ Params: { ws: string }; Body: Record<string, unknown> | null }>("/api/v1/workspaces/:ws/issues", async (req) => {
     const w = await workspaceOf(req);
     const b = req.body ?? {};
     const n = await loadNames(w.workspaceId);
@@ -305,7 +301,7 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
     const { similar, strong } = typeof b.title === "string" ? similarTo(n, await loadIssues(w.workspaceId), b.title, { projectId: p.id }) : { similar: [], strong: false };
     if (strong && b.force !== true) {
       const top = similar[0]!;
-      return reply.code(409).send({
+      return answer(409, {
         error: "similar",
         message: `looks like ${top.key} "${top.title}" (${top.score})${similar.length > 1 ? ` and ${similar.length - 1} more` : ""}; send force: true to create it anyway`,
         similar,
@@ -313,7 +309,7 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
     }
     const r = await writeTx(req, w, ops);
     const created = r.actions.find((a) => a.m === "Issue" && a.a === "I");
-    return reply.code(201).send({ ok: true, key: issueKey(p.key, created?.d?.number as number), id, lastSyncId: r.s, similar });
+    return answer(201, { ok: true, key: issueKey(p.key, created?.d?.number as number), id, lastSyncId: r.s, similar });
   });
 
   // Fields by name, only those given: title, state, priority, labels, assignees, delegate, parent, cycle; `description` is
@@ -432,18 +428,18 @@ function routes(app: FastifyInstance, mailer: Mailer): void {
   // A comment in Markdown, as the browser composer writes it; `parentId` makes it a reply.
   app.post<{ Params: IssueParams; Body: { body?: string; parentId?: string | null } | null }>(
     "/api/v1/workspaces/:ws/issues/:key/comments",
-    async (req, reply) => {
+    async (req) => {
       const found = await issueByKey(req);
       const id = uuidv7();
       const body = await commentBody(req.body?.body, () => loadNames(found.w.workspaceId), req.actor!.userId);
       const set = { issueId: found.issue.id, body: body as string, ...(req.body?.parentId ? { parentId: req.body.parentId } : {}) };
       const r = await writeTx(req, found.w, [{ op: "create", m: "Comment", id, set }]);
-      return reply.code(201).send({ ok: true, id, lastSyncId: r.s });
+      return answer(201, { ok: true, id, lastSyncId: r.s });
     },
   );
 
   /** The issue of the path, which has the comment of the path; a 404 when it does not. */
-  async function commentOn(req: FastifyRequest<{ Params: IssueParams & { id: string } }>) {
+  async function commentOn(req: Ctx<{ Params: IssueParams & { id: string } }>) {
     const found = await issueByKey(req);
     const { comment } = schema;
     const [c] = UUID.test(req.params.id) ? await db.select({ id: comment.id }).from(comment).where(and(eq(comment.id, req.params.id), eq(comment.issueId, found.issue.id))) : [];

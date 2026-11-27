@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, test } from "node:test";
+import { afterAll, test } from "bun:test";
 import type { IssueFeeds, IssueHistory, Op } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
@@ -8,7 +8,7 @@ import { addMember, asUser, fetchAs, importFixture, lastSyncId, serverWithIssue 
 import { applyTx } from "./write.ts";
 
 const { server, ws, refs, owner } = await serverWithIssue();
-after(() => server.close());
+afterAll(() => server.close());
 
 const tx = (ops: Op[]) => applyTx(ws.workspaceId, ws.ownerId, randomUUID(), ops);
 const say = (issueId: string, body: string): Op => ({ op: "create", m: "Comment", id: randomUUID(), set: { issueId, body } });

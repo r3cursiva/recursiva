@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { before, test } from "node:test";
+import { beforeAll, test } from "bun:test";
 import type { Viewer } from "@rsva/policy";
 import type { Op } from "@rsva/protocol";
 import { importFixture, type Fixture } from "../test/helpers.ts";
@@ -8,7 +8,7 @@ import { diff } from "./rows.ts";
 import { submitTx, type Submit } from "./submit.ts";
 
 let ws: Fixture;
-before(async () => {
+beforeAll(async () => {
   ws = await importFixture();
 });
 

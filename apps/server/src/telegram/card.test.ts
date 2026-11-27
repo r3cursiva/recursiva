@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
 import { onlyKeys } from "./card.ts";

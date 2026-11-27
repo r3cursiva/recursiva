@@ -2,7 +2,7 @@
 // Delete permanently and the sweep of issues 30 days in the trash (RSVA-457).
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { before, test } from "node:test";
+import { beforeAll, test } from "bun:test";
 import type { Op } from "@rsva/protocol";
 import { APP_BOT } from "@rsva/schema/models";
 import { and, asc, desc, eq, gt } from "drizzle-orm";
@@ -15,7 +15,7 @@ const { issue, comment, reaction, attachment, document, syncAction, user } = sch
 
 let ws: Fixture;
 let refs: Awaited<ReturnType<typeof issueWithRefs>>;
-before(async () => {
+beforeAll(async () => {
   ws = await importFixture();
   refs = await issueWithRefs(ws.workspaceId);
 });

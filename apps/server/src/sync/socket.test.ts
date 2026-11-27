@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import net from "node:net";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
+import { freezeTime } from "../test/mock.ts";
 import { CLOSE_TRY_AGAIN, CLOSE_UNAUTHORIZED, type Op } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
 import type { WebSocket } from "ws";
@@ -18,11 +19,11 @@ let server: Awaited<ReturnType<typeof startServer>>;
 let ws: Fixture;
 let refs: Awaited<ReturnType<typeof issueWithRefs>>;
 const clients: Client[] = [];
-before(async () => {
+beforeAll(async () => {
   [server, ws] = await Promise.all([startServer(), importFixture()]);
   refs = await issueWithRefs(ws.workspaceId);
 });
-after(async () => {
+afterAll(async () => {
   for (const c of clients) c.close();
   await server.close();
 });
@@ -134,10 +135,10 @@ const rejection = async (c: Client, ops: unknown) => {
   return (await c.next((f) => (f.t === "rej" || f.t === "ack") && f.id === id)) as { t: string; code?: string; msg?: string; wait?: number };
 };
 
-test("a browser session is held to the write budget too: ops and bytes a minute, refused before anything else", async (t) => {
+test("a browser session is held to the write budget too: ops and bytes a minute, refused before anything else", async () => {
   // The budget refills all the time, and the seventeenth frame passes it by under a second's refill: stop the clock it reads,
   // or on a busy machine that frame goes through.
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  freezeTime();
   // Ops: 400 a transaction (the client's chunk), invalid so nothing is written; the eighth passes 3,000.
   const a = await member();
   const junk = Array.from({ length: 400 }, () => ({ m: "Issue" }));
@@ -154,8 +155,8 @@ test("a browser session is held to the write budget too: ops and bytes a minute,
   assert.equal((await rejection(await member(), rename("someone else"))).t, "ack");
 });
 
-test("views, inbox changes and marks are charged to the person's budgets: a session floods none of them", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+test("views, inbox changes and marks are charged to the person's budgets: a session floods none of them", async () => {
+  freezeTime();
   const m = await addMember(ws.workspaceId, "member");
   const c = await Client.open(server.url, await asUser(m.id));
   clients.push(c);

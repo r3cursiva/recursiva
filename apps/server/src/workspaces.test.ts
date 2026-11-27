@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { CLOSE_FORBIDDEN, newProjectOps, type InviteResult, type InviteView, type PendingInvite } from "@rsva/protocol";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Mail } from "./auth/mail.ts";
@@ -16,10 +16,10 @@ const { member, user, workflowState, project, syncAction } = schema;
 let server: Awaited<ReturnType<typeof startServer>>;
 let ws: Fixture;
 const { mails, mailer, mailTo } = mailbox();
-before(async () => {
+beforeAll(async () => {
   [server, ws] = await Promise.all([startServer({ mailer }), importFixture()]);
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 const json = { "content-type": "application/json" };
 const post = async (headers: Record<string, string>, path: string, body?: unknown) =>

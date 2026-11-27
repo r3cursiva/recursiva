@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { connect, type Socket } from "node:net";
-import { after, before, beforeEach, test } from "node:test";
+import { afterAll, beforeAll, beforeEach, test, jest } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import type { GithubStatus, IssueHistory, Fetch } from "@rsva/protocol";
 import type { GithubLink } from "@rsva/schema/models";
@@ -53,7 +53,7 @@ let commitMessage = "";
 const repoName = () => `acme/${repoId}`;
 const keyOf = (i: { number: number }) => `${refs.project.key}-${i.number}`;
 
-before(async () => {
+beforeAll(async () => {
   // As behind Caddy in production: the client's address comes in X-Forwarded-For (deliver's `ip`, slowBodies).
   process.env.RSVA_TRUST_PROXY = "127.0.0.1";
   [ws, server] = await Promise.all([
@@ -63,7 +63,7 @@ before(async () => {
   refs = await issueWithRefs(ws.workspaceId);
   owner = fetchAs(await asUser(ws.ownerId));
 });
-after(() => {
+afterAll(() => {
   for (const s of slow) s.destroy();
   return server.close();
 });
@@ -730,12 +730,12 @@ test("a delivery read to the end gives its slot back", async () => {
   for (let i = 0; i < 3; i++) assert.equal((await deliver("ping", {}, { ip: "198.51.100.7" })).status, 200);
 });
 
-test("a body not read in 15 s loses its slot", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+test("a body not read in 15 s loses its slot", async () => {
+  jest.useFakeTimers();
   await slowBodies(2, "198.51.100.9");
   assert.ok(await answers("198.51.100.9"));
-  t.mock.timers.tick(15_000);
-  t.mock.timers.reset();
+  jest.advanceTimersByTime(15_000);
+  jest.useRealTimers();
   assert.ok(await answers("198.51.100.9", 200));
 });
 

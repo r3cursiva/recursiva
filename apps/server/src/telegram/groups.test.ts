@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { NOTIFY_DEFAULTS, type Op, type TelegramGroupLink, type TelegramView } from "@rsva/protocol";
 import { ISSUE_KEY } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
@@ -24,8 +24,8 @@ const notices: Mail[] = [];
 
 const { f, tx, newIssue, newCycle } = notifyFixture();
 let server: Awaited<ReturnType<typeof startServer>>;
-before(async () => void (server = await startServer({ telegram: { api, secret: SECRET }, mailer: async (m) => void notices.push(m) })));
-after(() => server.close());
+beforeAll(async () => void (server = await startServer({ telegram: { api, secret: SECRET }, mailer: async (m) => void notices.push(m) })));
+afterAll(() => server.close());
 
 const post = (body: unknown) => fetch(`${server.url}/api/telegram/webhook`, { method: "POST", headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": SECRET }, body: JSON.stringify(body) });
 const inGroup = async (chatId: number, text: string, title = "Ops alerts") =>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { request } from "node:http";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import WebSocket from "ws";
 import { guardConfig, hostAllowed, originAllowed } from "./guard.ts";
 import { startServer } from "./test/helpers.ts";
@@ -20,8 +20,8 @@ test("loopback origins pass, a missing origin passes, foreign ones do not", () =
 });
 
 let server: Awaited<ReturnType<typeof startServer>>;
-before(async () => (server = await startServer()));
-after(() => server.close());
+beforeAll(async () => (server = await startServer()));
+afterAll(() => server.close());
 
 function get(path: string, headers: Record<string, string>): Promise<number> {
   return new Promise((resolve, reject) => {

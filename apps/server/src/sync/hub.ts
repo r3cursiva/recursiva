@@ -5,23 +5,23 @@
 // the command-line import) reach this process's subscribers when it next writes, through the gap fill below; pushing
 // them at once is a Postgres NOTIFY that calls catchUp ("Full engine" stage).
 import type { Action, DeltaFrame } from "@rsva/protocol";
-import type { WebSocket } from "ws";
+import type { SyncSocket } from "./conn.ts";
 import { readLog } from "./log.ts";
 
 /**
  * Unsent bytes a socket may hold. A client that reads slower than the workspace writes, or one that asks and never reads
  * (RSVA-607), would otherwise grow the server's memory; dropped, it reconnects and catches up from its number.
  */
-const MAX_BUFFERED = 16 * 2 ** 20;
+export const MAX_BUFFERED = 16 * 2 ** 20;
 
 /** Every frame the server sends, deltas and replies alike: a socket past MAX_BUFFERED is dropped instead of fed. */
-export function sendFrame(ws: WebSocket, frame: string): void {
+export function sendFrame(ws: SyncSocket, frame: string): void {
   if (ws.bufferedAmount > MAX_BUFFERED) ws.terminate();
   else ws.send(frame);
 }
 
 export interface Subscriber {
-  ws: WebSocket;
+  ws: SyncSocket;
   /** Whose socket it is: the viewer's own frames (inbox marks) go to their sockets only. */
   userId: string;
   /** While the client catches up, live frames queue here so no number is skipped. */
@@ -29,6 +29,10 @@ export interface Subscriber {
 }
 
 const byWorkspace = new Map<string, Set<Subscriber>>();
+
+const topicOf = (workspaceId: string) => `ws:${workspaceId}`;
+/** Whether the socket takes the workspace's deltas by publish: it joined the topic, which only a live subscriber does. */
+const joined = (sub: Subscriber) => !sub.buffer && !!sub.ws.publisher;
 
 /**
  * Clients receive the log strictly in order. Numbers are taken under the workspace row lock at the very end of a
@@ -48,7 +52,20 @@ export function subscribe(workspaceId: string, sub: Subscriber): () => void {
   let set = byWorkspace.get(workspaceId);
   if (!set) byWorkspace.set(workspaceId, (set = new Set()));
   set.add(sub);
-  return () => set.delete(sub);
+  if (joined(sub)) sub.ws.join!(topicOf(workspaceId));
+  return () => {
+    set.delete(sub);
+    sub.ws.leave?.(topicOf(workspaceId));
+  };
+}
+
+/**
+ * The subscriber caught up: live frames go to it directly from now on. The caller emptied its buffer in the same turn
+ * of the event loop, so no frame falls between the buffer and the topic.
+ */
+export function goLive(workspaceId: string, sub: Subscriber): void {
+  sub.buffer = null;
+  if (joined(sub)) sub.ws.join!(topicOf(workspaceId));
 }
 
 /**
@@ -119,10 +136,15 @@ function send(workspaceId: string, o: Order, actions: Action[]): void {
   const set = byWorkspace.get(workspaceId);
   if (!set) return;
   const frame = JSON.stringify({ t: "d", a: fresh } satisfies DeltaFrame);
+  // One publish per server whose sockets joined the topic (a test process may run several): Bun copies the frame to them.
+  const publishers = new Set<(topic: string, frame: string) => void>();
   for (const sub of set) {
     if (sub.buffer) sub.buffer.push(fresh);
+    else if (joined(sub)) publishers.add(sub.ws.publisher!);
     else sendFrame(sub.ws, frame);
   }
+  // A joined socket past MAX_BUFFERED is closed by the runtime (closeOnBackpressureLimit, http/serve.ts).
+  for (const publish of publishers) publish(topicOf(workspaceId), frame);
 }
 
 /** A frame for one person's sockets on the workspace: every tab and device of theirs, nobody else's. */

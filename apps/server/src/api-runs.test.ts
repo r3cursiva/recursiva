@@ -1,6 +1,6 @@
 // Agent runs over REST (RSVA-636): claims, leases, the stop rules and their reset, against a database of the test run.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { and, eq, isNull, sql as dsql } from "drizzle-orm";
 import type { Fetch } from "@rsva/protocol";
 import { db, schema } from "./db.ts";

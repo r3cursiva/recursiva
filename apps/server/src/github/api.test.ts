@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createPrivateKey, createVerify, generateKeyPairSync } from "node:crypto";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Fetch } from "@rsva/protocol";
 import { appJwt, githubApi, githubConfig } from "./api.ts";
 

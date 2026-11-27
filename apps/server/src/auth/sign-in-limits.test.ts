@@ -3,18 +3,18 @@
 // trusts a proxy here so each request can come from its own address, and the limits it uses up are per process.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { guardConfig } from "../guard.ts";
 import { ORIGIN, startServer } from "../test/helpers.ts";
 import { finishLogin, loginOptions } from "./passkeys.ts";
 import { b64u, type AssertionJSON } from "./webauthn.ts";
 
 let server: Awaited<ReturnType<typeof startServer>>;
-before(async () => {
+beforeAll(async () => {
   process.env.RSVA_TRUST_PROXY = "127.0.0.1";
   server = await startServer({ guard: guardConfig({ RSVA_ALLOWED_ORIGINS: ORIGIN }) });
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 const post = (path: string, body: unknown, from: string) =>
   fetch(`${server.url}${path}`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN, "x-forwarded-for": from }, body: JSON.stringify(body) });

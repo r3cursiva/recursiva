@@ -1,7 +1,7 @@
 // Similar issues on create (PLNR-295): the answer lists the open issues that look like the new one, and a strong match
 // refuses it until the caller says `force: true`.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { apiFixture, importFixture, jsonTokens } from "./test/helpers.ts";
 
 const f = apiFixture();

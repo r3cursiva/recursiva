@@ -1,14 +1,15 @@
 // HTTP-level hardening (PLNR-32): error bodies, thrown refusals, NUL bytes, issue numbers, security headers, /healthz, request logs.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { buildApp } from "./app.ts";
+import { serve, type Listening } from "./http/serve.ts";
 import { guardConfig } from "./guard.ts";
 import { contentSecurityPolicy, inlineScriptHashes, securityHeaders } from "./headers.ts";
 import { HttpError, clientKey, redactUrl } from "./http.ts";
 import type { StaticFile } from "./static.ts";
 import { TxError } from "./sync/tx-error.ts";
-import { asToken, asUser, importFixture, type Fixture } from "./test/helpers.ts";
+import { asToken, asUser, importFixture, request, type Fixture } from "./test/helpers.ts";
 
 const THEME = `\n      (() => { document.documentElement.classList.toggle("dark", true); })();\n    `;
 const PAGE = `<!doctype html><html><head><script>${THEME}</script><script type="module" crossorigin src="/assets/index.js"></script></head><body></body></html>`;
@@ -29,27 +30,30 @@ app.get("/test/refused", async () => {
 app.get<{ Params: { code: string } }>("/test/tx/:code", async (req) => {
   throw new TxError(req.params.code, `refused: ${req.params.code}`);
 });
-before(async () => {
+let server: Listening;
+beforeAll(async () => {
   ws = await importFixture();
-  await app.ready();
+  server = serve(app, { port: 0, host: "127.0.0.1" });
 });
-after(() => app.close());
+afterAll(() => server.close());
+
+const inject = (o: Parameters<typeof request>[1]) => request(server.url, o);
 
 test("a 5xx says only 'internal'; the details go to the log", async () => {
   lines = [];
-  const r = await app.inject("/test/fail");
+  const r = await inject("/test/fail");
   assert.equal(r.statusCode, 500);
   assert.deepEqual(r.json(), { error: "internal", message: "Something went wrong on the server." });
   assert.ok(lines.some((l) => l.includes("Failed query")), "logged");
 });
 
 test("4xx from Fastify keep the app's { error, message } shape without internal codes", async () => {
-  const post = (body: string, type: string) => app.inject({ method: "POST", url: "/auth/code", headers: { "content-type": type }, body });
+  const post = (body: string, type: string) => inject({ method: "POST", url: "/auth/code", headers: { "content-type": type }, body });
   const cases = [
     [await post("{nope", "application/json"), 400, "invalid"],
     [await post("<a/>", "application/xml"), 415, "unsupported_media_type"],
     [await post(JSON.stringify({ email: "x".repeat(1_100_000) }), "application/json"), 413, "payload_too_large"],
-    [await app.inject({ method: "POST", url: "/no/such/route" }), 404, "not_found"],
+    [await inject({ method: "POST", url: "/no/such/route" }), 404, "not_found"],
   ] as const;
   for (const [r, status, error] of cases) {
     assert.equal(r.statusCode, status, r.body);
@@ -58,7 +62,7 @@ test("4xx from Fastify keep the app's { error, message } shape without internal 
     assert.ok(!("code" in body) && !("statusCode" in body), r.body);
   }
   // The default 404 echoed the method and URL.
-  assert.ok(!(await app.inject({ method: "POST", url: "/join/abc" })).body.includes("abc"));
+  assert.ok(!(await inject({ method: "POST", url: "/join/abc" })).body.includes("abc"));
 });
 
 test("a client is counted by its IPv4 address, or by the /64 of its IPv6 one", () => {
@@ -72,10 +76,10 @@ test("a client is counted by its IPv4 address, or by the /64 of its IPv6 one", (
 });
 
 test("a thrown refusal answers its status with { error, message }; the pipeline's by its code, as everywhere (PLNR-411)", async () => {
-  const refused = await app.inject("/test/refused");
+  const refused = await inject("/test/refused");
   assert.deepEqual([refused.statusCode, refused.json()], [403, { error: "forbidden", message: "not yours" }]);
   for (const [code, status] of [["not_found", 404], ["forbidden", 403], ["wrong_account", 403], ["conflict", 409], ["invalid", 400], ["bad_ref", 400]] as const) {
-    const r = await app.inject(`/test/tx/${code}`);
+    const r = await inject(`/test/tx/${code}`);
     assert.deepEqual([r.statusCode, r.json()], [status, { error: code, message: `refused: ${code}` }], code);
   }
 });
@@ -83,7 +87,7 @@ test("a thrown refusal answers its status with { error, message }; the pipeline'
 test("NUL bytes in the path or the query are refused with 400 before any route runs", async () => {
   const headers = await asUser(ws.ownerId);
   for (const url of [`/sync/bootstrap?ws=a%00b`, `/sync/bootstrap?ws=${ws.slug}%00`, `/api/v1/workspaces/${ws.slug}%00/issues`, "/join/a%00"]) {
-    const r = await app.inject({ url, headers });
+    const r = await inject({ url, headers });
     assert.equal(r.statusCode, 400, url);
     assert.equal(r.json().error, "invalid");
   }
@@ -92,7 +96,7 @@ test("NUL bytes in the path or the query are refused with 400 before any route r
 test("a URL the router cannot decode is a 400 in the same shape, with the headers and without the URL", async () => {
   lines = [];
   for (const url of ["/%E0", `/join/pli_secret%E0`, "/api/v1/workspaces/%E0/issues"]) {
-    const r = await app.inject(url);
+    const r = await inject(url);
     assert.equal(r.statusCode, 400, url);
     assert.equal(r.json().error, "invalid");
     assert.ok(!r.body.includes("%E0") && !r.body.includes("secret"), r.body);
@@ -104,7 +108,7 @@ test("a URL the router cannot decode is a 400 in the same shape, with the header
 
 test("issue numbers above int4 name no issue, and the query does not fail", async () => {
   const headers = await asToken(ws.workspaceId, ws.agentId);
-  const get = (key: string) => app.inject({ url: `/api/v1/workspaces/${ws.slug}/issues/${key}`, headers });
+  const get = (key: string) => inject({ url: `/api/v1/workspaces/${ws.slug}/issues/${key}`, headers });
   assert.equal((await get("CORE-2147483648")).statusCode, 404);
   assert.equal((await get("CORE-99999999999999999999")).statusCode, 404);
   assert.equal((await get("CORE-2147483647")).statusCode, 404);
@@ -113,7 +117,7 @@ test("issue numbers above int4 name no issue, and the query does not fail", asyn
   assert.equal(lower.statusCode, 200, lower.body);
   assert.equal(lower.json().key, "CORE-1");
   // The same through a parent key.
-  const r = await app.inject({ method: "PATCH", url: `/api/v1/workspaces/${ws.slug}/issues/CORE-1`, headers, payload: { parent: "CORE-99999999999" } });
+  const r = await inject({ method: "PATCH", url: `/api/v1/workspaces/${ws.slug}/issues/CORE-1`, headers, payload: { parent: "CORE-99999999999" } });
   assert.equal(r.statusCode, 400, r.body);
 });
 
@@ -121,7 +125,7 @@ test("security headers on the page, the API and errors; the CSP hashes the inlin
   const hash = `'sha256-${createHash("sha256").update(THEME).digest("base64")}'`;
   assert.deepEqual(inlineScriptHashes(PAGE), [hash]);
   for (const url of ["/", "/atlas/projects/CORE/issues", "/healthz", "/test/fail", "/missing.js"]) {
-    const r = await app.inject(url);
+    const r = await inject(url);
     assert.equal(r.headers["x-content-type-options"], "nosniff", url);
     assert.equal(r.headers["referrer-policy"], "strict-origin-when-cross-origin", url);
     const csp = String(r.headers["content-security-policy"]);
@@ -146,7 +150,7 @@ test("HSTS only on a deployment: an https origin and a non-loopback bind, never 
 });
 
 test("/healthz says only that the server is up", async () => {
-  assert.deepEqual((await app.inject("/healthz")).json(), { ok: true });
+  assert.deepEqual((await inject("/healthz")).json(), { ok: true });
 });
 
 test("invite secrets are cut out of request logs", async () => {
@@ -156,11 +160,22 @@ test("invite secrets are cut out of request logs", async () => {
   assert.equal(redactUrl("/api/v1/me/invites/123/accept"), "/api/v1/me/invites/123/accept");
   lines = [];
   const secret = "pli_" + "Q".repeat(32);
-  await app.inject(`/join/${secret}`);
-  await app.inject(`/api/v1/invites/${secret}`);
-  await app.inject({ method: "POST", url: `/api/v1/invites/${secret}/accept` });
-  await app.inject({ method: "POST", url: `/join/${secret}` });
+  await inject(`/join/${secret}`);
+  await inject(`/api/v1/invites/${secret}`);
+  await inject({ method: "POST", url: `/api/v1/invites/${secret}/accept` });
+  await inject({ method: "POST", url: `/join/${secret}` });
   assert.ok(lines.length >= 4, "requests were logged");
   assert.ok(lines.some((l) => l.includes("/api/v1/invites/[secret]/accept")), lines.join(""));
   assert.ok(!lines.some((l) => l.includes(secret)), lines.filter((l) => l.includes(secret)).join(""));
+});
+
+test("HEAD answers what GET would, its length included, without the body", async () => {
+  for (const url of ["/", "/healthz"]) {
+    const get = await fetch(server.url + url);
+    const head = await fetch(server.url + url, { method: "HEAD" });
+    assert.equal(head.status, get.status, url);
+    assert.equal(head.headers.get("content-length"), String((await get.arrayBuffer()).byteLength), url);
+    assert.equal(head.headers.get("content-type"), get.headers.get("content-type"), url);
+    assert.equal((await head.arrayBuffer()).byteLength, 0, url);
+  }
 });

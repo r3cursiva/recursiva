@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createECDH, createPublicKey, generateKeyPairSync, verify } from "node:crypto";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { encrypt, vapidAuth, vapidKey } from "./web-push.ts";
 
 const b = (s: string) => Buffer.from(s.replace(/\s+/g, ""), "base64url");

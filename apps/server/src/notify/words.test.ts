@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { withoutPictures } from "./words.ts";
 
 test("pictures in a quoted comment are counted where they stood, and their addresses kept in order (RSVA-652)", () => {

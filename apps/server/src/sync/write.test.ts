@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { before, test } from "node:test";
+import { beforeAll, test, onTestFinished } from "bun:test";
+import { mockMethod } from "../test/mock.ts";
 import type { Op } from "@rsva/protocol";
 import { TITLE_MAX } from "@rsva/schema/models";
 import { and, eq, sql } from "drizzle-orm";
@@ -16,7 +17,7 @@ const { issue, syncAction, appliedTx, project } = schema;
 
 let ws: Fixture;
 let refs: Awaited<ReturnType<typeof issueWithRefs>>;
-before(async () => {
+beforeAll(async () => {
   ws = await importFixture();
   refs = await issueWithRefs(ws.workspaceId);
 });
@@ -108,15 +109,15 @@ for (const [name, write] of [
   ["a client transaction", () => tx(update(refs.issue.id, { title: randomUUID() }))],
   ["a server change", () => applyServerChange(ws.workspaceId, ws.ownerId, async () => [{ m: "Issue", mid: refs.issue.id, a: "U", d: { priority: 2 } }])],
 ] as const) {
-  test(`${name} that committed but lost the answer: the next run is a replay, and the delta still goes out`, async (t) => {
+  test(`${name} that committed but lost the answer: the next run is a replay, and the delta still goes out`, async () => {
     const s0 = await lastSyncId(ws.workspaceId);
     const sent: string[] = [];
     const leave = subscribe(ws.workspaceId, { ws: { send: (f: string) => sent.push(f) } as unknown as WebSocket, userId: ws.ownerId, buffer: null });
-    t.after(leave);
+    onTestFinished(leave);
     const real = db.transaction.bind(db);
     let runs = 0;
     const lost = Object.assign(new Error("closed"), { code: "CONNECTION_CLOSED" });
-    t.mock.method(db, "transaction", async (...args: Parameters<typeof db.transaction>) => {
+    mockMethod(db, "transaction", async (...args: Parameters<typeof db.transaction>) => {
       const answer = await real(...args);
       if (++runs === 1) throw lost;
       return answer;
@@ -130,7 +131,7 @@ for (const [name, write] of [
   });
 }
 
-test("a removal whose answer was lost for good: the client's resend closes the member's sockets, by the role they have now", async (t) => {
+test("a removal whose answer was lost for good: the client's resend closes the member's sockets, by the role they have now", async () => {
   const removed = await addMember(ws.workspaceId, "member");
   const heard: (string | null)[] = [];
   onMembershipChange((_, userId, role) => {
@@ -139,13 +140,13 @@ test("a removal whose answer was lost for good: the client's resend closes the m
   const txId = randomUUID();
   const real = db.transaction.bind(db);
   const lost = Object.assign(new Error("closed"), { code: "CONNECTION_CLOSED" });
-  const mock = t.mock.method(db, "transaction", async (...args: Parameters<typeof db.transaction>) => {
-    if (mock.mock.callCount() === 0) await real(...args);
+  const mock = mockMethod(db, "transaction", async (...args: Parameters<typeof db.transaction>) => {
+    if (mock.mock.calls.length === 0) await real(...args);
     throw lost;
   });
   const remove: Op[] = [{ op: "delete", m: "User", id: removed.id }];
   await assert.rejects(tx(remove, txId), /closed/);
-  mock.mock.restore();
+  mock.mockRestore();
   assert.deepEqual(heard, [], "nothing ran after the commit");
   await tx(remove, txId);
   assert.deepEqual(heard, [null]);

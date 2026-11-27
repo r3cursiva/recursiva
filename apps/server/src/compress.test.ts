@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { pickEncoding } from "./compress.ts";
 
 test("pickEncoding: brotli over gzip, q=0 means not accepted (PLNR-409)", () => {

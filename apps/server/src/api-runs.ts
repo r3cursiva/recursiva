@@ -27,7 +27,6 @@ import { decisionOpen } from "@rsva/protocol/my-work";
 import { uuidv7 } from "@rsva/protocol";
 import { COMMENT_MAX, RUN_STAGES, startedStage, type RunOutcome, type RunStage, type WorkflowState } from "@rsva/schema/models";
 import { and, asc, desc, eq, gt, isNull, ne, or, sql as dsql } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
 import { loadNames } from "./api-names.ts";
 import { inTrash, issueByKey, writeTx, type IssueParams } from "./api-tx.ts";
 import type { Access } from "./auth/access.ts";
@@ -40,12 +39,15 @@ import { metered } from "./sync/history.ts";
 import { takeWrite, writeRetryAfter } from "./sync/limits.ts";
 import { retrying, uniqueViolation } from "./sync/retry.ts";
 import { TxError } from "./sync/tx-error.ts";
+import type { Registrar } from "./http/app.ts";
+import type { Ctx } from "./http/route.ts";
+import { answer } from "./http/reply.ts";
 
 const { run, user, issue, workspace, syncAction, document, decision, workflowState, project } = schema;
 
 type Row = typeof run.$inferSelect;
 type Found = Awaited<ReturnType<typeof issueByKey>>;
-type Req = FastifyRequest<{ Params: IssueParams; Body: Record<string, unknown> | null }>;
+type Req = Ctx<{ Params: IssueParams; Body: Record<string, unknown> | null }>;
 
 /** A run as agents read it: the issue by key, the agent by email; `live` while its lease holds and it has not ended. */
 function runView(r: Row, key: string, email: string | undefined) {
@@ -74,7 +76,7 @@ async function emailOf(id: string): Promise<string | undefined> {
 const view = async (r: Row, found: Found) => runView(r, found.issue.key, await emailOf(r.agentId));
 
 /** The caller may change issues (a run is work on one), and has write budget left; the run's write is one op. */
-function mayRun(req: FastifyRequest, w: Access, body: unknown): void {
+function mayRun(req: Ctx, w: Access, body: unknown): void {
   if (!can(w.viewer, "issues.write")) throw new HttpError(403, "forbidden", refusal(w.viewer, "issues.write", "claim work on an issue"));
   const me = req.actor!.userId;
   const bytes = JSON.stringify(body ?? {}).length;
@@ -144,7 +146,7 @@ type Op = Parameters<typeof writeTx>[2][number];
  * Ops through the write pipeline as the caller, after the run's own transaction: the log's number, or the pipeline's
  * refusal (the caller's token may not comment, the state is for people only), which leaves the run as it ended.
  */
-async function writeAfter(req: FastifyRequest, w: Access, ops: Op[], txId?: string): Promise<{ s: number } | { refused: string }> {
+async function writeAfter(req: Ctx, w: Access, ops: Op[], txId?: string): Promise<{ s: number } | { refused: string }> {
   try {
     return { s: (await writeTx(req, w, ops, txId)).s };
   } catch (e) {
@@ -176,7 +178,7 @@ interface ReviewView {
  * of the comment too is said in the answer.
  */
 async function writeReview(
-  req: FastifyRequest,
+  req: Ctx,
   found: Found,
   comment: (move: StopMove) => string | null,
   moves: (state: WorkflowState | undefined, states: WorkflowState[]) => boolean,
@@ -209,7 +211,7 @@ async function writeReview(
  * to review with one comment listing what was tried, under the run's `stopTxId`, from whatever state the issue is in.
  * The run stays stopped whatever the pipeline refuses.
  */
-const writeStop = async (req: FastifyRequest, found: Found, stop: Stop) => ({
+const writeStop = async (req: Ctx, found: Found, stop: Stop) => ({
   reason: stop.reason,
   ...(await writeReview(req, found, (move) => stopComment(stop.run.stage, stop.reason, stop.tried, move), () => true, stop.run.stopTxId ?? undefined)),
 });
@@ -362,7 +364,7 @@ const beforeReview = (state: WorkflowState | undefined, states: WorkflowState[])
  * comment when there is evidence, in one transaction; a refused move leaves a comment alone, saying why, with the
  * evidence or without. Another stage writes the evidence comment only.
  */
-async function writeDone(req: FastifyRequest, found: Found, row: Row, proof: Proof[]) {
+async function writeDone(req: Ctx, found: Found, row: Row, proof: Proof[]) {
   const work = row.stage === "work";
   if (!work && !proof.length) return {};
   const r = await writeReview(req, found, (move) => doneComment(row.stage, proof, row.note, move), (state, states) => work && beforeReview(state, states));
@@ -373,13 +375,13 @@ async function writeDone(req: FastifyRequest, found: Found, row: Row, proof: Pro
   return { ...comment, ...review };
 }
 
-export function runRoutes(app: FastifyInstance): void {
+export function runRoutes(app: Registrar): void {
   const path = "/api/v1/workspaces/:ws/issues/:key/runs";
 
   // {"stage": "work", "lease": 3600}: a new live run of the caller, 201; 409 when the issue has one, or the stage stopped.
-  app.post<{ Params: IssueParams; Body: Record<string, unknown> | null }>(path, async (req, reply) => {
+  app.post<{ Params: IssueParams; Body: Record<string, unknown> | null }>(path, async (req) => {
     const r = await claim(req);
-    return reply.code(r.status).send(r.body);
+    return answer(r.status, r.body);
   });
 
   app.post<{ Params: IssueParams; Body: Record<string, unknown> | null }>(`${path}/renew`, (req) => endOwn(req, (b) => ({ kind: "renew", lease: leaseOf(b) })));
@@ -397,9 +399,9 @@ export function runRoutes(app: FastifyInstance): void {
   // The issue's newest RUNS_PAGE runs (`more` when there are older ones) and its "Done when" criteria now, CRITERIA_MAX
   // at most (`moreCriteria`, how many past them): what a completion of work or verify must prove. Counted against the
   // reader's read budget, as the history is.
-  app.get<{ Params: IssueParams }>(path, async (req, reply) => {
+  app.get<{ Params: IssueParams }>(path, async (req) => {
     const found = await issueByKey(req);
-    const answer = await metered(req.actor!.userId, RUNS_READ_BYTES, async () => {
+    const page = await metered(req.actor!.userId, RUNS_READ_BYTES, async () => {
       const [rows, criteria] = await Promise.all([
         db.select({ r: run, email: user.email }).from(run).innerJoin(user, eq(user.id, run.agentId)).where(eq(run.issueId, found.issue.id)).orderBy(desc(run.createdAt), desc(run.id)).limit(RUNS_PAGE + 1),
         criteriaOf(found.issue.id),
@@ -411,7 +413,7 @@ export function runRoutes(app: FastifyInstance): void {
         ...(criteria.length > CRITERIA_MAX ? { moreCriteria: criteria.length - CRITERIA_MAX } : {}),
       };
     });
-    if (answer === "rate_limited") return reply.code(429).header("retry-after", "60").send({ error: "rate_limited", message: "too many run requests" });
-    return answer;
+    if (page === "rate_limited") throw new RateLimited(60, "too many run requests");
+    return page;
   });
 }

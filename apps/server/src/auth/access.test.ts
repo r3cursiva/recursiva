@@ -1,7 +1,7 @@
 // Which of a person's workspaces each list shows, by role (RSVA-428: one query, auth/access.ts workspacesOf, behind
 // the switcher, the notification settings, the bot's writable workspaces and the mails' readable ones).
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import type { WorkspaceListItem } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
@@ -13,7 +13,7 @@ let server: Awaited<ReturnType<typeof startServer>>;
 /** The person is owner, member, guest, and something no role is ("boss": bad data), of workspaces named A, B, C, D. */
 const ws: Record<"owner" | "member" | "guest" | "boss", Fixture> = {} as never;
 let me: string;
-before(async () => {
+beforeAll(async () => {
   const [s, ...made] = await Promise.all([startServer(), importFixture(), importFixture(), importFixture(), importFixture()]);
   server = s;
   (["owner", "member", "guest", "boss"] as const).forEach((role, i) => (ws[role] = made[i]!));
@@ -22,7 +22,7 @@ before(async () => {
   for (const [role, name] of [["owner", "A"], ["member", "B"], ["guest", "C"], ["boss", "D"]] as const)
     await db.update(schema.workspace).set({ name: `${name} ${ws[role].slug}` }).where(eq(schema.workspace.id, ws[role].workspaceId));
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 const slugs = (list: { slug: string }[]) => list.map((w) => w.slug).filter((s) => Object.values(ws).some((w) => w.slug === s));
 

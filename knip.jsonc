@@ -20,6 +20,11 @@
   // package for a built-in and calls it unused. Goes once nothing depends on ws (the Bun port drops it, RSVA-660).
   "ignoreDependencies": ["ws", "@types/ws"],
   "workspaces": {
+    // Its tests run through src/test/run.ts (`bun test` with a database of their own), which knip does not read; the
+    // workers' preload is named by path there. The CLIs are bundled by directory (build.ts).
+    "apps/server": {
+      "entry": ["src/**/*.test.ts", "src/test/preload.ts", "src/cli/*.ts"]
+    },
     "apps/web": {
       "entry": ["src/lib/search.bench.ts"]
     },

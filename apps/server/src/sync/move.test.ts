@@ -4,7 +4,7 @@
 // issue has left, a replayed transaction, a key handed over while issues move, agents and the process rules.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { newProjectOps, uuidv7, type Op } from "@rsva/protocol";
 import type { Issue } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";

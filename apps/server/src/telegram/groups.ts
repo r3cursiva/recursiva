@@ -16,11 +16,10 @@ import { isRole, mayManage, mayRead } from "@rsva/policy";
 import { GROUP_EVENTS, type GroupEvent, type TelegramGroupLink, type TelegramGroupView, type TelegramView } from "@rsva/protocol";
 import { settingsPath } from "@rsva/schema/models";
 import { and, eq, gt, inArray, sql as dsql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { roleIn } from "../auth/access.ts";
 import { PUBLIC_ORIGIN, type Mail } from "../auth/mail.ts";
-import { freshBrowser, freshBrowserMailed, requireActor } from "../auth/routes.ts";
+import { freshBrowser, freshBrowserMailed, signedIn } from "../auth/routes.ts";
 import { sha256 } from "../auth/secret.ts";
 import { db, schema } from "../db.ts";
 import { parse } from "../http.ts";
@@ -31,6 +30,8 @@ import { reply } from "./answer.ts";
 import { chatFailed, chatWorks } from "./chats.ts";
 import { freshCode } from "./code.ts";
 import { held, wake } from "./wait.ts";
+import type { Registrar } from "../http/app.ts";
+import { answer } from "../http/reply.ts";
 
 const { telegramGroup, telegramGroupCode, telegramChat, member, workspace, user, project } = schema;
 
@@ -192,10 +193,10 @@ const groupPatch = z
 /** What a group gets, as project and event pairs: a patch that adds one widens it (PLNR-246). */
 const reach = (projectIds: readonly string[], events: readonly string[]) => new Set(projectIds.flatMap((p) => events.map((e) => `${p} ${e}`)));
 
-export function registerTelegramGroups(app: FastifyInstance, tg: { api: TelegramApi } | null, view: (userId: string) => Promise<TelegramView>): void {
-  const session = { preHandler: requireActor({ sessionOnly: true }) };
+export function registerTelegramGroups(app: Registrar, tg: { api: TelegramApi } | null, view: (userId: string) => Promise<TelegramView>): void {
+  const session = signedIn({ sessionOnly: true });
 
-  app.post<{ Body: unknown }>("/auth/telegram/groups/link", session, async (req, reply): Promise<TelegramGroupLink | typeof reply> => {
+  app.post<{ Body: unknown }>("/auth/telegram/groups/link", session, async (req): Promise<TelegramGroupLink> => {
     const body = parse(z.object({ workspaceId: z.uuid() }).strict(), req.body);
     if (!tg) throw Object.assign(new Error("Telegram is not set up on this server."), { statusCode: 503 });
     freshBrowserMailed(req, "link a group chat");
@@ -210,18 +211,18 @@ export function registerTelegramGroups(app: FastifyInstance, tg: { api: Telegram
   });
 
   // Held until a group is linked by this person or the wait runs out, then answered with their Telegram either way.
-  app.get("/auth/telegram/groups/wait", session, async (req, reply): Promise<TelegramView> => {
-    await held(waitKey(req.actor!.userId), reply);
+  app.get("/auth/telegram/groups/wait", session, async (req): Promise<TelegramView> => {
+    await held(waitKey(req.actor!.userId), req.signal);
     return view(req.actor!.userId);
   });
 
-  app.patch<{ Params: { id: string }; Body: unknown }>("/auth/telegram/groups/:id", session, async (req, reply) => {
+  app.patch<{ Params: { id: string }; Body: unknown }>("/auth/telegram/groups/:id", session, async (req) => {
     const g = await changeable(req.actor!.userId, req.params.id);
     const patch = parse(groupPatch, req.body);
     if (patch.projectIds?.length) {
       const ids = [...new Set(patch.projectIds)];
       const found = await db.select({ id: project.id }).from(project).where(and(eq(project.workspaceId, g.workspaceId), inArray(project.id, ids)));
-      if (found.length !== ids.length) return reply.code(400).send({ error: "bad_ref", message: "A project is not in this workspace." });
+      if (found.length !== ids.length) return answer(400, { error: "bad_ref", message: "A project is not in this workspace." });
       patch.projectIds = ids;
     }
     if (patch.events) patch.events = [...new Set(patch.events)];
@@ -230,16 +231,16 @@ export function registerTelegramGroups(app: FastifyInstance, tg: { api: Telegram
     const widened = [...reach(patch.projectIds ?? g.projectIds, patch.events ?? g.events)].some((x) => !before.has(x));
     if (widened) freshBrowser(req, "widen a group chat");
     await db.update(telegramGroup).set(patch).where(eq(telegramGroup.id, g.id));
-    return reply.code(204).send();
+    return answer(204);
   });
 
   // Removed: nothing more goes there (its pending messages go with it), and the bot leaves the group.
-  app.delete<{ Params: { id: string } }>("/auth/telegram/groups/:id", session, async (req, reply) => {
+  app.delete<{ Params: { id: string } }>("/auth/telegram/groups/:id", session, async (req) => {
     const g = await changeable(req.actor!.userId, req.params.id);
     await db.delete(telegramGroup).where(eq(telegramGroup.id, g.id));
     // Another workspace may still have the same group linked: the bot stays for it.
     const [still] = await db.select({ id: telegramGroup.id }).from(telegramGroup).where(eq(telegramGroup.chatId, g.chatId)).limit(1);
     if (tg && !still && !g.error) await tg.api.leave(g.chatId).catch((e: unknown) => req.log.warn(e, "the bot could not leave a removed group"));
-    return reply.code(204).send();
+    return answer(204);
   });
 }

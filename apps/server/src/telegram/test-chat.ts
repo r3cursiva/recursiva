@@ -4,7 +4,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before } from "node:test";
+import { afterAll, beforeAll } from "bun:test";
 import { db, schema } from "../db.ts";
 import { DiskBlobStore } from "../files/store.ts";
 import { follow } from "../notify/follow.ts";
@@ -30,8 +30,8 @@ export function chatHarness() {
   const fx = notifyFixture();
   const { f } = fx;
   let server: Awaited<ReturnType<typeof startServer>>;
-  before(async () => void (server = await startServer({ telegram: { api: tg.api, secret: SECRET }, blobs: new DiskBlobStore(await mkdtemp(join(tmpdir(), "rsva-tg-"))) })));
-  after(() => server.close());
+  beforeAll(async () => void (server = await startServer({ telegram: { api: tg.api, secret: SECRET }, blobs: new DiskBlobStore(await mkdtemp(join(tmpdir(), "rsva-tg-"))) })));
+  afterAll(() => server.close());
 
   const post = async (body: unknown) =>
     (await (await fetch(`${server.url}/api/telegram/webhook`, { method: "POST", headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": SECRET }, body: JSON.stringify(body) })).json()) as Answer;

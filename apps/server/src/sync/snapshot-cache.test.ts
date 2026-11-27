@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { before, test } from "node:test";
+import { beforeAll, test } from "bun:test";
 import { brotliDecompressSync } from "node:zlib";
 import { importFixture, issueWithRefs, lastSyncId, type Fixture } from "../test/helpers.ts";
 import { snapshot } from "./bootstrap.ts";
@@ -8,7 +8,7 @@ import { brotliSnapshot, cachedEntries, MAX_UPGRADES, settled, snapshotCacheStat
 import { applyTx } from "./write.ts";
 
 let ws: Fixture;
-before(async () => (ws = await importFixture()));
+beforeAll(async () => (ws = await importFixture()));
 
 async function plain(project: string): Promise<string> {
   const lines = [];
@@ -16,7 +16,7 @@ async function plain(project: string): Promise<string> {
   return lines.join("\n") + "\n";
 }
 
-test("served from cache at the same number, upgraded to brotli 11 in the background, rebuilt after a write", async (t) => {
+test("served from cache at the same number, upgraded to brotli 11 in the background, rebuilt after a write", async () => {
   const { issue } = await issueWithRefs(ws.workspaceId, "CORE");
   const first = await brotliSnapshot(ws.slug, "CORE");
   assert.equal(first.quality, 5);
@@ -29,7 +29,7 @@ test("served from cache at the same number, upgraded to brotli 11 in the backgro
   assert.equal(second.quality, 11);
   assert.ok(second.body.length < first.body.length * 0.9, `brotli 11 ${second.body.length} B vs brotli 5 ${first.body.length} B`);
   assert.equal(brotliDecompressSync(second.body).toString(), await plain("CORE"));
-  t.diagnostic(`sample snapshot: brotli 5 ${first.body.length} B, brotli 11 ${second.body.length} B`);
+  console.log(`sample snapshot: brotli 5 ${first.body.length} B, brotli 11 ${second.body.length} B`);
 
   // Another open project is another entry.
   assert.notEqual(brotliDecompressSync((await brotliSnapshot(ws.slug, "WEB")).body).toString(), brotliDecompressSync(second.body).toString());

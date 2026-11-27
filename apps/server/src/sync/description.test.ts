@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { fromMarkdown } from "@rsva/editor/markdown";
 import type { IssueHistory, Op } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
@@ -14,8 +14,8 @@ const { document, issue, syncAction } = schema;
 // owner: the owner's browser, agent: the agent's API token. The same wiring as comments.test.ts; the setup is shared.
 /* jscpd:ignore-start */
 let { server, ws, refs, owner, agent } = {} as ServerWithIssue;
-before(async () => ({ server, ws, refs, owner, agent } = await serverWithIssue()));
-after(() => server.close());
+beforeAll(async () => ({ server, ws, refs, owner, agent } = await serverWithIssue()));
+afterAll(() => server.close());
 /* jscpd:ignore-end */
 
 const md = (s: string) => fromMarkdown(s) as DocJSON;

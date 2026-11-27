@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
+import { mockMethod } from "../test/mock.ts";
 import { mailerFromEnv, mailText } from "../auth/mail.ts";
-import { html, Html } from "./template.ts";
+import { html, Html, when, whenParts } from "./template.ts";
 import { SAMPLE_ORIGIN, sampleMails } from "./samples.ts";
 
 const plain = sampleMails({ person: "Robin", workspace: "beacon", passkey: "MacBook", userAgent: "Chrome" });
@@ -119,14 +120,20 @@ test("no origin, no logo", async () => {
   assert.doesNotMatch(m.html, /<img/);
 });
 
-test("Resend gets both parts", async (t) => {
+test("Resend gets both parts", async () => {
   const bodies: Record<string, unknown>[] = [];
-  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
-    bodies.push(JSON.parse(init.body as string) as Record<string, unknown>);
+  mockMethod(globalThis, "fetch", async (_url: unknown, init?: RequestInit) => {
+    bodies.push(JSON.parse(init!.body as string) as Record<string, unknown>);
     return new Response("{}");
   });
   await mailerFromEnv({ RESEND_API_KEY: "re_test", RSVA_MAIL_FROM: "a@b.c" }, () => {})(plain.passkey!);
   assert.equal(bodies[0]!.from, "recursiva <a@b.c>");
   assert.equal(bodies[0]!.text, plain.passkey!.text);
   assert.equal(bodies[0]!.html, plain.passkey!.html);
+});
+
+test("a time in a mail reads the same on every engine: the date, then the clock in UTC", () => {
+  const d = new Date("2026-11-03T09:22:41Z");
+  assert.equal(when(d), "Nov 3, 09:22 UTC");
+  assert.deepEqual(whenParts(d), { date: "Nov 3", clock: "09:22 UTC" });
 });

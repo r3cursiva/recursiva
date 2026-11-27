@@ -414,6 +414,13 @@
       "when": 1795732203008,
       "tag": "0058_telegram_pictures",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1795793789000,
+      "tag": "0059_timestamps_ms",
+      "breakpoints": true
     }
   ]
 }

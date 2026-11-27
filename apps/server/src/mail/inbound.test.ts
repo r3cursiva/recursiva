@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { NOTIFY_DEFAULTS, type NotifySettingsView } from "@rsva/protocol";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -26,7 +26,7 @@ const fetched = new Set<string>();
 const answers: Mail[] = [];
 const { f, tx, newIssue, mentionedInThread } = notifyFixture();
 let server: Awaited<ReturnType<typeof startServer>>;
-before(async () => {
+beforeAll(async () => {
   server = await startServer({
     inbound: {
       domain: DOMAIN,
@@ -39,7 +39,7 @@ before(async () => {
     mailer: async (m) => void answers.push(m),
   });
 });
-after(() => server.close());
+afterAll(() => server.close());
 
 const sign = (id: string, ts: string, body: string, secret = SECRET) => createHmac("sha256", Buffer.from(secret.replace(/^whsec_/, ""), "base64")).update(`${id}.${ts}.${body}`).digest("base64");
 

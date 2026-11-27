@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { retrying, transient, uniqueViolation } from "./retry.ts";
 import { TxError } from "./tx-error.ts";
 
 const pg = (code: string) => Object.assign(new Error(code), { code });
+/** Bun.sql's shape (RSVA-655): its own code, the SQLSTATE in errno. */
+const bunPg = (errno: string) => Object.assign(new Error(errno), { code: "ERR_POSTGRES_SERVER_ERROR", errno });
 /** How drizzle reports a failed query: its own error, the driver's in `cause`. */
 const wrapped = (code: string) => Object.assign(new Error("Failed query"), { cause: pg(code) });
 const noPause = async () => {};
@@ -11,6 +13,12 @@ const noPause = async () => {};
 test("uniqueViolation: 23505 on the error or anywhere it wraps (RSVA-428: one reading for workspaces and email changes)", () => {
   for (const e of [pg("23505"), wrapped("23505"), Object.assign(new Error("outer"), { cause: wrapped("23505") })]) assert.equal(uniqueViolation(e), true);
   for (const e of [pg("23503"), wrapped("40P01"), new Error("23505"), null, "23505"]) assert.equal(uniqueViolation(e), false, String(e));
+});
+
+test("Bun.sql's errors read the same: the SQLSTATE in errno, its own code for a lost connection (RSVA-655)", () => {
+  assert.equal(uniqueViolation(Object.assign(new Error("Failed query"), { cause: bunPg("23505") })), true);
+  for (const e of [bunPg("40P01"), bunPg("57P01"), pg("ERR_POSTGRES_CONNECTION_CLOSED")]) assert.equal(transient(Object.assign(new Error("Failed query"), { cause: e })), true, e.message);
+  assert.equal(transient(bunPg("23505")), false);
 });
 
 test("transient: deadlocks, serialization failures and lost connections; not bugs, bad data or refusals", () => {
