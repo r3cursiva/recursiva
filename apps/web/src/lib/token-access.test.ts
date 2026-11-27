@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { accessReady, changeScope, startAccess } from "./token-access.ts";
 
 const agent = { role: "member", rights: ["labels.write"] } as const;

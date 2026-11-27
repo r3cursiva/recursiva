@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { keepUsed, withoutFontFaces } from "./startup-css.ts";
 
 const used = (names: string[]) => (c: string) => names.includes(c);

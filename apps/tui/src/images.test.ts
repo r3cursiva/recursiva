@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Fetch } from "@rsva/protocol";
 import { serverImages } from "./images.ts";
 

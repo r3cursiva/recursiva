@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
+import { afterEach, test } from "bun:test";
 import { reloadOnce } from "./load-edit-chunk.ts";
 
 /** The tab's session storage: a working one, or one that throws as a browser with blocked site data does. */

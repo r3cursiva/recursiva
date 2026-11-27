@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Cycle, Issue, Project, WorkflowState } from "@rsva/schema/models";
 import type { WorkItem } from "./my-work.ts";
 import {

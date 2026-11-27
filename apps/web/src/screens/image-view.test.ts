@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { gallery, opensImage } from "./image-view.ts";
 
 test("a click opens a picture in text being read; in an editor only a double click does", () => {

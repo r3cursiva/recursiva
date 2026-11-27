@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Action, InboxFrame } from "@rsva/protocol";
 import { DONE, ISSUE, ME, online, until } from "./fake.ts";
 

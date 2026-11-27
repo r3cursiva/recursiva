@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Project } from "@rsva/schema/models";
 import { movedOrder, orderProjects } from "../src/project-order.ts";
 

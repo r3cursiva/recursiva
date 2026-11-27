@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "bun:test";
 import * as schema from "@rsva/schema/models";
 import { ApiError, failure, NetworkError, UsageError } from "../src/client.ts";
 import { cacheRoot, credentialFolder } from "../src/copies.ts";

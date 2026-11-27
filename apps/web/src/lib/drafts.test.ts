@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { drafts } from "./drafts.ts";
 
 test("a draft handed over a reload reopens its composer once", () => {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { failures, type Comparison } from "../src/verdict.ts";
 
 const clean: Comparison = { rows: [{ model: "issuesLive", ok: "" }, { model: "members", ok: "" }], fieldDiffs: { title: 0 }, commentsMissing: 0, imagesWithoutFile: 0, planeLinks: 0, formatDiffs: [0, 0] };

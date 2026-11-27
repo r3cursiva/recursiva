@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "bun check -p .",
-    "test": "node --test --test-force-exit --test-timeout=60000 --import=../../tools/test-watchdog/src/watchdog.ts 'test/**/*.test.ts'",
+    "test": "bun test --parallel --timeout=60000 --preload=../../tools/test-watchdog/src/watchdog.ts ./test",
     "bench": "bun test/bench.ts"
   },
   "dependencies": {

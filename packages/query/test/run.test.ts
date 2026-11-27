@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, test } from "bun:test";
 import { PRIORITIES, priorityName, priorityTitle } from "@rsva/schema/models";
 import { PRIORITY_KEYWORDS, PRIORITY_ORDER, runQuery, type Filter, type IssueGroup, type OrderBy } from "../src/index.ts";
 import { ctx, display, issue, L, projectMap, S, U } from "./fixture.ts";

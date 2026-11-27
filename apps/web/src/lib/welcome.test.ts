@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { welcomeLead } from "./welcome.ts";
 
 test("Welcome leads with creating for a creator without invites, with the invites otherwise (RSVA-552)", () => {

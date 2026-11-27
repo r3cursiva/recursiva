@@ -2,7 +2,7 @@
 // the design system asks for — text 4.5:1, status and priority glyphs 3:1 on every surface they sit on.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { DARK_THEMES, LIGHT_THEMES } from "@rsva/protocol";
 import { contrast, themeTokens } from "@rsva/display/theme-css";
 import { DARK_THEME_INFO, LIGHT_THEME_INFO, pairOnScreen, THEME_PAIRS } from "@rsva/display/themes";

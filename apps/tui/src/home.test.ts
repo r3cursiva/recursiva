@@ -3,7 +3,7 @@
 // test/mockups/home.json, made by test/mockups/grid.py from the canvas (https://claude.ai/artifact/PrQL4FuVkNgd5xEeJqsu9b).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { assertLinear } from "@rsva/test-kit";
 import { layoutDescription, READING_LOOK } from "./description.ts";
 import { cardAnchor, paintHome, type HomeView } from "./home.ts";

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { isDemo } from "./demo.ts";
 
 test("a server that is not the demo keeps its email sign-in, though it answers the address with its page and 200", async () => {

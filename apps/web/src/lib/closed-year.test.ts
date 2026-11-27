@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { addDays } from "@rsva/schema/days";
 import { closedYear, yearBegan, yearDays, yearStep } from "./closed-year.ts";
 

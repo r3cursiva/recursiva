@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { parseNdjson, toNdjson } from "../src/bundle.ts";
 
 test("NDJSON: one object per line, a newline after the last; parsing skips empty lines and gives the objects back", () => {

@@ -1,6 +1,6 @@
 // A comment from the issue screen (PLNR-334): `@` offers people, Tab completes, and on sending an email becomes a mention.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { fromMarkdown } from "@rsva/editor/markdown";
 import { U } from "../../../packages/query/test/fixture.ts";
 import { bodyOf, complete, mentionAt } from "./reply.ts";

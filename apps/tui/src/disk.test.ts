@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { fileDisks } from "./disk.ts";
 
 test("a copy in another format (Node's V8 before the move to Bun) is dropped on open, not read; this one's is kept", async () => {

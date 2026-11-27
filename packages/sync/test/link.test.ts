@@ -1,6 +1,6 @@
 // A link that fails without saying so, and everything that must not cost the user a change because of it.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { CLOSE_FORBIDDEN, CLOSE_TOO_BIG, MAX_FRAME_BYTES, type Action } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
 import { IDBFactory } from "fake-indexeddb";

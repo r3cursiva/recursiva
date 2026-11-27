@@ -1,7 +1,7 @@
 // Archive, delete and restore in the engine (PLNR-33): plain field edits, so the shelves follow at once and a rejection
 // puts the issue back; the sub-issue index hides what is archived or deleted.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Action } from "@rsva/protocol";
 import { DONE, ISSUE, online, PROJECT } from "./fake.ts";
 

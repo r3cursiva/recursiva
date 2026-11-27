@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { GithubEvent, GithubLink } from "@rsva/schema/models";
 import { checksName, githubWords, pullLive } from "@rsva/display/github";
 import { githubRows, pullLabel, pullRef } from "./github.ts";

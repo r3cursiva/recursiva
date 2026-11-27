@@ -1,7 +1,7 @@
 // The screens' key tables (PLNR-424): the keys lines are the artboards', every key a line says is one the screen takes,
 // chords wait for their second key, and the lists' cursors move alike.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { App } from "./app.ts";
 import { ACTIVITY_KEYS, cursorKey, helpOf, hintsOf, ISSUE_KEYS, LIST_KEYS, press, type Binding } from "./keys.ts";
 import { QUEUE_HINTS, QUEUE_KEYS } from "./queue.ts";

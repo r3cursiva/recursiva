@@ -3,7 +3,7 @@ import { avatarTone } from "@rsva/display/avatar";
 import { CREATURE_FIELDS, creatureOfName, creatureShape, decodeCreature, encodeCreature, randomCreature, type Creature } from "@rsva/ui/lib/creature";
 import { seeded } from "@rsva/schema/util";
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 
 // The generated avatar (PLNR-366) lives in packages/ui; this checks it against the form the server keeps.
 

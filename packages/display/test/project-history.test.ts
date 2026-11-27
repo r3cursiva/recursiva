@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { ProjectComment, ProjectHistoryEntry, ProjectSettingEntry } from "@rsva/protocol";
 import type { GithubEvent } from "@rsva/schema/models";
 import { dayKey, dayTotals, foldHistory, oneLine, span, stepsOf, type FoldContext, type StateKind, type Tally } from "../src/project-history.ts";

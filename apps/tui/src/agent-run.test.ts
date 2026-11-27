@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { onTestFinished, test } from "bun:test";
 import { RENEW_MS, SESSION_ENDED, sessionCalls, sessionsSeen, tend, tendedText, Tending, type Claim } from "./agent-run.ts";
 import { fakeServer } from "./fake-runs.ts";
 
@@ -89,9 +89,9 @@ test("a one-shot listing asks Rex again when a session is missing, and counts it
   assert.equal(asked, 1, "nothing missing: one look");
 });
 
-test("the session's calls: the server, workspace and token of its settings file; none without one", async (t) => {
+test("the session's calls: the server, workspace and token of its settings file; none without one", async () => {
   const root = await mkdtemp(join(tmpdir(), "rsva-agent-run-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
   const envs: Record<string, string>[] = [];
   const of = (env: Record<string, string>) => (envs.push(env), fakeServer().calls);
   const file = join(root, "s.json");

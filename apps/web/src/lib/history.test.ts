@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { HistoryEntry } from "@rsva/protocol";
 import { priorityName, type GithubEvent } from "@rsva/schema/models";
 import { createdWith, fieldLine, foldParts, historyEvents, historyLines, REMOVED, type HistoryPart } from "@rsva/display/history";

@@ -1,7 +1,7 @@
 // Relations and links in the engine (PLNR-49): both ends read through the pool's index, one transaction per change,
 // a rejection puts the pair back; links are cleaned as the server stores them.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Action } from "@rsva/protocol";
 import { DONE, ISSUE, online } from "./fake.ts";
 

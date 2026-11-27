@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Issue, Label, User, WorkflowState } from "@rsva/schema/models";
 import { groupDefaults, movePatch, presetFor, type GroupTarget } from "./group-patch.ts";
 

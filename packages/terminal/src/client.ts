@@ -53,11 +53,14 @@ const USER_AGENT = `rsva/cli (${process.platform === "darwin" ? "Macintosh; Mac 
 const keychainToken = (service: string) => readSecret(service).catch(() => Promise.reject(new UsageError(`no token: set RSVA_TOKEN, or keep one in the Keychain under the service "${service}"`)));
 const keychainSession = () => readSecret(SESSION_SERVICE).catch(() => Promise.reject(new UsageError("not signed in: rsva login")));
 
-/** fetch's failure in words: a TypeError with the reason in `cause`, or a DOMException when the time is up. */
+/**
+ * fetch's failure in words: a TypeError with the system's code on it (Bun: "ECONNREFUSED: Unable to connect…", code
+ * ECONNREFUSED), or a DOMException when the time is up.
+ */
 const unreached = (e: unknown) => {
   if (!(e instanceof TypeError) && !(e instanceof DOMException)) return e;
-  const cause = e.cause as { code?: string; message?: string } | undefined;
-  return new NetworkError(`${e.message}${cause ? `: ${cause.code ?? cause.message}` : ""}`);
+  const code = (e as { code?: string }).code;
+  return new NetworkError(code ? `fetch failed: ${code}` : e.message);
 };
 
 /** A busy server's wait that is short enough to sit out once: 503 says one second (docs/agents-api.md). */

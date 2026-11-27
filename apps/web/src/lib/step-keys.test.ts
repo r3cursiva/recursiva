@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { neighbour, normKey, stepIn, stepKey } from "./step-keys.ts";
 
 test("J and ↓ step down, K and ↑ up, nothing else steps", () => {

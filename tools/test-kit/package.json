@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "bun check -p .",
-    "test": "node --test --test-force-exit --test-timeout=60000 --import=../test-watchdog/src/watchdog.ts 'src/**/*.test.ts'"
+    "test": "bun test --parallel --timeout=60000 --preload=../test-watchdog/src/watchdog.ts ./src"
   },
   "devDependencies": {
     "@types/bun": "1.4.5"

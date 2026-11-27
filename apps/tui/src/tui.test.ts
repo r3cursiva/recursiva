@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { issue, L, S, U } from "../../../packages/query/test/fixture.ts";
 import { fileDisks } from "./disk.ts";
 import { Grid, GridScreen } from "./grid.ts";

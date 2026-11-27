@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, before, beforeEach, test } from "node:test";
+import { afterAll, beforeAll, beforeEach, test } from "bun:test";
 import { createServer, type Server } from "node:http";
 import { brotliCompressSync } from "node:zlib";
 import type { AddressInfo } from "node:net";
@@ -39,7 +39,7 @@ let answers: Answer[] = [];
 let server: Server;
 let url: string;
 
-before(async () => {
+beforeAll(async () => {
   server = createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => chunks.push(c));
@@ -58,7 +58,7 @@ before(async () => {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
-after(() => server.close());
+afterAll(() => server.close());
 beforeEach(() => {
   seen.length = 0;
   answers = [];
@@ -981,7 +981,10 @@ test("completion's fixed values are the packages' own, and the query takes every
   assert.notDeepEqual(parseQuery("is:nope", ctx).errors, [], "the check can fail");
 });
 
-test("completion zsh offers what fits where the cursor is", async (t) => {
+/** No zsh on this machine skips the test instead of failing it. */
+const noZsh = spawnSync("zsh", ["-f", "-c", ":"]).error !== undefined;
+
+test.skipIf(noZsh)("completion zsh offers what fits where the cursor is", async () => {
   const { out } = await cli(["completion", "zsh"]);
   const sh = (w: string) => `'${w.replaceAll("'", "'\\''")}'`;
   // compadd, compset and _describe work only inside a completion widget: these print what they are given instead.
@@ -1016,7 +1019,6 @@ probe() { words=("$@"); CURRENT=$#; PREFIX=$words[CURRENT]; IPREFIX=; _rsva; pri
   ];
   const script = [fakes, out, ...cases.map(([w]) => `probe rsva ${w.map(sh).join(" ")}`)].join("\n");
   const zsh = spawnSync("zsh", ["-f"], { input: script });
-  if (zsh.error) return t.skip("no zsh here");
   assert.equal(zsh.stderr.toString(), "");
   const got = zsh.stdout.toString().split("--\n").slice(0, -1).map((s) => s.trimEnd());
   assert.deepEqual(got, cases.map(([, want]) => want));

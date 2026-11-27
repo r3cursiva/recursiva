@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { finishDate } from "./date-write.ts";
 
 function run(value: string | null, day: string | null | undefined) {

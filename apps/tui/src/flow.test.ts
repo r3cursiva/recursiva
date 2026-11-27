@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { choiceOf, choose, picksOf, rememberedOf } from "./flow.ts";
 
 const config = { model: "opus", effort: "high" } as const;

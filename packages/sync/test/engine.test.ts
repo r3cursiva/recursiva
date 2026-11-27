@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { CLOSE_FORBIDDEN, CLOSE_TRY_AGAIN, CLOSE_UNAUTHORIZED, PROTOCOL_VERSION, type AccountSettings, type Action, type Fetch } from "@rsva/protocol";
 import { autorun } from "mobx";
 import { OTHER_PERSON } from "../src/client.ts";

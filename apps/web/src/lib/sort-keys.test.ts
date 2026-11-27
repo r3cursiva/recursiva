@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { generateNKeysBetween } from "fractional-indexing";
 import { keyForMove, keyForPosition, keysForMove } from "./sort-keys.ts";
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { PAGE_DRAG, droppableFiles } from "@rsva/editor/drag";
 import { strayFiles, takesDrop } from "./file-drop.ts";
 

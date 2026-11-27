@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { addDays, dayIn, dayStart, daysBetween, localDay } from "../src/days.ts";
 
 test("addDays crosses months, years and leap days; daysBetween is its inverse", () => {

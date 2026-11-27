@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { DEFAULT_FOLDED, myWorkFolds, sectionTitle } from "../src/my-work.ts";
 
 test("nothing stored is Later and Done this week folded", () => {

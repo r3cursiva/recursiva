@@ -14,9 +14,9 @@
 // this device, kept for each list, and no part of a view. A list they have not switched shows as a list.
 //
 // The saved views and the query lookups come in as a ListSource rather than from the store (PLNR-346), so these rules
-// run under node --test. Compared: stubbing store.ts with a loader hook or mock.module (the test then checks a stand-in
-// module graph, and mock.module is behind a flag); making store.ts importable in Node (it opens sync engines and reads
-// the router and the DOM on import). The source is two functions, and the store's is view-state.ts's.
+// run under bun test. Compared: stubbing store.ts with a loader hook or mock.module (the test then checks a stand-in
+// module graph); making store.ts importable outside a browser (it opens sync engines and reads the router and the DOM
+// on import). The source is two functions, and the store's is view-state.ts's.
 import {
   DEFAULT_DISPLAY,
   DISPLAY_PROPERTY_OPTIONS,

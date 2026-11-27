@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Label, Project } from "@rsva/schema/models";
 import { labelTree, positionAt } from "@rsva/schema/settings";
 import { keyFrom, keyProblem } from "./project-settings.ts";

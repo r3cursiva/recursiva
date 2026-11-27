@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Issue } from "@rsva/schema/models";
 import { decisionWaits } from "../src/my-work.ts";
 

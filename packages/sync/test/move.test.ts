@@ -2,7 +2,7 @@
 // the old key still opening the issue while the server answers, a refusal putting it back, someone else's move arriving
 // as a delta, and both projects' Timelines taking it.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import type { Op, ProjectHistory, SnapshotLine } from "@rsva/protocol";
 import { ISSUE, online, PROJECT, snapshot, TODO, until } from "./fake.ts";
 

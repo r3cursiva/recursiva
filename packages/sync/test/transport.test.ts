@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { authorizedTransport, type SocketLike } from "../src/index.ts";
 
 class FakeSocket implements SocketLike {

@@ -1,6 +1,6 @@
 // Three-way merge of descriptions (merge.ts): two edits of one text both stay.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { assertLinear } from "@rsva/test-kit";
 import { fromMarkdown, toMarkdown } from "../src/markdown.ts";
 import { mergeDocs } from "../src/merge.ts";

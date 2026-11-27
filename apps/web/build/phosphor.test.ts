@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { iconModules, usedIcons, weightElements } from "./phosphor.ts";
 
 const dist = dirname(createRequire(import.meta.url).resolve("@phosphor-icons/react"));

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { CENTRED, clampView, cropRect, zoomAt, ZOOM_MAX, type Frame } from "./crop.ts";
 
 // A landscape photo under a 200 px window: at zoom 1 its 1000 px height spans the window, 5 image pixels a CSS pixel.

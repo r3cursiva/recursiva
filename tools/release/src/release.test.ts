@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { beforeEach, test } from "node:test";
+import { beforeEach, test } from "bun:test";
 import type { Change, Counts, LiveState } from "./plan.ts";
 import { release, rollback, status, type Host, type Options, type Ports, type Repo, type Site } from "./release.ts";
 

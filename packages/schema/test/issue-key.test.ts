@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { ISSUE_KEY, branchName, issueKey, issuePath, parseIssueKey, projectsByKey } from "../src/models.ts";
 
 test("an issue key parses in any case, to the project key in upper case", () => {

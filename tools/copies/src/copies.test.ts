@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { ALLOWED } from "./allowed.ts";
 import { constantOf, findCopies, MENU, report, rules, type Allowed } from "./copies.ts";
 
