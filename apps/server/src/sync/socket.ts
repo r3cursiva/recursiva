@@ -2,12 +2,12 @@
 import { can, refusal, type Viewer } from "@rsva/policy";
 import { CLOSE_FORBIDDEN, CLOSE_NOT_FOUND, CLOSE_TRY_AGAIN, CLOSE_UNAUTHORIZED, PROTOCOL_VERSION, type ClientFrame, type RejectFrame, type ServerFrame } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
-import type { WebSocket } from "ws";
 import { accessBySlug, type Access } from "../auth/access.ts";
 import type { Actor } from "../auth/actor.ts";
 import { perToken } from "../auth/tokens.ts";
 import { db, schema } from "../db.ts";
-import { prime, sendEach, sendFrame, sendToUser, sentUpTo, subscribe, type Subscriber } from "./hub.ts";
+import type { SyncSocket } from "./conn.ts";
+import { goLive, prime, sendEach, sendFrame, sendToUser, sentUpTo, subscribe, type Subscriber } from "./hub.ts";
 import { INBOX_COST, MarkError, MARKS_MAX, marksSince, readInbox, writeMarks } from "./inbox.ts";
 import { reads, takeWrite, writeRetryAfter } from "./limits.ts";
 import { isServerTime, logSizes, readLog } from "./log.ts";
@@ -48,10 +48,10 @@ const MIN_WAIT_MS = 1000;
 const BLOCK_GRACE_MS = 5000;
 
 /** Open sockets by the session or token that opened them: signing out or revoking closes them. */
-const byCredential = new Map<string, Set<WebSocket>>();
+const byCredential = new Map<string, Set<SyncSocket>>();
 
 /** Subscribed sockets by workspace and user: someone removed from a workspace stops getting its deltas at once. */
-const bySubscriber = new Map<string, Set<WebSocket>>();
+const bySubscriber = new Map<string, Set<SyncSocket>>();
 const subscriberKey = (workspaceId: string, userId: string) => `${workspaceId}:${userId}`;
 
 onMembershipChange((workspaceId, userId, role) => {
@@ -69,7 +69,7 @@ export function closeSockets(credentialId: string): void {
  * `recheck` authenticates the upgrade request again (sessions.ts and tokens.ts cache it, so it is cheap): a session that
  * ended, a revoked token or a changed role reach an open socket on its next transaction or within RECHECK_MS.
  */
-export function handleSocket(ws: WebSocket, actor: Actor, recheck: () => Promise<Actor | null>, livenessMs = LIVENESS_MS): void {
+export function handleSocket(ws: SyncSocket, actor: Actor, recheck: () => Promise<Actor | null>, livenessMs = LIVENESS_MS): void {
   const send = (f: ServerFrame) => sendFrame(ws, JSON.stringify(f));
   let ctx: { slug: string; workspaceId: string; viewer: Viewer; unsubscribe: () => void } | null = null;
   let mine = byCredential.get(actor.credentialId);
@@ -211,7 +211,7 @@ export function handleSocket(ws: WebSocket, actor: Actor, recheck: () => Promise
     await prime(w.workspaceId, async () => tail!.s); // a ping can say the tail from now on
     if (f.s > tail!.s) {
       send({ t: "resync" });
-      sub.buffer = null;
+      goLive(w.workspaceId, sub);
       return 0;
     }
     // Sizes first, then the data: a catch-up past the caps is never read into memory.
@@ -231,7 +231,7 @@ export function handleSocket(ws: WebSocket, actor: Actor, recheck: () => Promise
         if (rest.length) send({ t: "d", a: rest });
       }
     }
-    sub.buffer = null;
+    goLive(w.workspaceId, sub);
     if (!big) send({ t: "caught-up" });
     return big ? CATCH_UP_BYTES : bytes;
   }
@@ -377,7 +377,7 @@ async function expiresAt(actor: Actor): Promise<number | null> {
 
 /** Exactly what the client sends: the one frame read before it is parsed, as the queue's turn is what it must not wait for. */
 const PING = '{"t":"ping"}';
-const isPing = (raw: unknown) => Buffer.isBuffer(raw) && raw.length === PING.length && raw.toString() === PING;
+const isPing = (raw: unknown) => (typeof raw === "string" ? raw === PING : Buffer.isBuffer(raw) && raw.length === PING.length && raw.toString() === PING);
 
 /** The frame if it is well-formed; ops are validated by the write pipeline, marks by writeMarks. */
 function parseClientFrame(data: string): ClientFrame | null {

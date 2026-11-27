@@ -22,6 +22,8 @@ import { pushFromEnv } from "./notify/web-push.ts";
 const port = Number(process.env.PORT ?? 3800);
 // Loopback by default; production sets HOST and puts Caddy in front (RSVA_ALLOWED_HOSTS/ORIGINS, RSVA_TRUST_PROXY).
 const host = process.env.HOST ?? "127.0.0.1";
+// Under Bun the sync socket is Bun's own and Fastify sits behind it (bun-front.ts, the prototype RSVA-656).
+const underBun = !!process.versions.bun;
 const webDist = resolve(process.env.WEB_DIST ?? new URL("../../web/dist", import.meta.url).pathname);
 
 await migrateDb();
@@ -51,7 +53,8 @@ const push = pushFromEnv();
 const pushLive = process.env.RSVA_NOTIFY === "on" ? push : null;
 // One store for the routes and the notifier, which sends a comment's pictures to Telegram.
 const blobs = blobStoreFromEnv();
-const app = buildApp({ files, blobs, mailer, telegram, signInTelegram: telegramLive?.api ?? null, inbound, push });
+const app = buildApp({ files, blobs, mailer, telegram, signInTelegram: telegramLive?.api ?? null, inbound, push, front: underBun });
+let stopFront = async () => {};
 mailLog = (msg) => app.log.warn(msg);
 if (staticError) app.log.warn({ webDist }, "no web build, serving API only");
 else app.log.info({ files: files.size, webDist }, "static loaded");
@@ -75,6 +78,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     setTimeout(() => process.exit(1), 5000).unref();
     // A mail being sent finishes and is marked, so it does not go again after its lease.
     void stopNotifier()
+      .then(() => stopFront())
       .then(() => app.close())
       .then(() => sql.end({ timeout: 2 }))
       .then(() => process.exit(0));
@@ -111,5 +115,6 @@ if (demoMode) {
   demoResets(app.log);
 }
 
-await app.listen({ port, host });
+if (underBun) stopFront = await (await import("./bun-front.ts")).serveFront(app, { port, host });
+else await app.listen({ port, host });
 hourly();

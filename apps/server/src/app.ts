@@ -1,12 +1,11 @@
 // The HTTP and WebSocket server without listening: main.ts starts it, tests drive it on a random port.
 import { projectPulls } from "./github/pull.ts";
-import { STATUS_CODES, type IncomingMessage } from "node:http";
+import { STATUS_CODES } from "node:http";
 import { Readable } from "node:stream";
 import { createBrotliDecompress } from "node:zlib";
-import { CLOSE_UNAUTHORIZED, FEEDS_MAX_IDS, HISTORY_LEVELS, MAX_FRAME_BYTES, VIEWER_HEADERS, isHistoryLevel, settingsHeaders, type WorkspaceListItem } from "@rsva/protocol";
+import { FEEDS_MAX_IDS, HISTORY_LEVELS, MAX_FRAME_BYTES, VIEWER_HEADERS, isHistoryLevel, settingsHeaders, type WorkspaceListItem } from "@rsva/protocol";
 import { UUID } from "@rsva/schema/models";
 import { count, eq, inArray } from "drizzle-orm";
-import proxyaddr from "@fastify/proxy-addr";
 import Fastify, { type FastifyError, type FastifyReply, type FastifyRequest } from "fastify";
 import { WebSocketServer } from "ws";
 import { registerAgentApi } from "./api.ts";
@@ -17,7 +16,6 @@ import { blobStoreFromEnv, type BlobStore } from "./files/store.ts";
 import { accessById, accessBySlug, granted, workspacesOf } from "./auth/access.ts";
 import { canonicalZone, readSettings } from "./auth/account.ts";
 import { RateLimited } from "./auth/limits.ts";
-import { authenticate, authenticateFrom, needsOrigin } from "./auth/actor.ts";
 import { mailerFromEnv, PUBLIC_ORIGIN, type Mailer } from "./auth/mail.ts";
 import { inboundFromEnv, registerInbound, type InboundConfig } from "./mail/inbound.ts";
 import { registerNotifyRoutes } from "./notify/prefs.ts";
@@ -33,6 +31,7 @@ import { registerAuthRoutes, requireActor } from "./auth/routes.ts";
 import { compressJsonResponses, compressStream, pickEncoding } from "./compress.ts";
 import { db, schema } from "./db.ts";
 import { guardConfig, rejectStatus, type GuardConfig } from "./guard.ts";
+import { admit, clientIp, compileTrust, openSocket, refusalText, trustedProxies } from "./socket-gate.ts";
 import { securityHeaders } from "./headers.ts";
 import { hasNul, HttpError, redactUrl, txStatus } from "./http.ts";
 import { pickVariant, type StaticFile } from "./static.ts";
@@ -44,7 +43,6 @@ import { bootstraps } from "./sync/limits.ts";
 import { isServerTime } from "./sync/log.ts";
 import { transient } from "./sync/retry.ts";
 import { brotliSnapshot } from "./sync/snapshot-cache.ts";
-import { handleSocket } from "./sync/socket.ts";
 import { TxError } from "./sync/tx-error.ts";
 import { registerWorkspaceApi } from "./workspaces.ts";
 
@@ -71,6 +69,11 @@ export interface AppOptions {
   inbound?: InboundConfig | null;
   /** How often a socket must answer a protocol ping, ms (sync/socket.ts). */
   socketLiveness?: number;
+  /**
+   * Behind bun-front.ts (temporary, the Bun prototype RSVA-656): the first hop is the front on a unix socket, which sets
+   * X-Forwarded-For to its own peer, or appends it when that peer is a trusted proxy. Trusted like a proxy for that.
+   */
+  front?: boolean;
 }
 
 /**
@@ -101,8 +104,8 @@ export function buildApp(opts: AppOptions = {}) {
   const files = opts.files ?? new Map<string, StaticFile>();
   const guard = opts.guard ?? guardConfig();
   const headers = securityHeaders(files, guard);
-  // Behind a reverse proxy (Caddy in production), RSVA_TRUST_PROXY lists its addresses so rate limits see client IPs.
-  const trustProxy = process.env.RSVA_TRUST_PROXY?.split(",").map((s) => s.trim()).filter(Boolean);
+  const trustProxy = trustedProxies();
+  const proxies = compileTrust(trustProxy);
   const app = Fastify({
     logger: {
       level: opts.logLevel ?? process.env.LOG_LEVEL ?? "info",
@@ -121,7 +124,7 @@ export function buildApp(opts: AppOptions = {}) {
       req.log.info({ err: { code: err.code } }, "request refused");
       return (reply as FastifyReply).headers(headers).code(err.statusCode ?? 400).send({ error: "invalid", message: "The URL cannot be decoded or is too long." });
     },
-    ...(trustProxy?.length ? { trustProxy } : {}),
+    ...(opts.front ? { trustProxy: (addr: string, hop: number) => hop === 0 || !!proxies?.(addr, hop) } : trustProxy.length ? { trustProxy } : {}),
   });
   const mailer = opts.mailer ?? mailerFromEnv(process.env, (msg) => app.log.warn(msg));
   // A JSON content type with no body (curl wrappers send it on every DELETE) reads as no body, not a 400. Anything else
@@ -315,35 +318,22 @@ export function buildApp(opts: AppOptions = {}) {
     return reply.send(v.body);
   });
 
-  // The client's address for an upgrade, as Fastify gives req.ip to a request: through the trusted proxies, if any.
-  const proxies = trustProxy?.length ? proxyaddr.compile(trustProxy) : null;
-  const clientIp = (req: IncomingMessage) => (proxies ? proxyaddr(req, proxies) : (req.socket.remoteAddress ?? ""));
   // WebSocket frame compression is off: frames are short, and per-connection deflate costs memory.
   const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: MAX_FRAME_BYTES });
   app.server.on("upgrade", (req, socket, head) => {
     if (req.url !== "/ws") return socket.destroy();
-    const status = rejectStatus(req.headers, guard);
-    if (status) {
-      socket.end(`HTTP/1.1 ${status} ${status === 421 ? "Misdirected Request" : "Forbidden"}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
-      return;
-    }
-    // Without a session the socket opens and closes at once with CLOSE_UNAUTHORIZED: a browser cannot read the status of
-    // a refused upgrade, and the client must tell "sign in again" from "the network is down".
-    // Behind the same failures limit as requireActor: a flood of wrong secrets here must not read the database either.
-    // Refused like the guard refuses, before the upgrade: the client takes it for the network and retries later.
-    authenticateFrom(req.headers, clientIp(req)).then(
-      ({ actor, retryAfter }) => {
-        if (retryAfter) {
-          socket.end(`HTTP/1.1 429 Too Many Requests\r\nRetry-After: ${retryAfter}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    admit(req.headers, clientIp(req, proxies), guard).then(
+      (a) => {
+        if ("status" in a) {
+          const wait = a.retryAfter ? `Retry-After: ${a.retryAfter}\r\n` : "";
+          socket.end(`HTTP/1.1 ${a.status} ${refusalText(a.status)}\r\n${wait}Connection: close\r\nContent-Length: 0\r\n\r\n`);
           return;
         }
         wss.handleUpgrade(req, socket, head, (ws) => {
           // First of all, on every socket, those about to be refused too: a bad or oversized frame is an `error` event, and
           // one nobody listens to ends the process. `ws` closes the socket by itself, with 1002 or 1009.
           ws.on("error", (e) => app.log.warn({ err: e.message }, "socket error"));
-          // A browser always sends Origin on a WebSocket; a cookie without one is not a page of ours.
-          if (!actor || (needsOrigin(actor) && !req.headers.origin)) ws.close(CLOSE_UNAUTHORIZED, "sign in first");
-          else handleSocket(ws, actor, () => authenticate(req.headers), opts.socketLiveness);
+          openSocket(ws, a.actor, req.headers, opts.socketLiveness);
         });
       },
       (e: unknown) => {
