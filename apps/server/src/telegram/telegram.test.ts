@@ -3,7 +3,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Readable } from "node:stream";
 import { afterAll, beforeAll, test } from "bun:test";
 import { NOTIFY_DEFAULTS, type NotifyPrefs, type NotifySettingsView, type TelegramLink, type TelegramView } from "@rsva/protocol";
 import { ISSUE_KEY } from "@rsva/schema/models";
@@ -388,7 +387,7 @@ test("a comment's pictures follow its message as a reply to it, and a reply to o
   const file = async (text: string, mime: string, stored = true) => {
     const bytes = Buffer.from(text);
     const sha = createHash("sha256").update(bytes).digest("hex");
-    if (stored) await blobs.put(f.ws.workspaceId, sha, Readable.from([bytes]), 1000);
+    if (stored) await blobs.put(f.ws.workspaceId, sha, new Blob([bytes]).stream(), 1000);
     await db.insert(blob).values({ workspaceId: f.ws.workspaceId, sha256: sha, size: bytes.length, mime }).onConflictDoNothing();
     return `![image](/files/${f.ws.slug}/${sha})`;
   };

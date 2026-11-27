@@ -1,5 +1,5 @@
-// Files of a workspace (PLNR-50): `PUT /files/:ws/:sha256` uploads, `GET` (and `HEAD`, which Fastify answers from the
-// same route) reads. The browser hashes a file before it uploads it and asks HEAD first, so a file the workspace already
+// Files of a workspace (PLNR-50): `PUT /files/:ws/:sha256` uploads, `GET` (and `HEAD`, which the same route answers)
+// reads. The browser hashes a file before it uploads it and asks HEAD first, so a file the workspace already
 // has costs one request and no bytes.
 //
 // Access is the workspace's: a member reads and, with issues.write, uploads. Anyone else, signed in or not, gets 404, as
@@ -13,7 +13,6 @@
 import { can, GRANT_NAMES, refusal } from "@rsva/policy";
 import { FILE_MAX, IMAGE_TYPES, SHA256 } from "@rsva/schema/models";
 import { and, eq, sum } from "drizzle-orm";
-import { Readable } from "node:stream";
 import { accessBySlug } from "../auth/access.ts";
 import { signedIn } from "../auth/routes.ts";
 import { db, schema } from "../db.ts";
@@ -55,7 +54,7 @@ export class StoreError extends Error {
  * budget: the browser's upload and a photo sent to the bot (PLNR-205) go this one way. A file the workspace has is not
  * read again, so it needs no length. `budgetTaken`: the caller took the upload budget before it had the bytes.
  */
-export async function storeFile(store: BlobStore, workspaceId: string, userId: string, sha: string, body: Readable, length: number, contentType: string | undefined, budgetTaken = false) {
+export async function storeFile(store: BlobStore, workspaceId: string, userId: string, sha: string, body: ReadableStream<Uint8Array>, length: number, contentType: string | undefined, budgetTaken = false) {
   const [had] = await db.select({ size: blob.size, mime: blob.mime }).from(blob).where(and(eq(blob.workspaceId, workspaceId), eq(blob.sha256, sha)));
   if (had) return { created: false, ...had };
   if (!Number.isSafeInteger(length) || length < 0) throw new StoreError(411, "length_required", "send the file with a Content-Length");
@@ -143,7 +142,7 @@ export function registerFileRoutes(root: Registrar, store: BlobStore): void {
       return answer(403, { error: "forbidden", message: a.viewer.scope === "custom" ? `the token lacks ${GRANT_NAMES["issues.write"]} or ${GRANT_NAMES["comments.write"]}` : refusal(a.viewer, "issues.write", "upload files") });
     const sha = req.params.sha;
     const length = req.headers["content-length"] ? Number(req.headers["content-length"]) : NaN;
-    const body = req.body instanceof ReadableStream ? Readable.fromWeb(req.body as import("node:stream/web").ReadableStream) : Readable.from([]);
+    const body = req.body instanceof ReadableStream ? (req.body as ReadableStream<Uint8Array>) : new Blob().stream();
     try {
       const { created, size, mime } = await storeFile(store, a.workspaceId, req.actor!.userId, sha, body, length, req.headers["content-type"]);
       return answer(created ? 201 : 200, { ok: true, sha256: sha, size, mime });

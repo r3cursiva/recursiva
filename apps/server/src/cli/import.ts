@@ -4,7 +4,6 @@
 // without it a repeated import leaves everyone's role as it is here.
 // --files: the bytes of the bundle's File lines, each named by its SHA-256; they go to the server's blob store.
 // --expect-sync-id: the workspace's log position; if it moved, nothing is imported.
-import { createReadStream } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import type { BundleHeader, BundleLine } from "@rsva/schema/bundle";
@@ -22,7 +21,7 @@ await migrateDb();
 const r = await importBundle(await readNdjson<BundleHeader | BundleLine>(Bun.file(file).stream()), {
   updateRoles: values["update-roles"],
   ...(expected ? { expectSyncId: Number(expected) } : {}),
-  ...(dir ? { files: { read: (sha256) => createReadStream(join(dir, sha256)), store: blobStoreFromEnv() } } : {}),
+  ...(dir ? { files: { read: (sha256) => Bun.file(join(dir, sha256)).stream(), store: blobStoreFromEnv() } } : {}),
 });
 console.log(`Imported in ${r.ms} ms:`, r.counts);
 await sql.end();
