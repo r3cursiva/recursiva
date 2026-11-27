@@ -99,8 +99,8 @@ test("a connection lost in the middle of a transaction: it runs again and writes
   assert.equal(runs, 2);
   assert.equal(r.s, s0 + 1);
   assert.equal(await lastSyncId(ws.workspaceId), s0 + 1);
-  // Without patches/postgres@3.4.9.patch the driver's rollback on the dead connection stops the process, and the next
-  // query on that connection gets its FATAL. More queries than the pool has connections reach it.
+  // A driver that stops the process on its rollback over the dead connection, or hands that connection's FATAL to the
+  // next query on it (postgres.js did both until patched), fails here: more queries than the pool has connections reach it.
   const rows = await Promise.all(Array.from({ length: 12 }, () => db.execute(sql`select 1 as one, pg_sleep(0.02)`)));
   assert.deepEqual(rows.map((r) => r.length), Array(12).fill(1));
 });

@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import postgres from "postgres";
+import { SQL } from "bun";
 import type { PresetName } from "./generate.ts";
 
 
@@ -31,14 +31,15 @@ export async function fixtureDatabase(name: string, preset: PresetName | null, s
   const base = new URL(process.env.DATABASE_URL ?? DEFAULT_URL);
   const admin = new URL(base);
   admin.pathname = "/postgres";
-  // One connection that lives until drop: the lock is held by its session.
-  const sql = postgres(admin.href, { max: 1, max_lifetime: null, onnotice: () => {} });
+  // One connection that lives until drop (Bun.sql has no idle timeout or lifetime unless asked): the lock is held by its
+  // session.
+  const sql = new SQL({ url: admin.href, max: 1 });
   const drop = async () => {
     try {
       await sql.unsafe(`drop database if exists ${name} with (force)`);
     } finally {
       // Ending the session releases the lock.
-      await sql.end();
+      await sql.close();
     }
   };
   const url = new URL(base);

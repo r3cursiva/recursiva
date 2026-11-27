@@ -59,5 +59,5 @@ try {
   console.error("moved:", report);
   console.error("not migrated yet:", left);
 } finally {
-  await sql.end();
+  await sql.close();
 }
