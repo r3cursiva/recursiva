@@ -1,7 +1,5 @@
 // The commands: each is a thin call of the agent API (docs/agents-api.md). Names, keys and refusals are the server's, so
 // nothing here knows a state, a label or a rule. A value of "none" clears a field, as `cycle:none` means no cycle.
-import { createHash } from "node:crypto";
-import { readFile, rm } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import { ApiError, Client, failure, NetworkError, SESSION_SERVICE, UsageError, type Query } from "@rsva/terminal/client";
 import { MY_WORK, STATE_GROUPS, type IssueRow } from "@rsva/terminal/issues";
@@ -281,15 +279,15 @@ async function editDescription(c: Ctx): Promise<string> {
   const before = await read();
   const file = scratchFile(key(c).replace(/[^A-Z0-9-]/g, "_"), before ? `${before}\n` : "", c.io.env);
   const code = await c.io.edit(file);
-  const after = (await readFile(file, "utf8")).trimEnd();
+  const after = (await Bun.file(file).text()).trimEnd();
   if (code !== 0) throw new UsageError(`the editor ended with ${code}: nothing saved, the text is in ${file}`);
   if (after === before.trimEnd()) {
-    await rm(file);
+    await Bun.file(file).delete();
     return done(c, `no change to ${key(c)}`);
   }
   if ((await read()) !== before) throw new ApiError(`the description of ${key(c)} changed while you edited: nothing saved, your text is in ${file}`, 409);
   await c.api.request("PATCH", issuePath(c), { body: { description: after } });
-  await rm(file);
+  await Bun.file(file).delete();
   return done(c, `updated the description of ${key(c)}`);
 }
 
@@ -333,10 +331,12 @@ const FILE_TYPES: Record<string, string> = {
 /** `attach`: the file's bytes go up under their SHA-256 (a file the workspace has is not stored twice), then onto the issue. */
 async function attach(c: Ctx): Promise<string> {
   const path = c.args[1]!;
-  const bytes = await readFile(path).catch(() => {
-    throw new UsageError(`cannot read ${path}`);
-  });
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const bytes = await Bun.file(path)
+    .bytes()
+    .catch(() => {
+      throw new UsageError(`cannot read ${path}`);
+    });
+  const sha256 = new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
   const name = c.v.name ?? basename(path);
   await c.api.upload(sha256, bytes, FILE_TYPES[extname(path).toLowerCase()] ?? "application/octet-stream");
   return wrote(c, c.api.request("POST", issuePath(c, "/files"), { body: { sha256, name } }), `attached ${name} to ${key(c)}`);

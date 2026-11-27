@@ -1,0 +1,7 @@
+#!/bin/sh
+# A pull brings new code; the CLI built into one file (apps/cli/dist/rsva, `bun run build`) would go on running the old
+# one. So once it has been built, every merge, a pull's included, builds it again: about a third of a second. A copy that
+# never built it (a contributor running bin/rsva.js) is left alone. A failed build says so and keeps the merge.
+[ -x apps/cli/dist/rsva ] || exit 0
+bun run --filter @rsva/cli build >/dev/null || echo "post-merge: apps/cli/dist/rsva was not rebuilt: bun run --filter @rsva/cli build" >&2
+exit 0

@@ -101,7 +101,8 @@ with its own recursiva token and a GitHub token of its own, never yours. Require
 - **`rsva` CLI** (`apps/cli`): issues, comments, links, relations and cycles from a shell; compact text by default, `--json`
   for the server's answer; no runtime dependencies. `rsva help` lists the commands.
   Not on npm yet: it runs from a clone, `bun install` and `bun apps/cli/bin/rsva.js` (the steps:
-  [Getting rsva](https://rsva.dev/docs/terminal/cli#getting-rsva)). `rsva tui` comes with it.
+  [Getting rsva](https://rsva.dev/docs/terminal/cli#getting-rsva)), or as one file that starts in half the time:
+  `bun run --filter @rsva/cli build` makes `apps/cli/dist/rsva`. `rsva tui` comes with it.
 - **HTTP API**, `/api/v1/workspaces/:ws/...`: issues, comments, cycles, relations, links, labels, states, projects, tokens,
   and agent runs (`POST …/issues/:key/runs` claims an issue with a lease; `…/runs/renew`, `/complete`, `/fail`; `GET`
   lists the newest 50 with the issue's criteria; a lapsed lease stays the holder's until another agent claims; three failed

@@ -1034,6 +1034,29 @@ test("bin/rsva.js, run as people run it (its #! line: Bun), starts the CLI", asy
   assert.equal(seen.at(-1)!.url, "/api/v1/workspaces/acme/issues?project=CORE");
 });
 
+test("the compiled binary (bun run build) answers as the launcher does, and starts the TUI from its folder", async () => {
+  // The package's own build script, into the folder it builds to (the TUI is found two folders up from the binary, as
+  // from src/main.ts), under a name of this run's.
+  const cwd = new URL("..", import.meta.url).pathname;
+  const name = `dist/rsva-test-${process.pid}`;
+  const script = (JSON.parse(await readFile(join(cwd, "package.json"), "utf8")) as { scripts: { build: string } }).scripts.build;
+  assert.match(script, / --outfile dist\/rsva$/);
+  const built = spawnSync("sh", ["-c", script.replace(/dist\/rsva$/, name)], { cwd });
+  const bin = join(cwd, name);
+  assert.equal(built.status, 0, built.stderr.toString());
+  try {
+    const env = { ...process.env, RSVA_URL: url, RSVA_WS: "acme", RSVA_TOKEN: "rsva_secret" };
+    assert.equal((await promisify(execFile)(bin, ["help"], { env })).stdout.trimEnd(), (await cli(["help"])).out);
+    answers = [{ body: { total: 0, issues: [] } }];
+    assert.equal((await promisify(execFile)(bin, ["api", "GET", "/issues"], { env })).stdout, '{"total":0,"issues":[]}\n');
+    const tui = spawnSync(bin, ["tui", "nope"], { env });
+    assert.equal(tui.stderr.toString(), "rsva tui: no command nope: dispatch, agents, or none for the screen\n");
+    assert.equal(tui.status, 2);
+  } finally {
+    await rm(bin, { force: true });
+  }
+});
+
 test("the command for the page before is built from the cleaned answer and quoted for the shell", async () => {
   const older = `2026-10-29 10:00'; rm -rf ~ #${E}]0;pwned${BEL}`;
   answers = [{ body: { comments: [], older } }, { body: { comments: [], older } }];
