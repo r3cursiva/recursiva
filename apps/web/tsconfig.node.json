@@ -1,0 +1,11 @@
+{
+  // vite.config.ts and build/ run on Bun (`bun --bun vite`): Bun's globals and no DOM, apart from tsconfig.json, where
+  // Bun's globals would replace the DOM's event types.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": ["bun-types"]
+  },
+  "include": ["vite.config.ts", "build"]
+}

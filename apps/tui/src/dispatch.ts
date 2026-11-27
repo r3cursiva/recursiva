@@ -11,9 +11,8 @@
 // `release` and `security`, and makes git push with the agents' GitHub token; the two tokens it needs, that one and
 // the agents' planner token, go into its session's own settings file. Owner's decisions 2026-11-05: Claude only, no
 // mode that skips permissions.
-import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { isProposalLabel } from "@rsva/policy";
@@ -97,7 +96,7 @@ export async function loadConfig(file = DEFAULT_CONFIG): Promise<Config> {
   if (file === DEFAULT_CONFIG) await moveLegacyFiles();
   let own: Partial<Config> = {};
   try {
-    own = JSON.parse(await readFile(file, "utf8")) as Partial<Config>;
+    own = (await Bun.file(file).json()) as Partial<Config>;
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(`${file}: ${(e as Error).message}`);
   }
@@ -282,7 +281,7 @@ export function planOf(issue: IssueForDispatch, choice: Choice, config: Config):
   if (!repo) throw new Error(`${project}: no repository to dispatch to (INFRA and hosts stay with /tasks)`);
   const worktree = join(repo, ".claude", "worktrees", branch);
   const reuse = existsSync(worktree);
-  const sessionId = randomUUID();
+  const sessionId = crypto.randomUUID();
   // An executor on the curator's own model saves nothing.
   if (choice.executor && choice.executor === choice.model) throw new Error(`no ${choice.executor} executor for Claude on ${choice.model}`);
   // A reused clone without node_modules: the earlier dispatch stopped (the TUI quit) between the clone and the install.
@@ -334,7 +333,7 @@ export class Runs {
   }
   async all(): Promise<Run[]> {
     try {
-      return JSON.parse(await readFile(this.file, "utf8")) as Run[];
+      return (await Bun.file(this.file).json()) as Run[];
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
       throw e;
@@ -378,7 +377,7 @@ const CLAUDE_STATE = join(homedir(), ".claude.json");
 export async function trustClone(path: string, trusted: boolean, file = CLAUDE_STATE): Promise<void> {
   let text: string;
   try {
-    text = await readFile(file, "utf8");
+    text = await Bun.file(file).text();
   } catch (e) {
     if (!trusted && (e as NodeJS.ErrnoException).code === "ENOENT") return;
     throw new Error(`${file}: ${(e as Error).message}`);
@@ -391,7 +390,7 @@ export async function trustClone(path: string, trusted: boolean, file = CLAUDE_S
   if (trusted) projects[path] = { ...projects[path], hasTrustDialogAccepted: true, hasClaudeMdExternalIncludesApproved: false, hasClaudeMdExternalIncludesWarningShown: true };
   else if (path in projects) delete projects[path];
   else return;
-  const tmp = `${file}.plnr.${process.pid}.${randomUUID()}.tmp`;
+  const tmp = `${file}.plnr.${process.pid}.${crypto.randomUUID()}.tmp`;
   await writeFile(tmp, `${JSON.stringify(state, null, 2)}\n`, { mode: (await stat(file)).mode & 0o777 });
   await rename(tmp, file);
 }
@@ -415,7 +414,7 @@ export async function cleanUp(run: Run, deps: { exec: Exec; runs: Runs; settings
   if (live) await exec("rex", ["kill", run.rexSession]);
   const trash = deps.trash ?? TRASH;
   await mkdir(trash, { recursive: true, mode: 0o700 });
-  if (existsSync(run.worktree)) await rename(run.worktree, join(trash, `${new Date(deps.now?.() ?? Date.now()).toISOString().slice(0, 10)}-${run.key}-${randomUUID()}`));
+  if (existsSync(run.worktree)) await rename(run.worktree, join(trash, `${new Date(deps.now?.() ?? Date.now()).toISOString().slice(0, 10)}-${run.key}-${crypto.randomUUID()}`));
   await rm(deps.settings, { force: true });
   await trustClone(run.worktree, false, deps.claudeState);
   await deps.runs.remove(run.key);
@@ -518,7 +517,7 @@ export function stepTexts(p: Plan): { fetch: string; claim: string; worktree: st
 async function notOwnClone(dir: string, branch: string, url: string): Promise<string | null> {
   const git = join(dir, ".git");
   if (!(await lstat(git).catch(() => null))?.isDirectory()) return "not a git clone";
-  const read = (f: string) => readFile(join(git, f), "utf8").catch(() => "");
+  const read = (f: string) => Bun.file(join(git, f)).text().catch(() => "");
   if ((await read("HEAD")).trim() !== `ref: refs/heads/${branch}`) return `not on the branch ${branch}`;
   // The url lines of its [remote "origin"] section, as git writes them.
   let section = "";
@@ -669,14 +668,14 @@ export async function dispatch(
       // Nothing of the checkout runs in the TUI (INSTALLERS). What a repository's `prepare` makes (recursiva's cn-tables)
       // the agent makes in its session; the prompt says so.
       const installer = installerOf(p.repo)!;
-      const manager = (JSON.parse(await readFile(join(p.worktree, "package.json"), "utf8")) as { packageManager?: string }).packageManager;
+      const manager = ((await Bun.file(join(p.worktree, "package.json")).json()) as { packageManager?: string }).packageManager;
       const [tool, ...args] = installer.command;
       if (manager !== undefined && !installer.manager.test(manager)) throw new Error(`packageManager is not a ${tool} version: ${manager}`);
       await exec(tool, args, { cwd: p.worktree, env: installer.env });
     });
   const rexSession = await step(names.rex, async () => {
     // The agent's two tokens, read before the claim, into its session's own settings.
-    const profile = JSON.parse(await readFile(PROFILE, "utf8")) as Profile;
+    const profile = (await Bun.file(PROFILE).json()) as Profile;
     // git's global config is not read (/dev/null): the owner's name and address come in as the commit identity.
     const who = async (key: string) => (await exec("git", ["config", "--global", key]).catch(() => "")).trim();
     const [name, email] = await Promise.all([who("user.name"), who("user.email")]);

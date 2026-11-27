@@ -10,7 +10,6 @@
 // renewals can be missed (a network blip) before it lapses, and a Mac that sleeps or closes frees the issue for other
 // agents within the hour. A lapsed lease stays the holder's until another agent claims: a late renewal, and the agent's
 // own `complete`, just work.
-import { readFile } from "node:fs/promises";
 import type { RunStage } from "@rsva/schema/models";
 import { Client } from "@rsva/terminal/client";
 
@@ -64,7 +63,7 @@ export const restCallsOf: CallsOf = (env) => restRunCalls(new Client(env));
 export async function sessionCalls(settings: string, callsOf: CallsOf = restCallsOf): Promise<RunCalls | null> {
   let env: Record<string, string> | undefined;
   try {
-    env = (JSON.parse(await readFile(settings, "utf8")) as { env?: Record<string, string> }).env;
+    env = ((await Bun.file(settings).json()) as { env?: Record<string, string> }).env;
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw e;

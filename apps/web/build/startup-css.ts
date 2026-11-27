@@ -11,7 +11,6 @@
 // and another of the same property used only later would meet in the wrong order (`px-3` from one sheet, `p-2` from the
 // other); compiling Tailwind again with the startup candidates loses what Vite does to the stylesheet (imports, font
 // URLs, minifying); a `prefetch` of the whole sheet in the page takes the line from the cold start at 120 KB/s.
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { transform, type CustomAtRules, type Selector, type SelectorComponent, type Visitor } from "lightningcss";
 import type { Plugin, Rolldown } from "vite";
@@ -48,7 +47,7 @@ export function startupCss(): Plugin {
         const whole = String(css.source);
         const startup = startupText(bundle, entry);
         const source = keepUsed(whole, (name) => startup.includes(name));
-        const name = `assets/startup-${createHash("sha256").update(source).digest("base64url").slice(0, 8)}.css`;
+        const name = `assets/startup-${new Bun.CryptoHasher("sha256").update(source).digest("base64url").slice(0, 8)}.css`;
         this.emitFile({ type: "asset", fileName: name, source });
         // The whole sheet keeps its name: what is cut from it follows from its content alone.
         css.source = withoutFontFaces(whole);

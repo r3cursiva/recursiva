@@ -1,16 +1,17 @@
 // The sync engine's copy on this Mac (PLNR-306, owner's decision 2026-11-05): a folder per workspace under
 // ~/Library/Caches/rsva, the same copy a browser keeps in IndexedDB. Files are 0600 in folders of 0700: the copy is the
-// workspace in the clear, for this user only. Values go through node:v8's serialize, the structured clone IndexedDB
+// workspace in the clear, for this user only. Values go through bun:jsc's serialize, the structured clone IndexedDB
 // uses, so Maps and Dates come back as they went in. A write goes to a temporary file renamed over the old one: a crash
 // leaves the old copy or the new, never half of one.
 //
-// On Bun that serialize is JavaScriptCore's, another format than Node's V8: a copy Node wrote cannot be read (RSVA-663).
+// That format is JavaScriptCore's (node:v8's serialize on Bun writes the same bytes, checked 2026-11-28), another than
+// Node's V8: a copy Node wrote cannot be read (RSVA-663).
 // Each folder names its format, and a folder in another one is dropped on open and filled again from the server. A Node
 // copy's unsent edits go with it: quit the TUI with nothing pending before the switch. Measured on a 5000-issue
 // snapshot (2026-11-27): 4.7 ms to write and 1.3 ms to read on Bun 1.4.5, against 1.3 and 2.2 ms on Node 26.
-import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { deserialize, serialize } from "node:v8";
+import { deserialize, serialize } from "bun:jsc";
 import type { KeptFeed } from "@rsva/protocol";
 import type { Disk, Disks } from "@rsva/sync";
 
@@ -24,7 +25,7 @@ let writes = 0;
 
 async function read<T>(file: string): Promise<T | undefined> {
   try {
-    return deserialize(await readFile(file)) as T;
+    return deserialize(await Bun.file(file).bytes()) as T;
   } catch (e) {
     if (missing(e)) return undefined;
     throw e;
@@ -33,7 +34,9 @@ async function read<T>(file: string): Promise<T | undefined> {
 
 async function write(file: string, value: unknown): Promise<void> {
   const tmp = `${file}.${process.pid}.${++writes}.tmp`;
-  await writeFile(tmp, serialize(value), { mode: 0o600 });
+  // node:fs, not Bun.write: Bun 1.4.5 ignores Bun.write's mode for bytes or a string (checked 2026-11-28 on macOS: the
+  // file came out 0644), and the copy is 0600.
+  await writeFile(tmp, serialize(value, { binaryType: "nodebuffer" }), { mode: 0o600 });
   await rename(tmp, file);
 }
 
@@ -56,7 +59,7 @@ export function fileDisks(root: string): Disks {
       const tx = join(dir, "tx");
       const feeds = join(dir, "feeds");
       const format = join(dir, "format");
-      if ((await readFile(format, "utf8").catch(() => null)) !== FORMAT) await rm(dir, { recursive: true, force: true });
+      if ((await Bun.file(format).text().catch(() => null)) !== FORMAT) await rm(dir, { recursive: true, force: true });
       await Promise.all([mkdir(tx, { recursive: true, mode: 0o700 }), mkdir(feeds, { recursive: true, mode: 0o700 })]);
       await writeFile(format, FORMAT, { mode: 0o600 });
       const feedFile = (issueId: string) => join(feeds, `${segment(issueId)}.bin`);

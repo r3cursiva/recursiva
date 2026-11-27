@@ -7,7 +7,7 @@
     "dev": "portless rsva bun --bun vite",
     "build": "bun --bun vite build",
     "preview": "bun --bun vite preview",
-    "typecheck": "bun check -p .",
+    "typecheck": "bun check -p . && bun check -p tsconfig.node.json",
     "test": "bun test --parallel --timeout=60000 --preload=../../tools/test-watchdog/src/watchdog.ts ./src ./build"
   },
   "dependencies": {
