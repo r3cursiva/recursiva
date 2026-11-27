@@ -121,11 +121,11 @@ export class DiskBlobStore implements BlobStore {
 
 /**
  * The store the server uses: RSVA_FILES_DIR (production sets it), else `.data/files` of the repository the server runs
- * in (the nearest directory up with pnpm-workspace.yaml: `pnpm dev` runs in apps/server), else of the working directory.
+ * in (the nearest directory up with bun.lock: `bun run dev` runs in apps/server), else of the working directory.
  */
-export function blobStoreFromEnv(env: NodeJS.ProcessEnv = process.env): BlobStore {
+export function blobStoreFromEnv(env: NodeJS.ProcessEnv = process.env, cwd = process.cwd()): BlobStore {
   if (env.RSVA_FILES_DIR) return new DiskBlobStore(env.RSVA_FILES_DIR);
-  let dir = process.cwd();
-  while (!existsSync(join(dir, "pnpm-workspace.yaml")) && dirname(dir) !== dir) dir = dirname(dir);
-  return new DiskBlobStore(join(existsSync(join(dir, "pnpm-workspace.yaml")) ? dir : process.cwd(), ".data/files"));
+  let dir = cwd;
+  while (!existsSync(join(dir, "bun.lock")) && dirname(dir) !== dir) dir = dirname(dir);
+  return new DiskBlobStore(join(existsSync(join(dir, "bun.lock")) ? dir : cwd, ".data/files"));
 }

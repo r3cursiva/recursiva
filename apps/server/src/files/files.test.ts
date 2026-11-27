@@ -9,7 +9,7 @@ import { addMember, asToken, asUser, fetchAs, importFixture, issueWithRefs, star
 import { dispositionName } from "./routes.ts";
 import { fileType, imageSize, sniffImage } from "./sniff.ts";
 import { avif, gif, jpeg, png, u24le, webp } from "../test/images.ts";
-import { DiskBlobStore } from "./store.ts";
+import { blobStoreFromEnv, DiskBlobStore } from "./store.ts";
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let dir: string;
@@ -260,4 +260,12 @@ test("imageSize reads PNG, JPEG and the three kinds of WebP from their headers",
   assert.equal(imageSize(jpeg(64, 64, fakeSof)), null);
   assert.equal(imageSize(jpeg(64, 64).subarray(0, 40)), null);
   assert.equal(imageSize(jpeg(64, 0)), null);
+});
+
+test("without RSVA_FILES_DIR the files go to .data/files of the repository, also when the server runs in apps/server", () => {
+  const repo = join(import.meta.dirname, "../../../..");
+  const store = blobStoreFromEnv({}, join(repo, "apps/server"));
+  assert.ok(store instanceof DiskBlobStore);
+  assert.equal(store.root, join(repo, ".data/files"));
+  assert.equal((blobStoreFromEnv({ RSVA_FILES_DIR: "/srv/files" }) as DiskBlobStore).root, "/srv/files");
 });
