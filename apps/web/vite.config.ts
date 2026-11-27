@@ -20,7 +20,7 @@ const root = new URL("../../", import.meta.url).pathname;
 /**
  * cn's merge tables, built from the theme in globals.css and only for the class groups the sources use: a size or color
  * added to the theme is known to cn on the next build, and a dev server rebuilds them on a save. The file is generated,
- * not committed (`pnpm cn:tables` writes it after an install, for the type check and tests).
+ * not committed (`bun run cn:tables` writes it after an install, for the type check and tests).
  */
 function cnTables() {
   return cn({
@@ -44,13 +44,13 @@ export default defineConfig({
         // React, MobX and the scheduler change only on a dependency bump; our code changes on every deploy. Apart, a
         // deploy re-downloads only our chunk and the libraries stay cached (immutable names, Service Worker).
         advancedChunks: {
-          groups: [{ name: "vendor", test: /node_modules[\\/]\.pnpm[\\/](react|react-dom|scheduler|mobx|mobx-react-lite)@/ }],
+          groups: [{ name: "vendor", test: /node_modules[\\/]\.bun[\\/](react|react-dom|scheduler|mobx|mobx-react-lite)@/ }],
         },
       },
     },
   },
   server: {
-    // portless --tailscale (pnpm dev:ts) passes the tailnet URL; Vite rejects unknown Host names otherwise.
+    // portless --tailscale (bun run dev:ts) passes the tailnet URL; Vite rejects unknown Host names otherwise.
     allowedHosts: [".localhost", ...(process.env.PORTLESS_TAILSCALE_URL ? [new URL(process.env.PORTLESS_TAILSCALE_URL).hostname] : [])],
     proxy: {
       // changeOrigin: the API server accepts only loopback Host names; the page's Origin still reaches it and is checked
