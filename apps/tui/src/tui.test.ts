@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { deflateSync } from "node:zlib";
 import { join } from "node:path";
 import { test } from "bun:test";
 import { issue, L, S, U } from "../../../packages/query/test/fixture.ts";
@@ -856,6 +857,39 @@ test("images: a WebP larger than 1200 px is sent as a PNG of 1200 px a side with
     process.env.PATH = path;
     rmSync(bin, { recursive: true });
   }
+});
+
+/** A grey PNG `w` × `h` that decodes, its rows zeros: `rows` of them, so a big one is a few KB. */
+function greyPng(w: number, h: number, rows = h): Uint8Array {
+  const chunk = (type: string, data: Uint8Array) => {
+    const out = new Uint8Array(12 + data.length);
+    new DataView(out.buffer).setUint32(0, data.length);
+    out.set(new TextEncoder().encode(type), 4);
+    out.set(data, 8);
+    new DataView(out.buffer).setUint32(8 + data.length, Bun.hash.crc32(out.subarray(4, 8 + data.length)));
+    return out;
+  };
+  // Width, height, 8 bits of grey.
+  const ihdr = new Uint8Array(13);
+  ihdr.set(pngHead(w, h).subarray(16, 24));
+  ihdr[8] = 8;
+  return new Uint8Array(Bun.concatArrayBuffers([pngHead(0, 0).subarray(0, 8), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(new Uint8Array((w + 1) * rows))), chunk("IEND", new Uint8Array())]));
+}
+
+test("images: one that says it has more than 50 MP is refused at its header, the caption, not decoded into hundreds of MB (RSVA-654)", async () => {
+  let ready = () => {};
+  let loaded = new Promise<void>((r) => (ready = r));
+  const files: Record<string, Uint8Array> = { "/files/acme/small": greyPng(1600, 900), "/files/acme/big": greyPng(8000, 8000), "/files/acme/huge": greyPng(20000, 20000, 1) };
+  const p = new Pictures(async (src) => files[src]!, () => ready());
+  for (const src of Object.keys(files)) {
+    p.size(src, 300);
+    await loaded;
+    loaded = new Promise<void>((r) => (ready = r));
+  }
+  assert.deepEqual(p.size("/files/acme/small", 300), { cols: 85, rows: 24 }, "one under the limit is drawn");
+  // 64 MP in 62 KB: decoded, it is 256 MB.
+  assert.equal(p.size("/files/acme/big", 300), null);
+  assert.equal(p.size("/files/acme/huge", 300), null);
 });
 
 test("the issue screen keeps an image's rows and says where it is; scrolled, the rows above are cut from it", () => {

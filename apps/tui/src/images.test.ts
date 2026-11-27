@@ -3,6 +3,7 @@ import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "bun:test";
 import type { Fetch } from "@rsva/protocol";
+import { FILE_MAX } from "@rsva/schema/models";
 import { serverImages } from "./images.ts";
 
 const ORIGIN = "https://app.rsva.dev";
@@ -67,4 +68,20 @@ test("serverImages: a redirect from this server is not followed with the credent
     ours.close();
     other.close();
   }
+});
+
+test("serverImages: a body over the largest file the server keeps is refused, from its Content-Length or once read past it, not read whole", async () => {
+  const MiB = new Uint8Array(2 ** 20);
+  /** A body of 40 parts of 1 MiB, over the limit, and how many were read. */
+  const long = (headers: HeadersInit = {}) => {
+    const read = { parts: 0 };
+    const body = new ReadableStream<Uint8Array>({ pull: (c) => (++read.parts > 40 ? c.close() : c.enqueue(MiB)) }, { highWaterMark: 0 });
+    return { read, load: serverImages(ORIGIN, "Bearer secret", (async () => new Response(body, { headers })) as Fetch) };
+  };
+  const said = long({ "content-length": String(FILE_MAX + 1) });
+  await assert.rejects(said.load(FILE), /over 26214400 bytes/);
+  assert.equal(said.read.parts, 0, "refused from its Content-Length");
+  const unsaid = long();
+  await assert.rejects(unsaid.load(FILE), /over 26214400 bytes/);
+  assert.ok(unsaid.read.parts <= FILE_MAX / MiB.length + 2, `stopped past the limit, ${unsaid.read.parts} parts read`);
 });
