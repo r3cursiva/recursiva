@@ -19,6 +19,8 @@ export interface BodySpec {
   limit: number;
   /** Content types a `bytes` route takes as bytes; others it reads as JSON. */
   types?: RegExp;
+  /** The whole body must arrive within this many ms, or the read stops and the request is a 408. */
+  readMs?: number;
 }
 
 /** Fastify's default limit, kept: 1 MiB. */
@@ -33,16 +35,31 @@ const mediaType = (req: Request) => (req.headers.get("content-type") ?? "").spli
 /** Whether the request carries a body at all: a length above 0 or a chunked one. */
 const hasBody = (req: Request) => Number(req.headers.get("content-length") ?? 0) > 0 || req.headers.has("transfer-encoding");
 
-/** The body's bytes, at most `limit`: refused by its declared length at once, and counted as it arrives otherwise. */
-async function readBytes(req: Request, limit: number): Promise<Uint8Array> {
+/**
+ * The body's bytes, at most `limit`: refused by its declared length at once, and counted as it arrives otherwise. With
+ * `readMs`, a body still arriving after that long is a 408 and its stream is cancelled: a client that sends a byte now and
+ * then never keeps the read (and whatever slot waits on it) going.
+ */
+async function readBytes(req: Request, limit: number, readMs?: number): Promise<Uint8Array> {
   if (Number(req.headers.get("content-length") ?? 0) > limit) throw tooLarge();
   if (!req.body) return new Uint8Array();
+  const reader = req.body.getReader();
+  let late = false;
+  const timer = readMs === undefined ? undefined : setTimeout(() => ((late = true), void reader.cancel().catch(() => {})), readMs);
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of req.body) {
-    size += chunk.byteLength;
-    if (size > limit) throw tooLarge();
-    chunks.push(chunk);
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      // A cancelled read ends as if the body did: only the flag tells a cut body from a whole one.
+      if (late) throw new HttpError(408, "request_timeout", "Request body was not received in time");
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) throw tooLarge();
+      chunks.push(value);
+    }
+  } finally {
+    clearTimeout(timer);
   }
   return Buffer.concat(chunks);
 }
@@ -73,17 +90,17 @@ export async function readBody(req: Request, spec: BodySpec): Promise<unknown> {
   if (req.method === "GET" || req.method === "HEAD") return undefined;
   const type = mediaType(req);
   if (spec.kind === "ignore") {
-    await readBytes(req, spec.limit);
+    await readBytes(req, spec.limit, spec.readMs);
     return {};
   }
   // A type a `bytes` route does not take is read as any route reads it: JSON or text (the route then refuses it).
-  if (spec.kind === "bytes" && (!spec.types || spec.types.test(type))) return Buffer.from(await readBytes(req, spec.limit));
+  if (spec.kind === "bytes" && (!spec.types || spec.types.test(type))) return Buffer.from(await readBytes(req, spec.limit, spec.readMs));
   if (type === "application/json") {
-    const text = new TextDecoder().decode(await readBytes(req, spec.limit));
+    const text = new TextDecoder().decode(await readBytes(req, spec.limit, spec.readMs));
     // A JSON content type with no body (curl wrappers send it on every DELETE) reads as no body, not a 400.
     return text === "" ? null : parseJson(text);
   }
   if (!hasBody(req)) return undefined;
-  if (type === "text/plain") return new TextDecoder().decode(await readBytes(req, spec.limit));
+  if (type === "text/plain") return new TextDecoder().decode(await readBytes(req, spec.limit, spec.readMs));
   throw unsupported(type || "undefined");
 }

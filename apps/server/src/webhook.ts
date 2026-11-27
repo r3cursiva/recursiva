@@ -16,8 +16,8 @@ const READ_MS = 15_000;
 
 /**
  * The spec of a webhook route: its body as raw bytes (a signature covers the bytes sent, not their JSON), at most
- * `bodyLimit` of them, a few bodies read at once. A body still unread after READ_MS gives its slot back; the connection
- * itself ends with the server's idle timeout (http/serve.ts) if the client sends nothing more.
+ * `bodyLimit` of them, a few bodies read at once. A body still arriving after READ_MS is a 408: its read is cancelled, and
+ * only then is its slot given back, so a client that drips a byte now and then holds a slot for READ_MS at most.
  */
 export function rawWebhook(bodyLimit: number): RouteSpec {
   let reading = 0;
@@ -28,6 +28,7 @@ export function rawWebhook(bodyLimit: number): RouteSpec {
   return {
     body: "bytes",
     bodyLimit,
+    bodyReadMs: READ_MS,
     before: (req) => {
       const client = clientKey(req.ip);
       const mine = byClient.get(client) ?? 0;
@@ -35,7 +36,7 @@ export function rawWebhook(bodyLimit: number): RouteSpec {
       reading++;
       byClient.set(client, mine + 1);
       let held = true;
-      const release = () => {
+      slots.set(req, () => {
         if (held) {
           reading--;
           const left = byClient.get(client)! - 1;
@@ -43,14 +44,11 @@ export function rawWebhook(bodyLimit: number): RouteSpec {
           else byClient.delete(client);
         }
         held = false;
-        clearTimeout(timer);
-      };
-      const timer = setTimeout(release, READ_MS);
-      slots.set(req, release);
+      });
     },
     // Read: the slot is free again, before the handler runs.
     pre: (req) => free(req),
-    // Refused or failed while reading.
+    // Refused, failed or too slow (408) while reading: the read has stopped.
     done: free,
   };
 }

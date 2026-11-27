@@ -57,6 +57,8 @@ export interface RouteSpec {
   bodyLimit?: number;
   /** Content types a `bytes` body takes. */
   bodyTypes?: RegExp;
+  /** The body must arrive within this many ms, or the request is a 408 (a webhook nobody signed in to). */
+  bodyReadMs?: number;
   /** Runs once the response is made or the request failed: a step's cleanup. */
   done?: (req: Ctx) => void;
   /** Headers on every answer of the route, the content-security-policy among them replacing the common one. */
@@ -109,7 +111,7 @@ function refuse(url: string, path: string, method: string, headers: IncomingHttp
 
 /** One function per route: Bun.serve calls it with the request and the server. */
 export function compile(base: ChainBase, spec: RouteSpec, handler: Handler | null) {
-  const body = { kind: spec.body ?? "json", limit: spec.bodyLimit ?? DEFAULT_BODY_LIMIT, ...(spec.bodyTypes ? { types: spec.bodyTypes } : {}) };
+  const body = { kind: spec.body ?? "json", limit: spec.bodyLimit ?? DEFAULT_BODY_LIMIT, ...(spec.bodyTypes ? { types: spec.bodyTypes } : {}), ...(spec.bodyReadMs === undefined ? {} : { readMs: spec.bodyReadMs }) };
   return async (req: Request, server: Server<unknown>): Promise<Response> => {
     const started = performance.now();
     const url = pathOf(req.url);

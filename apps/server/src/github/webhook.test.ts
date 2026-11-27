@@ -730,12 +730,16 @@ test("a delivery read to the end gives its slot back", async () => {
   for (let i = 0; i < 3; i++) assert.equal((await deliver("ping", {}, { ip: "198.51.100.7" })).status, 200);
 });
 
-test("a body not read in 15 s loses its slot", async () => {
+test("a body still arriving after 15 s is a 408: its read stops and only then its slot is free", async () => {
   jest.useFakeTimers();
-  await slowBodies(2, "198.51.100.9");
+  const open = await slowBodies(2, "198.51.100.9");
+  const replies = open.map((s) => new Promise<string>((ok) => s.once("data", (d) => ok(String(d)))));
+  // A byte now and then: the connection is never idle, so only the read's own deadline ends it.
+  for (const s of open) s.write(" ");
   assert.ok(await answers("198.51.100.9"));
   jest.advanceTimersByTime(15_000);
   jest.useRealTimers();
+  for (const r of await Promise.all(replies)) assert.match(r, /^HTTP\/1\.1 408 /);
   assert.ok(await answers("198.51.100.9", 200));
 });
 
