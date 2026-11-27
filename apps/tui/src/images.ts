@@ -1,6 +1,6 @@
 // Images of a description or a comment on the issue screen (PLNR-327), drawn with the kitty graphics protocol: Rex,
 // Ghostty and kitty speak it (Rex answered a=q, a transmit, a cropped placement and a virtual one OK, 2026-11-06).
-// An image is fetched once with the TUI's credential, made a PNG of at most MAX_PX by `sips` when it is not one or is
+// An image is fetched once with the TUI's credential, made a PNG of at most MAX_PX by Bun.Image when it is not one or is
 // larger, sent to the terminal once, and placed over the blank rows the layout keeps for it. A frame places what is in
 // view, crops what the scroll cuts, and deletes what left; a row the grid wrote again gets its image placed again.
 //
@@ -10,11 +10,7 @@
 //   seeing the screen, and one wrong entry shifts every row after it.
 // - Half blocks in 24-bit colour: any terminal, two pixels a cell; needs the pixels, a later fallback.
 // Placements over the grid need neither: what they need, Rex confirmed.
-import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { readFilePath } from "@rsva/schema/models";
+import { FILE_MAX, readFilePath } from "@rsva/schema/models";
 import type { Fetch } from "@rsva/protocol";
 
 /** A cell's size in pixels, as Rex reports it (CSI 16 t: 8 × 16). Only the ratio matters: c and r scale the image. */
@@ -24,6 +20,13 @@ const CELL_H = 16;
 const MAX_ROWS = 24;
 /** The longest side sent to the terminal: a screenshot of a whole screen is cut down once, not sent whole. */
 const MAX_PX = 1200;
+/**
+ * The most pixels an image may say it has before it is decoded here: 50 MP, 200 MB once decoded. A phone's photo (12–48
+ * MP) and an 8K screen (33 MP) fit; an image bomb does not: a 62 KB PNG of 8000 × 8000 (64 MP) took the process from 69
+ * to 295 MB with Bun's default (268 MP), and is refused at its header with this. The server serves up to 100 MP inline
+ * (files/sniff.ts); a TUI that shows 1200 px leaves the rare one between to its caption.
+ */
+const MAX_PIXELS = 50e6;
 /** Base64 bytes in one escape sequence, as the protocol asks. */
 const CHUNK = 4096;
 
@@ -41,8 +44,29 @@ export function serverImages(origin: string, authorization: string, get: Fetch =
     if (url?.origin !== own) throw new Error("not a file of this server");
     const res = await get(url, { headers: { authorization }, redirect: "error" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return new Uint8Array(await res.arrayBuffer());
+    return bodyUpTo(res, FILE_MAX);
   };
+}
+
+/**
+ * A body of at most `max` bytes, as no file of the server is larger (FILE_MAX): any member uploads what the TUI reads, so
+ * a longer one is refused from its Content-Length before a byte is read, or once it is read past `max`, not kept whole.
+ */
+async function bodyUpTo(res: Response, max: number): Promise<Uint8Array> {
+  const over = () => new Error(`over ${max} bytes`);
+  if (Number(res.headers.get("content-length")) > max) {
+    await res.body?.cancel();
+    throw over();
+  }
+  const parts: Uint8Array[] = [];
+  let length = 0;
+  // Leaving the loop by the throw cancels the stream: the rest is not read.
+  for await (const part of res.body ?? []) {
+    length += part.length;
+    if (length > max) throw over();
+    parts.push(part);
+  }
+  return new Uint8Array(Bun.concatArrayBuffers(parts));
 }
 
 /** Whether this terminal draws kitty graphics. RSVA_TUI_IMAGES=0 or 1 decides; inside tmux the escapes do not pass. */
@@ -71,26 +95,20 @@ export function pngSize(b: Uint8Array): { w: number; h: number } | null {
   return { w: v.getUint32(16), h: v.getUint32(20) };
 }
 
-const sips = (args: string[]) => new Promise<string>((resolve, reject) => execFile("sips", args, (err, out) => (err ? reject(err) : resolve(out))));
-
-/** The bytes as a PNG of at most MAX_PX a side, with the original's size: `sips` (macOS) when it is not one or larger. */
+/**
+ * The bytes as a PNG of at most MAX_PX a side, with the original's size (RSVA-654). Bun.Image decodes in the process, so
+ * no `sips` (macOS only) and no temporary file holding what the issue shows: the TUI draws images on Linux too. A JPEG's
+ * EXIF orientation is applied, and metadata() reports the size turned the same way, so the layout keeps the PNG's shape.
+ * Bytes it cannot decode, or that say they hold more than MAX_PIXELS (ERR_IMAGE_TOO_MANY_PIXELS), reject, and the layout
+ * shows the caption.
+ */
 async function asPng(bytes: Uint8Array): Promise<{ png: Uint8Array; w: number; h: number }> {
   const size = pngSize(bytes);
   if (size && Math.max(size.w, size.h) <= MAX_PX) return { png: bytes, ...size };
-  // In a folder of this user only: the image may say what its issue says.
-  const dir = await mkdtemp(join(tmpdir(), "rsva-tui-image-"));
-  try {
-    const src = join(dir, "in");
-    const out = join(dir, "out.png");
-    await writeFile(src, bytes, { mode: 0o600 });
-    const dims = /pixelWidth: (\d+)[\s\S]*pixelHeight: (\d+)/.exec(await sips(["-g", "pixelWidth", "-g", "pixelHeight", src]));
-    if (!dims) throw new Error("not an image");
-    const [w, h] = [Number(dims[1]), Number(dims[2])];
-    await sips(["-s", "format", "png", ...(Math.max(w, h) > MAX_PX ? ["-Z", String(MAX_PX)] : []), src, "--out", out]);
-    return { png: await readFile(out), w, h };
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+  const image = new Bun.Image(bytes, { maxPixels: MAX_PIXELS });
+  const { width: w, height: h } = await image.metadata();
+  const png = await image.resize(MAX_PX, MAX_PX, { fit: "inside", withoutEnlargement: true }).png().bytes();
+  return { png, w, h };
 }
 
 /** Where an image goes on this frame: its cells, and which of its rows the scroll leaves in view. */

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { deflateSync } from "node:zlib";
 import { join } from "node:path";
 import { test } from "bun:test";
 import { issue, L, S, U } from "../../../packages/query/test/fixture.ts";
@@ -778,7 +779,7 @@ test("what the TUI remembers: the workspace last open, each workspace's own quer
   rmSync(dir, { recursive: true });
 });
 
-/** The head of a PNG `w` × `h`: all images.ts reads of one that needs no `sips`. */
+/** The head of a PNG `w` × `h`: all images.ts reads of one it sends as it is. */
 const pngHead = (w: number, h: number) => {
   const b = new Uint8Array(24);
   b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
@@ -828,6 +829,67 @@ test("images: sent once in chunks, placed where they are, cropped when the scrol
   assert.equal(p.frame([{ ...at, y: 9, skip: 1, shown: 3 }]), "\x1b[10;6H\x1b_Ga=p,i=1,p=1,c=20,r=3,x=0,y=16,w=160,h=48,C=1,q=2\x1b\\");
   assert.equal(p.frame([]), "\x1b_Ga=d,d=i,i=1,p=1,q=2\x1b\\");
   assert.equal(p.free(), "\x1b_Ga=d,d=I,i=1,q=2\x1b\\");
+});
+
+test("images: a WebP larger than 1200 px is sent as a PNG of 1200 px a side with no program to run, so on Linux too; bytes that are no image, the caption (RSVA-654)", async () => {
+  const webp = await new Bun.Image(Bun.file(new URL("../../../assets/screenshot.png", import.meta.url))).resize(2000, 1000).webp().bytes();
+  const path = process.env.PATH;
+  // A `sips` that fails comes first, as none is there on Linux: the conversion must not need it.
+  const bin = mkdtempSync(join(tmpdir(), "rsva-no-sips-"));
+  writeFileSync(join(bin, "sips"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  process.env.PATH = `${bin}:${path}`;
+  try {
+    let ready = () => {};
+    let loaded = new Promise<void>((r) => (ready = r));
+    const p = new Pictures(async (src) => (src.endsWith("a") ? webp : new Uint8Array(500).fill(7)), () => ready());
+    p.size("/files/acme/a", 300);
+    await loaded;
+    // The layout has the original's size: 2000 × 1000 at most 24 rows high.
+    assert.deepEqual(p.size("/files/acme/a", 300), { cols: 96, rows: 24 });
+    const sent = Buffer.from([...p.frame([{ src: "/files/acme/a", x: 0, y: 0, cols: 96, rows: 24, skip: 0, shown: 24 }]).matchAll(/\x1b_G[^;]*;([^\x1b]*)/g)].map((m) => m[1]).join(""), "base64");
+    assert.deepEqual(pngSize(sent), { w: 1200, h: 600 });
+    assert.deepEqual(await new Bun.Image(sent).metadata().then((m) => [m.format, m.width, m.height]), ["png", 1200, 600]);
+    loaded = new Promise<void>((r) => (ready = r));
+    p.size("/files/acme/b", 300);
+    await loaded;
+    assert.equal(p.size("/files/acme/b", 300), null, "failed: the caption");
+  } finally {
+    process.env.PATH = path;
+    rmSync(bin, { recursive: true });
+  }
+});
+
+/** A grey PNG `w` × `h` that decodes, its rows zeros: `rows` of them, so a big one is a few KB. */
+function greyPng(w: number, h: number, rows = h): Uint8Array {
+  const chunk = (type: string, data: Uint8Array) => {
+    const out = new Uint8Array(12 + data.length);
+    new DataView(out.buffer).setUint32(0, data.length);
+    out.set(new TextEncoder().encode(type), 4);
+    out.set(data, 8);
+    new DataView(out.buffer).setUint32(8 + data.length, Bun.hash.crc32(out.subarray(4, 8 + data.length)));
+    return out;
+  };
+  // Width, height, 8 bits of grey.
+  const ihdr = new Uint8Array(13);
+  ihdr.set(pngHead(w, h).subarray(16, 24));
+  ihdr[8] = 8;
+  return new Uint8Array(Bun.concatArrayBuffers([pngHead(0, 0).subarray(0, 8), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(new Uint8Array((w + 1) * rows))), chunk("IEND", new Uint8Array())]));
+}
+
+test("images: one that says it has more than 50 MP is refused at its header, the caption, not decoded into hundreds of MB (RSVA-654)", async () => {
+  let ready = () => {};
+  let loaded = new Promise<void>((r) => (ready = r));
+  const files: Record<string, Uint8Array> = { "/files/acme/small": greyPng(1600, 900), "/files/acme/big": greyPng(8000, 8000), "/files/acme/huge": greyPng(20000, 20000, 1) };
+  const p = new Pictures(async (src) => files[src]!, () => ready());
+  for (const src of Object.keys(files)) {
+    p.size(src, 300);
+    await loaded;
+    loaded = new Promise<void>((r) => (ready = r));
+  }
+  assert.deepEqual(p.size("/files/acme/small", 300), { cols: 85, rows: 24 }, "one under the limit is drawn");
+  // 64 MP in 62 KB: decoded, it is 256 MB.
+  assert.equal(p.size("/files/acme/big", 300), null);
+  assert.equal(p.size("/files/acme/huge", 300), null);
 });
 
 test("the issue screen keeps an image's rows and says where it is; scrolled, the rows above are cut from it", () => {

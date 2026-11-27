@@ -7,8 +7,6 @@
     "tailscale",
     // A system binary (brew install gitleaks): tools/public/check.ts looks for secrets in the public tree.
     "gitleaks",
-    // A system binary of macOS: images to PNG for the TUI (apps/tui/src/images.ts).
-    "sips",
     // System binary (brew install ffmpeg): tools/perf/src/shots.ts cuts the navigation video.
     "ffmpeg",
     // Installed globally: gives `bun run dev` a stable https://rsva.localhost.

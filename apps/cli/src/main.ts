@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { text } from "node:stream/consumers";
 import { removeCopies } from "@rsva/terminal/copies";
-import { readSecret, removeSecret, writeSecret } from "@rsva/terminal/keychain";
+import { keychain, readSecret } from "@rsva/terminal/keychain";
 import { open } from "@rsva/terminal/open";
 import { editorArgv, pagerOf } from "@rsva/terminal/programs";
 import { run } from "./commands.ts";
@@ -72,6 +72,6 @@ else process.exitCode = await run(argv, {
         }
       }
     : undefined,
-  keychain: process.platform === "darwin" ? { read: (service) => readSecret(service).catch(() => null), write: writeSecret, remove: removeSecret } : undefined,
+  keychain: keychain ? { read: (service) => readSecret(service).catch(() => null), write: keychain.write, remove: keychain.remove } : undefined,
   copies: removeCopies,
 });

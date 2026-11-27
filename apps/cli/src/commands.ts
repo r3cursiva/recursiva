@@ -66,7 +66,7 @@ export interface Io {
   tui?(): Promise<number>;
   /** A line typed at the terminal after the prompt; missing when stdin is not a terminal. */
   ask?: ((prompt: string) => Promise<string>) | undefined;
-  /** Where `rsva login` keeps the session: the macOS Keychain. Missing elsewhere. `read` is null when it keeps none. */
+  /** Where `rsva login` keeps the session: the macOS Keychain, the secret service on Linux. Missing elsewhere. `read` is null when it keeps none. */
   keychain?: { read(service: string): Promise<string | null>; write(service: string, account: string, secret: string): Promise<void>; remove(service: string): Promise<boolean> } | undefined;
   /** Deletes the TUI's copies made with a credential (copies.ts), at `rsva logout`. */
   copies?: ((authorization: string) => Promise<void>) | undefined;
@@ -917,7 +917,7 @@ const login: Command = {
   json: false,
   async run(c) {
     const keychain = c.io.keychain;
-    if (!keychain) throw new UsageError("login keeps its session in the macOS Keychain");
+    if (!keychain) throw new UsageError("login keeps its session in the macOS Keychain or the Linux secret service");
     let code: string;
     if (c.io.ask) {
       const page = `${c.api.origin}/settings/security`;
@@ -949,7 +949,7 @@ const logout: Command = {
   json: false,
   async run(c) {
     const keychain = c.io.keychain;
-    if (!keychain) throw new UsageError("login keeps its session in the macOS Keychain");
+    if (!keychain) throw new UsageError("login keeps its session in the macOS Keychain or the Linux secret service");
     // The copies' folder is named by the credential (copies.ts): read before the Keychain forgets it.
     const away = await endSession(c, new Client(c.io.env, { session: true }));
     await keychain.remove(SESSION_SERVICE);
@@ -999,7 +999,7 @@ const ENV: [string, string][] = [
   ["RSVA_URL", "server (default https://app.rsva.dev)"],
   ["RSVA_WS", "workspace (default the token's own, asked once a run; setting it saves the request)"],
   ["RSVA_PROJECT", "project when -p is left out"],
-  ["RSVA_TOKEN", "token; otherwise the macOS Keychain, service RSVA_KEYCHAIN (default rsva-bot)"],
+  ["RSVA_TOKEN", "token; otherwise the macOS Keychain or the Linux secret service, service RSVA_KEYCHAIN (default rsva-bot)"],
   ["RSVA_PAGER", "pager for a person's long output, the tui's too (default $PAGER, else less); cat or empty: none, less in the tui"],
   ["RSVA_SESSION", "tui: your session; otherwise the one rsva login keeps in the Keychain (service rsva-session)"],
   ["RSVA_OWN_KEYCHAIN", "tui without rsva login: the Keychain service of your own token (default rsva-own); without one the TUI runs on rsva-bot's"],

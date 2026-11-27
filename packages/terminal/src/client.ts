@@ -1,4 +1,4 @@
-// The agent API over HTTP (docs/agents-api.md). The token comes from RSVA_TOKEN or the macOS Keychain, goes out in a
+// The agent API over HTTP (docs/agents-api.md). The token comes from RSVA_TOKEN or the system's keychain (keychain.ts), goes out in a
 // header and nowhere else: not in argv, not in any output. The TUI may go as the person instead: the session of
 // `rsva login` (PLNR-323), sent as `Authorization: Session …`.
 import type { TerminalSession, WorkspaceListItem } from "@rsva/protocol";
