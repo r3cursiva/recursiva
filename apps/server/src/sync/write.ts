@@ -17,7 +17,7 @@ import { COMMENT_MAX, FILES_PER_ISSUE_MAX, ISSUE_EDITABLE, RELATIONS_MAX, SHA256
 import { and, asc, desc, eq, inArray, isNull, or, sql as dsql, type SQL } from "drizzle-orm";
 import { generateKeyBetween } from "fractional-indexing";
 import { z } from "zod";
-import { db, schema, type Tx } from "../db.ts";
+import { db, exactTime, schema, type Tx } from "../db.ts";
 import { title } from "../http.ts";
 import { attachmentColumns, commentColumns, issueColumns, reactionColumns } from "./columns.ts";
 import { broadcast, prime } from "./hub.ts";
@@ -997,7 +997,8 @@ export async function updateDocument(tx: Tx, workspaceId: string, txId: string, 
     .insert(document)
     .values({ id, workspaceId, html: "", doc: next as DocJSON })
     .onConflictDoUpdate({ target: document.id, set: { doc: next as DocJSON, updatedAt: dsql`now()` } })
-    .returning({ updatedAt: document.updatedAt });
+    // Exactly: the time is written into the issue's row too.
+    .returning({ updatedAt: exactTime(document.updatedAt) });
   await keep();
   await tx.update(issue).set({ updatedAt: after!.updatedAt }).where(eq(issue.id, id));
   await forgetText(tx, workspaceId, dsql`values ('Document', ${id}::uuid)`);

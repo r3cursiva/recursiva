@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { fromMarkdown } from "@rsva/editor/markdown";
 import type { IssueHistory, Op } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql as dsql } from "drizzle-orm";
 import { db, migrateDb, schema } from "../db.ts";
 import { importFixture, issueWithRefs, rejects, serverWithIssue, type ServerWithIssue } from "../test/helpers.ts";
 import { applyTx } from "./write.ts";
@@ -33,6 +33,8 @@ test("a description save: validated, stored canonical, logged once per document,
   expect(row!.doc).toStrictEqual(md("# Plan\n\n- [x] one\n- [ ] two"));
   const [i] = await db.select({ updatedAt: issue.updatedAt }).from(issue).where(eq(issue.id, id));
   expect(Date.parse(i!.updatedAt), "the issue moves to the top of 'recently updated'").toBe(Date.parse(a.d!.updatedAt as string));
+  const [same] = await db.select({ ok: dsql<boolean>`${issue.updatedAt} = ${document.updatedAt}` }).from(issue).innerJoin(document, eq(document.id, issue.id)).where(eq(issue.id, id));
+  expect(same!.ok, "the issue's time is the document's to the microsecond, not a Date's millisecond of it").toBe(true);
 
   expect((await save(id, md("# Plan\n\n- [x] one\n- [ ] two"))).actions.length, "the same document is no change").toBe(0);
   await save(id, md("# Plan\n\nrewritten"));
