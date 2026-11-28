@@ -31,6 +31,7 @@ import { quantile } from "@rsva/test-kit";
 import { chromium, type BrowserContext, type Page } from "playwright";
 import { calibrate, slowdown } from "./cpu.ts";
 import { profiledPage } from "./page.ts";
+import { ownMemoryMB } from "./memory.ts";
 import { acceptFromCi, check, exec, ROOT, runCount, type Metric } from "./report.ts";
 import { checkStartupCss } from "./startup-css.ts";
 
@@ -139,8 +140,9 @@ try {
     await checkStartupCss(browser, target.url, localCookies);
   }
   for (const b of browsers) await b.close();
-  // Resident memory of the server process (ps reports KiB): /healthz no longer tells it to anyone who asks (PLNR-32).
-  const rss = server ? Math.round(Number(exec(["ps", "-o", "rss=", "-p", String(server.pid)]).trim()) / 1024) : 0;
+  // The server process's own memory (memory.ts: not ps's resident size, which counts the executable's pages too);
+  // /healthz no longer tells it to anyone who asks (PLNR-32).
+  const mem = server ? await ownMemoryMB(server.pid) : 0;
 
   const med = (xs: number[]) => quantile(xs, 0.5);
   // CPU-bound timings (switch, warm start, opening an issue, which needs no network) are normalized to the owner's Mac, where the budgets were set: a slower
@@ -171,7 +173,7 @@ try {
     issuePage.length > 0 && { key: "net.issue.page.requests", label: "issue page, warm: requests", value: med(issuePage.map((o) => o.requests)), unit: "n", ratchet: true },
     nav.length > 0 && { key: "net.nav", label: "project switch (norm.)", value: norm(med(nav)), unit: "ms", ratchet: false },
     edit.length > 0 && { key: "net.agent.edit", label: "agent edit visible", value: med(edit), unit: "ms", ratchet: false },
-    !!server && { key: "server.rss", label: "server: memory", value: rss, unit: "MB", ratchet: false },
+    !!server && { key: "server.mem", label: "server: own memory", value: mem, unit: "MB", ratchet: false },
   ];
   // Remotely nothing is ratcheted: the baseline is the local server on the fixture, a stand has other data and network.
   const metrics = all.filter((x): x is Metric => !!x).map((x) => (REMOTE ? { ...x, ratchet: false } : x));
