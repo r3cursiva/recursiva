@@ -11,7 +11,7 @@ import { INBOX_DAYS, INBOX_MAX, inboxEvent, isReviewer, type Action, type InboxE
 import { startedStage, type StartedStage } from "@rsva/schema/models";
 import { and, asc, desc, eq, gt, inArray, or, sql as dsql } from "drizzle-orm";
 import { z } from "zod";
-import { db, schema } from "../db.ts";
+import { db, exactTime, schema } from "../db.ts";
 
 const { workspace, issue, workflowState, comment, syncAction, inboxMark, member, user } = schema;
 
@@ -142,7 +142,7 @@ export async function readInbox(workspaceId: string, me: string): Promise<InboxF
           .from(comment)
           .where(and(eq(comment.workspaceId, workspaceId), eq(comment.authorId, me))),
         tx
-          .select({ ...markColumns, updatedAt: inboxMark.updatedAt })
+          .select({ ...markColumns, updatedAt: exactTime(inboxMark.updatedAt) })
           .from(inboxMark)
           .where(and(eq(inboxMark.userId, me), eq(inboxMark.workspaceId, workspaceId))),
       ]);
@@ -209,7 +209,7 @@ export async function readInbox(workspaceId: string, me: string): Promise<InboxF
 /** Marks the viewer changed after `at` (another tab or device), with the latest change's time; null when none. */
 export async function marksSince(workspaceId: string, me: string, at: string): Promise<{ m: InboxMark[]; at: string } | null> {
   const rows = await db
-    .select({ ...markColumns, updatedAt: inboxMark.updatedAt })
+    .select({ ...markColumns, updatedAt: exactTime(inboxMark.updatedAt) })
     .from(inboxMark)
     .where(and(eq(inboxMark.userId, me), eq(inboxMark.workspaceId, workspaceId), gt(inboxMark.updatedAt, at)))
     .orderBy(asc(inboxMark.updatedAt));
@@ -262,7 +262,7 @@ export async function writeMarks(workspaceId: string, me: string, raw: unknown):
         updatedAt: dsql`clock_timestamp()`,
       },
     })
-    .returning({ ...markColumns, updatedAt: inboxMark.updatedAt });
+    .returning({ ...markColumns, updatedAt: exactTime(inboxMark.updatedAt) });
   const at = rows.reduce((max, r) => (r.updatedAt > max ? r.updatedAt : max), rows[0]!.updatedAt);
   return { m: rows.map(toMark), at };
 }

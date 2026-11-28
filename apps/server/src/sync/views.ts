@@ -26,7 +26,7 @@ import { mayManage, type Role } from "@rsva/policy";
 import { cleanName, UUID_PATTERN } from "@rsva/schema/models";
 import { and, count, eq, gt, isNull, or, sql as dsql } from "drizzle-orm";
 import { z } from "zod";
-import { db, schema } from "../db.ts";
+import { db, exactTime, schema } from "../db.ts";
 
 const { projectOrder, savedView } = schema;
 
@@ -48,7 +48,7 @@ const viewColumns = {
   tab: savedView.tab,
   position: savedView.position,
   createdAt: savedView.createdAt,
-  updatedAt: savedView.updatedAt,
+  updatedAt: exactTime(savedView.updatedAt),
   deletedAt: savedView.deletedAt,
 };
 
@@ -64,7 +64,7 @@ const latest = (times: (string | undefined)[], from: string | null): string | nu
   times.reduce<string | null>((max, t) => (t !== undefined && (max === null || t > max) ? t : max), from);
 
 const ownOrder = (workspaceId: string, me: string) => and(eq(projectOrder.userId, me), eq(projectOrder.workspaceId, workspaceId));
-const sidebarColumns = { ids: projectOrder.ids, pins: projectOrder.pins, hidden: projectOrder.hidden, groups: projectOrder.groups, updatedAt: projectOrder.updatedAt };
+const sidebarColumns = { ids: projectOrder.ids, pins: projectOrder.pins, hidden: projectOrder.hidden, groups: projectOrder.groups, updatedAt: exactTime(projectOrder.updatedAt) };
 type SidebarRow = { ids: string[]; pins: string[]; hidden: string[]; groups: unknown; updatedAt: string };
 
 /**
@@ -97,8 +97,7 @@ export async function readViews(workspaceId: string, me: string): Promise<ViewsF
     visibleViews(workspaceId, me),
     // Anyone's change counts: a client that starts from this cursor must not ask again for what it was just given.
     db
-      // mapWith: through the column's own mapping, a string as drizzle reads the column (Bun.sql gives a raw time as Date).
-      .select({ at: dsql<string | null>`max(${savedView.updatedAt})`.mapWith(savedView.updatedAt) })
+      .select({ at: exactTime(dsql`max(${savedView.updatedAt})`) })
       .from(savedView)
       .where(eq(savedView.workspaceId, workspaceId)),
     db.select(sidebarColumns).from(projectOrder).where(ownOrder(workspaceId, me)),
