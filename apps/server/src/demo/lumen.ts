@@ -3,7 +3,7 @@
 // Names are invented and the addresses are example.com ones. What a bundle cannot carry (cycles, an agent's delegation)
 // is added through the API by seed.ts. Dates are relative to `now`, so the cycle is always in progress.
 import { DEMO } from "@rsva/protocol";
-import type { Sql } from "postgres";
+import type { SQL } from "bun";
 import type { BundleComment, BundleHeader, BundleIssue, BundleLabel, BundleLine, BundleLink, BundleProject, BundleState, BundleUser } from "@rsva/schema/bundle";
 
 const DAY = 86_400_000;
@@ -198,7 +198,7 @@ const FINISHED: Record<string, number> = Object.fromEntries(DEMO_FINISHED);
  * burn-up reads the log (apps/server/src/sync/cycles.ts): this puts the cycle assignments and the delegations at the cycle's start and each
  * finish on its day. The only SQL of the demo; it runs before the server listens (seed.ts).
  */
-export async function backdateDemo(db: Sql, workspaceId: string): Promise<void> {
+export async function backdateDemo(db: SQL, workspaceId: string): Promise<void> {
   const at = (daysAgo: number, hour: number) => {
     const d = new Date(Date.now() - daysAgo * DAY);
     d.setUTCHours(hour, 0, 0, 0);

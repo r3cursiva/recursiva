@@ -1,16 +1,15 @@
-import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
-import net from "node:net";
-import { after, before, test } from "node:test";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { freezeTime } from "../test/mock.ts";
 import { CLOSE_TRY_AGAIN, CLOSE_UNAUTHORIZED, type Op } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
-import type { WebSocket } from "ws";
 import { createSession } from "../auth/sessions.ts";
 import { sha256 } from "../auth/secret.ts";
 import { createToken } from "../auth/tokens.ts";
 import { db, schema } from "../db.ts";
-import { addMember, asUser, Client, delay, importFixture, issueWithRefs, lastSyncId, ORIGIN, startServer, type Fixture } from "../test/helpers.ts";
+import { addMember, asUser, Client, delay, importFixture, issueWithRefs, lastSyncId, ORIGIN, rawUpgrade, startServer, type Fixture } from "../test/helpers.ts";
 import { reads, takeWrite } from "./limits.ts";
+import type { SyncSocket } from "./conn.ts";
 import { handleSocket } from "./socket.ts";
 import { applyTx } from "./write.ts";
 
@@ -18,11 +17,11 @@ let server: Awaited<ReturnType<typeof startServer>>;
 let ws: Fixture;
 let refs: Awaited<ReturnType<typeof issueWithRefs>>;
 const clients: Client[] = [];
-before(async () => {
+beforeAll(async () => {
   [server, ws] = await Promise.all([startServer(), importFixture()]);
   refs = await issueWithRefs(ws.workspaceId);
 });
-after(async () => {
+afterAll(async () => {
   for (const c of clients) c.close();
   await server.close();
 });
@@ -41,8 +40,8 @@ test("hello names the person the socket is signed in as: a tab can tell its brow
   const [a, b] = [await open(), await Client.open(server.url, await asUser(other.id))];
   clients.push(b);
   const person = (c: Client) => c.next((f) => f.t === "hello", 3000, true).then((f) => (f.t === "hello" ? f.u : null));
-  assert.equal(await person(a), ws.ownerId);
-  assert.equal(await person(b), other.id);
+  expect(await person(a)).toBe(ws.ownerId);
+  expect(await person(b)).toBe(other.id);
 });
 
 test("sub with an old s gets exactly the missed actions, then live ones, without duplicates", async () => {
@@ -55,7 +54,7 @@ test("sub with an old s gets exactly the missed actions, then live ones, without
   await Promise.all(live);
   const last = await lastSyncId(ws.workspaceId);
   await c.next(() => c.actionIds().at(-1) === last, 3000, true);
-  assert.deepEqual(c.actionIds(), Array.from({ length: last - s0 }, (_, i) => s0 + 1 + i));
+  expect(c.actionIds()).toStrictEqual(Array.from({ length: last - s0 }, (_, i) => s0 + 1 + i));
 });
 
 test("a subscribe ends with `caught-up`, after the catch-up", async () => {
@@ -64,7 +63,7 @@ test("a subscribe ends with `caught-up`, after the catch-up", async () => {
   await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), rename("for the catch-up"));
   a.send({ t: "sub", ws: ws.slug, s });
   await a.next((f) => f.t === "caught-up", 3000, true);
-  assert.deepEqual(a.frames.filter((f) => f.t === "d" || f.t === "caught-up").map((f) => f.t), ["d", "caught-up"]);
+  expect(a.frames.filter((f) => f.t === "d" || f.t === "caught-up").map((f) => f.t)).toStrictEqual(["d", "caught-up"]);
 });
 
 test("a tx right after sub is accepted, and its delta reaches other subscribers", async () => {
@@ -77,19 +76,19 @@ test("a tx right after sub is accepted, and its delta reaches other subscribers"
   a.send({ t: "sub", ws: ws.slug, s });
   a.send({ t: "tx", id, ops: rename("right after sub") });
   const ack = await a.next((f) => f.t === "ack" || f.t === "rej", 3000, true);
-  assert.deepEqual(ack, { t: "ack", id, s: s + 1 });
+  expect(ack).toStrictEqual({ t: "ack", id, s: s + 1 });
   await b.next((f) => f.t === "d" && f.a.some((x) => x.id === s + 1), 3000, true);
   // Replaying the same tx id is acknowledged with the same number and no new delta.
   a.send({ t: "tx", id, ops: rename("right after sub") });
   await a.next((f) => f.t === "ack" && f.id === id && a.frames.filter((x) => x.t === "ack").length === 2, 3000, true);
   await delay(50);
-  assert.deepEqual(b.actionIds(), [s + 1]);
+  expect(b.actionIds()).toStrictEqual([s + 1]);
 });
 
 test("invalid transactions are rejected, the connection stays usable", async () => {
   const c = await open();
   c.send({ t: "tx", id: randomUUID(), ops: rename("before sub") });
-  assert.equal(((await c.next((f) => f.t === "rej", 3000, true)) as { code: string }).code, "no_sub");
+  expect(((await c.next((f) => f.t === "rej", 3000, true)) as { code: string }).code).toBe("no_sub");
   c.send({ t: "sub", ws: ws.slug, s: await lastSyncId(ws.workspaceId) });
   const cases: [unknown, string][] = [
     [[{ op: "update", m: "Issue", id: refs.issue.id, set: { title: "" } }], "invalid"],
@@ -100,11 +99,11 @@ test("invalid transactions are rejected, the connection stays usable", async () 
     const id = randomUUID();
     c.send({ t: "tx", id, ops });
     const r = await c.next((f) => f.t === "rej" && f.id === id);
-    assert.equal((r as { code: string }).code, code);
+    expect((r as { code: string }).code).toBe(code);
   }
   const bad = "not-a-uuid";
   c.send({ t: "tx", id: bad, ops: rename("x") });
-  assert.equal(((await c.next((f) => f.t === "rej" && f.id === bad)) as { code: string }).code, "invalid");
+  expect(((await c.next((f) => f.t === "rej" && f.id === bad)) as { code: string }).code).toBe("invalid");
   const ok = randomUUID();
   c.send({ t: "tx", id: ok, ops: rename("still works") });
   await c.next((f) => f.t === "ack" && f.id === ok);
@@ -112,9 +111,9 @@ test("invalid transactions are rejected, the connection stays usable", async () 
 
 test("a malformed frame closes the connection with 1003; a client ahead of the log is told to resync", async () => {
   const c = await open();
-  const closed = new Promise<number>((r) => c.ws.once("close", (code) => r(code)));
+  const closed = c.closed;
   c.send({ t: "sub", ws: ws.slug });
-  assert.equal(await closed, 1003);
+  expect(await closed).toBe(1003);
 
   const d = await open();
   d.send({ t: "sub", ws: ws.slug, s: (await lastSyncId(ws.workspaceId)) + 100 });
@@ -134,28 +133,28 @@ const rejection = async (c: Client, ops: unknown) => {
   return (await c.next((f) => (f.t === "rej" || f.t === "ack") && f.id === id)) as { t: string; code?: string; msg?: string; wait?: number };
 };
 
-test("a browser session is held to the write budget too: ops and bytes a minute, refused before anything else", async (t) => {
+test("a browser session is held to the write budget too: ops and bytes a minute, refused before anything else", async () => {
   // The budget refills all the time, and the seventeenth frame passes it by under a second's refill: stop the clock it reads,
   // or on a busy machine that frame goes through.
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  freezeTime();
   // Ops: 400 a transaction (the client's chunk), invalid so nothing is written; the eighth passes 3,000.
   const a = await member();
   const junk = Array.from({ length: 400 }, () => ({ m: "Issue" }));
-  for (let i = 0; i < 7; i++) assert.equal((await rejection(a, junk)).code, "invalid");
+  for (let i = 0; i < 7; i++) expect((await rejection(a, junk)).code).toBe("invalid");
   const r = await rejection(a, junk);
-  assert.equal(r.code, "rate_limited");
-  assert.ok(r.wait! >= 1000, "it says how long to wait");
+  expect(r.code).toBe("rate_limited");
+  expect(r.wait! >= 1000, "it says how long to wait").toBeTruthy();
   // Bytes: frames near the 1 MiB limit; the seventeenth passes 16 MiB.
   const b = await member();
   const big = [{ op: "update", m: "Issue", id: refs.issue.id, set: { title: "x".repeat(1_000_000) } }];
-  for (let i = 0; i < 16; i++) assert.equal((await rejection(b, big)).code, "invalid");
-  assert.equal((await rejection(b, big)).code, "rate_limited");
+  for (let i = 0; i < 16; i++) expect((await rejection(b, big)).code).toBe("invalid");
+  expect((await rejection(b, big)).code).toBe("rate_limited");
   // Another person's budget is their own.
-  assert.equal((await rejection(await member(), rename("someone else"))).t, "ack");
+  expect((await rejection(await member(), rename("someone else"))).t).toBe("ack");
 });
 
-test("views, inbox changes and marks are charged to the person's budgets: a session floods none of them", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+test("views, inbox changes and marks are charged to the person's budgets: a session floods none of them", async () => {
+  freezeTime();
   const m = await addMember(ws.workspaceId, "member");
   const c = await Client.open(server.url, await asUser(m.id));
   clients.push(c);
@@ -167,8 +166,8 @@ test("views, inbox changes and marks are charged to the person's budgets: a sess
   const refused = async (frame: Record<string, unknown>, id: string) => {
     c.send(frame);
     const r = (await c.next((f) => f.t === "rej" && f.id === id)) as { code: string; wait?: number };
-    assert.equal(r.code, "rate_limited", `${id}: ${JSON.stringify(r)}`);
-    assert.ok(r.wait! >= 1000, "it says how long to wait");
+    expect(r.code, `${id}: ${JSON.stringify(r)}`).toBe("rate_limited");
+    expect(r.wait! >= 1000, "it says how long to wait").toBeTruthy();
   };
   // The reader's budget spent (by catch-ups, history pages, ...): the queries of views and inbox changes wait for it.
   reads.take(m.id, reads.available(m.id));
@@ -176,7 +175,7 @@ test("views, inbox changes and marks are charged to the person's budgets: a sess
   await refused({ t: "views", at: "1970-01-01T00:00:00Z" }, "views");
   await refused({ t: "inbox", at: "1970-01-01T00:00:00Z" }, "inbox");
   // Marks are writes: up to 500 rows each, held to the ops a minute that transactions are.
-  assert.ok(takeWrite(m.id, 3000, 0));
+  expect(takeWrite(m.id, 3000, 0)).toBeTruthy();
   await refused({ t: "mark", m: [{ issueId: refs.issue.id, readId: 1, archivedId: 0, snoozedId: 0, snoozedUntil: null }] }, "mark");
 });
 
@@ -185,16 +184,16 @@ test("a reply to a socket that stopped reading closes it, as a delta does: the s
   let ended = 0;
   const reader = { bufferedAmount: 2 ** 30, readyState: 1, OPEN: 1, CLOSING: 2, send: () => sent++, terminate: () => ended++, on: () => {}, ping: () => {} };
   // The first reply is hello, sent as the socket opens.
-  handleSocket(reader as unknown as WebSocket, { userId: ws.ownerId, via: "session", credentialId: randomUUID() }, async () => null);
-  assert.deepEqual([sent, ended], [0, 1]);
+  handleSocket(reader as unknown as SyncSocket, { userId: ws.ownerId, via: "session", credentialId: randomUUID() }, async () => null);
+  expect([sent, ended]).toStrictEqual([0, 1]);
 });
 
 test("a database error reaches the client as a bare 'internal', without the SQL", async () => {
   const c = await member();
   // A comment body is stored as written, and Postgres text takes no NUL (titles lose it to cleanName, PLNR-39).
   const r = await rejection(c, [{ op: "create", m: "Comment", id: randomUUID(), set: { issueId: refs.issue.id, body: "nul \u0000 byte" } }]);
-  assert.deepEqual([r.code, r.msg], ["internal", "internal error"]);
-  assert.equal((await rejection(c, rename("after the error"))).t, "ack", "the connection stays usable");
+  expect([r.code, r.msg]).toStrictEqual(["internal", "internal error"]);
+  expect((await rejection(c, rename("after the error"))).t, "the connection stays usable").toBe("ack");
 });
 
 test("a catch-up past the byte cap is a resync, read without loading the actions", async () => {
@@ -207,12 +206,12 @@ test("a catch-up past the byte cap is a resync, read without loading the actions
   const c = await open();
   c.send({ t: "sub", ws: ws.slug, s: s0 });
   await c.next((f) => f.t === "resync", 3000, true);
-  assert.equal(c.actionIds().length, 0);
+  expect(c.actionIds().length).toBe(0);
   // Nearer the tail it fits.
   const d = await open();
   d.send({ t: "sub", ws: ws.slug, s: (await lastSyncId(ws.workspaceId)) - 12 });
   await d.next((f) => f.t === "d", 3000, true);
-  assert.equal(d.actionIds().length, 12);
+  expect(d.actionIds().length).toBe(12);
 });
 
 test("subscribes are charged to the reader's budget before the log is sized; a flood is closed to try again later", async () => {
@@ -220,18 +219,18 @@ test("subscribes are charged to the reader's budget before the log is sized; a f
   const m = await addMember(ws.workspaceId, "member");
   const c = await Client.open(server.url, await asUser(m.id));
   clients.push(c);
-  const closed = new Promise<number>((r) => c.ws.once("close", (code) => r(code)));
+  const closed = c.closed;
   for (let i = 0; i < 16; i++) {
     c.send({ t: "sub", ws: ws.slug, s: 0 });
     await c.next((f) => f.t === "resync", 3000, true);
   }
   c.send({ t: "sub", ws: ws.slug, s: 0 });
-  assert.equal(await closed, CLOSE_TRY_AGAIN);
+  expect(await closed).toBe(CLOSE_TRY_AGAIN);
   // A small catch-up gives back what it did not use: another person subscribes as often as they like.
   const d = await member();
   const tail = await lastSyncId(ws.workspaceId);
   for (let i = 0; i < 20; i++) d.send({ t: "sub", ws: ws.slug, s: tail });
-  assert.equal((await rejection(d, rename("still open"))).t, "ack");
+  expect((await rejection(d, rename("still open"))).t).toBe("ack");
 });
 
 test("a socket closes when its session or token reaches its expiry, not at the next recheck", async () => {
@@ -241,45 +240,36 @@ test("a socket closes when its session or token reaches its expiry, not at the n
   await db.update(schema.session).set({ expiresAt: soon() }).where(eq(schema.session.id, sha256(token)));
   const { secret } = await createToken({ workspaceId: ws.workspaceId, userId: m.id, name: "short", scope: "write", createdById: null, expiresAt: new Date(Date.now() + 1200) });
   const sockets = [await Client.open(server.url, { cookie: `rsva_sid=${token}`, origin: ORIGIN }), await Client.open(server.url, { authorization: `Bearer ${secret}` })];
-  const closed = sockets.map((c) => new Promise<number>((r) => c.ws.once("close", (code) => r(code))));
+  const closed = sockets.map((c) => c.closed);
   for (const c of sockets) {
     clients.push(c);
     await c.subscribe(ws);
   }
   const started = Date.now();
-  assert.deepEqual(await Promise.all(closed), [CLOSE_UNAUTHORIZED, CLOSE_UNAUTHORIZED]);
-  assert.ok(Date.now() - started < 3000, "within moments of the expiry");
+  expect(await Promise.all(closed)).toStrictEqual([CLOSE_UNAUTHORIZED, CLOSE_UNAUTHORIZED]);
+  expect(Date.now() - started < 3000, "within moments of the expiry").toBeTruthy();
 });
 
-/** Upgrades a raw socket to /ws and hands it back: frames written to it reach the server exactly as given. */
-async function rawSocket(headers = ""): Promise<net.Socket> {
-  const { hostname, port } = new URL(server.url);
-  const s = net.connect(Number(port), hostname);
-  s.write(`GET /ws HTTP/1.1\r\nHost: ${hostname}\r\nOrigin: ${ORIGIN}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${randomBytes(16).toString("base64")}\r\nSec-WebSocket-Version: 13\r\n${headers}\r\n`);
-  await new Promise<void>((resolve, reject) => {
-    s.once("data", (d) => (String(d).startsWith("HTTP/1.1 101") ? resolve() : reject(new Error(String(d)))));
-  });
-  return s;
-}
 
 /** The server still answers: an unhandled socket error would have ended the process, and this file with it. */
 async function serverAlive(): Promise<void> {
   await delay(50);
-  assert.equal((await fetch(`${server.url}/healthz`)).status, 200);
+  expect((await fetch(`${server.url}/healthz`)).status).toBe(200);
 }
 
 test("a frame over the size limit closes that socket and the server stays up", async () => {
   const c = await open();
-  const closed = new Promise<number>((resolve) => c.ws.once("close", resolve));
-  c.ws.on("error", () => {});
+  const closed = c.closed;
   c.ws.send("x".repeat((1 << 20) + 1));
-  assert.equal(await closed, 1009);
+  expect(await closed).toBe(1009);
   await serverAlive();
 });
 
 /** Sends a frame with reserved bits and an opcode that does not exist, then checks the server is up. */
-async function malformedFrame(headers?: string) {
-  const s = await rawSocket(headers);
+async function malformedFrame(headers: Record<string, string> = {}) {
+  // A raw socket: frames written to it reach the server exactly as given.
+  const { status, socket: s } = await rawUpgrade(server.url, { origin: ORIGIN, ...headers });
+  expect(status).toBe(101);
   s.on("error", () => {});
   s.write(Buffer.from([0xff, 0x80, 0, 0, 0, 0]));
   await serverAlive();
@@ -287,8 +277,7 @@ async function malformedFrame(headers?: string) {
 }
 
 test("a malformed frame from a signed-in socket closes it and the server stays up", async () => {
-  const { cookie } = await asUser(ws.ownerId);
-  await malformedFrame(`Cookie: ${cookie}\r\n`);
+  await malformedFrame(await asUser(ws.ownerId));
 });
 
 test("a malformed frame on a socket that was refused sign-in cannot take the server down", async () => {

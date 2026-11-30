@@ -1,7 +1,5 @@
 // The commands: each is a thin call of the agent API (docs/agents-api.md). Names, keys and refusals are the server's, so
 // nothing here knows a state, a label or a rule. A value of "none" clears a field, as `cycle:none` means no cycle.
-import { createHash } from "node:crypto";
-import { readFile, rm } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import { ApiError, Client, failure, NetworkError, SESSION_SERVICE, UsageError, type Query } from "@rsva/terminal/client";
 import { MY_WORK, STATE_GROUPS, type IssueRow } from "@rsva/terminal/issues";
@@ -66,7 +64,7 @@ export interface Io {
   tui?(): Promise<number>;
   /** A line typed at the terminal after the prompt; missing when stdin is not a terminal. */
   ask?: ((prompt: string) => Promise<string>) | undefined;
-  /** Where `rsva login` keeps the session: the macOS Keychain. Missing elsewhere. `read` is null when it keeps none. */
+  /** Where `rsva login` keeps the session: the macOS Keychain, the secret service on Linux. Missing elsewhere. `read` is null when it keeps none. */
   keychain?: { read(service: string): Promise<string | null>; write(service: string, account: string, secret: string): Promise<void>; remove(service: string): Promise<boolean> } | undefined;
   /** Deletes the TUI's copies made with a credential (copies.ts), at `rsva logout`. */
   copies?: ((authorization: string) => Promise<void>) | undefined;
@@ -281,15 +279,15 @@ async function editDescription(c: Ctx): Promise<string> {
   const before = await read();
   const file = scratchFile(key(c).replace(/[^A-Z0-9-]/g, "_"), before ? `${before}\n` : "", c.io.env);
   const code = await c.io.edit(file);
-  const after = (await readFile(file, "utf8")).trimEnd();
+  const after = (await Bun.file(file).text()).trimEnd();
   if (code !== 0) throw new UsageError(`the editor ended with ${code}: nothing saved, the text is in ${file}`);
   if (after === before.trimEnd()) {
-    await rm(file);
+    await Bun.file(file).delete();
     return done(c, `no change to ${key(c)}`);
   }
   if ((await read()) !== before) throw new ApiError(`the description of ${key(c)} changed while you edited: nothing saved, your text is in ${file}`, 409);
   await c.api.request("PATCH", issuePath(c), { body: { description: after } });
-  await rm(file);
+  await Bun.file(file).delete();
   return done(c, `updated the description of ${key(c)}`);
 }
 
@@ -333,10 +331,12 @@ const FILE_TYPES: Record<string, string> = {
 /** `attach`: the file's bytes go up under their SHA-256 (a file the workspace has is not stored twice), then onto the issue. */
 async function attach(c: Ctx): Promise<string> {
   const path = c.args[1]!;
-  const bytes = await readFile(path).catch(() => {
-    throw new UsageError(`cannot read ${path}`);
-  });
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const bytes = await Bun.file(path)
+    .bytes()
+    .catch(() => {
+      throw new UsageError(`cannot read ${path}`);
+    });
+  const sha256 = new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
   const name = c.v.name ?? basename(path);
   await c.api.upload(sha256, bytes, FILE_TYPES[extname(path).toLowerCase()] ?? "application/octet-stream");
   return wrote(c, c.api.request("POST", issuePath(c, "/files"), { body: { sha256, name } }), `attached ${name} to ${key(c)}`);
@@ -917,7 +917,7 @@ const login: Command = {
   json: false,
   async run(c) {
     const keychain = c.io.keychain;
-    if (!keychain) throw new UsageError("login keeps its session in the macOS Keychain");
+    if (!keychain) throw new UsageError("login keeps its session in the macOS Keychain or the Linux secret service");
     let code: string;
     if (c.io.ask) {
       const page = `${c.api.origin}/settings/security`;
@@ -949,7 +949,7 @@ const logout: Command = {
   json: false,
   async run(c) {
     const keychain = c.io.keychain;
-    if (!keychain) throw new UsageError("login keeps its session in the macOS Keychain");
+    if (!keychain) throw new UsageError("login keeps its session in the macOS Keychain or the Linux secret service");
     // The copies' folder is named by the credential (copies.ts): read before the Keychain forgets it.
     const away = await endSession(c, new Client(c.io.env, { session: true }));
     await keychain.remove(SESSION_SERVICE);
@@ -999,7 +999,7 @@ const ENV: [string, string][] = [
   ["RSVA_URL", "server (default https://app.rsva.dev)"],
   ["RSVA_WS", "workspace (default the token's own, asked once a run; setting it saves the request)"],
   ["RSVA_PROJECT", "project when -p is left out"],
-  ["RSVA_TOKEN", "token; otherwise the macOS Keychain, service RSVA_KEYCHAIN (default rsva-bot)"],
+  ["RSVA_TOKEN", "token; otherwise the macOS Keychain or the Linux secret service, service RSVA_KEYCHAIN (default rsva-bot)"],
   ["RSVA_PAGER", "pager for a person's long output, the tui's too (default $PAGER, else less); cat or empty: none, less in the tui"],
   ["RSVA_SESSION", "tui: your session; otherwise the one rsva login keeps in the Keychain (service rsva-session)"],
   ["RSVA_OWN_KEYCHAIN", "tui without rsva login: the Keychain service of your own token (default rsva-own); without one the TUI runs on rsva-bot's"],

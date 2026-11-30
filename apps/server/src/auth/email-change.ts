@@ -15,9 +15,9 @@
 // The address lives in `user`, which every workspace's snapshot carries: as a new name does (account.ts), it reaches
 // every workspace of the person as a User action, all of them in one transaction with the row. Open invites to the old
 // address move to the new one: they were sent to this person, and an account that has only invites keeps its session.
-import { randomBytes, randomInt } from "node:crypto";
-import { and, eq, gte, inArray, sql as dsql } from "drizzle-orm";
-import { db, schema, type Tx } from "../db.ts";
+import { randomInt } from "node:crypto";
+import { and, eq, getTableColumns, gte, inArray, sql as dsql } from "drizzle-orm";
+import { db, exactTime, schema, type Tx } from "../db.ts";
 import { emailChangedMail, emailCodeMail, emailRevertedMail, emailTakenMail } from "../mail/emails.ts";
 import { unlinkChat } from "../telegram/chats.ts";
 import { uniqueViolation } from "../sync/retry.ts";
@@ -60,7 +60,7 @@ export async function requestEmailChange(userId: string, rawEmail: string, origi
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   const row = {
     email,
-    codeHash: taken ? randomBytes(32).toString("base64url") : hashCode(userId, email, code),
+    codeHash: taken ? randomSecret() : hashCode(userId, email, code),
     attempts: 0,
     createdAt: new Date().toISOString(),
     expiresAt: new Date(Date.now() + CODE_MS).toISOString(),
@@ -130,7 +130,8 @@ export type RevertResult = { userId: string; restored: string; removed: Removed;
 export async function revertEmailChange(secret: string, origin: string): Promise<RevertResult> {
   if (!REVERT_SECRET.test(secret)) return { error: "invalid_link" };
   const [row] = await db
-    .select()
+    // Its time exactly: links made after it go (`>=` below), and a Date's milliseconds would take older ones too.
+    .select({ ...getTableColumns(emailRevert), createdAt: exactTime(emailRevert.createdAt) })
     .from(emailRevert)
     .where(and(eq(emailRevert.hash, sha256(secret)), dsql`${emailRevert.expiresAt} > now()`));
   if (!row) return { error: "invalid_link" };

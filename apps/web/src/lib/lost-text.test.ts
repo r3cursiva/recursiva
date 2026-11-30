@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import type { LostWork } from "@rsva/sync";
 import { lostText } from "./lost-text.ts";
 
@@ -11,5 +10,5 @@ test("a refused description keeps its mention and hard break", () => {
       { type: "paragraph", content: [{ type: "text", text: "Second" }] },
     ],
   };
-  assert.equal(lostText([{ text: "Title", doc } as unknown as LostWork]), "Title\nAsk @Ann\ntoday\nSecond");
+  expect(lostText([{ text: "Title", doc } as unknown as LostWork])).toBe("Title\nAsk @Ann\ntoday\nSecond");
 });

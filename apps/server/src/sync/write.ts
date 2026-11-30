@@ -7,7 +7,6 @@
 //
 // Every U action also stores what its fields held before (`sync_action.prev`): the row is read for update anyway, so
 // the issue history gets "from → to" for free instead of walking the log backwards (docs/research/comments-history-2026-10-27.md).
-import { randomUUID } from "node:crypto";
 import { deniedGuardedChange, deniedState, deniedStateUpdate, isProposalLabel, isRole, mayDeleteIssue, mayManage, PEOPLE_LABELS, PEOPLE_STATES, readsAs, type GuardActor, type Guarded, type Capability } from "@rsva/policy";
 import { ISSUE_LISTS, type Action, type CommentCreate, type ListBase, type Op, type ReactionCreate, type Via } from "@rsva/protocol";
 import { emptyDoc, MENTION_SCHEME, mentionIds, sameDoc, type DocNode } from "@rsva/editor/doc";
@@ -18,7 +17,7 @@ import { COMMENT_MAX, FILES_PER_ISSUE_MAX, ISSUE_EDITABLE, RELATIONS_MAX, SHA256
 import { and, asc, desc, eq, inArray, isNull, or, sql as dsql, type SQL } from "drizzle-orm";
 import { generateKeyBetween } from "fractional-indexing";
 import { z } from "zod";
-import { db, schema, type Tx } from "../db.ts";
+import { db, exactTime, schema, type Tx } from "../db.ts";
 import { title } from "../http.ts";
 import { attachmentColumns, commentColumns, issueColumns, reactionColumns } from "./columns.ts";
 import { broadcast, prime } from "./hub.ts";
@@ -270,7 +269,7 @@ async function currentRoles(tx: Tx, workspaceId: string, actions: Action[]): Pro
  * `committed`), and returns its actions; it gets the transaction's id, which a description's action carries.
  */
 export async function applyServerChange(workspaceId: string, actorId: string, write: (tx: Tx, txId: string) => Promise<Pending[]>): Promise<TxResult> {
-  const txId = randomUUID();
+  const txId = crypto.randomUUID();
   return committed(workspaceId, actorId, txId, async (tx) => logPending(tx, workspaceId, actorId, txId, await write(tx, txId)));
 }
 
@@ -289,7 +288,7 @@ export async function applyServerChangeIn(workspaceIds: string[], actorId: strin
       for (const workspaceId of [...pending.keys()].sort()) {
         const p = pending.get(workspaceId)!;
         if (!p.length) continue;
-        const txId = randomUUID();
+        const txId = crypto.randomUUID();
         await tx.insert(appliedTx).values({ txId, workspaceId, lastSyncId: 0 });
         out.push([workspaceId, await logPending(tx, workspaceId, actorId, txId, p)]);
       }
@@ -998,7 +997,8 @@ export async function updateDocument(tx: Tx, workspaceId: string, txId: string, 
     .insert(document)
     .values({ id, workspaceId, html: "", doc: next as DocJSON })
     .onConflictDoUpdate({ target: document.id, set: { doc: next as DocJSON, updatedAt: dsql`now()` } })
-    .returning({ updatedAt: document.updatedAt });
+    // Exactly: the time is written into the issue's row too.
+    .returning({ updatedAt: exactTime(document.updatedAt) });
   await keep();
   await tx.update(issue).set({ updatedAt: after!.updatedAt }).where(eq(issue.id, id));
   await forgetText(tx, workspaceId, dsql`values ('Document', ${id}::uuid)`);

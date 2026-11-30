@@ -11,12 +11,11 @@
 import type { TelegramLink, TelegramView } from "@rsva/protocol";
 import { settingsPath } from "@rsva/schema/models";
 import { and, count, eq, gt, gte, sql as dsql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
 import { encode } from "uqr";
 import { z } from "zod";
 import { workspacesOf } from "../auth/access.ts";
 import { mailLater, PUBLIC_ORIGIN, type Mail, type Mailer } from "../auth/mail.ts";
-import { freshBrowserMailed, requireActor } from "../auth/routes.ts";
+import { freshBrowserMailed, signedIn } from "../auth/routes.ts";
 import { sameSecret, sha256 } from "../auth/secret.ts";
 import { db, schema } from "../db.ts";
 import { telegramActionsMail, telegramLinkedMail } from "../mail/emails.ts";
@@ -36,6 +35,8 @@ import { commentFromReply, type IncomingMessage } from "./reply.ts";
 import { held, wake, wakeAll } from "./wait.ts";
 import { errorText } from "@rsva/schema/util";
 import { parse } from "../http.ts";
+import type { Registrar } from "../http/app.ts";
+import { answer } from "../http/reply.ts";
 
 const { telegramChat, telegramCode, user, notifyOutbox } = schema;
 
@@ -128,17 +129,17 @@ async function sendTest(api: TelegramApi, userId: string): Promise<void> {
 }
 
 
-export function registerTelegram(app: FastifyInstance, tg: TelegramOptions | null, mailer: Mailer, files: BlobStore): void {
-  const session = { preHandler: requireActor({ sessionOnly: true }) };
+export function registerTelegram(app: Registrar, tg: TelegramOptions | null, mailer: Mailer, files: BlobStore): void {
+  const session = signedIn({ sessionOnly: true });
   const noBot = () => Object.assign(new Error("Telegram is not set up on this server."), { statusCode: 503 });
 
   if (tg)
     app.post<{ Body: Update }>("/api/telegram/webhook", {
       bodyLimit: 64 * 1024,
-      // Before the body is parsed: a stranger's request costs nothing.
-      onRequest: async (req, reply) => {
+      // Before the body is read: a stranger's request costs nothing.
+      before: (req) => {
         const header = req.headers["x-telegram-bot-api-secret-token"];
-        if (typeof header !== "string" || !sameSecret(header, tg.secret)) return reply.code(401).send({ error: "unauthorized" });
+        if (typeof header !== "string" || !sameSecret(header, tg.secret)) return answer(401, { error: "unauthorized" });
       },
     }, async (req) => {
       const u = req.body;
@@ -167,15 +168,15 @@ export function registerTelegram(app: FastifyInstance, tg: TelegramOptions | nul
       // Issue keys alone: their cards (card.ts).
       const cards = await keyCards(m, tg.api);
       if (cards) return cards;
-      const answer = await commentFromReply(m);
-      return answer ? reply(m.chat.id, answer, m.message_id) : {};
+      const text = await commentFromReply(m);
+      return text ? reply(m.chat.id, text, m.message_id) : {};
     });
 
   // A page still waiting does not hold a restart for its 25 seconds: it is answered now and asks the new process.
-  app.addHook("preClose", async () => wakeAll());
+  app.onClose(wakeAll);
   registerTelegramGroups(app, tg, (userId) => telegramView(userId, tg));
 
-  app.post("/auth/telegram/link", session, async (req, reply): Promise<TelegramLink | typeof reply> => {
+  app.post("/auth/telegram/link", session, async (req): Promise<TelegramLink> => {
     if (!tg) throw noBot();
     freshBrowserMailed(req, "connect Telegram");
     const { bot, code, id, createdAt, expiresAt } = await freshCode(tg.api);
@@ -186,21 +187,21 @@ export function registerTelegram(app: FastifyInstance, tg: TelegramOptions | nul
   });
 
   // Held until the chat is linked or WAIT_MS pass, then answered with the person's Telegram either way.
-  app.get("/auth/telegram/wait", session, async (req, reply): Promise<TelegramView> => {
+  app.get("/auth/telegram/wait", session, async (req): Promise<TelegramView> => {
     const userId = req.actor!.userId;
-    await held(userId, reply);
+    await held(userId, req.signal);
     return telegramView(userId, tg);
   });
 
-  app.post("/auth/telegram/test", session, async (req, reply) => {
+  app.post("/auth/telegram/test", session, async (req) => {
     if (!tg) throw noBot();
     await sendTest(tg.api, req.actor!.userId);
-    return reply.code(204).send();
+    return answer(204);
   });
 
   // Actions in the chat on or off (RSVA-496). On lets the chat change things for the person after this session ends, so it
   // needs a fresh sign-in, as linking does, and the account's address hears of it; off is protection and open to any session.
-  app.patch<{ Body: unknown }>("/auth/telegram", session, async (req, reply) => {
+  app.patch<{ Body: unknown }>("/auth/telegram", session, async (req) => {
     const { actions } = parse(z.object({ actions: z.boolean() }).strict(), req.body);
     const userId = req.actor!.userId;
     if (actions) freshBrowserMailed(req, "turn on actions from Telegram");
@@ -209,7 +210,7 @@ export function registerTelegram(app: FastifyInstance, tg: TelegramOptions | nul
       const [me] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
       if (me) mailLater(mailer, telegramActionsMail({ to: me.email, chatName: c.name, username: c.username, origin: PUBLIC_ORIGIN ?? "" }), req.log, "Telegram actions notice");
     }
-    return reply.code(204).send();
+    return answer(204);
   });
 
   // Resume (RSVA-255): ends a /mute from the page, as `/mute off` does in the chat; answered with the fresh view.
@@ -220,10 +221,10 @@ export function registerTelegram(app: FastifyInstance, tg: TelegramOptions | nul
   });
 
   // Disconnect: the chat ID is deleted, and a link not used yet stops working.
-  app.delete("/auth/telegram", session, async (req, reply) => {
+  app.delete("/auth/telegram", session, async (req) => {
     const userId = req.actor!.userId;
     await db.transaction((tx) => unlinkChat(tx, userId));
     wake(userId);
-    return reply.code(204).send();
+    return answer(204);
   });
 }

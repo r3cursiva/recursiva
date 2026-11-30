@@ -2,8 +2,7 @@
 // against themselves at the same moment so a busy CI runner cannot fail them (@rsva/test-kit, PLNR-190). The speed
 // itself, 25 ms for 10,000 issues, fails only off CI: the runner's timings swing 5 to 50 times (ADR 0023, ADR 0030).
 // Real numbers and the comparison of designs: test/bench.ts and docs/research/query-2026-10-27.md.
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import { assertLinear } from "@rsva/test-kit";
 import { DEFAULT_DISPLAY, parseQuery, runQuery, type DisplayOptions, type Filter } from "../src/index.ts";
 import { bigProject, ctx, L, S } from "./fixture.ts";
@@ -34,20 +33,20 @@ const CASES: [string, Filter, DisplayOptions][] = [
 ];
 
 for (const [name, filter, display] of CASES) {
-  test(`up to 10k issues: ${name} grows linearly; under 25 ms off CI`, (t) => {
+  test(`up to 10k issues: ${name} grows linearly; under 25 ms off CI`, () => {
     const g = assertLinear(name, sorted, (rows) => runQuery(rows, filter, display, c), issues.length);
     const ms = median(() => runQuery(issues, filter, display, c));
-    t.diagnostic(`growth ${g.toFixed(1)}×, ${ms.toFixed(2)} ms for 10k`);
-    if (!process.env.CI) assert.ok(ms < 25, `${ms.toFixed(2)} ms`);
+    console.log(`growth ${g.toFixed(1)}×, ${ms.toFixed(2)} ms for 10k`);
+    if (!process.env.CI) expect(ms < 25, `${ms.toFixed(2)} ms`).toBeTruthy();
   });
 }
 
 test("10k issues: groups hold every matching issue exactly once per group value", () => {
   const groups = runQuery(issues, {}, d({ groupBy: "state" }), c);
-  assert.equal(groups.reduce((n, g) => n + g.issues.length, 0), issues.length);
+  expect(groups.reduce((n, g) => n + g.issues.length, 0)).toBe(issues.length);
 });
 
 test("parsing a long query is instant", () => {
   const q = 'state:Todo,"In Review",Done assignee:me,none priority:high,urgent label:bug,security due:next-2-weeks fix "dark mode"';
-  assert.ok(median(() => parseQuery(q, c)) < 2);
+  expect(median(() => parseQuery(q, c)) < 2).toBeTruthy();
 });

@@ -1,19 +1,18 @@
-// Pictures of the demo workspace for the README and the Product Hunt gallery (RSVA-587): `pnpm demo:shots` (after
-// `pnpm build`) makes the workspace in a database of its own (demo.ts), opens it in Chromium as its owner and writes
+// Pictures of the demo workspace for the README and the Product Hunt gallery (RSVA-587): `bun run demo:shots` (after
+// `bun run build`) makes the workspace in a database of its own (demo.ts), opens it in Chromium as its owner and writes
 //   assets/screenshot.png, assets/screenshot-dark.png   the README's hero: the issue list, 2400×1500
 //   assets/gallery/<screen>-<light|dark>.png            1270×760, the size of Product Hunt's gallery
 //   assets/gallery/phone-<light|dark>.png               two phone screens side by side, 1270×760
 //   assets/navigation.mp4, assets/navigation.gif        a walk through the app, under 10 s (needs ffmpeg)
 // DEMO_OUT changes the folder, DEMO_ONLY=list,board takes only those screens. The server and the database go away at
 // the end. The faces and names are the made-up team's: apps/server/src/demo/lumen.ts.
-import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { signInCookies } from "@rsva/fixtures/server";
 import { DEMO } from "@rsva/protocol";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { startDemo } from "./demo.ts";
-import { ROOT } from "./report.ts";
+import { exec, ROOT } from "./report.ts";
 
 const OUT = process.env.DEMO_OUT ?? join(ROOT, "assets");
 const ONLY = process.env.DEMO_ONLY?.split(",");
@@ -128,13 +127,12 @@ async function walk(): Promise<void> {
   await p.keyboard.press("Control+k");
   await beat(1200);
   await ctx.close();
-  const raw = readdirSync(tmp).find((f) => f.endsWith(".webm"))!;
-  const src = join(tmp, raw);
-  const ff = (...args: string[]) => execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", trim.toFixed(2), "-i", src, "-t", "10", ...args], { stdio: "inherit" });
+  const [src] = new Bun.Glob("*.webm").scanSync({ cwd: tmp, absolute: true });
+  const ff = (...args: string[]) => exec(["ffmpeg", "-v", "error", "-y", "-ss", trim.toFixed(2), "-i", src!, "-t", "10", ...args], { stdout: "inherit" });
   ff("-vf", "scale=1270:-2", "-c:v", "libx264", "-crf", "30", "-pix_fmt", "yuv420p", "-an", join(OUT, "navigation.mp4"));
   ff("-vf", "fps=10,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4", join(OUT, "navigation.gif"));
   rmSync(tmp, { recursive: true, force: true });
-  console.log(`navigation: ${(Date.now() - began) / 1000 | 0}s recorded, ${(statSync(join(OUT, "navigation.gif")).size / 1e6).toFixed(1)} MB gif`);
+  console.log(`navigation: ${(Date.now() - began) / 1000 | 0}s recorded, ${(Bun.file(join(OUT, "navigation.gif")).size / 1e6).toFixed(1)} MB gif`);
 }
 
 const wanted = (name: string) => !ONLY || ONLY.includes(name);

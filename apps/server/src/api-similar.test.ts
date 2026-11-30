@@ -1,7 +1,6 @@
 // Similar issues on create (PLNR-295): the answer lists the open issues that look like the new one, and a strong match
 // refuses it until the caller says `force: true`.
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import { apiFixture, importFixture, jsonTokens } from "./test/helpers.ts";
 
 const f = apiFixture();
@@ -26,67 +25,67 @@ const patch = (key: string, body: object) => f.owner(f.api(`/issues/${key}`), { 
 
 test("the answer lists the open issues that look like the new one; none is an empty list", async () => {
   const first = await create("Zebra crossing paint fades in the evening");
-  assert.equal(first.status, 201);
-  assert.deepEqual(first.body.similar, []);
+  expect(first.status).toBe(201);
+  expect(first.body.similar).toStrictEqual([]);
   const second = await create("Zebra crossing paint wears off at dusk");
-  assert.equal(second.status, 201, JSON.stringify(second.body));
-  assert.equal(second.body.similar.length, 1);
-  assert.deepEqual(second.body.similar[0], { key: first.body.key, title: "Zebra crossing paint fades in the evening", state: "Backlog", score: 0.36 });
+  expect(second.status, JSON.stringify(second.body)).toBe(201);
+  expect(second.body.similar.length).toBe(1);
+  expect<unknown>(second.body.similar[0]).toStrictEqual({ key: first.body.key, title: "Zebra crossing paint fades in the evening", state: "Backlog", score: 0.36 });
 });
 
 test("a strong match is refused with 409 and nothing is written; force: true creates it", async () => {
   const original = await create("Quartz clock drifts by a minute a week");
-  assert.equal(original.status, 201);
+  expect(original.status).toBe(201);
   const before = await total();
   const again = await create("Quartz clock drifts by a minute a week!");
-  assert.equal(again.status, 409);
-  assert.equal(again.body.error, "similar");
-  assert.match(again.body.message!, new RegExp(`looks like ${original.body.key} "Quartz clock drifts by a minute a week" \\(1\\)`));
-  assert.match(again.body.message!, /send force: true to create it anyway/);
-  assert.deepEqual(again.body.similar, [{ key: original.body.key, title: "Quartz clock drifts by a minute a week", state: "Backlog", score: 1 }]);
-  assert.equal(await total(), before, "the refused issue was not written");
+  expect(again.status).toBe(409);
+  expect(again.body.error).toBe("similar");
+  expect(again.body.message!).toMatch(new RegExp(`looks like ${original.body.key} "Quartz clock drifts by a minute a week" \\(1\\)`));
+  expect(again.body.message!).toMatch(/send force: true to create it anyway/);
+  expect<unknown>(again.body.similar).toStrictEqual([{ key: original.body.key, title: "Quartz clock drifts by a minute a week", state: "Backlog", score: 1 }]);
+  expect(await total(), "the refused issue was not written").toBe(before);
 
   const forced = await create("Quartz clock drifts by a minute a week!", { force: true });
-  assert.equal(forced.status, 201);
-  assert.equal(forced.body.similar[0]!.key, original.body.key);
-  assert.equal(await total(), before + 1);
+  expect(forced.status).toBe(201);
+  expect<unknown>(forced.body.similar[0]!.key).toBe(original.body.key);
+  expect(await total()).toBe(before + 1);
   // `force: "true"` is not true.
-  assert.equal((await create("Quartz clock drifts by a minute a week?", { force: "true" })).status, 409);
+  expect((await create("Quartz clock drifts by a minute a week?", { force: "true" })).status).toBe(409);
 });
 
 test("a refusal comes after the checks of the fields: a bad label is still a 400 with its names", async () => {
   await create("Lighthouse lamp flickers when it rains");
   const r = await create("Lighthouse lamp flickers when it rains", { labels: ["no-such-label"] });
-  assert.equal(r.status, 400);
+  expect(r.status).toBe(400);
 });
 
 test("closed, archived and deleted issues never match", async () => {
   const title = "Harbour crane squeals while turning left";
   const a = (await create(title)).body.key!;
-  assert.equal((await patch(a, { state: "Done" })).status, 200);
+  expect((await patch(a, { state: "Done" })).status).toBe(200);
   const closed = await create(title);
-  assert.equal(closed.status, 201, "a finished issue is not a match");
-  assert.deepEqual(closed.body.similar, []);
+  expect(closed.status, "a finished issue is not a match").toBe(201);
+  expect(closed.body.similar).toStrictEqual([]);
 
-  assert.equal((await patch(a, { archived: true })).status, 200);
+  expect((await patch(a, { archived: true })).status).toBe(200);
   const archived = await create(title, { force: true });
-  assert.deepEqual(archived.body.similar.map((s) => s.key), [closed.body.key], "only the open one, not the archived");
+  expect<unknown>(archived.body.similar.map((s) => s.key), "only the open one, not the archived").toStrictEqual([closed.body.key]);
 
-  assert.equal((await patch(closed.body.key!, { state: "Cancelled" })).status, 200);
-  assert.equal((await patch(archived.body.key!, { deleted: true })).status, 200);
+  expect((await patch(closed.body.key!, { state: "Cancelled" })).status).toBe(200);
+  expect((await patch(archived.body.key!, { deleted: true })).status).toBe(200);
   const left = await create(title);
-  assert.equal(left.status, 201, JSON.stringify(left.body));
-  assert.deepEqual(left.body.similar, []);
+  expect(left.status, JSON.stringify(left.body)).toBe(201);
+  expect(left.body.similar).toStrictEqual([]);
 });
 
 test("another workspace never matches", async () => {
   const title = "Weather vane points south in every wind";
   const here = await create(title);
-  assert.equal(here.status, 201);
+  expect(here.status).toBe(201);
   const other = await importFixture();
   const r = await create(title, {}, (await jsonTokens(other)).agent, other.slug);
-  assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.deepEqual(r.body.similar, []);
+  expect(r.status, JSON.stringify(r.body)).toBe(201);
+  expect(r.body.similar).toStrictEqual([]);
 });
 
 test("a project of the workspace other than the new issue's counts at four fifths", async () => {
@@ -94,13 +93,13 @@ test("a project of the workspace other than the new issue's counts at four fifth
   const elsewhere = projects.find((p) => p.key !== "CORE")!.key;
   const title = "Bell tower clock is four minutes fast";
   const first = await create(title, { project: elsewhere });
-  assert.equal(first.status, 201);
+  expect(first.status).toBe(201);
   // An identical title in another project scores 0.8: listed, and over STRONG (0.75).
   const twin = await create(title);
-  assert.equal(twin.status, 409);
-  assert.equal(twin.body.similar[0]!.score, 0.8);
+  expect(twin.status).toBe(409);
+  expect(twin.body.similar[0]!.score).toBe(0.8);
   // The same sentence with one word changed, as a twin of another site: 0.79 raw, 0.63 here: only listed.
   const sibling = await create("Bell tower clock is four minutes slow");
-  assert.equal(sibling.status, 201, JSON.stringify(sibling.body));
-  assert.deepEqual(sibling.body.similar.map((s) => s.key), [first.body.key]);
+  expect(sibling.status, JSON.stringify(sibling.body)).toBe(201);
+  expect<unknown>(sibling.body.similar.map((s) => s.key)).toStrictEqual([first.body.key]);
 });

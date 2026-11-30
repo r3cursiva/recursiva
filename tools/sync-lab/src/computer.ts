@@ -1,11 +1,11 @@
 // One "computer": the real sync engine (packages/sync) with its own disk (IndexedDB) and its own network (Relay).
-import tls from "node:tls";
-import net from "node:net";
 import { authorizedTransport, createSyncStore, type SyncEngine, type SyncStoreOptions } from "@rsva/sync";
 import { IDBFactory } from "fake-indexeddb";
-import WebSocket from "ws";
 import { Relay } from "./relay.ts";
 import type { Target } from "./target.ts";
+
+/** Bun's WebSocket: the DOM's declaration, which this package's types load for the browser runs, takes no options object. */
+const BunWebSocket = WebSocket as unknown as new (url: string, options: Bun.WebSocketOptions) => WebSocket;
 
 export class Computer {
   readonly relay: Relay;
@@ -36,10 +36,19 @@ export class Computer {
     const u = new URL(url);
     const port = this.port;
     const secure = u.protocol === "https:";
+    // Bun's WebSocket takes no connection of the caller's: the socket dials the relay itself and names the server in its
+    // Host header and, over TLS, in the name the certificate is checked against.
+    class ViaRelay extends BunWebSocket {
+      constructor(address: string, init: { headers: Record<string, string> }) {
+        const to = new URL(address);
+        super(`${to.protocol}//127.0.0.1:${port}${to.pathname}${to.search}`, {
+          headers: { ...init.headers, host: to.host },
+          ...(secure ? { tls: { serverName: to.hostname } } : {}),
+        });
+      }
+    }
     // The token is read on every request: another tab's sign-in may replace it (`token`).
-    const link = authorizedTransport(() => `Bearer ${this.token}`, WebSocket, {
-      createConnection: () => (secure ? tls.connect({ host: "127.0.0.1", port, servername: u.hostname }) : net.connect(port, "127.0.0.1")),
-    });
+    const link = authorizedTransport(() => `Bearer ${this.token}`, ViaRelay);
     this.store = createSyncStore({
       workspace: this.target.ws,
       baseUrl: url,

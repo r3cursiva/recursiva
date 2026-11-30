@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import { TELEGRAM_COMMANDS } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
@@ -32,9 +31,9 @@ const proposal = async (title: string, createdAt: string) => {
 
 test("/triage is in the command menu after /find", () => {
   const names = TELEGRAM_COMMANDS.map((c) => c.command);
-  assert.equal(names[names.indexOf("find") + 1], "triage");
-  assert.equal(projectOf("Triage · #INFRA · 3 of 12\nrest"), "INFRA");
-  assert.equal(projectOf("Triage · 3 of 12"), null);
+  expect(names[names.indexOf("find") + 1]).toBe("triage");
+  expect(projectOf("Triage · #INFRA · 3 of 12\nrest")).toBe("INFRA");
+  expect(projectOf("Triage · 3 of 12")).toBe(null);
 });
 
 test("queue: oldest first, cancel, skip, the end; no Approve, and an old Approve button writes nothing", async () => {
@@ -43,20 +42,20 @@ test("queue: oldest first, cancel, skip, the end; no Approve, and an old Approve
   const a = await proposal("First proposal", "2029-01-01T00:00:00.000Z");
   const b = await proposal("Second proposal", "2029-01-02T00:00:00.000Z");
   const all = await say(chatId, { text: "/triage" });
-  assert.match(header(all.text), /^Triage · 1 of \d+$/);
+  expect(header(all.text)).toMatch(/^Triage · 1 of \d+$/);
   // Narrow to the project so the queue is this file's.
   const key = f.refs.project.key;
   const first = await say(chatId, { text: `/triage #${key.toLowerCase()}` });
   const total = Number(/of (\d+)$/.exec(header(first.text))![1]);
-  assert.match(header(first.text), new RegExp(`^Triage · #${key} · 1 of ${total}$`));
-  assert.deepEqual(buttons(first).map((x) => x.text), ["Cancel", "Skip"]);
-  assert.ok(buttons(first).every((x) => !x.callback_data || Buffer.byteLength(x.callback_data) <= 64));
+  expect(header(first.text)).toMatch(new RegExp(`^Triage · #${key} · 1 of ${total}$`));
+  expect(buttons(first).map((x) => x.text)).toStrictEqual(["Cancel", "Skip"]);
+  expect(buttons(first).every((x) => !x.callback_data || Buffer.byteLength(x.callback_data) <= 64)).toBeTruthy();
 
   // A card drawn before Approve was taken out (owner 2026-11-06): its button is refused and changes nothing.
   const old = await press(chatId, `t:a:${a}`, new Date(), false, first.text.replace(/<[^>]+>/g, ""));
-  assert.match(old.text, /Approving is done in recursiva/);
-  assert.equal((await row(a)).stateId, f.refs.states.find((q) => q.group === "backlog")!.id);
-  assert.deepEqual((await row(a)).labelIds, [s.proposed]);
+  expect(old.text).toMatch(/Approving is done in recursiva/);
+  expect((await row(a)).stateId).toBe(f.refs.states.find((q) => q.group === "backlog")!.id);
+  expect((await row(a)).labelIds).toStrictEqual([s.proposed]);
 
   // Cancel every card until the end; ours come oldest first.
   let msg = first;
@@ -66,9 +65,9 @@ test("queue: oldest first, cancel, skip, the end; no Approve, and an old Approve
     if (id === a || id === b) seen.push(id);
     msg = await press(chatId, `t:c:${id}`, new Date(), false, msg.text.replace(/<[^>]+>/g, ""));
   }
-  assert.deepEqual(seen, [a, b], "oldest first");
-  assert.equal((await row(a)).stateId, s.cancelled);
-  assert.match(msg.text, /Nothing left to triage\./);
+  expect(seen, "oldest first").toStrictEqual([a, b]);
+  expect((await row(a)).stateId).toBe(s.cancelled);
+  expect(msg.text).toMatch(/Nothing left to triage\./);
 });
 
 test("skip moves on without writing, the project stays in the header, undo puts a cancelled issue back", async () => {
@@ -83,16 +82,16 @@ test("skip moves on without writing, the project stays in the header, undo puts 
   while (!buttons(m).some((b) => b.callback_data === `t:s:${x}`)) m = await press(chatId, buttons(m).find((b) => b.text === "Skip")!.callback_data, new Date(), false, m.text.replace(/<[^>]+>/g, ""));
   const total = Number(/of (\d+)$/.exec(header(m.text))![1]);
   const skipped = await press(chatId, `t:s:${x}`, new Date(), false, head(1, total));
-  assert.equal((await row(x)).stateId, backlog, "skip writes nothing");
-  assert.match(header(skipped.text), new RegExp(`^Triage · #${key} · \\d+ of ${total}$`));
-  assert.ok(buttons(skipped).some((b) => b.callback_data === `t:c:${y}`), "the next one is Then me");
+  expect((await row(x)).stateId, "skip writes nothing").toBe(backlog);
+  expect(header(skipped.text)).toMatch(new RegExp(`^Triage · #${key} · \\d+ of ${total}$`));
+  expect(buttons(skipped).some((b) => b.callback_data === `t:c:${y}`), "the next one is Then me").toBeTruthy();
   const cancelled = await press(chatId, `t:c:${y}`, new Date(), false, skipped.text.replace(/<[^>]+>/g, ""));
-  assert.equal((await row(y)).stateId, s.cancelled);
+  expect((await row(y)).stateId).toBe(s.cancelled);
   const undo = data(cancelled, "Undo");
-  assert.match(undo, /^u:/);
+  expect(undo).toMatch(/^u:/);
   await press(chatId, undo);
-  assert.equal((await row(y)).stateId, backlog);
-  assert.deepEqual((await row(y)).labelIds, [s.proposed]);
+  expect((await row(y)).stateId).toBe(backlog);
+  expect((await row(y)).labelIds).toStrictEqual([s.proposed]);
 });
 
 test("/triage #project counts a workspace-wide proposed label too (review of PLNR-358)", async () => {
@@ -103,8 +102,8 @@ test("/triage #project counts a workspace-wide proposed label too (review of PLN
   const id = await newIssue(f.ws.agentId, { title: "Wide proposal" });
   await db.update(issue).set({ projectId: other.id, labelIds: [wide], stateId: f.refs.otherStates.find((s) => s.group === "backlog")!.id }).where(eq(issue.id, id));
   const page = await say(chatId, { text: `/triage #${other.key.toLowerCase()}` });
-  assert.doesNotMatch(page.text, /no proposed label/);
-  assert.match(page.text, /Wide proposal|of \d+/);
+  expect(page.text).not.toMatch(/no proposed label/);
+  expect(page.text).toMatch(/Wide proposal|of \d+/);
 });
 
 test("a card lists up to three similar open issues under the excerpt; the proposal itself, closed and unrelated ones are not in it (PLNR-295)", async () => {
@@ -124,10 +123,10 @@ test("a card lists up to three similar open issues under the excerpt; the propos
   const card = await say(chatId, { text: `/triage #${f.refs.project.key.toLowerCase()}` });
   const lines = card.text.split("\n");
   const similar = lines.find((l) => l.startsWith("Similar: "))!;
-  assert.ok(similar, card.text);
-  assert.equal(lines.indexOf(similar) + 1, lines.findIndex((l) => l.startsWith("Proposed by")), "the line before who proposed it");
-  assert.equal(similar, `Similar: ${await issueKey(nearer)} Gazebo roof leaks above the north door, ${await issueKey(near)} Gazebo roof leaks above the north door &lt;b&gt;`);
-  assert.ok(!similar.includes(await issueKey(id)), "not the proposal itself");
-  assert.ok(!similar.includes(await issueKey(closed)), "not a finished issue");
-  assert.ok(!similar.includes("Quartz"), "not another subject");
+  expect(similar, card.text).toBeTruthy();
+  expect(lines.indexOf(similar) + 1, "the line before who proposed it").toBe(lines.findIndex((l) => l.startsWith("Proposed by")));
+  expect(similar).toBe(`Similar: ${await issueKey(nearer)} Gazebo roof leaks above the north door, ${await issueKey(near)} Gazebo roof leaks above the north door &lt;b&gt;`);
+  expect(!similar.includes(await issueKey(id)), "not the proposal itself").toBeTruthy();
+  expect(!similar.includes(await issueKey(closed)), "not a finished issue").toBeTruthy();
+  expect(!similar.includes("Quartz"), "not another subject").toBeTruthy();
 });

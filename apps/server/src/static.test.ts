@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import { pickVariant, type StaticFile } from "./static.ts";
 
 const file: StaticFile = {
@@ -15,12 +14,12 @@ const file: StaticFile = {
 };
 
 test("serves the smallest accepted variant", () => {
-  assert.equal(pickVariant(file, "gzip, deflate, br, zstd").encoding, "br");
-  assert.equal(pickVariant(file, "gzip, zstd").encoding, "zstd");
-  assert.equal(pickVariant(file, "gzip").encoding, "gzip");
+  expect(pickVariant(file, "gzip, deflate, br, zstd").encoding).toBe("br");
+  expect(pickVariant(file, "gzip, zstd").encoding).toBe("zstd");
+  expect(pickVariant(file, "gzip").encoding).toBe("gzip");
 });
 
 test("no Accept-Encoding or q=0 means uncompressed", () => {
-  assert.equal(pickVariant(file, undefined).encoding, null);
-  assert.equal(pickVariant(file, "br;q=0, gzip;q=0.0").encoding, null);
+  expect(pickVariant(file, undefined).encoding).toBe(null);
+  expect(pickVariant(file, "br;q=0, gzip;q=0.0").encoding).toBe(null);
 });

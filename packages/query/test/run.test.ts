@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, expect, test } from "bun:test";
 import { PRIORITIES, priorityName, priorityTitle } from "@rsva/schema/models";
 import { PRIORITY_KEYWORDS, PRIORITY_ORDER, runQuery, type Filter, type IssueGroup, type OrderBy } from "../src/index.ts";
 import { ctx, display, issue, L, projectMap, S, U } from "./fixture.ts";
@@ -19,54 +18,54 @@ const ISSUES = [
 
 describe("filters", () => {
   test("no filter lets everything through in manual order", () => {
-    assert.deepEqual(flat({}), [1, 2, 3, 4, 5, 6]);
+    expect(flat({})).toStrictEqual([1, 2, 3, 4, 5, 6]);
   });
   test("state and state group", () => {
-    assert.deepEqual(flat({ state: [S.todo.id, S.done.id] }), [2, 5]);
-    assert.deepEqual(flat({ stateGroup: ["started"] }), [3, 4]);
-    assert.deepEqual(flat({ stateGroup: ["started"], state: [S.review.id] }), [4], "AND across keys");
+    expect(flat({ state: [S.todo.id, S.done.id] })).toStrictEqual([2, 5]);
+    expect(flat({ stateGroup: ["started"] })).toStrictEqual([3, 4]);
+    expect(flat({ stateGroup: ["started"], state: [S.review.id] }), "AND across keys").toStrictEqual([4]);
   });
   test("priority, including none", () => {
-    assert.deepEqual(flat({ priority: [1, 2] }), [1, 2, 6]);
-    assert.deepEqual(flat({ priority: [0] }), [4]);
+    expect(flat({ priority: [1, 2] })).toStrictEqual([1, 2, 6]);
+    expect(flat({ priority: [0] })).toStrictEqual([4]);
   });
   test("assignee: ids, me, none; unknown ids count as nobody", () => {
-    assert.deepEqual(flat({ assignee: [U.bot.id] }), [2, 3]);
-    assert.deepEqual(flat({ assignee: ["me"] }), [1, 3]);
-    assert.deepEqual(flat({ assignee: ["none"] }), [4, 5]);
-    assert.deepEqual(flat({ assignee: ["none", "me"] }), [1, 3, 4, 5], "OR within a key");
-    assert.deepEqual(nums(runQuery(ISSUES, { assignee: ["me"] }, display({ groupBy: "none" }), ctx({ me: null }))), [], "me without a user");
+    expect(flat({ assignee: [U.bot.id] })).toStrictEqual([2, 3]);
+    expect(flat({ assignee: ["me"] })).toStrictEqual([1, 3]);
+    expect(flat({ assignee: ["none"] })).toStrictEqual([4, 5]);
+    expect(flat({ assignee: ["none", "me"] }), "OR within a key").toStrictEqual([1, 3, 4, 5]);
+    expect(nums(runQuery(ISSUES, { assignee: ["me"] }, display({ groupBy: "none" }), ctx({ me: null }))), "me without a user").toStrictEqual([]);
   });
   test("label: ids and none", () => {
-    assert.deepEqual(flat({ label: [L.security.id] }), [1, 5]);
-    assert.deepEqual(flat({ label: [L.security.id, L.bug.id] }), [1, 2, 5]);
-    assert.deepEqual(flat({ label: ["none"] }), [3, 4]);
+    expect(flat({ label: [L.security.id] })).toStrictEqual([1, 5]);
+    expect(flat({ label: [L.security.id, L.bug.id] })).toStrictEqual([1, 2, 5]);
+    expect(flat({ label: ["none"] })).toStrictEqual([3, 4]);
   });
   test("created by", () => {
-    assert.deepEqual(flat({ createdBy: [U.bot.id] }), [4]);
-    assert.deepEqual(flat({ createdBy: ["me"] }), [1, 2, 3, 6]);
+    expect(flat({ createdBy: [U.bot.id] })).toStrictEqual([4]);
+    expect(flat({ createdBy: ["me"] })).toStrictEqual([1, 2, 3, 6]);
   });
   test("start and due dates: inclusive, open ends, no date never matches", () => {
-    assert.deepEqual(flat({ dueDate: { from: "2026-10-20", to: "2026-10-27" } }), [2, 4]);
-    assert.deepEqual(flat({ dueDate: { to: "2026-10-26" } }), [2]);
-    assert.deepEqual(flat({ dueDate: { from: "2026-10-27" } }), [3, 4]);
-    assert.deepEqual(flat({ startDate: { from: "2026-09-01" } }), [3]);
+    expect(flat({ dueDate: { from: "2026-10-20", to: "2026-10-27" } })).toStrictEqual([2, 4]);
+    expect(flat({ dueDate: { to: "2026-10-26" } })).toStrictEqual([2]);
+    expect(flat({ dueDate: { from: "2026-10-27" } })).toStrictEqual([3, 4]);
+    expect(flat({ startDate: { from: "2026-09-01" } })).toStrictEqual([3]);
   });
   test("none: issues without the date (RSVA-13)", () => {
-    assert.deepEqual(flat({ dueDate: { none: true } }), [1, 5, 6]);
-    assert.deepEqual(flat({ startDate: { none: true } }), [1, 2, 4, 5, 6]);
+    expect(flat({ dueDate: { none: true } })).toStrictEqual([1, 5, 6]);
+    expect(flat({ startDate: { none: true } })).toStrictEqual([1, 2, 4, 5, 6]);
   });
   test("this-week re-resolves from the context's first day", () => {
     // today is Tuesday 2026-10-27 (fixture); due 2026-10-20 is last Tuesday, 2026-11-05 next Thursday.
     const run = (weekStart: number) => nums(runQuery(ISSUES, { dueDate: { preset: "next-week" } }, display({ groupBy: "none" }), ctx({ weekStart })));
-    assert.deepEqual(run(1), [3], "2026-11-02..2026-11-08");
-    assert.deepEqual(run(4), [], "weeks from Thursday: 2026-10-29..2026-11-04");
+    expect(run(1), "2026-11-02..2026-11-08").toStrictEqual([3]);
+    expect(run(4), "weeks from Thursday: 2026-10-29..2026-11-04").toStrictEqual([]);
   });
   test("relative presets re-resolve against today", () => {
     // Stale from/to from another day: the preset wins.
-    assert.deepEqual(flat({ dueDate: { preset: "<today", to: "2020-01-01" } }), [2]);
-    assert.deepEqual(flat({ dueDate: { preset: "today" } }), [4]);
-    assert.deepEqual(flat({ dueDate: { preset: "next-2-weeks" } }), [3, 4]);
+    expect(flat({ dueDate: { preset: "<today", to: "2020-01-01" } })).toStrictEqual([2]);
+    expect(flat({ dueDate: { preset: "today" } })).toStrictEqual([4]);
+    expect(flat({ dueDate: { preset: "next-2-weeks" } })).toStrictEqual([3, 4]);
   });
   test("created and updated: local days over both timestamp formats", () => {
     const rows = [
@@ -80,53 +79,53 @@ describe("filters", () => {
     const hi = new Date(2026, 9, 28).getTime();
     const at = (ts: string) => Date.parse(ts.replace(" ", "T").replace(/\+00$/, "Z"));
     const expected = rows.filter((r) => at(r.createdAt) >= lo && at(r.createdAt) < hi).map((r) => r.number);
-    assert.deepEqual(flat({ createdAt: { from: "2026-10-27", to: "2026-10-27" } }, rows), expected);
-    if (new Date(2026, 9, 27).getTimezoneOffset() === 0) assert.deepEqual(expected, [2, 3]);
+    expect(flat({ createdAt: { from: "2026-10-27", to: "2026-10-27" } }, rows)).toStrictEqual(expected);
+    if (new Date(2026, 9, 27).getTimezoneOffset() === 0) expect(expected).toStrictEqual([2, 3]);
     // In the person's zone (the server passes the Profile's): Sofia is UTC+2 after 2026-10-25, whatever the runner's zone.
     const sofia = (f: Filter) => nums(runQuery(rows, f, display({ groupBy: "none" }), ctx({ timeZone: "Europe/Sofia" })));
-    assert.deepEqual(sofia({ createdAt: { from: "2026-10-27", to: "2026-10-27" } }), [1, 2], "[2026-10-26 22:00Z, 2026-10-27 22:00Z)");
-    assert.deepEqual(sofia({ createdAt: { from: "2026-10-28" } }), [3, 4]);
-    assert.deepEqual(flat({ updatedAt: { from: "2026-10-05" } }, ISSUES).length, ISSUES.filter((i) => i.number % 27 >= 4).length);
+    expect(sofia({ createdAt: { from: "2026-10-27", to: "2026-10-27" } }), "[2026-10-26 22:00Z, 2026-10-27 22:00Z)").toStrictEqual([1, 2]);
+    expect(sofia({ createdAt: { from: "2026-10-28" } })).toStrictEqual([3, 4]);
+    expect(flat({ updatedAt: { from: "2026-10-05" } }, ISSUES).length).toStrictEqual(ISSUES.filter((i) => i.number % 27 >= 4).length);
   });
   test("closed: the day it was completed on; an issue never closed is in no range, and is what none finds (RSVA-576)", () => {
     const noon = (day: string) => new Date(`${day}T12:00:00`).toISOString();
     const rows = [issue(1, { completedAt: noon("2026-10-21") }), issue(2, { completedAt: noon("2026-10-22") }), issue(3, { completedAt: null })];
-    assert.deepEqual(flat({ completedAt: { from: "2026-10-21", to: "2026-10-21" } }, rows), [1]);
-    assert.deepEqual(flat({ completedAt: { from: "2026-10-22" } }, rows), [2]);
-    assert.deepEqual(flat({ completedAt: { to: "2026-10-22" } }, rows), [1, 2]);
-    assert.deepEqual(flat({ completedAt: { none: true } }, rows), [3]);
+    expect(flat({ completedAt: { from: "2026-10-21", to: "2026-10-21" } }, rows)).toStrictEqual([1]);
+    expect(flat({ completedAt: { from: "2026-10-22" } }, rows)).toStrictEqual([2]);
+    expect(flat({ completedAt: { to: "2026-10-22" } }, rows)).toStrictEqual([1, 2]);
+    expect(flat({ completedAt: { none: true } }, rows)).toStrictEqual([3]);
   });
   test("text: words AND, case-insensitive, phrases, issue keys", () => {
-    assert.deepEqual(flat({ text: "caddy" }), [1]);
-    assert.deepEqual(flat({ text: "FIX config" }), [1]);
-    assert.deepEqual(flat({ text: "fix dark" }), []);
-    assert.deepEqual(flat({ text: '"dark mode"' }), [2]);
-    assert.deepEqual(flat({ text: "plnr-3" }), [3]);
-    assert.deepEqual(flat({ text: "(" }), [], "regexp characters are literal");
+    expect(flat({ text: "caddy" })).toStrictEqual([1]);
+    expect(flat({ text: "FIX config" })).toStrictEqual([1]);
+    expect(flat({ text: "fix dark" })).toStrictEqual([]);
+    expect(flat({ text: '"dark mode"' })).toStrictEqual([2]);
+    expect(flat({ text: "plnr-3" })).toStrictEqual([3]);
+    expect(flat({ text: "(" }), "regexp characters are literal").toStrictEqual([]);
   });
 });
 
 describe("display", () => {
   test("show sub-issues off hides issues with a parent", () => {
-    assert.deepEqual(nums(runQuery(ISSUES, {}, display({ groupBy: "none", showSubIssues: false }), ctx())), [1, 2, 3, 4, 6]);
+    expect(nums(runQuery(ISSUES, {}, display({ groupBy: "none", showSubIssues: false }), ctx()))).toStrictEqual([1, 2, 3, 4, 6]);
   });
 
   test("group by state: Plane's group order, empty groups on demand", () => {
     const g = runQuery(ISSUES.slice(0, 3), {}, display({ groupBy: "state" }), ctx());
-    assert.deepEqual(ids(g), [
+    expect(ids(g)).toStrictEqual([
       [`state:${S.backlog.id}`, [1]],
       [`state:${S.todo.id}`, [2]],
       [`state:${S.progress.id}`, [3]],
     ]);
     const all = runQuery(ISSUES.slice(0, 3), {}, display({ groupBy: "state", showEmptyGroups: true }), ctx());
-    assert.deepEqual(all.map((x) => x.name), ["Backlog", "Todo", "In Progress", "In Review", "Done", "Cancelled"]);
-    assert.deepEqual(all[3]!.issues, []);
-    assert.deepEqual(all[0]!.ref, { state: S.backlog });
+    expect(all.map((x) => x.name)).toStrictEqual(["Backlog", "Todo", "In Progress", "In Review", "Done", "Cancelled"]);
+    expect(all[3]!.issues).toStrictEqual([]);
+    expect(all[0]!.ref).toStrictEqual({ state: S.backlog });
   });
 
   test("group by state group and priority", () => {
     const sg = runQuery(ISSUES, {}, display({ groupBy: "stateGroup", showEmptyGroups: true }), ctx());
-    assert.deepEqual(ids(sg), [
+    expect(ids(sg)).toStrictEqual([
       ["stateGroup:backlog", [1]],
       ["stateGroup:unstarted", [2]],
       ["stateGroup:started", [3, 4]],
@@ -134,65 +133,65 @@ describe("display", () => {
       ["stateGroup:cancelled", [6]],
     ]);
     const pr = runQuery(ISSUES, {}, display({ groupBy: "priority" }), ctx());
-    assert.deepEqual(ids(pr), [
+    expect(ids(pr)).toStrictEqual([
       ["priority:1", [1]],
       ["priority:2", [2, 6]],
       ["priority:3", [3]],
       ["priority:4", [5]],
       ["priority:0", [4]],
     ]);
-    assert.deepEqual(pr.map((x) => x.name), ["Urgent", "High", "Medium", "Low", "No priority"]);
+    expect(pr.map((x) => x.name)).toStrictEqual(["Urgent", "High", "Medium", "Low", "No priority"]);
   });
 
   test("group by assignee: an issue with two assignees is in both; unknown ids go to No assignees", () => {
     const g = runQuery(ISSUES, {}, display({ groupBy: "assignee", showEmptyGroups: true }), ctx());
-    assert.deepEqual(ids(g), [
+    expect(ids(g)).toStrictEqual([
       [`assignee:${U.alex.id}`, [1, 3]],
       [`assignee:${U.bot.id}`, [2, 3]],
       [`assignee:${U.zoe.id}`, []],
       ["assignee:none", [4, 5, 6]],
     ]);
-    assert.equal(g.at(-1)!.name, "No assignees");
-    assert.equal(g.at(-1)!.ref, null);
+    expect(g.at(-1)!.name).toBe("No assignees");
+    expect(g.at(-1)!.ref).toBe(null);
   });
 
   test("group by label: by position, both groups for two labels, No labels last", () => {
     const g = runQuery(ISSUES, {}, display({ groupBy: "label" }), ctx());
-    assert.deepEqual(ids(g), [
+    expect(ids(g)).toStrictEqual([
       [`label:${L.security.id}`, [1, 5]],
       [`label:${L.bug.id}`, [1, 2]],
       ["label:none", [3, 4, 6]],
     ]);
     const empty = runQuery(ISSUES, {}, display({ groupBy: "label", showEmptyGroups: true }), ctx());
-    assert.deepEqual(empty.map((x) => x.name), ["security", "bug", "needs owner", "No labels"]);
+    expect(empty.map((x) => x.name)).toStrictEqual(["security", "bug", "needs owner", "No labels"]);
   });
 
   test("group by created by; none; empty project", () => {
     const g = runQuery(ISSUES, {}, display({ groupBy: "createdBy" }), ctx());
-    assert.deepEqual(ids(g), [
+    expect(ids(g)).toStrictEqual([
       [`createdBy:${U.alex.id}`, [1, 2, 3, 6]],
       [`createdBy:${U.bot.id}`, [4]],
       ["createdBy:none", [5]],
     ]);
-    assert.deepEqual(ids(runQuery(ISSUES, {}, display({ groupBy: "none" }), ctx())), [["all", [1, 2, 3, 4, 5, 6]]]);
-    assert.deepEqual(ids(runQuery([], {}, display({ groupBy: "none", showEmptyGroups: true }), ctx())), [["all", []]]);
-    assert.deepEqual(runQuery([], {}, display({ groupBy: "priority" }), ctx()), []);
+    expect(ids(runQuery(ISSUES, {}, display({ groupBy: "none" }), ctx()))).toStrictEqual([["all", [1, 2, 3, 4, 5, 6]]]);
+    expect(ids(runQuery([], {}, display({ groupBy: "none", showEmptyGroups: true }), ctx()))).toStrictEqual([["all", []]]);
+    expect(runQuery([], {}, display({ groupBy: "priority" }), ctx())).toStrictEqual([]);
   });
 
   test("group keys are stable across runs and data changes", () => {
     const a = runQuery(ISSUES, {}, display({ groupBy: "label" }), ctx()).map((g) => g.key);
     const b = runQuery([...ISSUES].reverse(), { priority: [1, 2, 3, 4] }, display({ groupBy: "label" }), ctx()).map((g) => g.key);
-    assert.deepEqual(b.filter((k) => a.includes(k)), b);
+    expect(b.filter((k) => a.includes(k))).toStrictEqual(b);
   });
 
   test("sub-groups for the board", () => {
     const g = runQuery(ISSUES, {}, display({ groupBy: "stateGroup", subGroupBy: "priority" }), ctx());
     const started = g.find((x) => x.key === "stateGroup:started")!;
-    assert.deepEqual(ids(started.subGroups!), [
+    expect(ids(started.subGroups!)).toStrictEqual([
       ["priority:3", [3]],
       ["priority:0", [4]],
     ]);
-    assert.equal(runQuery(ISSUES, {}, display({ subGroupBy: null }), ctx())[0]!.subGroups, undefined);
+    expect(runQuery(ISSUES, {}, display({ subGroupBy: null }), ctx())[0]!.subGroups).toBe(undefined);
   });
 });
 
@@ -207,23 +206,23 @@ describe("order", () => {
     nums(runQuery(rows, {}, display({ groupBy: "none", orderBy }), ctx()));
 
   test("manual compares code units, not locale: uppercase before lowercase", () => {
-    assert.deepEqual(order("manual"), [2, 3, 4, 1]);
+    expect(order("manual")).toStrictEqual([2, 3, 4, 1]);
   });
   test("created and updated: newest first, across timestamp formats", () => {
     // 3 and 4 differ below a second: equal to us, so manual order decides.
-    assert.deepEqual(order("createdAt"), [2, 3, 4, 1]);
-    assert.deepEqual(order("updatedAt"), [1, 3, 2, 4]);
+    expect(order("createdAt")).toStrictEqual([2, 3, 4, 1]);
+    expect(order("updatedAt")).toStrictEqual([1, 3, 2, 4]);
   });
   test("dates ascending with nulls last; ties in manual order", () => {
-    assert.deepEqual(order("dueDate"), [3, 2, 4, 1]);
-    assert.deepEqual(order("startDate"), [3, 1, 2, 4]);
+    expect(order("dueDate")).toStrictEqual([3, 2, 4, 1]);
+    expect(order("startDate")).toStrictEqual([3, 1, 2, 4]);
   });
   test("priority urgent → none, ties in manual order", () => {
-    assert.deepEqual(order("priority"), [3, 4, 1, 2]);
+    expect(order("priority")).toStrictEqual([3, 4, 1, 2]);
   });
   test("groups keep the order", () => {
     const g = runQuery(rows, {}, display({ groupBy: "priority", orderBy: "dueDate" }), ctx());
-    assert.deepEqual(ids(g), [
+    expect(ids(g)).toStrictEqual([
       ["priority:1", [3]],
       ["priority:3", [4, 1]],
       ["priority:0", [2]],
@@ -232,7 +231,7 @@ describe("order", () => {
   test("the input array is not mutated", () => {
     const copy = [...rows];
     runQuery(rows, {}, display({ orderBy: "priority" }), ctx());
-    assert.deepEqual(rows, copy);
+    expect(rows).toStrictEqual(copy);
   });
 });
 
@@ -252,56 +251,53 @@ describe("views across projects (PLNR-74)", () => {
 
   test("delegate: any, none, a person; project", () => {
     const run = (f: Filter) => nums(runQuery(across, f, display({ groupBy: "none" }), wide()));
-    assert.deepEqual(run({ delegate: ["any"] }), [1, 3]);
-    assert.deepEqual(run({ delegate: ["none"] }), [2]);
-    assert.deepEqual(run({ delegate: [U.zoe.id, "none"] }), [2, 3]);
-    assert.deepEqual(run({ project: [Q] }), [2]);
+    expect(run({ delegate: ["any"] })).toStrictEqual([1, 3]);
+    expect(run({ delegate: ["none"] })).toStrictEqual([2]);
+    expect(run({ delegate: [U.zoe.id, "none"] })).toStrictEqual([2, 3]);
+    expect(run({ project: [Q] })).toStrictEqual([2]);
   });
 
   test("states that share a name are one group across projects, under the first in order", () => {
     const g = runQuery(across, {}, display({ groupBy: "state" }), wide());
-    assert.deepEqual(ids(g), [
+    expect(ids(g)).toStrictEqual([
       [`state:${S.todo.id}`, [3]],
       [`state:${other.id}`, [1, 2]],
     ]);
   });
 
   test("group by project, and by agent with No agent last", () => {
-    assert.deepEqual(ids(runQuery(across, {}, display({ groupBy: "project" }), wide())), [
+    expect(ids(runQuery(across, {}, display({ groupBy: "project" }), wide()))).toStrictEqual([
       [`project:${Q}`, [2]],
       ["project:00000000-0000-4000-8000-000000000001", [1, 3]],
     ]);
     const g = runQuery(across, {}, display({ groupBy: "delegate", showEmptyGroups: true }), wide());
-    assert.deepEqual(ids(g), [
+    expect(ids(g)).toStrictEqual([
       [`delegate:${U.bot.id}`, [1]],
       [`delegate:${U.zoe.id}`, [3]],
       ["delegate:none", [2]],
     ]);
-    assert.equal(g[1]!.name, "Zoe Quinn");
+    expect(g[1]!.name).toBe("Zoe Quinn");
   });
 });
 
 describe("is not (PLNR-74)", () => {
   test("an issue with any negated value is left out; issues without the field pass", () => {
-    assert.deepEqual(flat({ not: { label: [L.bug.id] } }), [3, 4, 5, 6]);
-    assert.deepEqual(flat({ not: { state: [S.done.id, S.cancelled.id] }, assignee: [U.alex.id] }), [1, 3]);
-    assert.deepEqual(flat({ not: { assignee: ["none"] } }), [1, 2, 3, 6]);
+    expect(flat({ not: { label: [L.bug.id] } })).toStrictEqual([3, 4, 5, 6]);
+    expect(flat({ not: { state: [S.done.id, S.cancelled.id] }, assignee: [U.alex.id] })).toStrictEqual([1, 3]);
+    expect(flat({ not: { assignee: ["none"] } })).toStrictEqual([1, 2, 3, 6]);
   });
 });
 
 test("the priorities, once (PRIORITIES of @rsva/schema): the database's code, the query's word, the name people read", () => {
-  assert.deepEqual(
-    PRIORITIES.map((p) => [p.code, p.keyword, p.name]),
-    [
-      [1, "urgent", "Urgent"],
-      [2, "high", "High"],
-      [3, "medium", "Medium"],
-      [4, "low", "Low"],
-      [0, "none", "No priority"],
-    ],
-  );
-  assert.deepEqual(PRIORITY_ORDER, [1, 2, 3, 4, 0]);
-  assert.deepEqual(PRIORITY_KEYWORDS, { 0: "none", 1: "urgent", 2: "high", 3: "medium", 4: "low" });
-  assert.equal(priorityName(7), "No priority", "a code the database does not hold");
-  assert.deepEqual([priorityTitle(2), priorityTitle(0)], ["Priority: High", "No priority"]);
+  expect(PRIORITIES.map((p) => [p.code, p.keyword, p.name])).toStrictEqual([
+    [1, "urgent", "Urgent"],
+    [2, "high", "High"],
+    [3, "medium", "Medium"],
+    [4, "low", "Low"],
+    [0, "none", "No priority"],
+  ]);
+  expect(PRIORITY_ORDER).toStrictEqual([1, 2, 3, 4, 0]);
+  expect(PRIORITY_KEYWORDS).toStrictEqual({ 0: "none", 1: "urgent", 2: "high", 3: "medium", 4: "low" });
+  expect(priorityName(7), "a code the database does not hold").toBe("No priority");
+  expect([priorityTitle(2), priorityTitle(0)]).toStrictEqual(["Priority: High", "No priority"]);
 });

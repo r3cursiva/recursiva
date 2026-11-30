@@ -1,5 +1,4 @@
-// pnpm check:copies: fails on a copy of a shared pattern outside its home (copies.ts), with file:line and what to use.
-import { execFileSync } from "node:child_process";
+// bun run check:copies: fails on a copy of a shared pattern outside its home (copies.ts), with file:line and what to use.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ALLOWED } from "./allowed.ts";
@@ -11,7 +10,10 @@ const ROOT = join(import.meta.dirname, "../../..");
 const SOURCES = ["*.ts", "*.tsx", "*.js", "*.mjs", "*.cjs"];
 const SKIP = ["tools/copies/"];
 
-const paths = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...SOURCES], { cwd: ROOT, encoding: "utf8" })
+const listed = Bun.spawnSync(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...SOURCES], { cwd: ROOT, stderr: "inherit" });
+if (!listed.success) throw new Error(`git ls-files exited with ${listed.exitCode}`);
+const paths = listed.stdout
+  .toString()
   .split("\0")
   .filter((p) => p && !SKIP.some((s) => p.startsWith(s)));
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The new repository's one commit, built locally and pushed by nobody (RSVA-591): the tree `pnpm public:tree` writes, `docs`
+# The new repository's one commit, built locally and pushed by nobody (RSVA-591): the tree `bun run public:tree` writes, `docs`
 # ignored, committed by the owner under the GitHub noreply address. Run from a checkout of main (the one that gets switched).
 #
 #   tools/public/first-commit.sh "Owner Name" "12345+login@users.noreply.github.com" [folder]
@@ -16,7 +16,7 @@ dir=${3:-$(mktemp -d "${TMPDIR:-/tmp}/rsva-public-first.XXXXXX")}
 [ -z "$(ls -A "$dir" 2>/dev/null)" ] || { echo "$dir is not empty" >&2; exit 2; }
 [ -z "$(git -C "$root" status --porcelain)" ] || { echo "the checkout has uncommitted changes: the tree is built from what is committed" >&2; exit 2; }
 
-(cd "$root" && pnpm public:check && pnpm public:tree "$dir")
+(cd "$root" && bun run public:check && bun run public:tree "$dir")
 # docs/ is the maintainers' private repository cloned into their copy (tools/public/switch.md); never a file of this one.
 printf '\n# The maintainers keep private documents in a separate repository, cloned here.\n/docs\n' >> "$dir/.gitignore"
 

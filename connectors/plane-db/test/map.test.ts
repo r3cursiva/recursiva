@@ -1,6 +1,5 @@
 // The Plane DB → bundle mapping on small synthetic rows (no real data).
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import { decodeReaction, planeMarkdown } from "@rsva/connector-plane/plane";
 import type { BundleComment, BundleIssue, BundleLine, BundleReaction, BundleSubscription, BundleUser } from "@rsva/schema/bundle";
 import { archivedMoment, liveTargets, threadComments, toBundle, type PlaneComment, type PlaneRows } from "../src/map.ts";
@@ -72,7 +71,7 @@ test("only live assignee and label rows count: Plane soft-deletes and recreates 
     { issueId: "i2", targetId: "u-bot", createdAt: at(1), deletedAt: null },
     { issueId: "i2", targetId: "u-owner", createdAt: at(0), deletedAt: null },
   ];
-  assert.deepEqual(Object.fromEntries(liveTargets(links)), { i1: ["u-owner"], i2: ["u-owner", "u-bot"] });
+  expect(Object.fromEntries(liveTargets(links))).toStrictEqual({ i1: ["u-owner"], i2: ["u-owner", "u-bot"] });
 
   const { lines, report } = toBundle(rows({
     assignees: links,
@@ -83,11 +82,11 @@ test("only live assignee and label rows count: Plane soft-deletes and recreates 
     ],
   }));
   const [i1, i2] = pick(lines, "Issue");
-  assert.deepEqual(i1!.assignees, [{ ext: "u-owner" }]);
-  assert.deepEqual(i2!.assignees, [{ ext: "u-owner" }, { ext: "u-bot" }]);
-  assert.deepEqual(i1!.labels, [{ ext: "l-b" }]);
-  assert.equal(report.assigneeLinks, 3);
-  assert.equal(report.labelLinks, 1);
+  expect(i1!.assignees).toStrictEqual([{ ext: "u-owner" }]);
+  expect(i2!.assignees).toStrictEqual([{ ext: "u-owner" }, { ext: "u-bot" }]);
+  expect(i1!.labels).toStrictEqual([{ ext: "l-b" }]);
+  expect(report.assigneeLinks).toBe(3);
+  expect(report.labelLinks).toBe(1);
 });
 
 test("users, roles, owner, agents; issues, states, labels and the archive date", () => {
@@ -106,29 +105,29 @@ test("users, roles, owner, agents; issues, states, labels and the archive date",
       { issueId: "i2", at: "2026-10-01T09:00:00.000Z" }, // an older archive, undone since
     ],
   }));
-  assert.deepEqual(header, { m: "Bundle", version: 1, source: "plane", workspace: { slug: "acme", name: "Acme" }, owner: { ext: "u-owner" } });
+  expect(header).toStrictEqual({ m: "Bundle", version: 1, source: "plane", workspace: { slug: "acme", name: "Acme" }, owner: { ext: "u-owner" } });
   const users = pick(lines, "User");
-  assert.deepEqual(users.map((u) => [u.ext, u.name, u.kind, u.role]), [
+  expect(users.map((u) => [u.ext, u.name, u.kind, u.role])).toStrictEqual([
     ["u-owner", "Owner", "human", "admin"],
     ["u-bot", "Bot One", "agent", "member"],
     ["u-gone", "Gone", "human", null],
   ] satisfies [string, string, BundleUser["kind"], BundleUser["role"]][]);
-  assert.deepEqual(pick(lines, "State").map((s) => s.ext), ["s-todo"]);
-  assert.deepEqual(pick(lines, "Label").map((l) => [l.ext, l.parent?.ext ?? null]), [["l-a", null], ["l-b", "l-a"]]);
+  expect(pick(lines, "State").map((s) => s.ext)).toStrictEqual(["s-todo"]);
+  expect(pick(lines, "Label").map((l) => [l.ext, l.parent?.ext ?? null])).toStrictEqual([["l-a", null], ["l-b", "l-a"]]);
 
   const issues = pick(lines, "Issue");
-  assert.deepEqual(issues.map((i) => i.ext), ["i1", "i2", "i3", "i-orphan"]);
+  expect(issues.map((i) => i.ext)).toStrictEqual(["i1", "i2", "i3", "i-orphan"]);
   const i2 = issues[1]!;
-  assert.deepEqual([i2.number, i2.priority, i2.parent, i2.archivedAt], [2, 1, { ext: "i1" }, "2026-10-05T14:30:00.000Z"]);
-  assert.equal(issues[2]!.archivedAt, "2026-10-06T00:00:00.000Z");
-  assert.equal(issues[3]!.parent, null);
-  assert.deepEqual([report.issuesDeletedSkipped, report.issuesDraftSkipped, report.issuesTriageSkipped], [1, 1, 1]);
+  expect([i2.number, i2.priority, i2.parent, i2.archivedAt]).toStrictEqual([2, 1, { ext: "i1" }, "2026-10-05T14:30:00.000Z"]);
+  expect(issues[2]!.archivedAt).toBe("2026-10-06T00:00:00.000Z");
+  expect(issues[3]!.parent).toBe(null);
+  expect([report.issuesDeletedSkipped, report.issuesDraftSkipped, report.issuesTriageSkipped]).toStrictEqual([1, 1, 1]);
 });
 
 test("archivedMoment: the activity's time on the same UTC date, else midnight UTC", () => {
-  assert.equal(archivedMoment("2026-10-05", ["2026-10-05T23:59:00Z", "2026-10-05T01:00:00Z"]), "2026-10-05T23:59:00.000Z");
-  assert.equal(archivedMoment("2026-10-05", ["2026-10-04T23:59:00Z"]), "2026-10-05T00:00:00.000Z");
-  assert.equal(archivedMoment("2026-10-05"), "2026-10-05T00:00:00.000Z");
+  expect(archivedMoment("2026-10-05", ["2026-10-05T23:59:00Z", "2026-10-05T01:00:00Z"])).toBe("2026-10-05T23:59:00.000Z");
+  expect(archivedMoment("2026-10-05", ["2026-10-04T23:59:00Z"])).toBe("2026-10-05T00:00:00.000Z");
+  expect(archivedMoment("2026-10-05")).toBe("2026-10-05T00:00:00.000Z");
 });
 
 test("replies thread one level deep; a deleted top comment with live replies stays as a tombstone", () => {
@@ -143,7 +142,7 @@ test("replies thread one level deep; a deleted top comment with live replies sta
     comment("r5", 7, { parentId: "hard-deleted" }), // its parent is gone from the database
     comment("r6", 8, { parentId: "c1", deletedAt: DEL }),
   ];
-  assert.deepEqual(threadComments(comments).map((t) => [t.comment.id, t.parentId, t.tombstone]), [
+  expect(threadComments(comments).map((t) => [t.comment.id, t.parentId, t.tombstone])).toStrictEqual([
     ["d1", null, true],
     ["c1", null, false],
     ["r1", "c1", false],
@@ -156,20 +155,20 @@ test("replies thread one level deep; a deleted top comment with live replies sta
   const { lines, report } = toBundle(rows({ comments }));
   const out = pick(lines, "Comment");
   const d1 = out.find((c) => c.ext === "d1")!;
-  assert.deepEqual([d1.body, d1.deletedAt, d1.parent], ["", DEL, null]);
-  assert.equal(out.find((c) => c.ext === "r2")!.parent?.ext, "c1");
-  assert.equal(out.find((c) => c.ext === "c1")!.body, "c1");
-  assert.equal(out.find((c) => c.ext === "c1")!.deletedAt, null);
-  assert.deepEqual([report.commentsTop, report.replies, report.commentTombstones, report.repliesPromoted, report.repliesReparented], [2, 4, 1, 1, 1]);
+  expect([d1.body, d1.deletedAt, d1.parent]).toStrictEqual(["", DEL, null]);
+  expect(out.find((c) => c.ext === "r2")!.parent?.ext).toBe("c1");
+  expect(out.find((c) => c.ext === "c1")!.body).toBe("c1");
+  expect(out.find((c) => c.ext === "c1")!.deletedAt).toBe(null);
+  expect([report.commentsTop, report.replies, report.commentTombstones, report.repliesPromoted, report.repliesReparented]).toStrictEqual([2, 4, 1, 1, 1]);
 });
 
 test("reactions: code points decode to emoji; deleted, duplicate and dangling ones are skipped", () => {
-  assert.equal(decodeReaction("128077"), "👍");
-  assert.equal(decodeReaction("10084-65039"), "❤️");
-  assert.equal(decodeReaction("🎉"), "🎉");
-  assert.equal(decodeReaction("0"), null);
-  assert.equal(decodeReaction("55357"), null); // a lone surrogate
-  assert.equal(decodeReaction("<b>"), null);
+  expect(decodeReaction("128077")).toBe("👍");
+  expect(decodeReaction("10084-65039")).toBe("❤️");
+  expect(decodeReaction("🎉")).toBe("🎉");
+  expect(decodeReaction("0")).toBe(null);
+  expect(decodeReaction("55357")).toBe(null); // a lone surrogate
+  expect(decodeReaction("<b>")).toBe(null);
 
   const r = (id: string, over: Partial<PlaneRows["reactions"][number]>) => ({
     id, issueId: "i1", commentId: null, actorId: "u-owner", reaction: "128077", createdAt: at(Number(id.slice(1))), deletedAt: null, ...over,
@@ -186,11 +185,11 @@ test("reactions: code points decode to emoji; deleted, duplicate and dangling on
       r("r7", { reaction: "x" }),
     ],
   }));
-  assert.deepEqual(pick(lines, "Reaction"), [
+  expect(pick(lines, "Reaction")).toStrictEqual([
     { m: "Reaction", ext: "r1", issue: { ext: "i1" }, comment: null, user: { ext: "u-owner" }, emoji: "👍", createdAt: at(1) },
     { m: "Reaction", ext: "r4", issue: { ext: "i1" }, comment: { ext: "c1" }, user: { ext: "u-bot" }, emoji: "🚀", createdAt: at(4) },
   ] satisfies BundleReaction[]);
-  assert.deepEqual([report.issueReactions, report.commentReactions, report.reactionsDuplicate, report.reactionsSkipped], [1, 1, 1, 3]);
+  expect([report.issueReactions, report.commentReactions, report.reactionsDuplicate, report.reactionsSkipped]).toStrictEqual([1, 1, 1, 3]);
 });
 
 test("Plane HTML → Markdown: structure, rules, mentions with names, images as links", () => {
@@ -208,36 +207,33 @@ test("Plane HTML → Markdown: structure, rules, mentions with names, images as 
   ].join("");
   const stats = { mentions: 0, mentionsAsText: 0, images: 0, imagesDropped: 0, attachmentsDropped: 0 };
   const md = planeMarkdown(html, { userName: (id) => (id === "5f1c2a3b-0d4e-4f60-8a71-92b3c4d5e6f7" ? "Bot One" : undefined), assetUrl: (id) => `https://plane.test/a/${id}/` }, stats);
-  assert.equal(
-    md,
-    [
-      "## Plan",
-      "",
-      "Text with **bold**, `code` and a [link](https://example.com/x).",
-      "",
-      "- one",
-      "- two",
-      "",
-      "* [x] done", // adjacent lists alternate the marker so they stay two lists
-      "",
-      "---",
-      "",
-      "```ts",
-      "const a = 1;",
-      "```",
-      "",
-      // A known user is a mention of the bundle's user by ext (RSVA-42); one the bundle lacks stays text.
-      "Ping [@Bot One](mention:5f1c2a3b-0d4e-4f60-8a71-92b3c4d5e6f7), *@user* too",
-      "",
-      "[image](https://plane.test/a/0b9c1f8e-6a1d-4c11-9a52-6d1f0b2e7c11/)",
-    ].join("\n"),
-  );
-  assert.deepEqual(stats, { mentions: 1, mentionsAsText: 1, images: 1, imagesDropped: 1, attachmentsDropped: 1 });
+  expect(md).toBe([
+    "## Plan",
+    "",
+    "Text with **bold**, `code` and a [link](https://example.com/x).",
+    "",
+    "- one",
+    "- two",
+    "",
+    "* [x] done", // adjacent lists alternate the marker so they stay two lists
+    "",
+    "---",
+    "",
+    "```ts",
+    "const a = 1;",
+    "```",
+    "",
+    // A known user is a mention of the bundle's user by ext (RSVA-42); one the bundle lacks stays text.
+    "Ping [@Bot One](mention:5f1c2a3b-0d4e-4f60-8a71-92b3c4d5e6f7), *@user* too",
+    "",
+    "[image](https://plane.test/a/0b9c1f8e-6a1d-4c11-9a52-6d1f0b2e7c11/)",
+  ].join("\n"));
+  expect(stats).toStrictEqual({ mentions: 1, mentionsAsText: 1, images: 1, imagesDropped: 1, attachmentsDropped: 1 });
 
   const { lines } = toBundle(rows({ issues: [issue("i1", 1, { descriptionHtml: "<p>Hi <em>there</em></p><p></p>" })] }));
-  assert.equal((pick(lines, "Issue")[0] as BundleIssue).description, "Hi *there*");
+  expect((pick(lines, "Issue")[0] as BundleIssue).description).toBe("Hi *there*");
   const { lines: noAssets } = toBundle(rows({ comments: [comment("c1", 0, { commentHtml: "<image-component src=\"0b9c1f8e-6a1d-4c11-9a52-6d1f0b2e7c11\"></image-component>" })] }));
-  assert.equal((pick(noAssets, "Comment")[0] as BundleComment).body, "");
+  expect((pick(noAssets, "Comment")[0] as BundleComment).body).toBe("");
 });
 
 test("relations land on the end Plane stores them on; a pair keeps one; Gantt relations are counted, not moved", () => {
@@ -256,11 +252,11 @@ test("relations land on the end Plane stores them on; a pair keeps one; Gantt re
     }),
   );
   const byExt = new Map(pick(lines, "Issue").map((i) => [i.ext, i]));
-  assert.deepEqual(byExt.get("i1")!.blockedBy, [{ ext: "i2" }]);
-  assert.equal(byExt.get("i2")!.related, undefined);
-  assert.deepEqual(byExt.get("i3")!.duplicateOf, { ext: "i1" });
-  assert.deepEqual(byExt.get("i2")!.duplicateOf, { ext: "i3" });
-  assert.deepEqual([report.relations, report.relationsDuplicate, report.relationsUnsupported, report.relationsSkipped], [3, 1, 1, 1]);
+  expect(byExt.get("i1")!.blockedBy).toStrictEqual([{ ext: "i2" }]);
+  expect(byExt.get("i2")!.related).toBe(undefined);
+  expect(byExt.get("i3")!.duplicateOf).toStrictEqual({ ext: "i1" });
+  expect(byExt.get("i2")!.duplicateOf).toStrictEqual({ ext: "i3" });
+  expect([report.relations, report.relationsDuplicate, report.relationsUnsupported, report.relationsSkipped]).toStrictEqual([3, 1, 1, 1]);
 });
 
 test("links: a pull request mirrored into issue_links moves once, with the PR's title; links of skipped issues stay", () => {
@@ -278,9 +274,9 @@ test("links: a pull request mirrored into issue_links moves once, with the PR's 
     }),
   );
   const links = pick(lines, "Link");
-  assert.deepEqual(links.map((l) => [l.ext, l.url, l.title]), [["g1", pr, "Fix the login"], ["l2", "https://example.com/spec", "Spec"]]);
-  assert.deepEqual(links[1]!.createdBy, { ext: "u-owner" });
-  assert.deepEqual([report.githubLinks, report.links, report.linksDuplicate, report.linksSkipped], [1, 1, 1, 1]);
+  expect(links.map((l) => [l.ext, l.url, l.title])).toStrictEqual([["g1", pr, "Fix the login"], ["l2", "https://example.com/spec", "Spec"]]);
+  expect(links[1]!.createdBy).toStrictEqual({ ext: "u-owner" });
+  expect([report.githubLinks, report.links, report.linksDuplicate, report.linksSkipped]).toStrictEqual([1, 1, 1, 1]);
 });
 
 test("subscriptions: live ones on moved issues by known users, one per person and issue", () => {
@@ -290,8 +286,8 @@ test("subscriptions: live ones on moved issues by known users, one per person an
   const { lines, report } = toBundle(rows({
     subscriptions: [s("s1"), s("s2"), s("s3", { deletedAt: DEL, issueId: "i2" }), s("s4", { subscriberId: "u-stranger" }), s("s5", { issueId: "i-gone" })],
   }));
-  assert.deepEqual(pick(lines, "Subscription"), [{ m: "Subscription", ext: "s1", issue: { ext: "i1" }, user: { ext: "u-bot" } }] satisfies BundleSubscription[]);
-  assert.deepEqual([report.subscriptions, report.subscriptionsSkipped], [1, 3]);
+  expect(pick(lines, "Subscription")).toStrictEqual([{ m: "Subscription", ext: "s1", issue: { ext: "i1" }, user: { ext: "u-bot" } }] satisfies BundleSubscription[]);
+  expect([report.subscriptions, report.subscriptionsSkipped]).toStrictEqual([1, 3]);
 });
 
 test("images whose bytes moved become the workspace's files, issue attachments File lines; the rest stays a link", () => {
@@ -316,12 +312,9 @@ test("images whose bytes moved become the workspace's files, issue attachments F
     { assetHash: (id) => (id === linked ? null : sha), assetUrl: (id) => `https://plane.example/${id}` },
   );
   const description = lines.find((l) => l.m === "Issue")!.description!;
-  assert.match(description, new RegExp(`^!\\[image\\]\\(/files/[a-z-]+/${sha}\\)$`, "m"));
-  assert.match(description, new RegExp(`https://plane.example/${linked}`));
-  assert.deepEqual(
-    lines.filter((l) => l.m === "File").map((f) => [f.ext, f.issue?.ext ?? null]),
-    [[moved, null], ["att", "i1"]],
-  );
-  assert.equal(report.filesInText, 1);
-  assert.equal(report.filesAttached, 1);
+  expect(description).toMatch(new RegExp(`^!\\[image\\]\\(/files/[a-z-]+/${sha}\\)$`, "m"));
+  expect(description).toMatch(new RegExp(`https://plane.example/${linked}`));
+  expect(lines.filter((l) => l.m === "File").map((f) => [f.ext, f.issue?.ext ?? null])).toStrictEqual([[moved, null], ["att", "i1"]]);
+  expect(report.filesInText).toBe(1);
+  expect(report.filesAttached).toBe(1);
 });

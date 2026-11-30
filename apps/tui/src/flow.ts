@@ -2,7 +2,7 @@
 // the frame for it. The queue goes through a list one card at a time (TuiQueue); a dispatch asks for context
 // (TuiContext), then the agent, model and effort (TuiDispatch), then runs dispatch.ts and shows its log (TuiLaunch*).
 // Writes go through the sync engine, as the browser's do: at once on the screen, then to the server.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Issue } from "@rsva/schema/models";
@@ -175,7 +175,7 @@ export class Flow {
 
   private async choices(): Promise<Record<string, Remembered>> {
     try {
-      return JSON.parse(await readFile(CHOICES, "utf8")) as Record<string, Remembered>;
+      return (await Bun.file(CHOICES).json()) as Record<string, Remembered>;
     } catch {
       return {};
     }

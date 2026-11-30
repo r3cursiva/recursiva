@@ -13,21 +13,21 @@
 // short of that is dropped without an answer, since an answer to a forged From would mail a stranger. A proven sender
 // whose reply cannot post (an old address, access lost, the issue in the trash, nothing above the quote) is told why,
 // at the account's address.
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { REPLY_DAYS, uuidOf } from "@rsva/protocol";
 import { fromHtml } from "@rsva/editor/html";
 import { toMarkdown } from "@rsva/editor/markdown";
 import { COMMENT_MAX, issuePath } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
 import type { Mail, Mailer } from "../auth/mail.ts";
-import { sha256 } from "../auth/secret.ts";
+import { sameBytes, sha256 } from "../auth/secret.ts";
 import { db, schema } from "../db.ts";
 import { postReply, type ReplyOutcome } from "../notify/reply.ts";
 import { prefsOf } from "../notify/prefs.ts";
 import type { Outbox } from "../notify/send.ts";
 import { rawWebhook } from "../webhook.ts";
 import { REPLY_LINE, replyRefusedMail } from "./emails.ts";
+import type { Registrar } from "../http/app.ts";
+import { answer } from "../http/reply.ts";
 
 const { notifyOutbox, user, workspace } = schema;
 
@@ -102,7 +102,7 @@ export function inboundFromEnv(env: NodeJS.ProcessEnv = process.env): InboundCon
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 /** 80 random bits as 16 letters and digits: short enough for a readable address, nothing to guess. */
 function token(): string {
-  const bytes = randomBytes(10);
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
   let out = "";
   for (let i = 0; i < 16; i++) {
     const bit = i * 5;
@@ -179,14 +179,14 @@ export function validWebhook(body: Buffer, headers: Record<string, string | stri
   const ts = one("timestamp");
   const signatures = one("signature");
   if (!id || !ts || !signatures || !/^\d{1,12}$/.test(ts) || Math.abs(nowMs / 1000 - Number(ts)) > 300) return false;
-  const want = createHmac("sha256", Buffer.from(secret.replace(/^whsec_/, ""), "base64"))
+  const want = new Bun.CryptoHasher("sha256", Buffer.from(secret.replace(/^whsec_/, ""), "base64"))
     .update(`${id}.${ts}.`)
     .update(body)
     .digest();
   return signatures.split(" ").some((s) => {
     const [version, b64] = s.split(",");
     const got = version === "v1" && b64 ? Buffer.from(b64, "base64") : null;
-    return !!got && got.length === want.length && timingSafeEqual(got, want);
+    return !!got && sameBytes(got, want);
   });
 }
 
@@ -332,19 +332,19 @@ const BODY_MAX = 256 * 1024;
 /** Mails read from Resend at once: each holds up to MAIL_MAX in memory. Past it, a 503, and Resend delivers again. */
 const FETCH_MAX = 4;
 
-export function registerInbound(root: FastifyInstance, cfg: InboundConfig | null, mailer: Mailer, origin: string): void {
-  void root.register(async (app) => {
-    // Without the whole setup there is no such path, and nothing here reads a body.
-    if (!cfg) return;
-    let fetching = 0;
-    app.post("/api/mail/inbound", rawWebhook(app, BODY_MAX), async (req, reply) => {
+export function registerInbound(app: Registrar, cfg: InboundConfig | null, mailer: Mailer, origin: string): void {
+  // Without the whole setup there is no such path, and nothing here reads a body.
+  if (!cfg) return;
+  let fetching = 0;
+  {
+    app.post("/api/mail/inbound", rawWebhook(BODY_MAX), async (req) => {
       const body = req.body;
-      if (!Buffer.isBuffer(body) || !validWebhook(body, req.headers, cfg.secret)) return reply.code(401).send({ error: "unauthorized", message: "signature does not match" });
+      if (!Buffer.isBuffer(body) || !validWebhook(body, req.headers, cfg.secret)) return answer(401, { error: "unauthorized", message: "signature does not match" });
       let event: { type?: unknown; data?: { email_id?: unknown; from?: unknown; to?: unknown; cc?: unknown } };
       try {
         event = JSON.parse(body.toString("utf8")) as typeof event;
       } catch {
-        return reply.code(400).send({ error: "invalid", message: "the body is not JSON" });
+        return answer(400, { error: "invalid", message: "the body is not JSON" });
       }
       const id = event.data?.email_id;
       if (event.type !== "email.received" || typeof id !== "string" || !/^[\w-]{1,100}$/.test(id)) return { ignored: true };
@@ -354,7 +354,7 @@ export function registerInbound(root: FastifyInstance, cfg: InboundConfig | null
       };
       const row = await addressed(event.data!, cfg.domain);
       if ("dropped" in row) return drop(row.dropped);
-      if (fetching >= FETCH_MAX) return reply.code(503).header("retry-after", "10").send({ error: "busy", message: "too many mails at once" });
+      if (fetching >= FETCH_MAX) return answer(503, { error: "busy", message: "too many mails at once" }, { "retry-after": "10" });
       fetching++;
       let mail: ReceivedEmail | { dropped: string };
       try {
@@ -369,5 +369,5 @@ export function registerInbound(root: FastifyInstance, cfg: InboundConfig | null
       if ("answer" in outcome) await mailer(outcome.answer).catch((e: unknown) => req.log.error(e, "reply by email: the answer was not sent"));
       return { ok: true };
     });
-  });
+  }
 }

@@ -1,8 +1,7 @@
 // The engine's network outside a browser: the credential goes in a header on every request and on the socket.
-import assert from "node:assert/strict";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import { authorizedTransport, type SocketLike } from "../src/index.ts";
 
 class FakeSocket implements SocketLike {
@@ -25,10 +24,10 @@ test("the socket gets the header beside its own options, read anew for every soc
   const first = new t.WebSocket("ws://h/ws");
   token = "b";
   const second = new t.WebSocket("ws://h/ws");
-  assert.ok(first instanceof FakeSocket);
-  assert.equal(first.url, "ws://h/ws");
-  assert.deepEqual(first.init, { createConnection: "relay", headers: { authorization: "Bearer a" } });
-  assert.deepEqual(second.init, { createConnection: "relay", headers: { authorization: "Bearer b" } });
+  expect(first instanceof FakeSocket).toBeTruthy();
+  expect(first.url).toBe("ws://h/ws");
+  expect(first.init).toStrictEqual({ createConnection: "relay", headers: { authorization: "Bearer a" } });
+  expect(second.init).toStrictEqual({ createConnection: "relay", headers: { authorization: "Bearer b" } });
 });
 
 test("fetch adds the header and keeps the request's own, in any form", async () => {
@@ -38,17 +37,14 @@ test("fetch adds the header and keeps the request's own, in any form", async () 
   try {
     const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
     const t = authorizedTransport("Session s", FakeSocket);
-    assert.equal(await (await t.fetch(url)).text(), "ok");
+    expect(await (await t.fetch(url)).text()).toBe("ok");
     await t.fetch(url, { method: "POST", body: "{}", headers: { "content-type": "application/json", authorization: "Bearer stale" } });
     await t.fetch(url, { headers: new Headers({ "x-a": "1" }) });
-    assert.deepEqual(
-      seen.map((h) => [h.authorization, h["content-type"], h["x-a"]]),
-      [
-        ["Session s", undefined, undefined],
-        ["Session s", "application/json", undefined],
-        ["Session s", undefined, "1"],
-      ],
-    );
+    expect(seen.map((h) => [h.authorization, h["content-type"], h["x-a"]])).toStrictEqual([
+      ["Session s", undefined, undefined],
+      ["Session s", "application/json", undefined],
+      ["Session s", undefined, "1"],
+    ]);
   } finally {
     server.close();
   }

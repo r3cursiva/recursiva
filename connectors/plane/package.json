@@ -9,14 +9,13 @@
     "rsva-from-plane": "./src/export.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "bun check -p ."
   },
   "dependencies": {
     "@rsva/editor": "workspace:*",
     "@rsva/schema": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "26.6.5",
-    "typescript": "7.0.2"
+    "@types/bun": "1.4.5"
   }
 }

@@ -1,15 +1,14 @@
 // Shared pieces of the server integration tests. Each test file imports its own workspaces under random slugs, so
 // files can run in parallel against one database.
-import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import type { AddressInfo } from "node:net";
-import { after, before } from "node:test";
+import { randomBytes, randomUUID } from "node:crypto";
+import net from "node:net";
+import { afterAll, beforeAll, expect } from "bun:test";
 import { generate, type PresetName } from "@rsva/fixtures";
-import { parseServerFrame, type ClientFrame, type ServerFrame } from "@rsva/protocol";
+import { parseServerFrame, type ClientFrame, type Fetch, type ServerFrame } from "@rsva/protocol";
 import { and, eq } from "drizzle-orm";
-import WebSocket from "ws";
 import type { Scope } from "@rsva/policy";
 import { buildApp, type AppOptions } from "../app.ts";
+import { serve } from "../http/serve.ts";
 import type { Mail } from "../auth/mail.ts";
 import { sha256 } from "../auth/secret.ts";
 import { createSession, forgetSessions } from "../auth/sessions.ts";
@@ -19,7 +18,7 @@ import { importBundle } from "../import.ts";
 import { TxError } from "../sync/write.ts";
 
 // The pool keeps the process alive: close it when the file's tests are done.
-after(() => sql.end({ timeout: 1 }));
+afterAll(() => sql.end({ timeout: 1 }));
 
 export const slug = (prefix = "t") => `${prefix}-${randomUUID().slice(0, 8)}`;
 
@@ -78,13 +77,13 @@ export async function issueWithRefs(workspaceId: string, projectKey?: string) {
  */
 export function fileFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fixture; refs: Awaited<ReturnType<typeof issueWithRefs>>; server: Awaited<ReturnType<typeof startServer>> } {
   const f = {} as ReturnType<typeof fileFixture>;
-  before(async () => {
+  beforeAll(async () => {
     [f.ws, f.server] = await Promise.all([importFixture(), startServer()]);
     f.refs = await issueWithRefs(f.ws.workspaceId);
     // In the same hook: the next hook of a file does not wait for this one.
     await then?.(f.ws);
   });
-  after(() => f.server.close());
+  afterAll(() => f.server.close());
   return f;
 }
 
@@ -93,15 +92,15 @@ export function fileFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fix
  * `then` once they are; `api(path)` is a URL under the workspace (or under another one given by its slug). Read the fields
  * inside tests.
  */
-export function apiFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fixture; server: Awaited<ReturnType<typeof startServer>>; agent: typeof fetch; owner: typeof fetch; api(path: string, slug?: string): string } {
+export function apiFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fixture; server: Awaited<ReturnType<typeof startServer>>; agent: Fetch; owner: Fetch; api(path: string, slug?: string): string } {
   const f = {} as ReturnType<typeof apiFixture>;
-  before(async () => {
+  beforeAll(async () => {
     [f.ws, f.server] = await Promise.all([importFixture(), startServer()]);
     ({ agent: f.agent, owner: f.owner } = await jsonTokens(f.ws));
     // In the same hook: the next hook of a file does not wait for this one.
     await then?.(f.ws);
   });
-  after(() => f.server.close());
+  afterAll(() => f.server.close());
   f.api = (path, slug = f.ws.slug) => `${f.server.url}/api/v1/workspaces/${slug}${path}`;
   return f;
 }
@@ -131,7 +130,7 @@ export async function asToken(workspaceId: string, userId: string, scope: Scope 
 }
 
 /** fetch that sends JSON with the agent's token, and with the owner's own token. */
-export async function jsonTokens(ws: Fixture): Promise<{ agent: typeof fetch; owner: typeof fetch }> {
+export async function jsonTokens(ws: Fixture): Promise<{ agent: Fetch; owner: Fetch }> {
   const json = { "content-type": "application/json" };
   return {
     agent: fetchAs({ ...(await asToken(ws.workspaceId, ws.agentId)), ...json }),
@@ -141,15 +140,24 @@ export async function jsonTokens(ws: Fixture): Promise<{ agent: typeof fetch; ow
 
 /** fetch with these headers added to every request. */
 export const fetchAs =
-  (headers: Record<string, string>): typeof fetch =>
+  (headers: Record<string, string>): Fetch =>
   (url, init = {}) =>
     fetch(url, { ...init, headers: { ...headers, ...(init.headers as Record<string, string> | undefined) } });
 
 export async function startServer(opts: AppOptions = {}): Promise<{ url: string; close: () => Promise<void> }> {
-  const app = buildApp({ logLevel: "warn", mailer: async () => {}, ...opts });
-  await app.listen({ port: 0, host: "127.0.0.1" });
-  const { port } = app.server.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}`, close: () => app.close() };
+  const { url, close } = serve(buildApp({ logLevel: "warn", mailer: async () => {}, ...opts }), { port: 0, host: "127.0.0.1" });
+  return { url, close };
+}
+
+/** A request to a test server, answered in full: `payload` goes as JSON, or as it is when it is bytes. */
+export async function request(base: string, o: string | { method?: string; url: string; headers?: Record<string, string>; body?: string; payload?: object | Uint8Array }) {
+  const r = typeof o === "string" ? { url: o } : o;
+  const bytes = r.payload instanceof Uint8Array;
+  const headers = { ...(r.payload && !bytes ? { "content-type": "application/json" } : {}), ...r.headers };
+  const body = r.payload ? (bytes ? (r.payload as Uint8Array) : JSON.stringify(r.payload)) : r.body;
+  const res = await fetch(base + r.url, { method: r.method ?? "GET", headers, ...(body !== undefined ? { body } : {}) });
+  const text = await res.text();
+  return { statusCode: res.status, headers: Object.fromEntries(res.headers), cookies: res.headers.getSetCookie(), body: text, json: <T = Record<string, unknown>>() => JSON.parse(text) as T };
 }
 
 /** A server and an imported workspace with its first issue's refs; fetch as the owner's browser and as the agent's token. */
@@ -167,10 +175,13 @@ export class Client {
   readonly frames: ServerFrame[] = [];
   private waiters: { pred: (f: ServerFrame) => boolean; resolve: (f: ServerFrame) => void }[] = [];
   readonly ws: WebSocket;
+  /** The code the socket closed with, listened for from the start: a close that comes before a test asks is not lost. */
+  readonly closed: Promise<number>;
   private constructor(ws: WebSocket) {
     this.ws = ws;
-    ws.on("message", (data) => {
-      const f = parseServerFrame(String(data));
+    this.closed = new Promise((resolve) => ws.addEventListener("close", (e) => resolve(e.code), { once: true }));
+    ws.addEventListener("message", (e) => {
+      const f = parseServerFrame(String(e.data));
       if (!f) return;
       this.frames.push(f);
       this.waiters = this.waiters.filter((w) => (w.pred(f) ? (w.resolve(f), false) : true));
@@ -181,8 +192,8 @@ export class Client {
     const ws = new WebSocket(url.replace(/^http/, "ws") + "/ws", { headers });
     const c = new Client(ws);
     await new Promise<void>((resolve, reject) => {
-      ws.once("open", () => resolve());
-      ws.once("error", reject);
+      ws.addEventListener("open", () => resolve(), { once: true });
+      ws.addEventListener("error", reject, { once: true });
     });
     return c;
   }
@@ -220,9 +231,42 @@ export class Client {
   }
 }
 
+/**
+ * Asks for /ws over a bare TCP socket: the status the server answered and the socket, with the server's frames left
+ * unread. A WebSocket shows neither: a refused upgrade reaches it as an error event only, and it answers every ping.
+ */
+export async function rawUpgrade(url: string, headers: Record<string, string> = {}): Promise<{ status: number; socket: net.Socket }> {
+  const { host, hostname, port } = new URL(url);
+  const head = { host, upgrade: "websocket", connection: "Upgrade", "sec-websocket-key": randomBytes(16).toString("base64"), "sec-websocket-version": "13", ...headers };
+  const socket = net.connect(Number(port), hostname);
+  socket.write(`GET /ws HTTP/1.1\r\n${Object.entries(head).map(([k, v]) => `${k}: ${v}\r\n`).join("")}\r\n`);
+  const answer = await new Promise<string>((resolve, reject) => {
+    let got = "";
+    socket.on("data", function read(chunk) {
+      got += chunk;
+      if (!got.includes("\r\n")) return;
+      socket.off("data", read);
+      resolve(got);
+    });
+    socket.once("error", reject);
+    socket.once("close", () => reject(new Error(`closed before a status line: ${JSON.stringify(got)}`)));
+  });
+  return { status: Number(/^HTTP\/1\.1 (\d{3})/.exec(answer)?.[1] ?? 0), socket };
+}
+
+/** The status an upgrade to /ws answered with, 101 when the server took it; the connection is dropped after. */
+export async function upgradeStatus(url: string, headers: Record<string, string> = {}): Promise<number> {
+  const { status, socket } = await rawUpgrade(url, headers);
+  socket.destroy();
+  return status;
+}
+
+/** What `p` rejects with; the test fails when it resolves. */
+export const rejection = (p: Promise<unknown>): Promise<unknown> => p.then(() => expect.unreachable("it resolved"), (e: unknown) => e);
+
 /** A transaction rejected with this code (and a message matching `msg`). */
-export const rejects = (p: Promise<unknown>, code: string, msg?: RegExp) =>
-  assert.rejects(p, (e: unknown) => e instanceof TxError && e.code === code && (!msg || msg.test(e.message)));
+export const rejects = async (p: Promise<unknown>, code: string, msg?: RegExp) =>
+  expect(await rejection(p)).toSatisfy((e: unknown) => e instanceof TxError && e.code === code && (!msg || msg.test(e.message)));
 
 export const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -232,16 +276,16 @@ export const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 export async function tenThenLimited(start: () => Promise<Response>): Promise<Response> {
   let tenth: Response | undefined;
-  for (let i = 0; i < 10; i++) assert.equal((tenth = await start()).status, 200);
+  for (let i = 0; i < 10; i++) expect((tenth = await start()).status).toBe(200);
   await limited(await start());
   return tenth!;
 }
 
 /** A 429 rate_limited answer that says how long to wait. */
 export async function limited(r: Response): Promise<void> {
-  assert.equal(r.status, 429);
-  assert.ok(Number(r.headers.get("retry-after")) >= 1);
-  assert.equal(((await r.json()) as { error: string }).error, "rate_limited");
+  expect(r.status).toBe(429);
+  expect(Number(r.headers.get("retry-after")) >= 1).toBeTruthy();
+  expect(((await r.json()) as { error: string }).error).toBe("rate_limited");
 }
 
 /** The mail a test server sends, kept to read: `mailer` for startServer, `mailTo` for the next one to an address. */

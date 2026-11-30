@@ -8,7 +8,6 @@
 // the window is what lets an issue that came back weeks later start afresh. A counter column would have to be reset by
 // hand on a person's reset and would be one more thing two writers race on; a stop marker on the issue would put
 // server-only state in the synced row. The rows already say everything, and a stage has a handful of them.
-import { createHash } from "node:crypto";
 import type { DocNode } from "@rsva/editor/doc";
 import { codeSpans, codeText, toMarkdown, urlSpans } from "@rsva/editor/markdown";
 import type { RunOutcome } from "@rsva/schema/models";
@@ -80,7 +79,7 @@ export function fingerprint(error: string): string {
     .map((word) => (word.includes("/") || word.includes("\\") ? "<path>" : word.replace(/[0-9a-z]+/g, (w) => (w.length >= 6 && /^[0-9a-f]+$/.test(w) && /\d/.test(w) ? "<id>" : w))))
     .join(" ")
     .replace(/\d/g, "");
-  return createHash("sha256").update(normal).digest("hex").slice(0, 16);
+  return Bun.CryptoHasher.hash("sha256", normal, "hex").slice(0, 16);
 }
 
 /** A lease asked in seconds, held to LEASE_MIN…LEASE_MAX; null when it is not a whole number of seconds above zero. */

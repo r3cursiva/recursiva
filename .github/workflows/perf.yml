@@ -1,7 +1,7 @@
 name: Perf
 
-# Speed and size of each commit on main: a report. It can go red and nothing waits for it; pnpm release prints its result
-# in one line (ADR 0023), on GitHub-hosted runners (ADR 0056). `pnpm perf:net --update` takes the byte baseline from its last run.
+# Speed and size of each commit on main: a report. It can go red and nothing waits for it; bun run release prints its result
+# in one line (ADR 0023), on GitHub-hosted runners (ADR 0056). `bun run perf:net --update` takes the byte baseline from its last run.
 on:
   push:
     branches: [main]
@@ -45,18 +45,18 @@ jobs:
       # The container's user does not own the mounted workspace; git refuses it without this.
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: ./.github/actions/setup
-      - run: pnpm build
+      - run: bun run build
       # Data for the checks: the sample fixture imported into the database (migrations run on import).
       - run: |
-          node tools/fixtures/src/cli.ts sample --slug "$PERF_WS" --out "$RUNNER_TEMP/sample.ndjson"
-          node apps/server/src/cli/import.ts "$RUNNER_TEMP/sample.ndjson"
+          bun tools/fixtures/src/cli.ts sample --slug "$PERF_WS" --out "$RUNNER_TEMP/sample.ndjson"
+          bun apps/server/src/cli/import.ts "$RUNNER_TEMP/sample.ndjson"
       # Nothing to do while the image's tag matches; a newer Playwright downloads its browser here.
-      - run: pnpm --filter @rsva/perf exec playwright install chromium-headless-shell
+      - run: bun run --filter @rsva/perf browser
       # Startup on the owner's network profile (280 ms, 120 KB/s): time against the budget, bytes against the baseline.
-      - run: pnpm perf:net
+      - run: bun run perf:net
       # The description editor: mount of a 50 KB document and keystroke latency at CPU x4 (normalized like perf:net).
       - if: ${{ !cancelled() }}
-        run: pnpm perf:editor
+        run: bun run perf:editor
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

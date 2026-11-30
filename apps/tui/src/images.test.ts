@@ -1,7 +1,8 @@
-import assert from "node:assert/strict";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
+import type { Fetch } from "@rsva/protocol";
+import { FILE_MAX } from "@rsva/schema/models";
 import { serverImages } from "./images.ts";
 
 const ORIGIN = "https://app.rsva.dev";
@@ -13,16 +14,16 @@ function recording() {
   const get = (async (input: string | URL | Request, init?: RequestInit) => {
     calls.push({ url: String(input), init });
     return new Response(new Uint8Array([1, 2, 3]));
-  }) as typeof fetch;
+  }) as Fetch;
   return { calls, load: serverImages(ORIGIN, "Bearer secret", get) };
 }
 
 test("serverImages: a file of this server is fetched with the credential and no redirect followed (RSVA-477)", async () => {
   const { calls, load } = recording();
-  assert.deepEqual(await load(FILE), new Uint8Array([1, 2, 3]));
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0]!.url, `${ORIGIN}${FILE}`);
-  assert.deepEqual(calls[0]!.init, { headers: { authorization: "Bearer secret" }, redirect: "error" });
+  expect(await load(FILE)).toStrictEqual(new Uint8Array([1, 2, 3]));
+  expect(calls.length).toBe(1);
+  expect(calls[0]!.url).toBe(`${ORIGIN}${FILE}`);
+  expect(calls[0]!.init).toStrictEqual({ headers: { authorization: "Bearer secret" }, redirect: "error" });
 });
 
 test("serverImages: any other source is not fetched at all, so the credential goes nowhere (RSVA-477)", async () => {
@@ -42,9 +43,9 @@ test("serverImages: any other source is not fetched at all, so the credential go
     "data:image/png;base64,AAAA",
     "x.png",
   ]) {
-    await assert.rejects(load(src), /not a file of this server/, src);
+    await expect(load(src), src).rejects.toThrow(/not a file of this server/);
   }
-  assert.deepEqual(calls, []);
+  expect(calls).toStrictEqual([]);
 });
 
 test("serverImages: a redirect from this server is not followed with the credential (RSVA-477)", async () => {
@@ -60,10 +61,26 @@ test("serverImages: a redirect from this server is not followed with the credent
   });
   await new Promise<void>((r) => ours.listen(0, "127.0.0.1", r));
   try {
-    await assert.rejects(serverImages(`http://127.0.0.1:${(ours.address() as AddressInfo).port}`, "Bearer secret")(FILE));
-    assert.deepEqual(seen, []);
+    await expect(serverImages(`http://127.0.0.1:${(ours.address() as AddressInfo).port}`, "Bearer secret")(FILE)).rejects.toThrow();
+    expect(seen).toStrictEqual([]);
   } finally {
     ours.close();
     other.close();
   }
+});
+
+test("serverImages: a body over the largest file the server keeps is refused, from its Content-Length or once read past it, not read whole", async () => {
+  const MiB = new Uint8Array(2 ** 20);
+  /** A body of 40 parts of 1 MiB, over the limit, and how many were read. */
+  const long = (headers: HeadersInit = {}) => {
+    const read = { parts: 0 };
+    const body = new ReadableStream<Uint8Array>({ pull: (c) => (++read.parts > 40 ? c.close() : c.enqueue(MiB)) }, { highWaterMark: 0 });
+    return { read, load: serverImages(ORIGIN, "Bearer secret", (async () => new Response(body, { headers })) as Fetch) };
+  };
+  const said = long({ "content-length": String(FILE_MAX + 1) });
+  await expect(said.load(FILE)).rejects.toThrow(/over 26214400 bytes/);
+  expect(said.read.parts, "refused from its Content-Length").toBe(0);
+  const unsaid = long();
+  await expect(unsaid.load(FILE)).rejects.toThrow(/over 26214400 bytes/);
+  expect(unsaid.read.parts <= FILE_MAX / MiB.length + 2, `stopped past the limit, ${unsaid.read.parts} parts read`).toBeTruthy();
 });

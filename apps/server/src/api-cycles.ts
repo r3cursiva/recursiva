@@ -6,12 +6,14 @@ import { completeCycleOps, deleteCycleOps, type Op } from "@rsva/protocol";
 import { cyclesAhead, sortedCycles } from "@rsva/query";
 import { cycleStatus, isClosedGroup, type Cycle, type Issue } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
 import { cycleId, issueOfKey, loadIssues, NameError, userId, type Names } from "./api-names.ts";
 import { createInProject, needChange, okTx, projectOf, writeAll, writeTx } from "./api-tx.ts";
 import { HttpError } from "./http.ts";
 import { db, schema } from "./db.ts";
 import { COMPLETED_KEPT, todayUtc } from "./sync/cycles.ts";
+import type { Registrar } from "./http/app.ts";
+import type { Ctx } from "./http/route.ts";
+import { answer } from "./http/reply.ts";
 
 type Ws = { ws: string };
 type CycleParams = Ws & { cycle: string };
@@ -46,7 +48,7 @@ function cycleFields(n: Names, me: string, b: Record<string, unknown>): Record<s
 }
 
 /** The project of `?project=` and the cycle of the path. */
-async function cycleOf(req: FastifyRequest<{ Params: CycleParams } & InProject>) {
+async function cycleOf(req: Ctx<{ Params: CycleParams } & InProject>) {
   const found = await projectOf(req, req.query.project);
   return { ...found, c: found.n.cycles.get(cycleId(found.n, found.p.id, req.params.cycle))! };
 }
@@ -70,7 +72,7 @@ function moveTarget(n: Names, c: Cycle, moveTo: unknown): string | null {
   return id;
 }
 
-export function cycleRoutes(app: FastifyInstance): void {
+export function cycleRoutes(app: Registrar): void {
   // A project's cycles in time order: an agent plans into one by name (`cycle` on an issue) and lists its issues with
   // `q=cycle:active`.
   app.get<{ Params: Ws } & InProject>("/api/v1/workspaces/:ws/cycles", async (req) => {
@@ -86,9 +88,9 @@ export function cycleRoutes(app: FastifyInstance): void {
 
   // A new cycle: {"project": "PLNR", "name": "…", "startDate": "2026-11-02", "endDate": "2026-11-08", "description": "…",
   // "lead": "me"}. No dates makes a draft.
-  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/cycles", async (req, reply) => {
+  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/cycles", async (req) => {
     const made = await createInProject(req, "Cycle", (n, _, b) => cycleFields(n, req.actor!.userId, b));
-    return reply.code(201).send({ ok: true, short: `C${made.row.number as number}`, name: made.row.name, id: made.id, lastSyncId: made.r.s });
+    return answer(201, { ok: true, short: `C${made.row.number as number}`, name: made.row.name, id: made.id, lastSyncId: made.r.s });
   });
 
   // Fields by name, only those given; null dates make a draft again, a null lead clears it.

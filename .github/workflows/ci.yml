@@ -2,7 +2,7 @@ name: CI
 
 # The checks on Linux, on GitHub's machines, for pull requests from forks — outside contributors, who have no pre-push
 # hook — and by hand (gh workflow run CI --ref <branch>). The owner's own branches are checked on the Mac: the pre-push
-# hook runs pnpm check and pnpm release runs it on the commit it ships (ADR 0035). A fork's pull request gets a
+# hook runs bun run check and bun run release runs it on the commit it ships (ADR 0035). A fork's pull request gets a
 # read-only token and no secrets (the pull_request event, never pull_request_target).
 on:
   pull_request:
@@ -44,12 +44,12 @@ jobs:
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: ./.github/actions/setup
       # The same list as the pre-push hook: types, clones, dead code, tests, build, startup size.
-      - run: pnpm check
+      - run: bun run check
       # Nothing to do while the image's tag matches; a newer Playwright downloads its browser here.
-      - run: pnpm --filter @rsva/perf exec playwright install chromium-headless-shell
+      - run: bun run --filter @rsva/perf browser
       # What a person sees when changes do not reach the server: the real app in Chromium (tools/sync-lab). The engine-level
-      # scenarios run in `pnpm test`.
-      - run: pnpm sync:browser
+      # scenarios run in `bun run test`.
+      - run: bun run sync:browser
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

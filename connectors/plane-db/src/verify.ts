@@ -1,6 +1,6 @@
 // Checks an import against the Plane database copy it came from. Prints counts only (no titles, bodies or emails).
 //
-//   node connectors/plane-db/src/verify.ts --plane postgres://…/plane_copy --planner postgres://…/planner --workspace atlas
+//   bun connectors/plane-db/src/verify.ts --plane postgres://…/plane_copy --planner postgres://…/planner --workspace atlas
 //
 // Plane's side is counted with its own SQL, not through map.ts, so a mapping mistake shows up as a difference.
 // The planner's side counts rows of the workspace that carry a Plane id ("matched") and all rows ("total": rows made
@@ -14,11 +14,11 @@
 // Exits non-zero as verdict.ts decides. A row deleted in Plane stays here (the import never deletes): it is left out of the
 // comparison and reported.
 import { parseArgs } from "node:util";
+import { SQL } from "bun";
 import { PRIORITY } from "@rsva/connector-plane/plane";
 import type { DocNode } from "@rsva/editor/doc";
 import { fromMarkdown } from "@rsva/editor/markdown";
 import { IMAGE_TYPES, readFilePath } from "@rsva/schema/models";
-import postgres from "postgres";
 import { connect } from "./read.ts";
 import { failures } from "./verdict.ts";
 
@@ -83,11 +83,17 @@ function docCounts(doc: DocNode | null): Counts {
   return c;
 }
 
+/** An issue as each side holds it, compared field by field. */
+interface IssueFields {
+  id: string; number: number; title: string; state: string; parent: string | null; archived: boolean; assignees: string[]; labels: string[];
+  comments: number;
+}
+
 /** The files images in the planner's text show. */
 const shown = new Set<string>();
 
 const plane = connect(values.plane);
-const rsva = postgres(values.rsva, { max: 1, onnotice: () => {} });
+const rsva = new SQL({ url: values.rsva, max: 1 });
 
 try {
   const [ws] = await rsva`select id from workspace where slug = ${slug}`;
@@ -125,7 +131,7 @@ try {
 
   // The planner: rows carrying an id the Plane copy has (a later API import or local work adds others, counted below).
   const known = (
-    await plane`
+    await plane<{ id: string }[]>`
       with ws as (select id from workspaces where slug = ${slug})
       select id::text from projects where workspace_id = (select id from ws) and deleted_at is null
       union all select id::text from states where workspace_id = (select id from ws) and deleted_at is null
@@ -136,7 +142,7 @@ try {
       union all select id::text from issue_reactions where workspace_id = (select id from ws) and deleted_at is null
       union all select id::text from comment_reactions where workspace_id = (select id from ws) and deleted_at is null
       union all select id::text from file_assets where workspace_id = (select id from ws) and deleted_at is null and not is_deleted`
-  ).map((r) => r.id as string);
+  ).map((r) => r.id);
   const [q] = await rsva`
     select
       (select count(*) from project where workspace_id = ${w} and external_source = 'plane' and external_id = any(${known}))::int as projects,
@@ -173,7 +179,7 @@ try {
     and i.project_id in (select id from projects where deleted_at is null)
     and i.state_id in (select id from states where deleted_at is null and not is_triage and "group" <> 'triage')`;
   // Per issue: assignee and label sets, comment counts, fields.
-  const planeIssues = await plane`
+  const planeIssues = await plane<(IssueFields & { priority: string; html: string | null })[]>`
     select i.id::text, i.sequence_id as number, md5(i.name) as title, i.state_id::text as state, i.priority, i.parent_id::text as parent,
       i.archived_at is not null as archived, i.description_html as html,
       (select coalesce(array_agg(distinct u.email order by u.email), '{}') from issue_assignees a join users u on u.id = a.assignee_id
@@ -182,7 +188,7 @@ try {
          and lb.deleted_at is null where l.issue_id = i.id and l.deleted_at is null) as labels,
       (select count(*) from issue_comments c where c.issue_id = i.id and c.deleted_at is null)::int as comments
     from issues i join workspaces w on w.id = i.workspace_id where w.slug = ${slug} and ${moved}`;
-  const ourIssues = await rsva`
+  const ourIssues = await rsva<(IssueFields & { priority: number; doc: DocNode | null })[]>`
     select i.external_id as id, i.number, md5(i.title) as title, s.external_id as state, i.priority, pi.external_id as parent,
       i.archived_at is not null as archived, d.doc,
       (select coalesce(array_agg(distinct u.email order by u.email), '{}') from "user" u where u.id = any(i.assignee_ids)) as assignees,
@@ -190,7 +196,7 @@ try {
       (select count(*) from comment c where c.issue_id = i.id and c.deleted_at is null and c.external_source = 'plane' and c.external_id = any(${known}))::int as comments
     from issue i join workflow_state s on s.id = i.state_id left join issue pi on pi.id = i.parent_id left join document d on d.id = i.id
     where i.workspace_id = ${w} and i.external_source = 'plane'`;
-  const byId = new Map(ourIssues.map((r) => [r.id as string, r]));
+  const byId = new Map(ourIssues.map((r) => [r.id, r]));
   const fieldDiffs: Record<string, number> = { missing: 0, number: 0, title: 0, state: 0, priority: 0, parent: 0, archived: 0, assignees: 0, labels: 0, comments: 0 };
   const fmt = { plane: zero(), rsva: zero(), docsWithDiff: zero() };
   const add = (a: Counts, b: Counts) => KINDS.forEach((k) => (a[k] += b[k]));
@@ -216,20 +222,20 @@ try {
     if (String(o.assignees) !== String(pi.assignees)) fieldDiffs.assignees!++;
     if (String(o.labels) !== String(pi.labels)) fieldDiffs.labels!++;
     if (o.comments !== pi.comments) fieldDiffs.comments!++;
-    compare(pi.html, o.doc as DocNode | null);
+    compare(pi.html, o.doc);
   }
   const descriptionFormat = structuredClone(fmt);
 
   fmt.plane = zero();
   fmt.rsva = zero();
   fmt.docsWithDiff = zero();
-  const planeComments = await plane`
+  const planeComments = await plane<{ id: string; html: string | null }[]>`
     select c.id::text, c.comment_html as html from issue_comments c join workspaces w on w.id = c.workspace_id join issues i on i.id = c.issue_id
     where w.slug = ${slug} and c.deleted_at is null and ${moved}`;
   const ourComments = new Map(
-    (await rsva`select external_id as id, body from comment where workspace_id = ${w} and external_source = 'plane' and deleted_at is null`).map((r) => [
-      r.id as string,
-      r.body as string,
+    (await rsva<{ id: string; body: string }[]>`select external_id as id, body from comment where workspace_id = ${w} and external_source = 'plane' and deleted_at is null`).map((r) => [
+      r.id,
+      r.body,
     ]),
   );
   let commentsMissing = 0;
@@ -240,7 +246,7 @@ try {
   }
 
   // Every file the text shows has its blob row; nothing is left pointing at Plane.
-  const blobs = new Map((await rsva`select sha256, mime from blob where workspace_id = ${w}`).map((r) => [r.sha256 as string, r.mime as string]));
+  const blobs = new Map((await rsva<{ sha256: string; mime: string }[]>`select sha256, mime from blob where workspace_id = ${w}`).map((r) => [r.sha256, r.mime]));
   const imagesWithoutFile = [...shown].filter((sha) => !IMAGE_TYPES.has(blobs.get(sha) ?? "")).length;
   const [{ planeLinks }] = (await rsva`
     select (select count(*) from document where workspace_id = ${w} and doc::text like '%/api/assets/v2/%')::int
@@ -264,6 +270,6 @@ try {
     process.exitCode = 1;
   }
 } finally {
-  await plane.end();
-  await rsva.end();
+  await plane.close();
+  await rsva.close();
 }

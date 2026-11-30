@@ -21,8 +21,8 @@
     "./content.css": "./src/content.css"
   },
   "scripts": {
-    "typecheck": "tsc -p .",
-    "test": "node --test --test-force-exit --test-timeout=60000 --import=../../tools/test-watchdog/src/watchdog.ts 'test/**/*.test.ts'"
+    "typecheck": "bun check -p .",
+    "test": "bun test --parallel --timeout=60000 --preload=../../tools/test-watchdog/src/watchdog.ts ./test"
   },
   "dependencies": {
     "@floating-ui/dom": "1.8.0",
@@ -44,12 +44,11 @@
   },
   "devDependencies": {
     "@rsva/test-kit": "workspace:*",
-    "@types/node": "26.6.5",
+    "@types/bun": "1.4.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "linkedom": "0.18.13",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "typescript": "7.0.2"
+    "react-dom": "19.3.1"
   }
 }

@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import { NOTIFY_DEFAULTS, type NotifyPrefs, type NotifySettingsView } from "@rsva/protocol";
 import { and, eq } from "drizzle-orm";
 import type { Mail } from "../auth/mail.ts";
@@ -31,22 +30,22 @@ async function assignedToNewMember() {
 test("an assignment is mailed ten minutes later, threaded under its issue", async () => {
   const { me, id, now } = await assignedToNewMember();
   const [row] = await outbox(me.id, id);
-  assert.equal(row!.kind, "assigned");
-  assert.equal(row!.event, "assigned");
-  assert.equal(Date.parse(row!.dueAt), now.getTime() + 10 * 60_000);
+  expect(row!.kind).toBe("assigned");
+  expect(row!.event).toBe("assigned");
+  expect(Date.parse(row!.dueAt)).toBe(now.getTime() + 10 * 60_000);
 
   const mails: Mail[] = [];
   // Their mails only: sendDue sends whatever is due in the outbox, and test files running beside this one fill it too.
   const mine = () => mails.filter((m) => m.to === me.email);
   await sendDue(async (m) => void mails.push(m), ORIGIN, until(now, 60_000), f.ws.workspaceId);
-  assert.equal(mine().length, 0, "not before it is due");
+  expect(mine().length, "not before it is due").toBe(0);
   await sendDue(async (m) => void mails.push(m), ORIGIN, until(now, 11 * 60_000), f.ws.workspaceId);
-  assert.equal(mine().length, 1);
-  assert.match(mine()[0]!.subject, new RegExp(`^\\[${f.refs.project.key}-\\d+\\] Rotate the edge nodes$`));
-  assert.match(mine()[0]!.text, /assigned .* to you/);
-  assert.equal(mine()[0]!.headers!.References, `<rsva.issue.${id}@plan.example.test>`);
-  assert.match(mine()[0]!.text, new RegExp(`${ORIGIN}/${f.ws.slug}/browse/${f.refs.project.key}-\\d+`));
-  assert.equal((await outbox(me.id, id))[0]!.status, "sent");
+  expect(mine().length).toBe(1);
+  expect(mine()[0]!.subject).toMatch(new RegExp(`^\\[${f.refs.project.key}-\\d+\\] Rotate the edge nodes$`));
+  expect(mine()[0]!.text).toMatch(/assigned .* to you/);
+  expect(mine()[0]!.headers!.References).toBe(`<rsva.issue.${id}@plan.example.test>`);
+  expect(mine()[0]!.text).toMatch(new RegExp(`${ORIGIN}/${f.ws.slug}/browse/${f.refs.project.key}-\\d+`));
+  expect((await outbox(me.id, id))[0]!.status).toBe("sent");
 });
 
 test("read in the app within the wait, it is not mailed", async () => {
@@ -58,8 +57,8 @@ test("read in the app within the wait, it is not mailed", async () => {
   await writeMarks(f.ws.workspaceId, me.id, [{ issueId: id, readId: r.s, archivedId: 0, snoozedId: 0, snoozedUntil: null }]);
   const mails: Mail[] = [];
   await sendDue(async (m) => void mails.push(m), ORIGIN, until(now, 11 * 60_000), f.ws.workspaceId);
-  assert.equal(mails.filter((m) => m.to === me.email).length, 0);
-  assert.equal((await outbox(me.id, id))[0]!.status, "seen");
+  expect(mails.filter((m) => m.to === me.email).length).toBe(0);
+  expect((await outbox(me.id, id))[0]!.status).toBe("seen");
 });
 
 test("a row turned off sends nothing; the actor, an agent and a guest get nothing", async () => {
@@ -69,10 +68,10 @@ test("a row turned off sends nothing; the actor, an agent and a guest get nothin
   const id = await newIssue(f.ws.ownerId);
   await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id, set: { assigneeIds: [me.id, f.ws.ownerId, f.ws.agentId, guest.id] } }]);
   await follow(f.ws.workspaceId);
-  assert.deepEqual(await outbox(me.id, id), []);
-  assert.deepEqual(await outbox(guest.id, id), []);
-  assert.deepEqual(await outbox(f.ws.ownerId, id), []);
-  assert.deepEqual(await outbox(f.ws.agentId, id), []);
+  expect(await outbox(me.id, id)).toStrictEqual([]);
+  expect(await outbox(guest.id, id)).toStrictEqual([]);
+  expect(await outbox(f.ws.ownerId, id)).toStrictEqual([]);
+  expect(await outbox(f.ws.agentId, id)).toStrictEqual([]);
 });
 
 test("a review asked by an agent is the plan row; quiet hours hold it, an urgent issue gets through", async () => {
@@ -86,9 +85,9 @@ test("a review asked by an agent is the plan row; quiet hours hold it, an urgent
   await follow(f.ws.workspaceId, now);
   const [held] = await outbox(me.id, quiet);
   const [through] = await outbox(me.id, urgent);
-  assert.equal(held!.event, "plan");
-  assert.ok(Date.parse(held!.dueAt) > now.getTime() + 23 * 3_600_000, "held to the end of quiet hours");
-  assert.equal(Date.parse(through!.dueAt), now.getTime(), "urgent goes at once");
+  expect(held!.event).toBe("plan");
+  expect(Date.parse(held!.dueAt) > now.getTime() + 23 * 3_600_000, "held to the end of quiet hours").toBeTruthy();
+  expect(Date.parse(through!.dueAt), "urgent goes at once").toBe(now.getTime());
 });
 
 test("a workspace set to Only about me drops what is not addressed to the person", async () => {
@@ -97,12 +96,12 @@ test("a workspace set to Only about me drops what is not addressed to the person
   const id = await newIssue(me.id);
   await tx(f.ws.ownerId, [{ op: "create", m: "Comment", id: randomUUID(), set: { issueId: id, body: "Looks fine" } }]);
   await follow(f.ws.workspaceId);
-  assert.deepEqual(await outbox(me.id, id), []);
+  expect(await outbox(me.id, id)).toStrictEqual([]);
   // The same comment with the workspace on Everything is mailed.
   await setPrefs(me.id, { ...NOTIFY_DEFAULTS, rules: { comment: { email: "now" } } });
   await tx(f.ws.ownerId, [{ op: "create", m: "Comment", id: randomUUID(), set: { issueId: id, body: "And this one" } }]);
   await follow(f.ws.workspaceId);
-  assert.deepEqual((await outbox(me.id, id)).map((r) => r.kind), ["comment"]);
+  expect((await outbox(me.id, id)).map((r) => r.kind)).toStrictEqual(["comment"]);
 });
 
 test("settings saved before the Email page read as they were, with its defaults", async () => {
@@ -110,8 +109,8 @@ test("settings saved before the Email page read as they were, with its defaults"
   const { email: _e, digest: _d, weekly: _w, ...before } = { ...NOTIFY_DEFAULTS, rules: { assigned: { email: "off" as const } } };
   await db.insert(accountSettings).values({ userId: me.id, notifications: before });
   const view = (await (await fetchAs(await asUser(me.id))(`${f.server.url}/auth/notifications`)).json()) as NotifySettingsView;
-  assert.deepEqual(view.prefs.rules, { assigned: { email: "off" } });
-  assert.deepEqual(view.prefs.digest, NOTIFY_DEFAULTS.digest);
+  expect(view.prefs.rules).toStrictEqual({ assigned: { email: "off" } });
+  expect(view.prefs.digest).toStrictEqual(NOTIFY_DEFAULTS.digest);
 });
 
 test("the settings round-trip and are checked", async () => {
@@ -120,14 +119,14 @@ test("the settings round-trip and are checked", async () => {
     fetchAs({})(`${f.server.url}/auth/notifications`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const as = async (body: unknown) =>
     fetchAs(await asUser(me.id))(`${f.server.url}/auth/notifications`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  assert.equal((await put(NOTIFY_DEFAULTS)).status, 401);
+  expect((await put(NOTIFY_DEFAULTS)).status).toBe(401);
   const prefs: NotifyPrefs = { ...NOTIFY_DEFAULTS, rules: { comment: { email: "now" } }, quiet: { from: "23:00", to: "07:30" } };
-  assert.equal((await as(prefs)).status, 200);
+  expect((await as(prefs)).status).toBe(200);
   const view = (await (await fetchAs(await asUser(me.id))(`${f.server.url}/auth/notifications`)).json()) as NotifySettingsView;
-  assert.deepEqual(view.prefs, prefs);
-  assert.deepEqual(view.workspaces.map((w) => w.slug), [f.ws.slug]);
+  expect(view.prefs).toStrictEqual(prefs);
+  expect(view.workspaces.map((w) => w.slug)).toStrictEqual([f.ws.slug]);
   for (const bad of [{ ...prefs, quiet: { from: "25:00", to: "07:00" } }, { ...prefs, rules: { nope: { email: "now" } } }, { ...prefs, rules: { comment: { email: "later" } } }, { ...prefs, digest: { ...NOTIFY_DEFAULTS.digest, days: [1, 1] } }]) {
-    assert.equal((await as(bad)).status, 400, JSON.stringify(bad));
+    expect((await as(bad)).status, JSON.stringify(bad)).toBe(400);
   }
 });
 
@@ -137,8 +136,8 @@ test("assigned and moved on before the notifier reads it, the first assignee sti
   await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id, set: { assigneeIds: [z.id] } }]);
   await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id, set: { assigneeIds: [w.id] } }]);
   await follow(f.ws.workspaceId);
-  assert.deepEqual((await outbox(z.id, id)).map((r) => r.kind), ["assigned"]);
-  assert.deepEqual((await outbox(w.id, id)).map((r) => r.kind), ["assigned"]);
+  expect((await outbox(z.id, id)).map((r) => r.kind)).toStrictEqual(["assigned"]);
+  expect((await outbox(w.id, id)).map((r) => r.kind)).toStrictEqual(["assigned"]);
 });
 
 test("a failing mail service is tried again later and later, then given up; a stale row is dropped", async () => {
@@ -149,17 +148,17 @@ test("a failing mail service is tried again later and later, then given up; a st
   let at = until(now, 11 * 60_000);
   await sendDue(down, ORIGIN, at, f.ws.workspaceId);
   const [first] = await outbox(me.id, id);
-  assert.equal(first!.status, "pending");
-  assert.equal(first!.attempts, 1);
-  assert.equal(Date.parse(first!.dueAt), at.getTime() + 5 * 60_000);
+  expect(first!.status).toBe("pending");
+  expect(first!.attempts).toBe(1);
+  expect(Date.parse(first!.dueAt)).toBe(at.getTime() + 5 * 60_000);
   at = new Date(Date.parse(first!.dueAt));
   await sendDue(down, ORIGIN, at, f.ws.workspaceId);
   const [second] = await outbox(me.id, id);
-  assert.equal(Date.parse(second!.dueAt), at.getTime() + 10 * 60_000, "the wait doubles");
+  expect(Date.parse(second!.dueAt), "the wait doubles").toBe(at.getTime() + 10 * 60_000);
   // The last try gives up.
   await db.update(notifyOutbox).set({ attempts: 7 }).where(eq(notifyOutbox.id, second!.id));
   await sendDue(down, ORIGIN, until(at, 3 * 3_600_000), f.ws.workspaceId);
-  assert.equal((await outbox(me.id, id))[0]!.status, "failed");
+  expect((await outbox(me.id, id))[0]!.status).toBe("failed");
 
   // A row two days old (a restored copy, a long stop) is not sent.
   const other = await newIssue(f.ws.ownerId);
@@ -167,6 +166,6 @@ test("a failing mail service is tried again later and later, then given up; a st
   await follow(f.ws.workspaceId, now);
   const mails: Mail[] = [];
   await sendDue(async (m) => void mails.push(m), ORIGIN, until(now, 49 * 3_600_000), f.ws.workspaceId);
-  assert.equal(mails.filter((m) => m.to === me.email).length, 0);
-  assert.equal((await outbox(me.id, other))[0]!.status, "dropped");
+  expect(mails.filter((m) => m.to === me.email).length).toBe(0);
+  expect((await outbox(me.id, other))[0]!.status).toBe("dropped");
 });

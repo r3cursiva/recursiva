@@ -1,6 +1,5 @@
 // CPU calibration shared by the perf checks: budgets were set on the owner's Mac, and CPU-bound timings from a slower
 // machine (a CI runner is 2–3× slower) are divided by its measured slowdown.
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser } from "playwright";
 import { ROOT } from "./report.ts";
@@ -26,7 +25,7 @@ export async function calibrate(browser: Browser): Promise<{ ms: number; referen
     return xs[2]!;
   });
   await page.close();
-  const budgets = JSON.parse(readFileSync(join(ROOT, "perf/budgets.json"), "utf8")) as { cpuReferenceMs?: number };
+  const budgets = (await Bun.file(join(ROOT, "perf/budgets.json")).json()) as { cpuReferenceMs?: number };
   return { ms, reference: budgets.cpuReferenceMs ?? ms };
 }
 

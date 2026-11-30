@@ -1,6 +1,5 @@
 // The order of a release. Every step goes through the ports below, so each way a release can end is tested without a
 // host (release.test.ts); repo.ts and host.ts are the real ones.
-import { createHash } from "node:crypto";
 import { journalEntry, type Outcome, type ReleaseRecord } from "./journal.ts";
 import { compareCounts, formatPlan, lineDiff, planOf, toTag, type Change, type Counts, type Drift, type LiveState, type PerfState, type Plan, type PlanOptions } from "./plan.ts";
 
@@ -10,7 +9,7 @@ export interface Repo {
   fileAt(ref: string, path: string): Promise<string>;
   changes(from: string, to: string): Promise<Change | null>;
   perfStatus(sha: string): Promise<PerfState>;
-  /** With `checks`, pnpm check and sync:browser on the commit first: a failure throws before anything reaches the host. */
+  /** With `checks`, bun run check and sync:browser on the commit first: a failure throws before anything reaches the host. */
   build(sha: string, log: (line: string) => void, checks: boolean): Promise<void>;
 }
 
@@ -79,7 +78,7 @@ interface HostFile extends Drift {
   hostHash: string;
 }
 
-const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+const sha256 = (s: string) => new Bun.CryptoHasher("sha256").update(s).digest("hex");
 
 async function driftOf(p: Ports, liveTag: string, sha: string): Promise<HostFile[]> {
   const drift = await Promise.all(
@@ -182,12 +181,12 @@ async function ship(p: Ports, plan: Plan): Promise<number> {
   const record = { ...base, counts: v.counts, failures: v.failures, warnings: v.warnings };
   if (!v.failures.length) {
     await finish(p, tag, "shipped", record);
-    p.log(`Live: ${tag}. Rollback: pnpm release --rollback`);
+    p.log(`Live: ${tag}. Rollback: bun run release --rollback`);
     return 0;
   }
   if (migrations.length) {
     await finish(p, tag, "left-failing", record);
-    p.log(`Not rolled back: this release applied migrations, and the older image has not seen them. Decide by hand: pnpm release --rollback, or fix forward. Dump: ${dump}`);
+    p.log(`Not rolled back: this release applied migrations, and the older image has not seen them. Decide by hand: bun run release --rollback, or fix forward. Dump: ${dump}`);
     return 1;
   }
   p.log(`Rolling back to ${live.tag}`);

@@ -12,15 +12,13 @@
     "rsva-fixture": "./src/cli.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p .",
-    "test": "node --test --test-force-exit --test-timeout=60000 --import=../../tools/test-watchdog/src/watchdog.ts 'src/**/*.test.ts'"
+    "typecheck": "bun check -p .",
+    "test": "bun test --parallel --timeout=60000 --preload=../../tools/test-watchdog/src/watchdog.ts ./src"
   },
   "dependencies": {
-    "@rsva/schema": "workspace:*",
-    "postgres": "3.4.9"
+    "@rsva/schema": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "26.6.5",
-    "typescript": "7.0.2"
+    "@types/bun": "1.4.5"
   }
 }

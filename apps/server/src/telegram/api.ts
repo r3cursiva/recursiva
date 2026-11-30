@@ -2,7 +2,7 @@
 // commands with their buttons (PLNR-205) use. TELEGRAM_BOT_TOKEN turns it on;
 // without it Telegram is "not set up on this server" and nothing here runs. `fetch` is a parameter, so tests answer as
 // Telegram would and no test reaches the network.
-import { createHmac } from "node:crypto";
+import type { Fetch } from "@rsva/protocol";
 
 /** The part of a refusal's `parameters` the server reads, as the Bot API names it (ResponseParameters). */
 interface ResponseParameters {
@@ -107,9 +107,9 @@ const FAILED_MS = 60_000;
  * The secret Telegram sends back in X-Telegram-Bot-Api-Secret-Token with every update: derived from the token, so there
  * is no second variable to keep. 43 characters of base64url, within Telegram's alphabet (A-Z, a-z, 0-9, _ and -).
  */
-export const webhookSecret = (token: string): string => createHmac("sha256", token).update("rsva telegram webhook").digest("base64url");
+export const webhookSecret = (token: string): string => new Bun.CryptoHasher("sha256", token).update("rsva telegram webhook").digest("base64url");
 
-export function telegramApi(token: string, fetchFn: typeof fetch = fetch): TelegramApi {
+export function telegramApi(token: string, fetchFn: Fetch = fetch): TelegramApi {
   /** A form is an upload (multipart/form-data, which fetch writes itself) and gets the time a download does. */
   async function method<T>(name: string, body: Record<string, unknown> | FormData): Promise<T> {
     const upload = body instanceof FormData;

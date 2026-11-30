@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
+import { afterEach, expect, test } from "bun:test";
 import { reloadOnce } from "./load-edit-chunk.ts";
 
 /** The tab's session storage: a working one, or one that throws as a browser with blocked site data does. */
@@ -30,10 +29,10 @@ afterEach(() => sessionStorageOf(false));
 
 test("a failed chunk reloads once, then the error reaches the boundary", () => {
   sessionStorageOf(false);
-  assert.equal(reloadsOver(10), 1);
+  expect(reloadsOver(10)).toBe(1);
 });
 
 test("with site storage blocked a failed chunk goes to the boundary at once, not into a reload loop", () => {
   sessionStorageOf(true);
-  assert.equal(reloadsOver(10), 0);
+  expect(reloadsOver(10)).toBe(0);
 });

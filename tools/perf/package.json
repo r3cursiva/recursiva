@@ -4,8 +4,9 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -p .",
-    "test": "node --test --test-force-exit --test-timeout=60000 --import=../../tools/test-watchdog/src/watchdog.ts 'src/**/*.test.ts'"
+    "browser": "playwright install chromium-headless-shell",
+    "typecheck": "bun check -p .",
+    "test": "bun test --parallel --timeout=60000 --preload=../../tools/test-watchdog/src/watchdog.ts ./src"
   },
   "dependencies": {
     "@rsva/fixtures": "workspace:*",
@@ -14,9 +15,7 @@
     "@rsva/test-kit": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "26.6.5",
-    "esbuild": "0.28.2",
-    "playwright": "1.64.1",
-    "typescript": "7.0.2"
+    "@types/bun": "1.4.5",
+    "playwright": "1.64.1"
   }
 }

@@ -1,8 +1,6 @@
 // /new <title> in the person's chat (PLNR-205): an issue in their last project, the one of the issue they created last.
 // A photo or a file sent with `/new <title>` as its caption becomes the issue's attachment, stored as an upload from the
 // browser is (files/routes.ts, storeFile: the workspace's quota, the person's upload budget, the type read off the bytes).
-import { createHash } from "node:crypto";
-import { Readable } from "node:stream";
 import { can } from "@rsva/policy";
 import { uuidv7, type Op } from "@rsva/protocol";
 import { TITLE_MAX } from "@rsva/schema/models";
@@ -130,9 +128,9 @@ export async function newIssue(api: TelegramApi, files: BlobStore, userId: strin
         } catch {
           return said("Telegram did not give the file. Try again, or attach it in recursiva.");
         }
-        const sha = createHash("sha256").update(bytes).digest("hex");
+        const sha = Bun.CryptoHasher.hash("sha256", bytes, "hex");
         try {
-          await storeFile(files, p.workspaceId, userId, sha, Readable.from(bytes), bytes.length, file.mime, true);
+          await storeFile(files, p.workspaceId, userId, sha, new Blob([bytes]).stream(), bytes.length, file.mime, true);
         } catch (e) {
           if (!(e instanceof StoreError)) throw e;
           return said(html`The file was not stored (${e.message}), so no issue was created.`.value);

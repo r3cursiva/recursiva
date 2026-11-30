@@ -1,6 +1,5 @@
 // Tabs of one browser (tabs.ts): one connection for all, and a change in one shows in the others at once (RSVA-144).
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import type { Action } from "@rsva/protocol";
 import { IDBFactory } from "fake-indexeddb";
 import type { ChannelLike, LocksLike, TabsOptions } from "../src/tabs.ts";
@@ -108,7 +107,7 @@ test("tabs share one connection: a follower's change shows in the leader, goes o
   const idb = new IDBFactory();
   const a = await leader(browser, idb);
   const b = await follower(browser, idb);
-  assert.equal(b.sockets.length, 0, "the follower opens no socket");
+  expect(b.sockets.length, "the follower opens no socket").toBe(0);
   b.store.updateIssue(A, { title: "from B" });
   await until(() => a.store.issues.get(A)?.title === "from B", "the leader shows it");
   await until(() => a.socket().frames("tx").length === 1, "the leader sends it");
@@ -116,7 +115,7 @@ test("tabs share one connection: a follower's change shows in the leader, goes o
   a.socket().push({ t: "ack", id: sent.id, s: 11 });
   a.socket().push({ t: "d", a: [U(11, A, { title: "from B" })] });
   await until(() => a.store.pendingCount === 0 && b.store.pendingCount === 0, "settled in both");
-  assert.equal(b.store.lastSyncId, 11);
+  expect(b.store.lastSyncId).toBe(11);
   // And someone else's change reaches the follower by the leader.
   a.socket().push({ t: "d", a: [U(12, B, { title: "someone's" })] });
   await until(() => b.store.issues.get(B)?.title === "someone's", "a delta reaches the follower");
@@ -134,7 +133,7 @@ test("offline, a change in one tab shows in the other at once, and goes out when
   await until(() => b.store.connection !== "online", "the follower learns the connection is gone");
   b.store.updateIssue(A, { title: "typed offline in B" });
   await until(() => a.store.issues.get(A)?.title === "typed offline in B", "the other tab shows it offline");
-  assert.equal(first.frames("tx").length, 0);
+  expect(first.frames("tx").length).toBe(0);
   await until(() => a.socket() !== first, "the leader reconnects");
   a.socket().hello();
   await until(() => a.socket().frames("tx").length === 1, "the change goes out on the new socket");
@@ -150,8 +149,8 @@ test("a tab behind the leader catches up from the leader's log, not from the ser
   // Its own disk: its copy is the server's snapshot at 10.
   const b = await follower(browser, new IDBFactory());
   await until(() => b.store.lastSyncId === 12, "caught up to 12");
-  assert.equal(b.store.issues.get(B)?.title, "twelve");
-  assert.equal(a.socket().frames("sub").length, 1, "the leader asked the server nothing for it");
+  expect(b.store.issues.get(B)?.title).toBe("twelve");
+  expect(a.socket().frames("sub").length, "the leader asked the server nothing for it").toBe(1);
   a.store.dispose();
   b.store.dispose();
 });
@@ -168,7 +167,7 @@ test("the leader's tab closes: another tab takes the lead, connects, and sends w
   await until(() => b.sockets.length > 0, "the follower opens a socket of its own");
   b.socket().hello();
   await until(() => b.socket().frames("tx").length === 1, "and sends the closed tab's change");
-  assert.equal(b.socket().frames("tx")[0]!.ops[0]!.id, A);
+  expect(b.socket().frames("tx")[0]!.ops[0]!.id).toBe(A);
   b.store.dispose();
 });
 
@@ -193,9 +192,9 @@ test("a refusal shows in the tab that made the change; the others only take it b
   await until(() => a.socket().frames("tx").length === 1, "sent by the leader");
   a.socket().push({ t: "rej", id: a.socket().frames("tx")[0]!.id, code: "invalid", msg: "no" });
   await until(() => b.store.lastRejection !== null, "the tab that made it is told");
-  assert.equal(a.store.lastRejection, null);
-  assert.equal(a.store.issues.get(A)?.title, "First");
-  assert.equal(b.store.issues.get(A)?.title, "First");
+  expect(a.store.lastRejection).toBe(null);
+  expect(a.store.issues.get(A)?.title).toBe("First");
+  expect(b.store.issues.get(A)?.title).toBe("First");
   a.store.dispose();
   b.store.dispose();
 });

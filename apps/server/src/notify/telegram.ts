@@ -51,7 +51,7 @@ async function sendPictures(api: TelegramApi, blobs: BlobStore, r: Outbox, chatI
     const known = new Map(rows.filter((b) => PHOTO_TYPES.includes(b.mime) && b.size <= PHOTO_MAX).map((b) => [b.sha256, b]));
     const pictures = [];
     for (const sha of [...new Set(hashes)].filter((h) => known.has(h)).slice(0, ALBUM_MAX))
-      pictures.push({ bytes: Buffer.concat(await blobs.get(r.workspaceId, sha).toArray()), mime: known.get(sha)!.mime });
+      pictures.push({ bytes: Buffer.from(await blobs.get(r.workspaceId, sha).arrayBuffer()), mime: known.get(sha)!.mime });
     if (!pictures.length) return;
     const mediaIds = await api.sendPictures(chatId, pictures, messageId);
     await db.update(notifyOutbox).set({ mediaIds }).where(eq(notifyOutbox.id, r.id));

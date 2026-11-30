@@ -8,7 +8,8 @@ import "../src/content.css";
 import desc from "../test/fixtures/desc-3k5.html";
 import big from "../test/fixtures/doc-50k.html";
 
-const fixtures: Record<string, string> = { "desc-3k5": desc, "doc-50k": big };
+// The bundler's text loader gives each fixture as a string; @types/bun types an HTML import as Bun's HTMLBundle.
+const fixtures: Record<string, string> = { "desc-3k5": desc as unknown as string, "doc-50k": big as unknown as string };
 const name = new URLSearchParams(location.search).get("doc") ?? "doc-50k";
 const doc = fromHtml(fixtures[name]!);
 const host = document.getElementById("editor")!;

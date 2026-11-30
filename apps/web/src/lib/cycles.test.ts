@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import type { Cycle } from "@rsva/schema/models";
 import { burnSeries, idealAt, pointAt, type CycleCounts } from "./cycles.ts";
 
@@ -14,26 +13,26 @@ const past = { start: "2026-11-07", scope: [4, 5], started: [0, 3], done: [0, 3]
 
 test("burn-up: the start, the ends of the days that are over, then now, three quarters through day 2", () => {
   const s = burnSeries(cycle, past, counts, at)!;
-  assert.deepEqual(s.scope, [4, 5, 5]);
-  assert.deepEqual(s.done, [0, 3, 3]);
-  assert.equal(s.today, 2);
-  assert.equal(s.now, 1.75);
-  assert.equal(pointAt(s, 1), 1);
-  assert.equal(pointAt(s, 2), 1.75);
+  expect(s.scope).toStrictEqual([4, 5, 5]);
+  expect(s.done).toStrictEqual([0, 3, 3]);
+  expect(s.today).toBe(2);
+  expect(s.now).toBe(1.75);
+  expect(pointAt(s, 1)).toBe(1);
+  expect(pointAt(s, 2)).toBe(1.75);
   // Seven days to the whole scope: 5 × 1.75 / 7.
-  assert.equal(idealAt(s, s.now!), 1);
-  assert.equal(idealAt(s, 7), 5);
+  expect(idealAt(s, s.now!)).toBe(1);
+  expect(idealAt(s, 7)).toBe(5);
 });
 
 test("burn-up: before the server answers, the points repeat today's counts, not zero", () => {
   const s = burnSeries(cycle, null, counts, at)!;
-  assert.deepEqual(s.scope, [5, 5, 5]);
-  assert.deepEqual(s.done, [3, 3, 3]);
+  expect(s.scope).toStrictEqual([5, 5, 5]);
+  expect(s.done).toStrictEqual([3, 3, 3]);
 });
 
 test("burn-up: past its end, every day to the last; no now", () => {
   const s = burnSeries(cycle, { ...past, scope: [4, 5, 5, 5, 5, 5, 5, 5], started: Array(8).fill(3), done: Array(8).fill(3) }, counts, new Date(2026, 10, 15, 9))!;
-  assert.equal(s.scope.length, 8);
-  assert.equal(s.today, null);
-  assert.equal(s.now, null);
+  expect(s.scope.length).toBe(8);
+  expect(s.today).toBe(null);
+  expect(s.now).toBe(null);
 });

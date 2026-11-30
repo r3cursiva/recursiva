@@ -1,17 +1,14 @@
 // What a replica in the CLI would cost (PLNR-233, docs/research/cli-replica-2026-11-04.md): the real engine in Node
 // against a live server, cold from a snapshot and warm from its copy, and the query `rsva my` runs, on the copy.
-// node tools/sync-lab/src/replica-measure.ts [--url https://app.rsva.dev] --ws <slug>; the token is the CLI's
+// bun tools/sync-lab/src/replica-measure.ts [--url https://app.rsva.dev] --ws <slug>; the token is the CLI's
 // (RSVA_TOKEN, else the Keychain service RSVA_KEYCHAIN, default rsva-bot) and is printed nowhere.
-import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
-import { gzipSync } from "node:zlib";
 import { until } from "@rsva/test-kit";
 
 const ms = (t: number) => Math.round(performance.now() - t);
 const t0 = performance.now();
 const { authorizedTransport, createSyncStore } = await import("@rsva/sync");
 const tSync = ms(t0);
-const { default: WebSocket } = await import("ws");
 const { IDBFactory } = await import("fake-indexeddb");
 const t1 = performance.now();
 const q = await import("@rsva/query");
@@ -20,7 +17,12 @@ const tQuery = ms(t1);
 const { values } = parseArgs({ options: { url: { type: "string", default: "https://app.rsva.dev" }, ws: { type: "string" } } });
 const ws = values.ws ?? "";
 if (!ws) throw new Error("--ws <slug> is required");
-const token = process.env.RSVA_TOKEN || execFileSync("security", ["find-generic-password", "-s", process.env.RSVA_KEYCHAIN ?? "rsva-bot", "-w"]).toString().trim();
+const keychain = () => {
+  const r = Bun.spawnSync(["security", "find-generic-password", "-s", process.env.RSVA_KEYCHAIN ?? "rsva-bot", "-w"], { stderr: "inherit" });
+  if (!r.success) throw new Error(`security exited with ${r.exitCode}`);
+  return r.stdout.toString().trim();
+};
+const token = process.env.RSVA_TOKEN || keychain();
 const net = { http: 0, httpWire: 0, ws: 0, requests: [] as string[] };
 const link = authorizedTransport(`Bearer ${token}`, WebSocket);
 const fetchAs = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -36,8 +38,8 @@ class Socket extends link.WebSocket {
   constructor(address: string) {
     const t = performance.now();
     super(address);
-    this.on("open", () => (wsOpenMs ||= ms(t)));
-    this.on("message", (d: Buffer) => (net.ws += d.length));
+    this.addEventListener("open", () => (wsOpenMs ||= ms(t)));
+    this.addEventListener("message", (e) => (net.ws += typeof e.data === "string" ? Buffer.byteLength(e.data) : (e.data as ArrayBuffer).byteLength));
   }
 }
 const idb = new IDBFactory();
@@ -114,7 +116,7 @@ console.log(
       warm: { readyMs: warm, onlineMs: warmOnline, wsOpenMs, net: warmNet },
       query: { found, medianMs: times[10]!.toFixed(2), maxMs: times.at(-1)!.toFixed(2) },
       disk: raw.filter((r) => !r.key.startsWith("feed:")).concat([{ key: "feed:* count", bytes: raw.filter((r) => r.key.startsWith("feed:")).length, type: "" }]),
-      issuesJson: { bytes: snapshotJson.length, gzip: gzipSync(snapshotJson).length },
+      issuesJson: { bytes: snapshotJson.length, gzip: Bun.gzipSync(snapshotJson).length },
     },
     null,
     2,

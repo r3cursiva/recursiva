@@ -1,10 +1,8 @@
-import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Readable } from "node:stream";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { NOTIFY_DEFAULTS, type NotifyPrefs, type NotifySettingsView, type TelegramLink, type TelegramView } from "@rsva/protocol";
 import { ISSUE_KEY } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
@@ -33,8 +31,8 @@ const mails: Mail[] = [];
 
 const { f, tx, newIssue, mentionedInThread } = notifyFixture();
 let server: Awaited<ReturnType<typeof startServer>>;
-before(async () => void (server = await startServer({ telegram: { api, secret: SECRET }, signInTelegram: api, mailer: async (m) => void mails.push(m) })));
-after(() => server.close());
+beforeAll(async () => void (server = await startServer({ telegram: { api, secret: SECRET }, signInTelegram: api, mailer: async (m) => void mails.push(m) })));
+afterAll(() => server.close());
 
 const post = (body: unknown, secret = SECRET) =>
   fetch(`${server.url}/api/telegram/webhook`, { method: "POST", headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": secret }, body: JSON.stringify(body) });
@@ -56,21 +54,21 @@ async function linked() {
 
 test("a start link: the bot's t.me address with a ten-minute code, and its QR code", async () => {
   const { link } = await linked();
-  assert.match(link.url, /^https:\/\/t\.me\/plnr_test_bot\?start=[2-9a-zA-Z]{10}$/);
-  assert.ok(Date.parse(link.expiresAt) - Date.now() > 9 * 60_000);
-  assert.ok(link.qr.size >= 21 && link.qr.path.startsWith("M"));
-  assert.deepEqual(qrPath("x"), qrPath("x"), "the same text, the same code");
+  expect(link.url).toMatch(/^https:\/\/t\.me\/plnr_test_bot\?start=[2-9a-zA-Z]{10}$/);
+  expect(Date.parse(link.expiresAt) - Date.now() > 9 * 60_000).toBeTruthy();
+  expect(link.qr.size >= 21 && link.qr.path.startsWith("M")).toBeTruthy();
+  expect(qrPath("x"), "the same text, the same code").toStrictEqual(qrPath("x"));
 });
 
 test("Start links the chat, answers on the webhook's response and wakes the waiting page", async () => {
   const { me, chatId, answer, view } = await linked();
-  assert.equal(answer.method, "sendMessage");
-  assert.equal(answer.chat_id, chatId);
-  assert.match(answer.text, /recursiva is connected/);
-  assert.equal(view.bot, "plnr_test_bot");
-  assert.deepEqual({ ...view.chat, linkedAt: "" }, { username: "ann_t", name: "Ann", linkedAt: "", error: null, errorAt: null, fallbacks: 0, actions: false, mutedUntil: null });
+  expect(answer.method).toBe("sendMessage");
+  expect(answer.chat_id).toBe(chatId);
+  expect(answer.text).toMatch(/recursiva is connected/);
+  expect(view.bot).toBe("plnr_test_bot");
+  expect({ ...view.chat, linkedAt: "" }).toStrictEqual({ username: "ann_t", name: "Ann", linkedAt: "", error: null, errorAt: null, fallbacks: 0, actions: false, mutedUntil: null });
   const [row] = await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id));
-  assert.equal(row!.chatId, chatId);
+  expect(row!.chatId).toBe(chatId);
 });
 
 /** The HTTP status of each Not me press, in order. */
@@ -82,52 +80,52 @@ const pressNotMe = (chatId: number, data: string, inChat = chatId, type = "priva
   });
 
 test("a masked address: the first character, three dots, the domain (PLNR-256)", () => {
-  assert.equal(maskEmail("ann@example.com"), "a•••@example.com");
-  assert.equal(maskEmail("a@example.com"), "a•••@example.com");
-  assert.equal(maskEmail("ann.o'neil+x@mail.example.com"), "a•••@mail.example.com");
-  assert.equal(maskEmail("Éva@example.com"), "É•••@example.com", "a whole character, not half of one");
-  assert.equal(maskEmail("nobody"), "•••");
+  expect(maskEmail("ann@example.com")).toBe("a•••@example.com");
+  expect(maskEmail("a@example.com")).toBe("a•••@example.com");
+  expect(maskEmail("ann.o'neil+x@mail.example.com")).toBe("a•••@mail.example.com");
+  expect(maskEmail("Éva@example.com"), "a whole character, not half of one").toBe("É•••@example.com");
+  expect(maskEmail("nobody")).toBe("•••");
 });
 
 test("the Start reply names the account by its masked address and offers Not me (PLNR-256)", async () => {
   const { me, answer } = await linked();
-  assert.ok(answer.text.includes(`(${maskEmail(me.email)})`), answer.text);
-  assert.ok(!answer.text.includes(me.email), "never the whole address");
-  assert.deepEqual(answer.reply_markup?.inline_keyboard, [[{ text: "Not me", callback_data: `nm:${me.id}` }]]);
-  assert.ok(Buffer.byteLength(`nm:${me.id}`) <= 64);
+  expect(answer.text.includes(`(${maskEmail(me.email)})`), answer.text).toBeTruthy();
+  expect(!answer.text.includes(me.email), "never the whole address").toBeTruthy();
+  expect(answer.reply_markup?.inline_keyboard).toStrictEqual([[{ text: "Not me", callback_data: `nm:${me.id}` }]]);
+  expect(Buffer.byteLength(`nm:${me.id}`) <= 64).toBeTruthy();
 });
 
 test("Send a test says the same, without the button (PLNR-256)", async () => {
   const { me, as } = await linked();
-  assert.equal((await as(`${server.url}/auth/telegram/test`, { method: "POST" })).status, 204);
+  expect((await as(`${server.url}/auth/telegram/test`, { method: "POST" })).status).toBe(204);
   const last = sent.at(-1)!;
-  assert.ok(last.html.includes(`(${maskEmail(me.email)})`), last.html);
-  assert.equal(last.opts.buttons, undefined);
+  expect(last.html.includes(`(${maskEmail(me.email)})`), last.html).toBeTruthy();
+  expect(last.opts.buttons).toBe(undefined);
 });
 
 test("Not me unlinks the chat, redraws the message without buttons and updates the page (PLNR-256)", async () => {
   const { me, as, chatId } = await linked();
   const waited = as(`${server.url}/auth/telegram/wait`).then((r) => r.json() as Promise<TelegramView>);
   const res = await pressNotMe(chatId, `nm:${me.id}`);
-  assert.equal(res.method, "editMessageText");
-  assert.equal(res.text, `Disconnected. This chat no longer gets anything from ${maskEmail(me.email)}.`);
-  assert.deepEqual(res.reply_markup?.inline_keyboard, []);
-  assert.deepEqual(await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id)), []);
-  assert.equal((await waited).chat, null, "an open settings page is woken");
-  assert.equal(((await (await as(`${server.url}/auth/notifications`)).json()) as { telegram: TelegramView }).telegram.chat, null);
-  assert.equal(answered.at(-1)?.callbackId, `nm-nm:${me.id}`);
+  expect(res.method).toBe("editMessageText");
+  expect(res.text).toBe(`Disconnected. This chat no longer gets anything from ${maskEmail(me.email)}.`);
+  expect(res.reply_markup?.inline_keyboard).toStrictEqual([]);
+  expect(await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id))).toStrictEqual([]);
+  expect((await waited).chat, "an open settings page is woken").toBe(null);
+  expect(((await (await as(`${server.url}/auth/notifications`)).json()) as { telegram: TelegramView }).telegram.chat).toBe(null);
+  expect(answered.at(-1)?.callbackId).toBe(`nm-nm:${me.id}`);
   // Pressed again: nothing is connected, nothing breaks.
   const again = await pressNotMe(chatId, `nm:${me.id}`);
-  assert.equal(again.method, undefined);
-  assert.match(answered.at(-1)?.text ?? "", /not connected/);
+  expect(again.method).toBe(undefined);
+  expect(answered.at(-1)?.text ?? "").toMatch(/not connected/);
 });
 
 test("Not me voids a start link not used yet (PLNR-256)", async () => {
   const { me, as, chatId } = await linked();
   await as(`${server.url}/auth/telegram/link`, { method: "POST" });
-  assert.equal((await db.select().from(telegramCode).where(eq(telegramCode.userId, me.id))).length, 1);
+  expect((await db.select().from(telegramCode).where(eq(telegramCode.userId, me.id))).length).toBe(1);
   await pressNotMe(chatId, `nm:${me.id}`);
-  assert.deepEqual(await db.select().from(telegramCode).where(eq(telegramCode.userId, me.id)), []);
+  expect(await db.select().from(telegramCode).where(eq(telegramCode.userId, me.id))).toStrictEqual([]);
 });
 
 test("Not me with another account's id, from another chat or in a group unlinks nothing (PLNR-256)", async () => {
@@ -135,25 +133,25 @@ test("Not me with another account's id, from another chat or in a group unlinks 
   const theirs = await linked();
   const kept = async (id: string) => (await db.select().from(telegramChat).where(eq(telegramChat.userId, id))).length;
   // My chat names their account: it is not theirs to undo.
-  assert.equal((await pressNotMe(mine.chatId, `nm:${theirs.me.id}`)).method, undefined);
-  assert.match(answered.at(-1)?.text ?? "", /not connected/);
+  expect((await pressNotMe(mine.chatId, `nm:${theirs.me.id}`)).method).toBe(undefined);
+  expect(answered.at(-1)?.text ?? "").toMatch(/not connected/);
   // Their chat names my account.
-  assert.equal((await pressNotMe(theirs.chatId, `nm:${mine.me.id}`)).method, undefined);
+  expect((await pressNotMe(theirs.chatId, `nm:${mine.me.id}`)).method).toBe(undefined);
   // A press from a chat that is not the linked one, and from a group.
-  assert.equal((await pressNotMe(mine.chatId + 5000, `nm:${mine.me.id}`)).method, undefined);
-  assert.equal((await pressNotMe(mine.chatId, `nm:${mine.me.id}`, mine.chatId, "supergroup")).method, undefined);
-  assert.equal((await pressNotMe(mine.chatId, "nm:")).method, undefined);
+  expect((await pressNotMe(mine.chatId + 5000, `nm:${mine.me.id}`)).method).toBe(undefined);
+  expect((await pressNotMe(mine.chatId, `nm:${mine.me.id}`, mine.chatId, "supergroup")).method).toBe(undefined);
+  expect((await pressNotMe(mine.chatId, "nm:")).method).toBe(undefined);
   // Not a uuid, or a uuid of nobody: the webhook still answers 200 (a 500 would be resent), with the same toast.
   for (const data of ["nm:abc", `nm:${randomUUID()}`]) {
     const before = answered.length;
-    assert.equal((await pressNotMe(mine.chatId, data)).method, undefined, data);
-    assert.equal(pressStatus.at(-1), 200, data);
-    assert.equal(answered.length, before + 1);
-    assert.match(answered.at(-1)?.text ?? "", /not connected/);
+    expect((await pressNotMe(mine.chatId, data)).method, data).toBe(undefined);
+    expect(pressStatus.at(-1), data).toBe(200);
+    expect(answered.length).toBe(before + 1);
+    expect(answered.at(-1)?.text ?? "").toMatch(/not connected/);
   }
-  assert.equal(await kept(mine.me.id), 1);
-  assert.equal(await kept(theirs.me.id), 1);
-  assert.equal(((await (await mine.as(`${server.url}/auth/notifications`)).json()) as { telegram: TelegramView }).telegram.chat?.name, "Ann");
+  expect(await kept(mine.me.id)).toBe(1);
+  expect(await kept(theirs.me.id)).toBe(1);
+  expect(((await (await mine.as(`${server.url}/auth/notifications`)).json()) as { telegram: TelegramView }).telegram.chat?.name).toBe("Ann");
 });
 
 test("Not me works in a chat linked to two accounts, and undoes only the one named (PLNR-256)", async () => {
@@ -161,24 +159,24 @@ test("Not me works in a chat linked to two accounts, and undoes only the one nam
   const b = await addMember(f.ws.workspaceId, "member");
   await db.insert(telegramChat).values({ userId: b.id, chatId: a.chatId, name: "Ann" });
   const res = await pressNotMe(a.chatId, `nm:${b.id}`);
-  assert.equal(res.method, "editMessageText");
-  assert.equal((await db.select().from(telegramChat).where(eq(telegramChat.userId, a.me.id))).length, 1);
-  assert.equal((await db.select().from(telegramChat).where(eq(telegramChat.userId, b.id))).length, 0);
+  expect(res.method).toBe("editMessageText");
+  expect((await db.select().from(telegramChat).where(eq(telegramChat.userId, a.me.id))).length).toBe(1);
+  expect((await db.select().from(telegramChat).where(eq(telegramChat.userId, b.id))).length).toBe(0);
 });
 
 test("a start link needs a fresh sign-in, and a linked chat is mailed to the account (PLNR-223)", async () => {
   const me = await addMember(f.ws.workspaceId, "member");
   const stale = await fetchAs(await agedSession(await asUser(me.id)))(`${server.url}/auth/telegram/link`, { method: "POST" });
-  assert.equal(stale.status, 403);
-  assert.equal(((await stale.json()) as { error: string }).error, "reauth_required");
-  assert.deepEqual(await db.select().from(telegramCode).where(eq(telegramCode.userId, me.id)), [], "no code was made");
+  expect(stale.status).toBe(403);
+  expect(((await stale.json()) as { error: string }).error).toBe("reauth_required");
+  expect(await db.select().from(telegramCode).where(eq(telegramCode.userId, me.id)), "no code was made").toStrictEqual([]);
 
   // A session signed in a moment ago, as after "Confirm it's you".
   const { me: fresh, view } = await linked();
-  assert.ok(view.chat);
+  expect(view.chat).toBeTruthy();
   const notices = mails.filter((m) => m.to === fresh.email);
-  assert.deepEqual(notices.map((m) => m.subject), ["Telegram was connected to your recursiva account"]);
-  assert.match(notices[0]!.text, /The Telegram chat of Ann \(@ann_t\) was connected/);
+  expect(notices.map((m) => m.subject)).toStrictEqual(["Telegram was connected to your recursiva account"]);
+  expect(notices[0]!.text).toMatch(/The Telegram chat of Ann \(@ann_t\) was connected/);
 });
 
 test("ten start links a person may ask for in an hour; the last one under the limit still links and is mailed (RSVA-249)", async () => {
@@ -188,26 +186,26 @@ test("ten start links a person may ask for in an hour; the last one under the li
 
   // Start is never limited: the chat is linked and the account hears of it, once.
   await start(++chats, `/start ${link.code}`);
-  assert.equal((await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id))).length, 1);
-  assert.deepEqual(mails.filter((m) => m.to === me.email).map((m) => m.subject), ["Telegram was connected to your recursiva account"]);
+  expect((await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id))).length).toBe(1);
+  expect(mails.filter((m) => m.to === me.email).map((m) => m.subject)).toStrictEqual(["Telegram was connected to your recursiva account"]);
 });
 
 test("a used, wrong or missing code links nothing; a wrong secret is refused before the body", async () => {
   const { link, chatId } = await linked();
   const again = (await (await start(chatId + 500, `/start ${link.code}`)).json()) as { text: string };
-  assert.match(again.text, /expired or was already used/);
-  assert.match(((await (await start(chatId + 501, "/start nope")).json()) as { text: string }).text, /expired/);
-  assert.match(((await (await start(chatId + 502, "/start")).json()) as { text: string }).text, /Connect Telegram/);
-  assert.equal((await post({ message: { text: "/start x", chat: { id: 1, type: "private" } } }, "wrong")).status, 401);
-  assert.match(((await (await post({ message: { text: "/start x", chat: { id: 1, type: "group" } } })).json()) as { text: string }).text, /expired/, "a group's wrong code links nothing");
+  expect(again.text).toMatch(/expired or was already used/);
+  expect(((await (await start(chatId + 501, "/start nope")).json()) as { text: string }).text).toMatch(/expired/);
+  expect(((await (await start(chatId + 502, "/start")).json()) as { text: string }).text).toMatch(/Connect Telegram/);
+  expect((await post({ message: { text: "/start x", chat: { id: 1, type: "private" } } }, "wrong")).status).toBe(401);
+  expect(((await (await post({ message: { text: "/start x", chat: { id: 1, type: "group" } } })).json()) as { text: string }).text, "a group's wrong code links nothing").toMatch(/expired/);
 });
 
 test("a code past its ten minutes links nothing", async () => {
   const me = await addMember(f.ws.workspaceId, "member");
   const link = (await (await fetchAs(await asUser(me.id))(`${server.url}/auth/telegram/link`, { method: "POST" })).json()) as TelegramLink;
   await db.update(telegramCode).set({ expiresAt: new Date(Date.now() - 1000).toISOString() }).where(eq(telegramCode.userId, me.id));
-  assert.match(((await (await start(++chats, `/start ${link.code}`)).json()) as { text: string }).text, /expired/);
-  assert.deepEqual(await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id)), []);
+  expect(((await (await start(++chats, `/start ${link.code}`)).json()) as { text: string }).text).toMatch(/expired/);
+  expect(await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id))).toStrictEqual([]);
 });
 
 test("after Disconnect, what was on its way to the chat is dropped", async () => {
@@ -220,9 +218,9 @@ test("after Disconnect, what was on its way to the chat is dropped", async () =>
   await as(`${server.url}/auth/telegram`, { method: "DELETE" });
   const before = sent.length;
   await sendTelegramDue(api, ORIGIN, now, f.ws.workspaceId);
-  assert.equal(sent.filter((s, i) => i >= before && s.chatId === chatId).length, 0);
+  expect(sent.filter((s, i) => i >= before && s.chatId === chatId).length).toBe(0);
   const [row] = await db.select().from(notifyOutbox).where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, id), eq(notifyOutbox.channel, "telegram")));
-  assert.equal(row!.status, "dropped");
+  expect(row!.status).toBe("dropped");
 });
 
 test("a server without a bot writes no Telegram rows", async () => {
@@ -231,18 +229,18 @@ test("a server without a bot writes no Telegram rows", async () => {
   const id = await newIssue(f.ws.ownerId);
   await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id, set: { assigneeIds: [me.id] } }]);
   await followAll(f.ws.workspaceId, new Date());
-  assert.deepEqual(await db.select().from(notifyOutbox).where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, id), eq(notifyOutbox.channel, "telegram"))), []);
+  expect(await db.select().from(notifyOutbox).where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, id), eq(notifyOutbox.channel, "telegram")))).toStrictEqual([]);
 });
 
 test("the settings carry the chat; Send a test reaches it; Disconnect deletes it", async () => {
   const { me, as, chatId } = await linked();
   const view = (await (await as(`${server.url}/auth/notifications`)).json()) as NotifySettingsView;
-  assert.equal(view.telegram.chat?.username, "ann_t");
-  assert.equal((await as(`${server.url}/auth/telegram/test`, { method: "POST" })).status, 204);
-  assert.equal(sent.at(-1)!.chatId, chatId);
-  assert.equal((await as(`${server.url}/auth/telegram`, { method: "DELETE" })).status, 204);
-  assert.deepEqual(await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id)), []);
-  assert.equal((await as(`${server.url}/auth/telegram/test`, { method: "POST" })).status, 404);
+  expect(view.telegram.chat?.username).toBe("ann_t");
+  expect((await as(`${server.url}/auth/telegram/test`, { method: "POST" })).status).toBe(204);
+  expect(sent.at(-1)!.chatId).toBe(chatId);
+  expect((await as(`${server.url}/auth/telegram`, { method: "DELETE" })).status).toBe(204);
+  expect(await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id))).toStrictEqual([]);
+  expect((await as(`${server.url}/auth/telegram/test`, { method: "POST" })).status).toBe(404);
 });
 
 test("the page sees a running /mute and Resume ends it; a mute that has run out is not shown (RSVA-255)", async () => {
@@ -250,16 +248,16 @@ test("the page sees a running /mute and Resume ends it; a mute that has run out 
   const settings = async () => ((await (await as(`${server.url}/auth/notifications`)).json()) as NotifySettingsView).telegram.chat!;
   const until = new Date(Date.now() + 2 * 3_600_000).toISOString();
   await db.update(telegramChat).set({ mutedUntil: until }).where(eq(telegramChat.userId, me.id));
-  assert.equal((await settings()).mutedUntil, until);
+  expect((await settings()).mutedUntil).toBe(until);
   await db.update(telegramChat).set({ mutedUntil: new Date(Date.now() - 60_000).toISOString() }).where(eq(telegramChat.userId, me.id));
-  assert.equal((await settings()).mutedUntil, null, "run out");
+  expect((await settings()).mutedUntil, "run out").toBe(null);
   await db.update(telegramChat).set({ mutedUntil: until }).where(eq(telegramChat.userId, me.id));
-  assert.equal((await fetch(`${server.url}/auth/telegram/mute`, { method: "DELETE" })).status, 401, "a session only");
+  expect((await fetch(`${server.url}/auth/telegram/mute`, { method: "DELETE" })).status, "a session only").toBe(401);
   const resumed = await as(`${server.url}/auth/telegram/mute`, { method: "DELETE" });
-  assert.equal(resumed.status, 200);
-  assert.equal(((await resumed.json()) as TelegramView).chat!.mutedUntil, null);
+  expect(resumed.status).toBe(200);
+  expect(((await resumed.json()) as TelegramView).chat!.mutedUntil).toBe(null);
   const [row] = await db.select({ mutedUntil: telegramChat.mutedUntil }).from(telegramChat).where(eq(telegramChat.userId, me.id));
-  assert.equal(row!.mutedUntil, null);
+  expect(row!.mutedUntil).toBe(null);
 });
 
 test("a mention goes to the chat ten minutes later; the Telegram column decides, not email's", async () => {
@@ -271,14 +269,14 @@ test("a mention goes to the chat ten minutes later; the Telegram column decides,
   const now = new Date();
   await follow(f.ws.workspaceId, now);
   const rows = await db.select().from(notifyOutbox).where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, id)));
-  assert.deepEqual(rows.map((r) => r.channel), ["telegram"]);
-  assert.equal(await sendTelegramDue(api, ORIGIN, now, f.ws.workspaceId), 0, "not before it is due");
+  expect(rows.map((r) => r.channel)).toStrictEqual(["telegram"]);
+  expect(await sendTelegramDue(api, ORIGIN, now, f.ws.workspaceId), "not before it is due").toBe(0);
   await sendTelegramDue(api, ORIGIN, new Date(now.getTime() + 11 * 60_000), f.ws.workspaceId);
   const msg = sent.filter((s) => s.chatId === chatId).at(-1)!;
-  assert.match(msg.html, new RegExp(`<code>${f.refs.project.key}-\\d+</code> · Mentioned`));
-  assert.match(msg.html, new RegExp(`<a href="https://plan\\.example\\.test/[^"]+/browse/${ISSUE_KEY}">Rotate the edge nodes</a>`));
-  assert.match(msg.html, /<blockquote>Look at this @x<\/blockquote>/, "with the comment");
-  assert.equal(msg.opts.silent, false);
+  expect(msg.html).toMatch(new RegExp(`<code>${f.refs.project.key}-\\d+</code> · Mentioned`));
+  expect(msg.html).toMatch(new RegExp(`<a href="https://plan\\.example\\.test/[^"]+/browse/${ISSUE_KEY}">Rotate the edge nodes</a>`));
+  expect(msg.html, "with the comment").toMatch(/<blockquote>Look at this @x<\/blockquote>/);
+  expect(msg.opts.silent).toBe(false);
 });
 
 /** A new issue assigned to `userId`; its id. */
@@ -298,26 +296,26 @@ test("in quiet hours it goes silently, or waits for their end; a blocked bot sto
   await follow(f.ws.workspaceId, now);
   await sendTelegramDue(api, ORIGIN, now, f.ws.workspaceId);
   const msg = sent.filter((s) => s.chatId === chatId).at(-1)!;
-  assert.equal(msg.opts.silent, true);
-  assert.doesNotMatch(msg.html, /blockquote/, "short");
+  expect(msg.opts.silent).toBe(true);
+  expect(msg.html, "short").not.toMatch(/blockquote/);
 
   await setPrefs(me.id, { ...quiet(false), rules: { assigned: { telegram: "now" } } }, "UTC");
   const held = await assign();
   await follow(f.ws.workspaceId, now);
   const [row] = await db.select().from(notifyOutbox).where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, held), eq(notifyOutbox.channel, "telegram")));
-  assert.ok(Date.parse(row!.dueAt) > now.getTime(), "held until quiet hours end");
+  expect(Date.parse(row!.dueAt) > now.getTime(), "held until quiet hours end").toBeTruthy();
 
   await refusing(new TelegramError(403, "Forbidden: bot was blocked by the user"), async () => {
     await sendTelegramDue(api, ORIGIN, new Date(Date.parse(row!.dueAt) + 1000), f.ws.workspaceId);
   });
   const [chat] = await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id));
-  assert.match(chat!.error!, /blocked/);
+  expect(chat!.error!).toMatch(/blocked/);
   const [failed] = await db.select().from(notifyOutbox).where(eq(notifyOutbox.id, row!.id));
-  assert.equal(failed!.status, "failed");
+  expect(failed!.status).toBe("failed");
   // No new rows for a chat that refuses.
   const next = await assign();
   await follow(f.ws.workspaceId, now);
-  assert.deepEqual(await db.select().from(notifyOutbox).where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, next), eq(notifyOutbox.channel, "telegram"))), []);
+  expect(await db.select().from(notifyOutbox).where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, next), eq(notifyOutbox.channel, "telegram")))).toStrictEqual([]);
 });
 
 test("a 429 holds the chat for its retry_after without spending a try; another refusal waits for the lease (RSVA-212)", async () => {
@@ -328,24 +326,17 @@ test("a 429 holds the chat for its retry_after without spending a try; another r
   const now = new Date();
   await follow(f.ws.workspaceId, now);
   const rows = async () => (await db.select().from(notifyOutbox).where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.channel, "telegram")))).filter((r) => issues.includes(r.issueId));
-  assert.equal((await rows()).length, 2);
+  expect((await rows()).length).toBe(2);
   await refusing(new TelegramError(429, "Too Many Requests: retry after 7", { retry_after: 7 }), () => sendTelegramDue(api, ORIGIN, now, f.ws.workspaceId), true);
-  assert.equal(sent.filter((s) => s.chatId === chatId).length, 0, "the second is not sent to a chat that asked to wait");
+  expect(sent.filter((s) => s.chatId === chatId).length, "the second is not sent to a chat that asked to wait").toBe(0);
   const held = await rows();
-  assert.deepEqual(
-    held.map((r) => [r.status, Date.parse(r.dueAt), r.attempts]),
-    held.map(() => ["pending", now.getTime() + 7000, 0]),
-    "both due once the wait is over, no try spent",
-  );
+  expect(held.map((r) => [r.status, Date.parse(r.dueAt), r.attempts]), "both due once the wait is over, no try spent").toStrictEqual(held.map(() => ["pending", now.getTime() + 7000, 0]));
 
   // Not a rate limit: the lease of take() and one try spent, as before.
   const later = new Date(now.getTime() + 7000);
   await refusing(new TelegramError(500, "Internal Server Error"), () => sendTelegramDue(api, ORIGIN, later, f.ws.workspaceId));
   const leased = await rows();
-  assert.deepEqual(
-    leased.map((r) => [r.status, Date.parse(r.dueAt), r.attempts]),
-    leased.map(() => ["pending", later.getTime() + 5 * 60_000, 1]),
-  );
+  expect(leased.map((r) => [r.status, Date.parse(r.dueAt), r.attempts])).toStrictEqual(leased.map(() => ["pending", later.getTime() + 5 * 60_000, 1]));
 });
 
 /** Turns actions in the person's chat on or off, as the Telegram page does (RSVA-496). */
@@ -355,12 +346,12 @@ const setActions = (as: ReturnType<typeof fetchAs>, actions: boolean) =>
 /** A person's chat, a comment that mentions them and the Telegram message about it, as the notifier sends it. */
 async function mentionedInTelegram(actions = true) {
   const { me, as, chatId } = await linked();
-  if (actions) assert.equal((await setActions(as, true)).status, 204);
+  if (actions) expect((await setActions(as, true)).status).toBe(204);
   await setPrefs(me.id, { ...NOTIFY_DEFAULTS, seen: false, quiet: null });
   const { id, root, now } = await mentionedInThread(me.id, true);
   await sendTelegramDue(api, ORIGIN, now, f.ws.workspaceId);
   const messageId = sent.findLastIndex((s) => s.chatId === chatId) + 1;
-  assert.ok(messageId > 0, "the mention went to the chat");
+  expect(messageId > 0, "the mention went to the chat").toBeTruthy();
   return { me, as, chatId, id, root, messageId };
 }
 const say = async (chatId: number, text: string | undefined, replyTo?: number) =>
@@ -371,16 +362,16 @@ const say = async (chatId: number, text: string | undefined, replyTo?: number) =
 test("a reply to a notification posts as the person's comment, in the thread it was about", async () => {
   const { me, chatId, id, root, messageId } = await mentionedInTelegram();
   const answer = await say(chatId, "Works for me, ship it", messageId);
-  assert.match(answer.text!, new RegExp(`Posted to <code>${ISSUE_KEY}</code> as your comment`));
-  assert.equal(answer.reply_parameters?.message_id, 9000, "the answer sits under the reply");
+  expect(answer.text!).toMatch(new RegExp(`Posted to <code>${ISSUE_KEY}</code> as your comment`));
+  expect(answer.reply_parameters?.message_id, "the answer sits under the reply").toBe(9000);
   const [c] = await db.select().from(comment).where(and(eq(comment.issueId, id), eq(comment.authorId, me.id)));
-  assert.equal(c!.body, "Works for me, ship it");
-  assert.equal(c!.parentId, root, "in the mention's thread");
+  expect(c!.body).toBe("Works for me, ship it");
+  expect(c!.parentId, "in the mention's thread").toBe(root);
 });
 
 test("a comment's pictures follow its message as a reply to it, and a reply to one posts a comment (RSVA-652)", async () => {
   const { me, as, chatId } = await linked();
-  assert.equal((await setActions(as, true)).status, 204);
+  expect((await setActions(as, true)).status).toBe(204);
   await setPrefs(me.id, { ...NOTIFY_DEFAULTS, seen: false, quiet: null });
   const dir = await mkdtemp(join(tmpdir(), "rsva-tg-pictures-"));
   const blobs = new DiskBlobStore(dir);
@@ -388,7 +379,7 @@ test("a comment's pictures follow its message as a reply to it, and a reply to o
   const file = async (text: string, mime: string, stored = true) => {
     const bytes = Buffer.from(text);
     const sha = createHash("sha256").update(bytes).digest("hex");
-    if (stored) await blobs.put(f.ws.workspaceId, sha, Readable.from([bytes]), 1000);
+    if (stored) await blobs.put(f.ws.workspaceId, sha, new Blob([bytes]).stream(), 1000);
     await db.insert(blob).values({ workspaceId: f.ws.workspaceId, sha256: sha, size: bytes.length, mime }).onConflictDoNothing();
     return `![image](/files/${f.ws.slug}/${sha})`;
   };
@@ -408,30 +399,30 @@ test("a comment's pictures follow its message as a reply to it, and a reply to o
     // Two photos, a GIF (not a photo to Telegram), a picture of another site, and the first photo again.
     const [one, two, gif] = [await file("first", "image/png"), await file("second", "image/jpeg"), await file("moving", "image/gif")];
     const both = await mention(`${one}\n\n${two}\n\n${gif}\n\n![chart](https://example.test/chart.png "A chart")\n\n${one}\n\nSee the second one.`);
-    assert.match(both.html, /<blockquote>Look @x\n\n\[5 images\]\n\nSee the second one\.<\/blockquote>/, "no Markdown of pictures in the quote");
-    assert.equal(both.albums.length, 1, "one album");
+    expect(both.html, "no Markdown of pictures in the quote").toMatch(/<blockquote>Look @x\n\n\[5 images\]\n\nSee the second one\.<\/blockquote>/);
+    expect(both.albums.length, "one album").toBe(1);
     const [album] = both.albums;
-    assert.deepEqual([album!.chatId, album!.replyTo], [chatId, both.messageId], "under its message");
-    assert.deepEqual(album!.pictures.map((p) => [p.bytes.toString(), p.mime]), [["first", "image/png"], ["second", "image/jpeg"]], "the workspace's photos, each once, in order");
-    assert.deepEqual([both.row.status, both.row.mediaIds, both.row.error], ["sent", album!.ids, null]);
+    expect([album!.chatId, album!.replyTo], "under its message").toStrictEqual([chatId, both.messageId]);
+    expect(album!.pictures.map((p) => [p.bytes.toString(), p.mime]), "the workspace's photos, each once, in order").toStrictEqual([["first", "image/png"], ["second", "image/jpeg"]]);
+    expect([both.row.status, both.row.mediaIds, both.row.error]).toStrictEqual(["sent", album!.ids, null]);
 
     const answer = await say(chatId, "The second one is cut off", album!.ids[1]);
-    assert.match(answer.text!, new RegExp(`Posted to <code>${ISSUE_KEY}</code> as your comment`));
+    expect(answer.text!).toMatch(new RegExp(`Posted to <code>${ISSUE_KEY}</code> as your comment`));
     const [c] = await db.select().from(comment).where(and(eq(comment.issueId, both.id), eq(comment.authorId, me.id)));
-    assert.equal(c!.body, "The second one is cut off");
+    expect(c!.body).toBe("The second one is cut off");
 
     // A picture whose bytes are gone: the message went, and stays sent.
     const lost = await mention(await file("lost", "image/png", false));
-    assert.match(lost.html, /<blockquote>Look @x\n\n\[image\]<\/blockquote>/);
-    assert.equal(lost.albums.length, 0);
-    assert.equal(lost.row.status, "sent");
-    assert.match(lost.row.error!, /^pictures: /);
+    expect(lost.html).toMatch(/<blockquote>Look @x\n\n\[image\]<\/blockquote>/);
+    expect(lost.albums.length).toBe(0);
+    expect(lost.row.status).toBe("sent");
+    expect(lost.row.error!).toMatch(/^pictures: /);
 
     // A short message quotes nothing and shows nothing.
     await setPrefs(me.id, { ...NOTIFY_DEFAULTS, seen: false, quiet: null, telegram: { silent: true, length: "short" } });
     const short = await mention(one);
-    assert.doesNotMatch(short.html, /blockquote/);
-    assert.equal(short.albums.length, 0);
+    expect(short.html).not.toMatch(/blockquote/);
+    expect(short.albums.length).toBe(0);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -439,18 +430,18 @@ test("a comment's pictures follow its message as a reply to it, and a reply to o
 
 test("a message that is no reply, or a reply to something else, posts nothing and says how", async () => {
   const { chatId, messageId } = await mentionedInTelegram();
-  assert.match((await say(chatId, "hello")).text!, /reply to its notification/);
-  assert.match((await say(chatId, "hello", messageId + 999)).text!, /not about an issue/);
-  assert.match((await say(chatId, undefined, messageId)).text!, /Only text replies/);
-  assert.equal((await say(424242, "hello", messageId)).text, undefined, "a chat nobody linked gets nothing");
+  expect((await say(chatId, "hello")).text!).toMatch(/reply to its notification/);
+  expect((await say(chatId, "hello", messageId + 999)).text!).toMatch(/not about an issue/);
+  expect((await say(chatId, undefined, messageId)).text!).toMatch(/Only text replies/);
+  expect((await say(424242, "hello", messageId)).text, "a chat nobody linked gets nothing").toBe(undefined);
 });
 
 test("a person who lost access to the workspace cannot comment from Telegram", async () => {
   const { me, chatId, id, messageId } = await mentionedInTelegram();
   await db.update(member).set({ role: "guest" }).where(and(eq(member.workspaceId, f.ws.workspaceId), eq(member.userId, me.id)));
   forgetRoles();
-  assert.match((await say(chatId, "still here?", messageId)).text!, /no longer have access/);
-  assert.deepEqual(await db.select().from(comment).where(and(eq(comment.issueId, id), eq(comment.authorId, me.id))), []);
+  expect((await say(chatId, "still here?", messageId)).text!).toMatch(/no longer have access/);
+  expect(await db.select().from(comment).where(and(eq(comment.issueId, id), eq(comment.authorId, me.id)))).toStrictEqual([]);
 });
 
 test("after moving to another chat, a reply there to the same message number posts nothing", async () => {
@@ -459,9 +450,9 @@ test("after moving to another chat, a reply there to the same message number pos
   const link = (await (await as(`${server.url}/auth/telegram/link`, { method: "POST" })).json()) as TelegramLink;
   const other = ++chats;
   await start(other, `/start ${link.code}`);
-  assert.equal((await setActions(as, true)).status, 204);
-  assert.match((await say(other, "wrong place", messageId)).text!, /not about an issue/);
-  assert.deepEqual(await db.select().from(comment).where(and(eq(comment.issueId, id), eq(comment.authorId, me.id))), []);
+  expect((await setActions(as, true)).status).toBe(204);
+  expect((await say(other, "wrong place", messageId)).text!).toMatch(/not about an issue/);
+  expect(await db.select().from(comment).where(and(eq(comment.issueId, id), eq(comment.authorId, me.id)))).toStrictEqual([]);
 });
 
 // ── Sign-in codes (PLNR-215) ─────────────────────────────────────────────────────────────────────────────────────────
@@ -487,7 +478,7 @@ async function until<T>(check: () => T | undefined | false | Promise<T | undefin
     if (v) return v;
     await new Promise((r) => setTimeout(r, 10));
   }
-  return assert.fail(`never: ${what}`);
+  return expect.unreachable(`never: ${what}`);
 }
 /** Makes the address's live code a minute old: a younger one is kept, not replaced, by a new request (RSVA-600). */
 const aged = (email: string) => db.update(loginCode).set({ createdAt: new Date(Date.now() - 61_000).toISOString() }).where(eq(loginCode.email, email.toLowerCase()));
@@ -499,15 +490,15 @@ test("a sign-in code goes to the linked chat too, and the message goes once the 
   const { me, chatId } = await linked();
   const browser = await knownBrowser(me.id);
   const before = messagesTo(chatId).length;
-  assert.equal((await askCode(me.email, browser)).status, 204);
+  expect((await askCode(me.email, browser)).status).toBe(204);
   const mail = await codeMail(me.email);
   const msg = await until(() => messagesTo(chatId)[before], "the Telegram message");
   const code = codeIn(msg.html);
-  assert.match(mail.text, new RegExp(`code: ${code}`), "the same code as the mail's");
-  assert.deepEqual(msg.opts, { protect: true }, "rings in quiet hours, cannot be forwarded");
-  assert.match(msg.html, /Your recursiva sign-in code/);
-  assert.equal((await verify(me.email, code)).status, 200);
-  assert.deepEqual(deleted.at(-1), { chatId, messageId: msg.messageId }, "a used code's message is deleted");
+  expect(mail.text, "the same code as the mail's").toMatch(new RegExp(`code: ${code}`));
+  expect(msg.opts, "rings in quiet hours, cannot be forwarded").toStrictEqual({ protect: true });
+  expect(msg.html).toMatch(/Your recursiva sign-in code/);
+  expect((await verify(me.email, code)).status).toBe(200);
+  expect(deleted.at(-1), "a used code's message is deleted").toStrictEqual({ chatId, messageId: msg.messageId });
 });
 
 test("a new code deletes the last one's message; so does the fifth wrong guess", async () => {
@@ -520,12 +511,12 @@ test("a new code deletes the last one's message; so does the fifth wrong guess",
   await askCode(me.email, browser);
   await codeMail(me.email);
   const second = await until(() => messagesTo(chatId).findLast((m) => m.messageId !== first.messageId && /sign-in code/.test(m.html)), "the second code");
-  assert.ok(deleted.some((d) => d.chatId === chatId && d.messageId === first.messageId), "the replaced code's message is deleted");
+  expect(deleted.some((d) => d.chatId === chatId && d.messageId === first.messageId), "the replaced code's message is deleted").toBeTruthy();
   const wrong = codeIn(second.html) === "000000" ? "111111" : "000000";
   for (let i = 0; i < 4; i++) await verify(me.email, wrong);
-  assert.equal(deleted.some((d) => d.messageId === second.messageId), false, "four wrong guesses leave the code alive");
+  expect(deleted.some((d) => d.messageId === second.messageId), "four wrong guesses leave the code alive").toBe(false);
   await verify(me.email, wrong);
-  assert.ok(deleted.some((d) => d.chatId === chatId && d.messageId === second.messageId), "out of guesses: deleted");
+  expect(deleted.some((d) => d.chatId === chatId && d.messageId === second.messageId), "out of guesses: deleted").toBeTruthy();
 });
 
 test("no chat, or a chat that refuses: the mail alone; a refusal for good marks the chat", async () => {
@@ -533,7 +524,7 @@ test("no chat, or a chat that refuses: the mail alone; a refusal for good marks 
   const before = sent.length;
   await askCode(lone.email);
   await codeMail(lone.email);
-  assert.equal(sent.length, before, "no chat linked, nothing sent");
+  expect(sent.length, "no chat linked, nothing sent").toBe(before);
 
   const { me, chatId } = await linked();
   const browser = await knownBrowser(me.id);
@@ -541,7 +532,7 @@ test("no chat, or a chat that refuses: the mail alone; a refusal for good marks 
     await askCode(me.email, browser);
     await codeMail(me.email);
     const error = await until(async () => (await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id)))[0]?.error ?? undefined, "the chat marked");
-    assert.match(error, /blocked/);
+    expect(error).toMatch(/blocked/);
   });
   // A chat marked as refusing is not tried again.
   mails.length = 0;
@@ -549,7 +540,7 @@ test("no chat, or a chat that refuses: the mail alone; a refusal for good marks 
   const count = messagesTo(chatId).length;
   await askCode(me.email, browser);
   await codeMail(me.email);
-  assert.equal(messagesTo(chatId).length, count);
+  expect(messagesTo(chatId).length).toBe(count);
 });
 
 test("past the daily cap the link goes by email only", async () => {
@@ -558,7 +549,7 @@ test("past the daily cap the link goes by email only", async () => {
   const count = messagesTo(chatId).length;
   await askCode(me.email, await knownBrowser(me.id));
   await until(() => mails.find((m) => m.to === me.email && /sign-in link/.test(m.subject)), "the link mail");
-  assert.equal(messagesTo(chatId).length, count);
+  expect(messagesTo(chatId).length).toBe(count);
 });
 
 test("the message goes when the code expires, even if nobody uses it", async () => {
@@ -567,7 +558,7 @@ test("the message goes when the code expires, even if nobody uses it", async () 
   const msg = messagesTo(chatId).at(-1)!;
   await until(() => deleted.some((d) => d.messageId === msg.messageId), "the expired code's message deleted");
   dropTelegramCode(me.email);
-  assert.equal(deleted.filter((d) => d.messageId === msg.messageId).length, 1, "deleted once");
+  expect(deleted.filter((d) => d.messageId === msg.messageId).length, "deleted once").toBe(1);
 });
 
 // ── A code asked from a browser the account does not know (RSVA-464) ─────────────────────────────────────────────────
@@ -582,20 +573,20 @@ test("a browser the account does not know: the code by email only, the chat a no
     mails.length = 0;
     await aged(me.email);
     const before = messagesTo(chatId).length;
-    assert.equal((await askCode(me.email, device)).status, 204, "the same answer");
+    expect((await askCode(me.email, device)).status, "the same answer").toBe(204);
     const code = /code: (\d{6})/.exec((await codeMail(me.email)).text)![1]!;
     const msg = await notice(chatId, before);
-    assert.ok(!msg.html.includes(code) && !/<code>/.test(msg.html), "no code in the chat");
-    assert.match(msg.html, /went to your email only/);
-    assert.deepEqual(msg.opts, { buttons: [[{ text: "Not me", data: `nc:${me.id}` }]] }, "rings, with Not me");
-    assert.equal(messagesTo(chatId).slice(before).filter((m) => /sign-in code/.test(m.html)).length, 0);
+    expect(!msg.html.includes(code) && !/<code>/.test(msg.html), "no code in the chat").toBeTruthy();
+    expect(msg.html).toMatch(/went to your email only/);
+    expect(msg.opts, "rings, with Not me").toStrictEqual({ buttons: [[{ text: "Not me", data: `nc:${me.id}` }]] });
+    expect(messagesTo(chatId).slice(before).filter((m) => /sign-in code/.test(m.html)).length).toBe(0);
   }
   // The mail's code signs in, and the browser it gives a cookie to gets codes in the chat from then on.
   mails.length = 0;
   await aged(me.email);
   await askCode(me.email);
   const res = await verify(me.email, /code: (\d{6})/.exec((await codeMail(me.email)).text)![1]!);
-  assert.equal(res.status, 200);
+  expect(res.status).toBe(200);
   const device = /rsva_device=([A-Za-z0-9_-]{43})/.exec(res.headers.getSetCookie().join("\n"))![1]!;
   const before = messagesTo(chatId).length;
   await askCode(me.email, device);
@@ -609,54 +600,54 @@ test("Not me under the notice voids the code; again, from another chat or for a 
   const before = messagesTo(chatId).length;
   await askCode(me.email);
   await notice(chatId, before);
-  assert.equal(await live(), 1);
+  expect(await live()).toBe(1);
   // Their chat names my account: not theirs to void.
   await pressNotMe(theirs.chatId, `nc:${me.id}`);
-  assert.match(answered.at(-1)?.text ?? "", /not connected/);
-  assert.equal(await live(), 1);
+  expect(answered.at(-1)?.text ?? "").toMatch(/not connected/);
+  expect(await live()).toBe(1);
   // A code asked after the notice was drawn stays: it is the next try, maybe the person's own.
   await pressNotMe(chatId, `nc:${me.id}`, chatId, "private", Math.floor(Date.now() / 1000) - 60);
-  assert.equal(await live(), 1);
+  expect(await live()).toBe(1);
   const res = await pressNotMe(chatId, `nc:${me.id}`);
-  assert.equal(res.method, "editMessageText");
-  assert.match(res.text ?? "", /no longer works/);
-  assert.deepEqual(res.reply_markup?.inline_keyboard, []);
-  assert.equal(await live(), 0);
-  assert.equal((await verify(me.email, "123456")).status, 400);
+  expect(res.method).toBe("editMessageText");
+  expect(res.text ?? "").toMatch(/no longer works/);
+  expect(res.reply_markup?.inline_keyboard).toStrictEqual([]);
+  expect(await live()).toBe(0);
+  expect((await verify(me.email, "123456")).status).toBe(400);
   const again = await pressNotMe(chatId, `nc:${me.id}`);
-  assert.match(again.text ?? "", /already does not work/);
-  assert.equal((await pressNotMe(chatId, "nc:not-a-uuid")).method, undefined, "a forged id is not looked up");
+  expect(again.text ?? "").toMatch(/already does not work/);
+  expect((await pressNotMe(chatId, "nc:not-a-uuid")).method, "a forged id is not looked up").toBe(undefined);
 });
 
 test("a linked chat gets notifications only: a reply posts nothing, the test message says so (RSVA-496)", async () => {
   const { me, as, chatId, id, messageId } = await mentionedInTelegram(false);
-  assert.match((await say(chatId, "Works for me", messageId)).text!, /notifications only/);
-  assert.deepEqual(await db.select().from(comment).where(and(eq(comment.issueId, id), eq(comment.authorId, me.id))), []);
-  assert.equal((await as(`${server.url}/auth/telegram/test`, { method: "POST" })).status, 204);
-  assert.match(sent.at(-1)!.html, /Notifications only/);
+  expect((await say(chatId, "Works for me", messageId)).text!).toMatch(/notifications only/);
+  expect(await db.select().from(comment).where(and(eq(comment.issueId, id), eq(comment.authorId, me.id)))).toStrictEqual([]);
+  expect((await as(`${server.url}/auth/telegram/test`, { method: "POST" })).status).toBe(204);
+  expect(sent.at(-1)!.html).toMatch(/Notifications only/);
 });
 
 test("Actions on needs a fresh sign-in and mails the account; off does not; Start again turns them off (RSVA-496)", async () => {
   const { me, as, chatId } = await linked();
   const stale = fetchAs(await agedSession(await asUser(me.id)));
   const refused = await setActions(stale, true);
-  assert.equal(refused.status, 403);
-  assert.equal(((await refused.json()) as { error: string }).error, "reauth_required");
+  expect(refused.status).toBe(403);
+  expect(((await refused.json()) as { error: string }).error).toBe("reauth_required");
   const actionsOf = async () => (await db.select({ a: telegramChat.actions }).from(telegramChat).where(eq(telegramChat.userId, me.id)))[0]!.a;
-  assert.equal(await actionsOf(), false);
+  expect(await actionsOf()).toBe(false);
 
-  assert.equal((await setActions(as, true)).status, 204);
-  assert.equal(await actionsOf(), true);
-  assert.equal(((await (await as(`${server.url}/auth/notifications`)).json()) as { telegram: TelegramView }).telegram.chat?.actions, true);
+  expect((await setActions(as, true)).status).toBe(204);
+  expect(await actionsOf()).toBe(true);
+  expect(((await (await as(`${server.url}/auth/notifications`)).json()) as { telegram: TelegramView }).telegram.chat?.actions).toBe(true);
   // Turned on again while on: no second notice.
-  assert.equal((await setActions(as, true)).status, 204);
-  assert.deepEqual(mails.filter((m) => m.to === me.email).map((m) => m.subject), ["Telegram was connected to your recursiva account", "Telegram can now act for your recursiva account"]);
+  expect((await setActions(as, true)).status).toBe(204);
+  expect(mails.filter((m) => m.to === me.email).map((m) => m.subject)).toStrictEqual(["Telegram was connected to your recursiva account", "Telegram can now act for your recursiva account"]);
 
-  assert.equal((await setActions(stale, false)).status, 204, "off from any session");
-  assert.equal(await actionsOf(), false);
-  assert.equal((await setActions(as, true)).status, 204);
+  expect((await setActions(stale, false)).status, "off from any session").toBe(204);
+  expect(await actionsOf()).toBe(false);
+  expect((await setActions(as, true)).status).toBe(204);
   const link = (await (await as(`${server.url}/auth/telegram/link`, { method: "POST" })).json()) as TelegramLink;
   await start(chatId, `/start ${link.code}`);
-  assert.equal(await actionsOf(), false, "linked again, it starts with notifications only");
-  assert.equal((await setActions(as, "yes" as unknown as boolean)).status, 400);
+  expect(await actionsOf(), "linked again, it starts with notifications only").toBe(false);
+  expect((await setActions(as, "yes" as unknown as boolean)).status).toBe(400);
 });

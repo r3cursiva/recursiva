@@ -11,15 +11,14 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p .",
-    "test": "node --test --test-force-exit --test-timeout=60000 --import=../../tools/test-watchdog/src/watchdog.ts 'test/**/*.test.ts'"
+    "typecheck": "bun check -p .",
+    "test": "bun test --parallel --timeout=60000 --preload=../../tools/test-watchdog/src/watchdog.ts ./test"
   },
   "dependencies": {
     "@rsva/protocol": "workspace:*",
     "@rsva/schema": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "26.6.5",
-    "typescript": "7.0.2"
+    "@types/bun": "1.4.5"
   }
 }

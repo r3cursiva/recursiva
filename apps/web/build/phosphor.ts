@@ -10,7 +10,6 @@
 // `{ Icon: CheckIcon, weight: "fill" }` — gets exactly those weights; any other icon the file imports gets every weight
 // literal in the file plus regular. An icon asked for a weight it was built without draws one it has instead of nothing.
 import { readdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { Plugin } from "vite";
 
@@ -122,7 +121,7 @@ function* sourceFiles(dir: string): Generator<string> {
 
 /** `roots`: the source folders the app bundles (its own and the workspace packages it imports). */
 export function phosphorWeights(roots: string[]): Plugin {
-  const dist = dirname(createRequire(import.meta.url).resolve(PKG));
+  const dist = dirname(Bun.resolveSync(PKG, import.meta.dir));
   let modules: Map<string, string> | undefined;
   return {
     name: "rsva-phosphor-weights",

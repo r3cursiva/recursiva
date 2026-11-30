@@ -1,6 +1,5 @@
 // parent:, is: and has: over the other issues of the workspace, grouping by parent (PLNR-51, PLNR-173, RSVA-174).
-import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, expect, test } from "bun:test";
 import type { Issue } from "@rsva/schema/models";
 import { formatQuery, needsIssueIndex, parseQuery, runQuery, runQueryRows, type Filter, type IssueIndex } from "../src/index.ts";
 import { ctx as baseCtx, display, issue, S } from "./fixture.ts";
@@ -30,38 +29,38 @@ const numbers = (list: Issue[], filter: Filter) => runQueryRows(list, filter, di
 describe("parent:", () => {
   test("a key takes its direct children; none and any are the words", () => {
     const p = parseQuery("parent:plnr-1", ctx);
-    assert.deepEqual(p, { filter: { parent: [epic.id] }, errors: [] });
-    assert.deepEqual(numbers(rows, p.filter), [3]);
-    assert.deepEqual(numbers(rows, parseQuery("parent:none", ctx).filter), [1, 2, 5]);
-    assert.deepEqual(numbers(rows, parseQuery("parent:any", ctx).filter), [3, 4]);
-    assert.deepEqual(numbers(rows, parseQuery("parent:PLNR-1,PLNR-2", ctx).filter), [3, 4]);
+    expect(p).toStrictEqual({ filter: { parent: [epic.id] }, errors: [] });
+    expect(numbers(rows, p.filter)).toStrictEqual([3]);
+    expect(numbers(rows, parseQuery("parent:none", ctx).filter)).toStrictEqual([1, 2, 5]);
+    expect(numbers(rows, parseQuery("parent:any", ctx).filter)).toStrictEqual([3, 4]);
+    expect(numbers(rows, parseQuery("parent:PLNR-1,PLNR-2", ctx).filter)).toStrictEqual([3, 4]);
   });
 
   test("not a parent, and not nested", () => {
-    assert.deepEqual(numbers(rows, parseQuery("-parent:PLNR-1", ctx).filter), [1, 2, 4, 5]);
+    expect(numbers(rows, parseQuery("-parent:PLNR-1", ctx).filter)).toStrictEqual([1, 2, 4, 5]);
     const grand = issue(6, { parentId: child.id });
-    assert.deepEqual(numbers([...rows, grand], { parent: [epic.id] }), [3]);
+    expect(numbers([...rows, grand], { parent: [epic.id] })).toStrictEqual([3]);
   });
 
   test("an unknown key is an error that keeps the rest of the query", () => {
     const { filter, errors } = parseQuery("parent:PLNR-99 priority:high", ctx);
-    assert.equal(errors[0]!.message, 'No issue named "PLNR-99"');
-    assert.deepEqual(filter, { priority: [2] });
-    assert.equal(parseQuery("parent:PLNR-1", baseCtx()).errors.length, 1, "without an index a key names nothing");
+    expect(errors[0]!.message).toBe('No issue named "PLNR-99"');
+    expect(filter).toStrictEqual({ priority: [2] });
+    expect(parseQuery("parent:PLNR-1", baseCtx()).errors.length, "without an index a key names nothing").toBe(1);
   });
 
   test("written back as keys", () => {
     const f: Filter = { parent: [epic.id, "none"], not: { parent: [other.id] }, is: ["blocked"] };
     const text = formatQuery(f, ctx);
-    assert.equal(text, "parent:PLNR-1,none -parent:PLNR-2 is:blocked");
-    assert.deepEqual(parseQuery(text, ctx).filter, f);
+    expect(text).toBe("parent:PLNR-1,none -parent:PLNR-2 is:blocked");
+    expect(parseQuery(text, ctx).filter).toStrictEqual(f);
   });
 
   test("hiding sub-issues does not empty a list that asks for them", () => {
     const hidden = display({ showSubIssues: false });
-    assert.deepEqual(runQueryRows(rows, {}, hidden, ctx).map((i) => i.number).sort(), [1, 2, 5]);
-    assert.equal(runQueryRows(rows, { parent: [epic.id] }, hidden, ctx).length, 1);
-    assert.equal(runQueryRows(rows, {}, { ...hidden, groupBy: "parent" }, ctx).length, 5);
+    expect(runQueryRows(rows, {}, hidden, ctx).map((i) => i.number).sort()).toStrictEqual([1, 2, 5]);
+    expect(runQueryRows(rows, { parent: [epic.id] }, hidden, ctx).length).toBe(1);
+    expect(runQueryRows(rows, {}, { ...hidden, groupBy: "parent" }, ctx).length).toBe(5);
   });
 });
 
@@ -78,36 +77,36 @@ describe("is:", () => {
   const c = baseCtx({ issues: indexOf(all) });
   const run = (q: string, list = all) => {
     const p = parseQuery(q, c);
-    assert.deepEqual(p.errors, []);
+    expect(p.errors).toStrictEqual([]);
     return runQueryRows(list, p.filter, display(), c).map((i) => i.number).sort((a, b) => a - b);
   };
 
   test("blocked waits on a live open issue; blocking is what an open issue waits on", () => {
-    assert.deepEqual(run("is:blocked"), [12, 17]);
-    assert.deepEqual(run("is:blocking"), [11]);
-    assert.deepEqual(run("is:blocked,blocking"), [11, 12, 17]);
-    assert.deepEqual(run("-is:blocked state:Todo").includes(12), false);
+    expect(run("is:blocked")).toStrictEqual([12, 17]);
+    expect(run("is:blocking")).toStrictEqual([11]);
+    expect(run("is:blocked,blocking")).toStrictEqual([11, 12, 17]);
+    expect(run("-is:blocked state:Todo").includes(12)).toStrictEqual(false);
   });
 
   test("a blocker out of the list's scope still counts", () => {
-    assert.deepEqual(run("is:blocked", [waiting]), [12]);
+    expect(run("is:blocked", [waiting])).toStrictEqual([12]);
   });
 
   test("a typo gets a suggestion", () => {
     const { errors } = parseQuery("is:blockd", c);
-    assert.equal(errors[0]!.message, 'No condition named "blockd"');
-    assert.deepEqual(errors[0]!.suggestions, ["blocked"]);
+    expect(errors[0]!.message).toBe('No condition named "blockd"');
+    expect(errors[0]!.suggestions).toStrictEqual(["blocked"]);
   });
 
   test("duplicate reads the issue's own field, with or without an index", () => {
     const original = issue(21);
     const copy = issue(22, { duplicateOfId: original.id });
     const list = [original, copy, quiet];
-    assert.deepEqual(run("is:duplicate", list), [22]);
-    assert.deepEqual(run("-is:duplicate", list), [18, 21]);
-    assert.deepEqual(run("is:duplicate,blocking", [...list, blocker]), [11, 22]);
+    expect(run("is:duplicate", list)).toStrictEqual([22]);
+    expect(run("-is:duplicate", list)).toStrictEqual([18, 21]);
+    expect(run("is:duplicate,blocking", [...list, blocker])).toStrictEqual([11, 22]);
     const bare = baseCtx();
-    assert.deepEqual(runQueryRows(list, parseQuery("is:duplicate", bare).filter, display(), bare).map((i) => i.number), [22]);
+    expect(runQueryRows(list, parseQuery("is:duplicate", bare).filter, display(), bare).map((i) => i.number)).toStrictEqual([22]);
   });
 });
 
@@ -123,26 +122,26 @@ describe("is:ready (RSVA-636)", () => {
   const c = baseCtx({ issues: { ...indexOf(all), hasLiveRun: (i) => live.has(i.id) } });
   const run = (q: string) => {
     const p = parseQuery(q, c);
-    assert.deepEqual(p.errors, []);
+    expect(p.errors).toStrictEqual([]);
     return runQueryRows(all, p.filter, display(), c).map((i) => i.number).sort((a, b) => a - b);
   };
 
   test("open, no open blocker, not waiting for review, no live run", () => {
-    assert.deepEqual(run("is:ready"), [41, 45]);
-    assert.deepEqual(run("-is:ready"), [42, 43, 44, 46]);
-    assert.deepEqual(run("is:ready,blocked"), [41, 42, 45]);
+    expect(run("is:ready")).toStrictEqual([41, 45]);
+    expect(run("-is:ready")).toStrictEqual([42, 43, 44, 46]);
+    expect(run("is:ready,blocked")).toStrictEqual([41, 42, 45]);
   });
 
   test("an index that cannot see runs refuses it instead of calling a claimed issue ready", () => {
     const { errors, filter } = parseQuery("is:ready priority:high", baseCtx({ issues: indexOf(all) }));
-    assert.match(errors[0]!.message, /only the server has/);
-    assert.deepEqual(filter, { priority: [2] });
+    expect(errors[0]!.message).toMatch(/only the server has/);
+    expect(filter).toStrictEqual({ priority: [2] });
   });
 
   test("it is suggested only where an index can answer it", () => {
     const suggested = (ctx: typeof c) => parseQuery("is:rea", ctx).errors[0]!.suggestions;
-    assert.ok(suggested(c).includes("ready"));
-    assert.ok(!suggested(baseCtx({ issues: indexOf(all) })).includes("ready"), "the browser's and the TUI's index have no runs");
+    expect(suggested(c).includes("ready")).toBeTruthy();
+    expect(!suggested(baseCtx({ issues: indexOf(all) })).includes("ready"), "the browser's and the TUI's index have no runs").toBeTruthy();
   });
 });
 
@@ -152,65 +151,65 @@ describe("has:", () => {
   const c = baseCtx({ issues: indexOf([linked, plain], [linked]) });
   const run = (q: string) => {
     const p = parseQuery(q, c);
-    assert.deepEqual(p.errors, []);
+    expect(p.errors).toStrictEqual([]);
     return runQueryRows([linked, plain], p.filter, display(), c).map((i) => i.number).sort((a, b) => a - b);
   };
 
   test("link and its negation", () => {
-    assert.deepEqual(run("has:link"), [31]);
-    assert.deepEqual(run("-has:link"), [32]);
-    assert.deepEqual(run("HAS:Link"), [31]);
+    expect(run("has:link")).toStrictEqual([31]);
+    expect(run("-has:link")).toStrictEqual([32]);
+    expect(run("HAS:Link")).toStrictEqual([31]);
   });
 
   test("without an index nothing has a link, as is:blocked finds nothing", () => {
     const bare = baseCtx();
-    assert.deepEqual(runQueryRows([linked, plain], parseQuery("has:link", bare).filter, display(), bare), []);
+    expect(runQueryRows([linked, plain], parseQuery("has:link", bare).filter, display(), bare)).toStrictEqual([]);
   });
 
   test("written back, and an unknown word is an error with a suggestion", () => {
     const f: Filter = { is: ["duplicate"], has: ["link"], not: { has: ["link"] } };
     const text = formatQuery(f, c);
-    assert.equal(text, "is:duplicate has:link -has:link");
-    assert.deepEqual(parseQuery(text, c).filter, f);
+    expect(text).toBe("is:duplicate has:link -has:link");
+    expect(parseQuery(text, c).filter).toStrictEqual(f);
     const { errors } = parseQuery("has:lnk", c);
-    assert.equal(errors[0]!.message, 'No attachment kind named "lnk"');
-    assert.deepEqual(errors[0]!.suggestions, ["link"]);
+    expect(errors[0]!.message).toBe('No attachment kind named "lnk"');
+    expect(errors[0]!.suggestions).toStrictEqual(["link"]);
   });
 });
 
 describe("group by parent", () => {
   test("parents in their manual order, each named by its key and title; no parent last", () => {
     const g = runQuery(rows, {}, display({ groupBy: "parent" }), ctx);
-    assert.deepEqual(g.map((x) => [x.name, x.issues.map((i) => i.number)]), [
+    expect(g.map((x) => [x.name, x.issues.map((i) => i.number)])).toStrictEqual([
       ["PLNR-2 Reboots", [4]],
       ["PLNR-1 Secrets", [3]],
       ["No parent", [2, 5, 1]],
     ]);
-    assert.deepEqual(g[0]!.ref, { parent: other });
+    expect(g[0]!.ref).toStrictEqual({ parent: other });
   });
 
   test("a deleted parent leaves its sub-issues with no parent", () => {
     const list = [issue(1, { deletedAt: "2026-10-20 10:00:00+00" }), child];
     const g = runQuery([child], {}, display({ groupBy: "parent" }), baseCtx({ issues: indexOf(list) }));
-    assert.deepEqual(g.map((x) => x.key), ["parent:none"]);
+    expect(g.map((x) => x.key)).toStrictEqual(["parent:none"]);
   });
 
   test("sub-groups on a board; a parent with no rows gets no group", () => {
     const g = runQuery([child], {}, display({ groupBy: "state", subGroupBy: "parent", showEmptyGroups: true }), ctx);
     const todo = g.find((x) => x.name === "Todo")!;
-    assert.deepEqual(todo.subGroups!.map((x) => x.name), ["PLNR-1 Secrets", "No parent"]);
+    expect(todo.subGroups!.map((x) => x.name)).toStrictEqual(["PLNR-1 Secrets", "No parent"]);
   });
 });
 
 test("needsIssueIndex: only a query that reads other issues pays for them", () => {
-  assert.equal(needsIssueIndex("parent:INFRA-1"), true);
-  assert.equal(needsIssueIndex("state:Todo -is:blocked"), true);
-  assert.equal(needsIssueIndex("IS:blocked"), true);
-  assert.equal(needsIssueIndex("has:link"), true);
-  assert.equal(needsIssueIndex("-has:link"), true);
-  assert.equal(needsIssueIndex("is:duplicate,blocked"), true);
-  assert.equal(needsIssueIndex("is:duplicate"), false, "a field of the issue itself");
-  assert.equal(needsIssueIndex("-IS:Duplicate"), false);
-  assert.equal(needsIssueIndex("state:Todo parent text"), false);
-  assert.equal(needsIssueIndex(""), false);
+  expect(needsIssueIndex("parent:INFRA-1")).toBe(true);
+  expect(needsIssueIndex("state:Todo -is:blocked")).toBe(true);
+  expect(needsIssueIndex("IS:blocked")).toBe(true);
+  expect(needsIssueIndex("has:link")).toBe(true);
+  expect(needsIssueIndex("-has:link")).toBe(true);
+  expect(needsIssueIndex("is:duplicate,blocked")).toBe(true);
+  expect(needsIssueIndex("is:duplicate"), "a field of the issue itself").toBe(false);
+  expect(needsIssueIndex("-IS:Duplicate")).toBe(false);
+  expect(needsIssueIndex("state:Todo parent text")).toBe(false);
+  expect(needsIssueIndex("")).toBe(false);
 });

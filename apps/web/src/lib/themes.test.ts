@@ -1,8 +1,7 @@
 // Every color theme (ADR 0031) as the CSS defines it: a block per theme, only tokens the base has, and the contrast
 // the design system asks for — text 4.5:1, status and priority glyphs 3:1 on every surface they sit on.
-import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import { DARK_THEMES, LIGHT_THEMES } from "@rsva/protocol";
 import { contrast, themeTokens } from "@rsva/display/theme-css";
 import { DARK_THEME_INFO, LIGHT_THEME_INFO, pairOnScreen, THEME_PAIRS } from "@rsva/display/themes";
@@ -36,35 +35,29 @@ const PAIRS: [string, string, number][] = [
 
 test("each theme the protocol names has a block, and only those", () => {
   const named = [...LIGHT_THEMES.slice(1), ...DARK_THEMES.slice(1)];
-  assert.deepEqual([...blocks.keys()].sort(), [...named].sort());
-  assert.deepEqual(
-    [...LIGHT_THEME_INFO, ...DARK_THEME_INFO].map((t) => t.id),
-    [...LIGHT_THEMES, ...DARK_THEMES],
-  );
+  expect([...blocks.keys()].sort()).toStrictEqual([...named].sort());
+  expect([...LIGHT_THEME_INFO, ...DARK_THEME_INFO].map((t) => t.id)).toStrictEqual([...LIGHT_THEMES, ...DARK_THEMES]);
 });
 
 test("themes come in pairs: one family name over a light and a dark side", () => {
-  assert.deepEqual(
-    THEME_PAIRS.map((p) => [p.light.id, p.dark.id]),
-    LIGHT_THEMES.map((id, i) => [id, DARK_THEMES[i]]),
-  );
+  expect<unknown>(THEME_PAIRS.map((p) => [p.light.id, p.dark.id])).toStrictEqual(LIGHT_THEMES.map((id, i) => [id, DARK_THEMES[i]]));
   for (const p of THEME_PAIRS) {
-    assert.equal(p.light.dark, false);
-    assert.equal(p.dark.dark, true);
-    for (const side of [p.light, p.dark]) assert.ok(side.name === p.name || side.name.startsWith(`${p.name} `), `${side.id}: "${side.name}" is not of the ${p.name} pair`);
+    expect(p.light.dark).toBe(false);
+    expect(p.dark.dark).toBe(true);
+    for (const side of [p.light, p.dark]) expect(side.name === p.name || side.name.startsWith(`${p.name} `), `${side.id}: "${side.name}" is not of the ${p.name} pair`).toBeTruthy();
   }
-  assert.equal(new Set(THEME_PAIRS.map((p) => p.name)).size, THEME_PAIRS.length);
+  expect(new Set(THEME_PAIRS.map((p) => p.name)).size).toBe(THEME_PAIRS.length);
 });
 
 test("the pair shown as chosen is the one of the side on screen, when the two sides were saved apart", () => {
-  assert.equal(pairOnScreen("ledger", "dracula", false).name, "Graphite");
-  assert.equal(pairOnScreen("ledger", "dracula", true).name, "Dracula");
-  assert.equal(pairOnScreen("latte", "mocha", true).name, "Catppuccin");
+  expect(pairOnScreen("ledger", "dracula", false).name).toBe("Graphite");
+  expect(pairOnScreen("ledger", "dracula", true).name).toBe("Dracula");
+  expect(pairOnScreen("latte", "mocha", true).name).toBe("Catppuccin");
 });
 
 test("a theme sets only tokens its base has", () => {
   for (const [id, body] of blocks) {
-    for (const [, name] of body.matchAll(/--ql-([\w-]+):/g)) assert.ok(name! in ledger, `${id}: --ql-${name} is not a base token`);
+    for (const [, name] of body.matchAll(/--ql-([\w-]+):/g)) expect(name! in ledger, `${id}: --ql-${name} is not a base token`).toBeTruthy();
   }
 });
 
@@ -78,7 +71,7 @@ for (const [ids, dark] of [
       const fails = PAIRS.filter(([f, b, min]) => contrast(t[f]!, t[b]!) < min).map(([f, b, min]) => `${f} on ${b}: ${contrast(t[f]!, t[b]!).toFixed(2)} < ${min}`);
       // A delete button: white on its fill.
       if (contrast("#ffffff", t.danger!) < 4.5) fails.push(`white on danger: ${contrast("#ffffff", t.danger!).toFixed(2)}`);
-      assert.deepEqual(fails, []);
+      expect(fails).toStrictEqual([]);
     });
   }
 }

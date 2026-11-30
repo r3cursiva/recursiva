@@ -1,16 +1,18 @@
 // The webhook GitHub calls and the settings page's answer. The webhook has no session: the signature over the raw body is
 // its whole authentication, checked before anything of the body is believed.
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { can } from "@rsva/policy";
 import type { GithubStatus } from "@rsva/protocol";
 import { and, countDistinct, desc, eq, gte, inArray, isNotNull, lt, sql as dsql } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { accessBySlug, granted } from "../auth/access.ts";
-import { requireActor } from "../auth/routes.ts";
+import { sameBytes } from "../auth/secret.ts";
+import { signedIn } from "../auth/routes.ts";
 import { db, schema } from "../db.ts";
 import { githubConfig, githubFromEnv, type GithubApi, type GithubConfig } from "./api.ts";
 import { handleEvent, type Payload } from "./events.ts";
 import { rawWebhook } from "../webhook.ts";
+import type { Registrar } from "../http/app.ts";
+import type { Ctx } from "../http/route.ts";
+import { answer } from "../http/reply.ts";
 
 const { githubDelivery, githubInstallation, githubLink, githubRepo, issue, project } = schema;
 
@@ -21,9 +23,9 @@ const APP_CHECK_MS = 5 * 60_000;
 
 export function validSignature(secret: string, body: Buffer, header: string | undefined): boolean {
   if (!header?.startsWith("sha256=")) return false;
-  const want = createHmac("sha256", secret).update(body).digest();
+  const want = new Bun.CryptoHasher("sha256", secret).update(body).digest();
   const got = Buffer.from(header.slice(7), "hex");
-  return got.length === want.length && timingSafeEqual(got, want);
+  return sameBytes(got, want);
 }
 
 export interface GithubRouteOptions {
@@ -31,15 +33,12 @@ export interface GithubRouteOptions {
   api?: GithubApi | null;
 }
 
-export function registerGithub(root: FastifyInstance, opts: GithubRouteOptions = {}): void {
+export function registerGithub(app: Registrar, opts: GithubRouteOptions = {}): void {
   const config = opts.config ?? githubConfig();
   const api = opts.api !== undefined ? opts.api : githubFromEnv(config);
 
-  void root.register(async (app) => {
-    // Without its secret the integration is off: there is no such path, and nothing here reads a body.
-    if (!config.webhookSecret) return;
-    app.post("/api/github/webhook", rawWebhook(app, BODY_MAX), (req, reply) => webhook(req, reply, config.webhookSecret!, api));
-  });
+  // Without its secret the integration is off: there is no such path, and nothing here reads a body.
+  if (config.webhookSecret) app.post("/api/github/webhook", rawWebhook(BODY_MAX), (req) => webhook(req, config.webhookSecret!, api));
 
   let appCheck: { slug: string | null; error: string | null; checkedAt: string; until: number } | null = null;
   const checkApp = async () => {
@@ -56,21 +55,19 @@ export function registerGithub(root: FastifyInstance, opts: GithubRouteOptions =
     return appCheck;
   };
 
-  void root.register(async (app) => {
-    app.get<{ Params: { ws: string } }>("/api/v1/workspaces/:ws/github", { preHandler: requireActor({ sessionOnly: true }) }, async (req, reply) => {
-      const a = granted(await accessBySlug(req.actor!, req.params.ws));
-      if (!can(a.viewer, "workspace.write")) return reply.code(403).send({ error: "forbidden", message: `a ${a.role} cannot see the integration's state` });
-      const { until: _, ...check } = await checkApp();
-      return status(a.workspaceId, config, check);
-    });
+  app.get<{ Params: { ws: string } }>("/api/v1/workspaces/:ws/github", signedIn({ sessionOnly: true }), async (req) => {
+    const a = granted(await accessBySlug(req.actor!, req.params.ws));
+    if (!can(a.viewer, "workspace.write")) return answer(403, { error: "forbidden", message: `a ${a.role} cannot see the integration's state` });
+    const { until: _, ...check } = await checkApp();
+    return status(a.workspaceId, config, check);
   });
 }
 
-async function webhook(req: FastifyRequest, reply: FastifyReply, secret: string, api: GithubApi | null) {
+async function webhook(req: Ctx, secret: string, api: GithubApi | null) {
   const body = req.body as Buffer | null;
   const id = req.headers["x-github-delivery"];
   const event = req.headers["x-github-event"];
-  if (!Buffer.isBuffer(body) || typeof id !== "string" || typeof event !== "string") return reply.code(400).send({ error: "invalid", message: "not a GitHub delivery" });
+  if (!Buffer.isBuffer(body) || typeof id !== "string" || typeof event !== "string") return answer(400, { error: "invalid", message: "not a GitHub delivery" });
   const signature = req.headers["x-hub-signature-256"];
   if (!validSignature(secret, body, typeof signature === "string" ? signature : undefined)) {
     // Nothing of an unsigned body is believed, not even which repository it names: anyone can name any, and would then
@@ -78,13 +75,13 @@ async function webhook(req: FastifyRequest, reply: FastifyReply, secret: string,
     // delivery list, which shows the 401).
     const word = /^[a-z_]{1,40}$/.test(event) ? event : "unknown";
     req.log.warn({ delivery: id.slice(0, 100), event: word }, "GitHub webhook with a bad signature");
-    return reply.code(401).send({ error: "unauthorized", message: "signature does not match" });
+    return answer(401, { error: "unauthorized", message: "signature does not match" });
   }
   let payload: Payload;
   try {
     payload = JSON.parse(body.toString("utf8")) as Payload;
   } catch {
-    return reply.code(400).send({ error: "invalid", message: "the body is not JSON" });
+    return answer(400, { error: "invalid", message: "the body is not JSON" });
   }
   if (event === "ping") return { ok: true };
 
@@ -112,7 +109,7 @@ async function webhook(req: FastifyRequest, reply: FastifyReply, secret: string,
     const message = "The server could not apply this delivery";
     const [r] = repoId ? await db.update(githubRepo).set({ lastError: message, lastErrorAt: dsql`now()` }).where(eq(githubRepo.id, repoId)).returning({ ws: githubRepo.workspaceId }) : [];
     await finish(500, message, r?.ws ?? null);
-    return reply.code(500).send({ error: "internal", message });
+    return answer(500, { error: "internal", message });
   }
 }
 

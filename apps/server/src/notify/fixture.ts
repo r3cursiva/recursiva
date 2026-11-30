@@ -1,6 +1,5 @@
 // What the notifier's test files share: a server and an imported workspace whose log the notifier starts reading at
 // its end, and the writes the tests make in it.
-import { randomUUID } from "node:crypto";
 import { NOTIFY_DEFAULTS, type NotifyPrefs, type Op } from "@rsva/protocol";
 import type { Mail } from "../auth/mail.ts";
 import { db, schema } from "../db.ts";
@@ -10,10 +9,10 @@ import { follow } from "./follow.ts";
 
 export function notifyFixture() {
   const f = fileFixture((ws) => follow(ws.workspaceId));
-  const tx = (actor: string, ops: Op[]) => applyTx(f.ws.workspaceId, actor, randomUUID(), ops);
+  const tx = (actor: string, ops: Op[]) => applyTx(f.ws.workspaceId, actor, crypto.randomUUID(), ops);
   /** A fresh issue, so no test sees another's events. */
   async function newIssue(creator: string, set: Record<string, unknown> = {}): Promise<string> {
-    const id = randomUUID();
+    const id = crypto.randomUUID();
     await tx(creator, [{ op: "create", m: "Issue", id, projectId: f.refs.project.id, set: { title: "Rotate the edge nodes", stateId: f.refs.states[0]!.id, ...set } } as Op]);
     return id;
   }
@@ -36,9 +35,9 @@ export function notifyFixture() {
   /** A fresh issue with a thread in which a comment mentions the person, and the notifier's pass over it. */
   async function mentionedInThread(userId: string, telegram = false): Promise<{ id: string; root: string; now: Date }> {
     const id = await newIssue(f.ws.ownerId);
-    const root = randomUUID();
+    const root = crypto.randomUUID();
     await tx(f.ws.ownerId, [{ op: "create", m: "Comment", id: root, set: { issueId: id, body: "Ready?" } }]);
-    await tx(f.ws.ownerId, [{ op: "create", m: "Comment", id: randomUUID(), set: { issueId: id, parentId: root, body: `Have a look [@x](mention:${userId})` } }]);
+    await tx(f.ws.ownerId, [{ op: "create", m: "Comment", id: crypto.randomUUID(), set: { issueId: id, parentId: root, body: `Have a look [@x](mention:${userId})` } }]);
     const now = new Date();
     await follow(f.ws.workspaceId, now, telegram);
     return { id, root, now };

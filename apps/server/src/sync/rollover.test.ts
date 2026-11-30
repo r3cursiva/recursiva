@@ -1,7 +1,6 @@
 // Cycle rollover (PLNR-64): the project switch, the sweep, what it leaves behind, and what it does not do.
-import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import { addDays } from "@rsva/schema/days";
 import { uuidv7, type Op } from "@rsva/protocol";
 import { APP_BOT, type CycleSummary } from "@rsva/schema/models";
@@ -18,7 +17,7 @@ const f = fileFixture();
 
 const tx = (ops: Op[]) => applyTx(f.ws.workspaceId, f.ws.ownerId, randomUUID(), ops);
 const today = () => new Date().toISOString().slice(0, 10);
-const sweep = () => sweepCycles((e) => assert.fail(e as Error));
+const sweep = () => sweepCycles((e) => expect.unreachable(e as Error));
 const rollover = (projectId: string, on: boolean) => tx([{ op: "update", m: "Project", id: projectId, set: { cycleRollover: on } }]);
 
 /** A cycle `from`..`to` days from today, in the project. */
@@ -41,15 +40,15 @@ const cyclesOf = async (ids: string[]) => new Map((await db.select({ id: issue.i
 
 test("the switch is a project setting, off by default, in the snapshot", async () => {
   const [p] = await db.select({ on: project.cycleRollover }).from(project).where(eq(project.id, f.refs.project.id));
-  assert.equal(p!.on, false);
+  expect(p!.on).toBe(false);
   const r = await rollover(f.refs.project.id, true);
-  assert.deepEqual(r.actions[0]!.d, { cycleRollover: true });
+  expect(r.actions[0]!.d).toStrictEqual({ cycleRollover: true });
   const lines = [];
   for await (const l of snapshot(f.ws.slug, f.refs.project.key)) lines.push(l);
   const projects = lines.find((l) => l.t === "b" && l.m === "Project");
-  assert.ok(projects && projects.t === "b");
+  if (!(projects && projects.t === "b")) expect.unreachable();
   const row = projects.r.find((x) => x[projects.c.indexOf("id")] === f.refs.project.id)!;
-  assert.equal(row[projects.c.indexOf("cycleRollover")], true);
+  expect(row[projects.c.indexOf("cycleRollover")]).toBe(true);
 });
 
 test("a cycle that is over completes; its open issues move to the next, signed by the app's bot; a second sweep changes nothing", async () => {
@@ -60,38 +59,38 @@ test("a cycle that is over completes; its open issues move to the next, signed b
 
   // Two sweeps at once (two processes during a release): one completes it, the other finds it completed.
   const counts = await Promise.all([sweep(), sweep()]);
-  assert.equal(counts[0] + counts[1], 1);
+  expect(counts[0] + counts[1]).toBe(1);
 
   const c = await cycleOf(ended);
-  assert.ok(c.completedAt);
+  expect(c.completedAt).toBeTruthy();
   const summary = c.summary as CycleSummary;
-  assert.deepEqual([...summary.open].sort(), [started!, todo!].sort(), "the completed cycle keeps what moved on");
-  assert.deepEqual(summary.groups, { completed: 1, started: 1, unstarted: 1, cancelled: 1 });
+  expect([...summary.open].sort(), "the completed cycle keeps what moved on").toStrictEqual([started!, todo!].sort());
+  expect(summary.groups).toStrictEqual({ completed: 1, started: 1, unstarted: 1, cancelled: 1 });
   const now = await cyclesOf([done!, started!, todo!, cancelled!]);
-  assert.equal(now.get(started!), next);
-  assert.equal(now.get(todo!), next);
-  assert.equal(now.get(done!), ended, "done and cancelled stay as its record");
-  assert.equal(now.get(cancelled!), ended);
+  expect(now.get(started!)).toBe(next);
+  expect(now.get(todo!)).toBe(next);
+  expect(now.get(done!), "done and cancelled stay as its record").toBe(ended);
+  expect(now.get(cancelled!)).toBe(ended);
 
   // The moves are in the issues' history, by the bot, from the ended cycle to the next.
   const [bot] = await db.select().from(user).where(eq(user.email, APP_BOT.email));
-  assert.equal(bot!.kind, "bot");
+  expect(bot!.kind).toBe("bot");
   const moves = await db.select().from(syncAction).where(and(eq(syncAction.workspaceId, f.ws.workspaceId), eq(syncAction.model, "Issue"), inArray(syncAction.modelId, [started!, todo!]), eq(syncAction.actorId, bot!.id)));
-  assert.equal(moves.length, 2);
+  expect(moves.length).toBe(2);
   for (const m of moves) {
-    assert.equal((m.data as Record<string, unknown>).cycleId, next);
-    assert.equal((m.prev as Record<string, unknown>).cycleId, ended);
+    expect((m.data as Record<string, unknown>).cycleId).toBe(next);
+    expect((m.prev as Record<string, unknown>).cycleId).toBe(ended);
   }
   // A new client learns the bot's name from the snapshot.
   const lines = [];
   for await (const l of snapshot(f.ws.slug, f.refs.project.key)) lines.push(l);
   const users = lines.find((l) => l.t === "b" && l.m === "User");
-  assert.ok(users && users.t === "b" && users.r.some((r) => r[users.c.indexOf("id")] === bot!.id));
+  expect(users && users.t === "b" && users.r.some((r) => r[users.c.indexOf("id")] === bot!.id)).toBeTruthy();
 
   const [{ last }] = (await db.select({ last: schema.workspace.lastSyncId }).from(schema.workspace).where(eq(schema.workspace.id, f.ws.workspaceId))) as [{ last: number }];
-  assert.equal(await sweep(), 0);
+  expect(await sweep()).toBe(0);
   const [{ after }] = (await db.select({ after: schema.workspace.lastSyncId }).from(schema.workspace).where(eq(schema.workspace.id, f.ws.workspaceId))) as [{ after: number }];
-  assert.equal(after, last);
+  expect(after).toBe(last);
 });
 
 test("after a long gap the issues skip cycles that are over; a cycle that has not ended is left alone", async () => {
@@ -102,12 +101,12 @@ test("after a long gap the issues skip cycles that are over; a cycle that has no
   const [a] = await issuesIn(older, ["started"]);
   const [b] = await issuesIn(old, ["started"]);
   const [c] = await issuesIn(live, ["started"]);
-  assert.equal(await sweep(), 2);
+  expect(await sweep()).toBe(2);
   const now = await cyclesOf([a!, b!, c!]);
-  assert.equal(now.get(a!), live, "not into a cycle that is over");
-  assert.equal(now.get(b!), live);
-  assert.equal(now.get(c!), live);
-  assert.equal((await cycleOf(live)).completedAt, null, "its last day is today");
+  expect(now.get(a!), "not into a cycle that is over").toBe(live);
+  expect(now.get(b!)).toBe(live);
+  expect(now.get(c!)).toBe(live);
+  expect((await cycleOf(live)).completedAt, "its last day is today").toBe(null);
 });
 
 test("with no next cycle open issues stay and the cycle stays ended; with nothing open it completes; switched off, nothing moves", async () => {
@@ -117,24 +116,24 @@ test("with no next cycle open issues stay and the cycle stays ended; with nothin
   const [open] = await issuesIn(stuck, ["started"], other);
   await issuesIn(empty, ["completed"], other);
 
-  assert.equal(await sweep(), 0, "the switch is off in this project");
-  assert.equal((await cycleOf(stuck)).completedAt, null);
+  expect(await sweep(), "the switch is off in this project").toBe(0);
+  expect((await cycleOf(stuck)).completedAt).toBe(null);
 
   await rollover(other, true);
-  assert.equal(await sweep(), 1);
-  assert.equal((await cycleOf(stuck)).completedAt, null, "it waits for a next cycle");
-  assert.ok((await cycleOf(empty)).completedAt, "nothing open: completed anyway");
+  expect(await sweep()).toBe(1);
+  expect((await cycleOf(stuck)).completedAt, "it waits for a next cycle").toBe(null);
+  expect((await cycleOf(empty)).completedAt, "nothing open: completed anyway").toBeTruthy();
 
   // A next cycle is planned: the next sweep takes the one that waited.
   const later = await newCycle("Later", 3, 12, other);
-  assert.equal(await sweep(), 1);
-  assert.ok((await cycleOf(stuck)).completedAt);
-  assert.equal((await cyclesOf([open!])).get(open!), later);
+  expect(await sweep()).toBe(1);
+  expect((await cycleOf(stuck)).completedAt).toBeTruthy();
+  expect((await cyclesOf([open!])).get(open!)).toBe(later);
 
   // An archived project's cycles are left as they are.
   const parked = await newCycle("Parked", -10, -5, other);
   await issuesIn(parked, ["started"], other);
   await tx([{ op: "update", m: "Project", id: other, set: { archivedAt: new Date().toISOString() } }]);
-  assert.equal(await sweep(), 0);
-  assert.equal((await cycleOf(parked)).completedAt, null);
+  expect(await sweep()).toBe(0);
+  expect((await cycleOf(parked)).completedAt).toBe(null);
 });

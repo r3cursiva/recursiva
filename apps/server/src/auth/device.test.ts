@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import { deviceName } from "./device.ts";
 
 test("device names: browser and system from the User-Agent, nothing of the client's own text", () => {
@@ -14,5 +13,5 @@ test("device names: browser and system from the User-Agent, nothing of the clien
     ["<script>alert(1)</script>", "Browser"],
     [undefined, "Unknown device"],
   ];
-  for (const [ua, name] of cases) assert.equal(deviceName(ua), name);
+  for (const [ua, name] of cases) expect(deviceName(ua)).toBe(name);
 });

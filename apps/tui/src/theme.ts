@@ -9,7 +9,6 @@
 // Graphite and Ledger, or kept from them (the labels' colours).
 
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { contrast, themeTokens } from "@rsva/display/theme-css";
 import { DARK_THEME_INFO, LIGHT_THEME_INFO, type ThemeInfo } from "@rsva/display/themes";
 import type { TileTone } from "@rsva/display/tile";
@@ -205,7 +204,7 @@ export function themeColours(id: string): Theme {
   if (known) return known;
   const info = THEMES.find((t) => t.id === id);
   if (!info) return GRAPHITE;
-  css ??= readFileSync(fileURLToPath(import.meta.resolve("@rsva/display/themes.css")), "utf8");
+  css ??= readFileSync(Bun.resolveSync("@rsva/display/themes.css", import.meta.dir), "utf8");
   const web = themeTokens(css, id, info.dark);
   const base = info.dark ? GRAPHITE : LEDGER;
   const t: Theme = { ...base };

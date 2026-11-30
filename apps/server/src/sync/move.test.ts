@@ -2,9 +2,8 @@
 // in the target, the old key still finding it, and what belongs to a project mapped. Then the ways it can meet other
 // changes: the same issue moved twice at once, new issues in the target meanwhile, an edit sent against the project the
 // issue has left, a replayed transaction, a key handed over while issues move, agents and the process rules.
-import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import { newProjectOps, uuidv7, type Op } from "@rsva/protocol";
 import type { Issue } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
@@ -82,43 +81,43 @@ test("a move keeps the issue: same id, comments, links, description, relations a
   const before = await row(i.id);
 
   const r = await move(i.id, dst.id);
-  assert.equal(r.actions.length, 1, "one action: other clients apply one delta");
+  expect(r.actions.length, "one action: other clients apply one delta").toBe(1);
   const a = r.actions[0]!;
-  assert.equal(a.m, "Issue");
-  assert.equal(a.a, "U");
-  assert.equal(a.mid, i.id);
-  assert.equal(a.d!.projectId, dst.id);
-  assert.equal(a.d!.number, 1, "the target's first number");
-  assert.deepEqual(a.d!.formerKeys, [`${src.key}-${before.number}`]);
-  assert.equal(a.d!.stateId, dst.state("In Progress").id, "the state of the same name");
-  assert.deepEqual(a.d!.labelIds, [dst.label("Bug").id, shared.id], "a project label by name (any case), a workspace label stays, one without a match goes");
-  assert.equal(a.d!.cycleId, null, "the cycle is cleared");
+  expect(a.m).toBe("Issue");
+  expect(a.a).toBe("U");
+  expect(a.mid).toBe(i.id);
+  expect(a.d!.projectId).toBe(dst.id);
+  expect(a.d!.number, "the target's first number").toBe(1);
+  expect(a.d!.formerKeys).toStrictEqual([`${src.key}-${before.number}`]);
+  expect(a.d!.stateId, "the state of the same name").toBe(dst.state("In Progress").id);
+  expect(a.d!.labelIds, "a project label by name (any case), a workspace label stays, one without a match goes").toStrictEqual([dst.label("Bug").id, shared.id]);
+  expect(a.d!.cycleId, "the cycle is cleared").toBe(null);
 
   const after = await row(i.id);
-  assert.equal(after.projectId, dst.id);
-  assert.equal(after.parentId, parent.id, "a parent in the old project stays");
-  assert.deepEqual(after.blockedByIds, [blocker.id]);
-  assert.equal(after.priority, 2);
-  assert.equal(after.createdById, before.createdById);
-  assert.equal(after.createdAt, before.createdAt);
-  assert.deepEqual((await row(other.id)).relatedIds, [i.id], "the other end of a relation still points at it");
-  assert.equal((await db.select().from(comment).where(eq(comment.issueId, i.id))).length, 1);
-  assert.equal((await db.select().from(attachment).where(eq(attachment.issueId, i.id))).length, 1);
-  assert.equal((await db.select().from(document).where(eq(document.id, i.id)))[0]!.id, i.id);
-  assert.equal((await projectRow(dst.id)).issueCounter, 1);
-  assert.equal((await projectRow(src.id)).issueCounter, 4, "the old project's numbers are not given back");
+  expect(after.projectId).toBe(dst.id);
+  expect(after.parentId, "a parent in the old project stays").toBe(parent.id);
+  expect(after.blockedByIds).toStrictEqual([blocker.id]);
+  expect(after.priority).toBe(2);
+  expect(after.createdById).toBe(before.createdById);
+  expect(after.createdAt).toBe(before.createdAt);
+  expect((await row(other.id)).relatedIds, "the other end of a relation still points at it").toStrictEqual([i.id]);
+  expect((await db.select().from(comment).where(eq(comment.issueId, i.id))).length).toBe(1);
+  expect((await db.select().from(attachment).where(eq(attachment.issueId, i.id))).length).toBe(1);
+  expect((await db.select().from(document).where(eq(document.id, i.id)))[0]!.id).toBe(i.id);
+  expect((await projectRow(dst.id)).issueCounter).toBe(1);
+  expect((await projectRow(src.id)).issueCounter, "the old project's numbers are not given back").toBe(4);
 
   // The log keeps what it was: the history says the move and the key it left.
   const [logged] = await db.select().from(syncAction).where(and(eq(syncAction.workspaceId, f.ws.workspaceId), eq(syncAction.id, a.id)));
-  assert.equal((logged!.prev as Record<string, unknown>).projectId, src.id);
-  assert.equal((logged!.prev as Record<string, unknown>).cycleId, c);
+  expect((logged!.prev as Record<string, unknown>).projectId).toBe(src.id);
+  expect((logged!.prev as Record<string, unknown>).cycleId).toBe(c);
   const h = await readHistory(f.ws.ownerId, i.id);
-  assert.ok(h && h !== "rate_limited");
+  if (!(h && h !== "rate_limited")) expect.unreachable();
   const entry = h.history.find((e) => e.id === a.id)!;
-  assert.equal(entry.was, `${src.key}-${before.number}`);
-  assert.equal(entry.d.projectId, dst.id);
-  assert.equal(entry.p.projectId, src.id);
-  assert.equal(h.comments.length, 1, "comments come with the moved issue");
+  expect(entry.was).toBe(`${src.key}-${before.number}`);
+  expect(entry.d.projectId).toBe(dst.id);
+  expect(entry.p.projectId).toBe(src.id);
+  expect(h.comments.length, "comments come with the moved issue").toBe(1);
 });
 
 test("the old key finds the moved issue in the API and as a relation's other end; a key a project answers to wins", async () => {
@@ -131,31 +130,31 @@ test("the old key finds the moved issue in the API and as a relation's other end
   const fetch = await api();
 
   const got = await fetch(url(`/issues/${old.toLowerCase()}`));
-  assert.equal(got.status, 200);
+  expect(got.status).toBe(200);
   const body = (await got.json()) as { key: string };
-  assert.equal(body.key, `${dst.key}-1`);
+  expect(body.key).toBe(`${dst.key}-1`);
 
   // Relate through the old key: it resolves to the moved issue.
   const rel = await fetch(url(`/issues/${src.key}-${j.number}/relations`), { method: "POST", body: JSON.stringify({ type: "blocks", issue: old }) });
-  assert.equal(rel.status, 200);
-  assert.deepEqual((await row(i.id)).blockedByIds, [j.id]);
+  expect(rel.status).toBe(200);
+  expect((await row(i.id)).blockedByIds).toStrictEqual([j.id]);
 
   // Moved again and back: every key it had finds it; back home it gets a new number, the old one is not reused.
   const third = await newProject("TK");
   await move(i.id, third.id);
   await move(i.id, src.id);
   const back = await row(i.id);
-  assert.equal(back.number, 3);
-  assert.deepEqual(back.formerKeys, [old, `${dst.key}-1`, `${third.key}-1`]);
+  expect(back.number).toBe(3);
+  expect(back.formerKeys).toStrictEqual([old, `${dst.key}-1`, `${third.key}-1`]);
   for (const k of [old, `${dst.key}-1`, `${third.key}-1`, `${src.key}-3`]) {
     const r = await fetch(url(`/issues/${k}`));
-    assert.equal(r.status, 200, k);
-    assert.equal(((await r.json()) as { key: string }).key, `${src.key}-3`, k);
+    expect(r.status, k).toBe(200);
+    expect(((await r.json()) as { key: string }).key, k).toBe(`${src.key}-3`);
   }
   // An issue that is the project's own under that number wins over an old key of another.
   const own = await newIssue(dst); // DST-2
   const r = await fetch(url(`/issues/${dst.key}-2`));
-  assert.equal(((await r.json()) as { title: string }).title, own.title);
+  expect(((await r.json()) as { title: string }).title).toBe(own.title);
 });
 
 test("state mapping: same name, else the same group (its default first), else the default; labels without a match go", async () => {
@@ -169,8 +168,8 @@ test("state mapping: same name, else the same group (its default first), else th
   ]);
   const i = await newIssue(src, { stateId: src.state("In Progress").id, labelIds: [src.label("a").id, src.label("b").id] });
   const r = await move(i.id, dst.id);
-  assert.equal(r.actions[0]!.d!.stateId, review, "the first started state by position");
-  assert.deepEqual(r.actions[0]!.d!.labelIds, [dst.label("B").id]);
+  expect(r.actions[0]!.d!.stateId, "the first started state by position").toBe(review);
+  expect(r.actions[0]!.d!.labelIds).toStrictEqual([dst.label("B").id]);
 
   // A state of a group the target lacks: the target's default.
   await tx([
@@ -181,8 +180,8 @@ test("state mapping: same name, else the same group (its default first), else th
   for (const n of ["Todo", "In Progress", "Cancelled"]) await admin([{ op: "delete", m: "WorkflowState", id: lone.state(n).id }]);
   const k = await newIssue(src, { stateId: src.state("Cancelled").id });
   const moved = await move(k.id, lone.id);
-  assert.equal(moved.actions[0]!.d!.stateId, lone.state("Backlog").id);
-  assert.ok((await row(k.id)).completedAt === null, "out of a closed state: no longer completed");
+  expect(moved.actions[0]!.d!.stateId).toBe(lone.state("Backlog").id);
+  expect((await row(k.id)).completedAt === null, "out of a closed state: no longer completed").toBeTruthy();
 });
 
 test("given fields win when they are the target's; a cycle of the old project is cleared; another project's label is refused", async () => {
@@ -193,21 +192,21 @@ test("given fields win when they are the target's; a cycle of the old project is
   await tx([{ op: "create", m: "Cycle", id: c, set: { projectId: dst.id, name: "Target cycle" } } as Op]);
   const i = await newIssue(src, { labelIds: [src.label("x").id] });
   const r = await move(i.id, dst.id, { stateId: dst.state("Done").id, labelIds: [dst.label("y").id], cycleId: c });
-  assert.equal(r.actions[0]!.d!.stateId, dst.state("Done").id);
-  assert.deepEqual(r.actions[0]!.d!.labelIds, [dst.label("y").id]);
-  assert.equal(r.actions[0]!.d!.cycleId, c);
-  assert.ok((await row(i.id)).completedAt, "into a completed state: completed");
+  expect(r.actions[0]!.d!.stateId).toBe(dst.state("Done").id);
+  expect(r.actions[0]!.d!.labelIds).toStrictEqual([dst.label("y").id]);
+  expect(r.actions[0]!.d!.cycleId).toBe(c);
+  expect((await row(i.id)).completedAt, "into a completed state: completed").toBeTruthy();
 
   const srcCycle = uuidv7();
   await tx([{ op: "create", m: "Cycle", id: srcCycle, set: { projectId: src.id, name: "Old" } } as Op]);
   const j = await newIssue(src);
   const moved = await move(j.id, dst.id, { cycleId: srcCycle });
-  assert.equal((await row(j.id)).cycleId, null);
-  assert.equal(moved.actions[0]!.d!.cycleId, undefined, "it had none: no change to say");
+  expect((await row(j.id)).cycleId).toBe(null);
+  expect(moved.actions[0]!.d!.cycleId, "it had none: no change to say").toBe(undefined);
 
   const k = await newIssue(src);
   await rejects(move(k.id, dst.id, { labelIds: [third.label("z").id] }), "bad_ref");
-  assert.equal((await row(k.id)).projectId, src.id, "a refused move leaves the issue where it was");
+  expect((await row(k.id)).projectId, "a refused move leaves the issue where it was").toBe(src.id);
 });
 
 test("closed to closed keeps completedAt as it is, null included: a move or a state change does not close it again (RSVA-453)", async () => {
@@ -217,24 +216,24 @@ test("closed to closed keeps completedAt as it is, null included: a move or a st
   const k = await newIssue(src, { stateId: src.state("Cancelled").id });
   await db.update(issue).set({ completedAt: null }).where(eq(issue.id, k.id));
   const r = await move(k.id, dst.id);
-  assert.equal(r.actions[0]!.d!.stateId, dst.state("Cancelled").id);
-  assert.equal((await row(k.id)).completedAt, null, "moved: still no completion time");
-  assert.ok(!("completedAt" in r.actions[0]!.d!), "no completedAt in the delta");
+  expect(r.actions[0]!.d!.stateId).toBe(dst.state("Cancelled").id);
+  expect((await row(k.id)).completedAt, "moved: still no completion time").toBe(null);
+  expect(!("completedAt" in r.actions[0]!.d!), "no completedAt in the delta").toBeTruthy();
   await tx([{ op: "update", m: "Issue", id: k.id, set: { stateId: dst.state("Done").id } }]);
-  assert.equal((await row(k.id)).completedAt, null, "Cancelled → Done: still none");
+  expect((await row(k.id)).completedAt, "Cancelled → Done: still none").toBe(null);
 
   // A time it had stays, across a move and into the other closed group.
   const d = await newIssue(src, { stateId: src.state("Done").id });
   const at = (await row(d.id)).completedAt;
-  assert.ok(at);
+  expect(at).toBeTruthy();
   await move(d.id, dst.id, { stateId: dst.state("Cancelled").id });
-  assert.equal((await row(d.id)).completedAt, at);
+  expect((await row(d.id)).completedAt).toBe(at);
 
   // Open → closed sets it; closed → open clears it.
   await tx([{ op: "update", m: "Issue", id: k.id, set: { stateId: dst.state("Backlog").id } }]);
-  assert.equal((await row(k.id)).completedAt, null);
+  expect((await row(k.id)).completedAt).toBe(null);
   await tx([{ op: "update", m: "Issue", id: k.id, set: { stateId: dst.state("Done").id } }]);
-  assert.ok((await row(k.id)).completedAt, "reopened, then closed: closed now");
+  expect((await row(k.id)).completedAt, "reopened, then closed: closed now").toBeTruthy();
 });
 
 test("refused: a deleted issue (restoring it in the same change moves it), an archived or unknown project; same project is no change", async () => {
@@ -245,25 +244,25 @@ test("refused: a deleted issue (restoring it in the same change moves it), an ar
   await rejects(move(i.id, dst.id), "bad_ref", /deleted/);
   await move(i.id, dst.id, { deletedAt: null });
   const r = await row(i.id);
-  assert.equal(r.projectId, dst.id);
-  assert.equal(r.deletedAt, null);
+  expect(r.projectId).toBe(dst.id);
+  expect(r.deletedAt).toBe(null);
 
   const j = await newIssue(src);
   await rejects(move(j.id, randomUUID()), "bad_ref");
   await tx([{ op: "update", m: "Project", id: dst.id, set: { archivedAt: new Date().toISOString() } }]);
   await rejects(move(j.id, dst.id), "invalid", /archived/);
   await tx([{ op: "update", m: "Project", id: dst.id, set: { archivedAt: null } }]);
-  assert.equal((await projectRow(dst.id)).issueCounter, 1, "refused moves take no number");
+  expect((await projectRow(dst.id)).issueCounter, "refused moves take no number").toBe(1);
 
   const s = await lastSyncId(f.ws.workspaceId);
-  assert.deepEqual((await move(j.id, src.id)).actions, []);
-  assert.equal(await lastSyncId(f.ws.workspaceId), s);
+  expect((await move(j.id, src.id)).actions).toStrictEqual([]);
+  expect(await lastSyncId(f.ws.workspaceId)).toBe(s);
 
   // An archived issue moves and stays archived.
   const k = await newIssue(src, { stateId: src.state("Done").id });
   await tx([{ op: "update", m: "Issue", id: k.id, set: { archivedAt: new Date().toISOString() } }]);
   await move(k.id, dst.id);
-  assert.ok((await row(k.id)).archivedAt);
+  expect((await row(k.id)).archivedAt).toBeTruthy();
 });
 
 test("many at once: one transaction, numbers in order; one refusal and none of them moves", async () => {
@@ -273,13 +272,13 @@ test("many at once: one transaction, numbers in order; one refusal and none of t
   for (let n = 0; n < 5; n++) issues.push(await newIssue(src));
   const ops: Op[] = issues.map((i) => ({ op: "update", m: "Issue", id: i.id, set: { projectId: dst.id } }));
   const r = await tx(ops);
-  assert.deepEqual(r.actions.map((a) => a.d!.number), [1, 2, 3, 4, 5]);
+  expect(r.actions.map((a) => a.d!.number)).toStrictEqual([1, 2, 3, 4, 5]);
 
   const more = [await newIssue(src), await newIssue(src)];
   await tx([{ op: "update", m: "Issue", id: more[1]!.id, set: { deletedAt: new Date().toISOString() } }]);
   await rejects(tx(more.map((i) => ({ op: "update", m: "Issue", id: i.id, set: { projectId: dst.id } }))), "bad_ref");
-  assert.equal((await row(more[0]!.id)).projectId, src.id);
-  assert.equal((await projectRow(dst.id)).issueCounter, 5);
+  expect((await row(more[0]!.id)).projectId).toBe(src.id);
+  expect((await projectRow(dst.id)).issueCounter).toBe(5);
 });
 
 test("at the same moment: one issue moved to two projects, issues created in the target, many moves: unique numbers, nothing lost", async () => {
@@ -288,11 +287,11 @@ test("at the same moment: one issue moved to two projects, issues created in the
   const b = await newProject("CB");
   const i = await newIssue(src);
   const results = await Promise.allSettled([move(i.id, a.id), move(i.id, b.id)]);
-  assert.ok(results.every((x) => x.status === "fulfilled"), "both apply, one after the other under the row's lock");
+  expect(results.every((x) => x.status === "fulfilled"), "both apply, one after the other under the row's lock").toBeTruthy();
   const r = await row(i.id);
-  assert.ok([a.id, b.id].includes(r.projectId));
-  assert.equal(r.formerKeys.length, 2, "it went through both");
-  assert.equal(r.formerKeys[0], `${src.key}-${i.number}`);
+  expect([a.id, b.id].includes(r.projectId)).toBeTruthy();
+  expect(r.formerKeys.length, "it went through both").toBe(2);
+  expect(r.formerKeys[0]).toBe(`${src.key}-${i.number}`);
 
   // Twenty issues moved into one project one by one while ten new ones are made there: every number once.
   const many = [];
@@ -300,9 +299,9 @@ test("at the same moment: one issue moved to two projects, issues created in the
   await Promise.all([...many.map((x) => move(x.id, a.id)), ...Array.from({ length: 10 }, () => newIssue(a))]);
   const rows = await db.select({ number: issue.number }).from(issue).where(eq(issue.projectId, a.id));
   const numbers = rows.map((x) => x.number).sort((x, y) => x - y);
-  assert.equal(new Set(numbers).size, numbers.length);
-  assert.equal((await projectRow(a.id)).issueCounter, Math.max(...numbers));
-  assert.equal(numbers.length, 30 + (r.projectId === a.id ? 1 : 0));
+  expect(new Set(numbers).size).toBe(numbers.length);
+  expect((await projectRow(a.id)).issueCounter).toBe(Math.max(...numbers));
+  expect(numbers.length).toBe(30 + (r.projectId === a.id ? 1 : 0));
 
   // Two bulk moves of overlapping issues in opposite orders: no deadlock left to the caller, each issue moved once per transaction.
   const set = [];
@@ -311,8 +310,8 @@ test("at the same moment: one issue moved to two projects, issues created in the
   await Promise.all([tx(ops(a.id, set)), tx(ops(b.id, [...set].reverse()))]);
   for (const x of set) {
     const now = await row(x.id);
-    assert.ok([a.id, b.id].includes(now.projectId));
-    assert.ok(now.formerKeys.length >= 1 && now.formerKeys.length <= 2);
+    expect([a.id, b.id].includes(now.projectId)).toBeTruthy();
+    expect(now.formerKeys.length >= 1 && now.formerKeys.length <= 2).toBeTruthy();
   }
 });
 
@@ -323,13 +322,13 @@ test("a replayed move is not applied twice: the same answer, one number taken", 
   const id = randomUUID();
   const op: Op[] = [{ op: "update", m: "Issue", id: j.id, set: { projectId: dst.id } }];
   const [one, two] = await Promise.all([tx(op, f.ws.ownerId, id), tx(op, f.ws.ownerId, id)]);
-  assert.equal(one.s, two.s);
+  expect(one.s).toBe(two.s);
   const third = await tx(op, f.ws.ownerId, id);
-  assert.equal(third.s, one.s);
-  assert.equal((await projectRow(dst.id)).issueCounter, 1);
+  expect(third.s).toBe(one.s);
+  expect((await projectRow(dst.id)).issueCounter).toBe(1);
   const r = await row(j.id);
-  assert.equal(r.number, 1);
-  assert.deepEqual(r.formerKeys, [`${src.key}-${j.number}`]);
+  expect(r.number).toBe(1);
+  expect(r.formerKeys).toStrictEqual([`${src.key}-${j.number}`]);
 });
 
 test("an edit sent against the project the issue just left is carried over; one against an unrelated project is still refused", async () => {
@@ -345,10 +344,10 @@ test("an edit sent against the project the issue just left is carried over; one 
     { op: "update", m: "Issue", id: i.id, set: { stateId: src.state("Done").id, labelIds: [src.label("solo").id, src.label("frontend").id], cycleId: c }, base: { labelIds: [src.label("solo").id] } },
   ]);
   const r = await row(i.id);
-  assert.equal(r.stateId, dst.state("Done").id);
-  assert.deepEqual(r.labelIds, [dst.label("Frontend").id]);
-  assert.equal(r.cycleId, null);
-  assert.equal(stale.actions[0]!.d!.cycleId, undefined);
+  expect(r.stateId).toBe(dst.state("Done").id);
+  expect(r.labelIds).toStrictEqual([dst.label("Frontend").id]);
+  expect(r.cycleId).toBe(null);
+  expect(stale.actions[0]!.d!.cycleId).toBe(undefined);
 
   // A project it never was in: the usual refusal.
   await rejects(tx([{ op: "update", m: "Issue", id: i.id, set: { stateId: elsewhere.state("Done").id } }]), "bad_ref");
@@ -366,7 +365,7 @@ test("a label someone added while the move was on its way is mapped too", async 
   await tx([{ op: "update", m: "Issue", id: i.id, set: { labelIds: [src.label("one").id, src.label("two").id] }, base: { labelIds: [src.label("one").id] } }]);
   // ...and the mover's browser, which saw only "one", sends the mapped list ("one" has no match: none) with what it saw.
   await tx([{ op: "update", m: "Issue", id: i.id, set: { projectId: dst.id, labelIds: [] }, base: { labelIds: [src.label("one").id] } }]);
-  assert.deepEqual((await row(i.id)).labelIds, [dst.label("two").id]);
+  expect((await row(i.id)).labelIds).toStrictEqual([dst.label("two").id]);
 });
 
 test("agents move issues too; a move does not take one into a state only people set unless it was in such a state", async () => {
@@ -374,17 +373,17 @@ test("agents move issues too; a move does not take one into a state only people 
   const dst = await newProject("AD");
   const todo = await newIssue(src, { stateId: src.state("Todo").id });
   const r = await move(todo.id, dst.id, {}, f.ws.agentId);
-  assert.equal(r.actions[0]!.d!.stateId, dst.state("Todo").id, "Todo stays Todo: a person's decision, kept");
+  expect(r.actions[0]!.d!.stateId, "Todo stays Todo: a person's decision, kept").toBe(dst.state("Todo").id);
 
   // The target's unstarted group starts with a guarded state: a Backlog-group issue is fine, an unguarded "Ready" is not.
   const strict = await newProject("AT");
   await admin([{ op: "update", m: "WorkflowState", id: src.state("Todo").id, set: { name: "Ready", onlyPeople: false } }]);
   const ready = await newIssue(src, { stateId: src.state("Todo").id });
   await rejects(move(ready.id, strict.id, {}, f.ws.agentId), "forbidden");
-  assert.equal((await row(ready.id)).projectId, src.id);
+  expect((await row(ready.id)).projectId).toBe(src.id);
   // A person may.
   await move(ready.id, strict.id);
-  assert.equal((await row(ready.id)).stateId, strict.state("Todo").id);
+  expect((await row(ready.id)).stateId).toBe(strict.state("Todo").id);
   // Nor may an agent name the guarded state itself.
   const other = await newIssue(src);
   await rejects(move(other.id, dst.id, { stateId: dst.state("Todo").id }, f.ws.agentId), "forbidden");
@@ -406,33 +405,33 @@ test("an emptied project gives its key up; until then the key stays; the new own
   // Emptied, but still holding the key as its own: it changes its key first.
   await move(b.id, sites.id);
   const renamed = await projectRow(old.id);
-  assert.deepEqual(renamed.formerKeys, [old.key]);
-  assert.equal((await fetch(url(`/issues/${old.key}-1`))).status, 200, "before the hand-over the old key leads to the moved issue");
+  expect(renamed.formerKeys).toStrictEqual([old.key]);
+  expect((await fetch(url(`/issues/${old.key}-1`))).status, "before the hand-over the old key leads to the moved issue").toBe(200);
   // Moved after the rename, b kept the project's key of then; its key under the project's key before still finds it.
-  assert.deepEqual((await row(b.id)).formerKeys, [`${renamed.key}-2`]);
+  expect((await row(b.id)).formerKeys).toStrictEqual([`${renamed.key}-2`]);
   const viaOld = await fetch(url(`/issues/${old.key}-2`));
-  assert.equal(((await viaOld.json()) as { key: string }).key, `${sites.key}-2`);
+  expect(((await viaOld.json()) as { key: string }).key).toBe(`${sites.key}-2`);
 
   const r = await tx([{ op: "update", m: "Project", id: taker.id, set: { key: old.key } }]);
   const handed = r.actions.find((x) => x.m === "Project" && x.mid === old.id)!;
-  assert.deepEqual(handed.d, { formerKeys: [] });
-  assert.deepEqual((await projectRow(old.id)).formerKeys, []);
+  expect(handed.d).toStrictEqual({ formerKeys: [] });
+  expect((await projectRow(old.id)).formerKeys).toStrictEqual([]);
   const cleared = r.actions.filter((x) => x.m === "Issue");
-  assert.deepEqual(cleared.map((x) => [x.mid, x.d]), [[a.id, { formerKeys: [] }]], "only the keys under the key handed over");
-  assert.deepEqual((await row(a.id)).formerKeys, []);
-  assert.deepEqual((await row(b.id)).formerKeys, [`${renamed.key}-2`], "its key under the project's present key stays");
-  assert.equal((await fetch(url(`/issues/${renamed.key}-2`))).status, 200);
+  expect(cleared.map((x) => [x.mid, x.d]), "only the keys under the key handed over").toStrictEqual([[a.id, { formerKeys: [] }]]);
+  expect((await row(a.id)).formerKeys).toStrictEqual([]);
+  expect((await row(b.id)).formerKeys, "its key under the project's present key stays").toStrictEqual([`${renamed.key}-2`]);
+  expect((await fetch(url(`/issues/${renamed.key}-2`))).status).toBe(200);
 
   // OL-1 is the taker's issue 1 from now on; it has none yet.
-  assert.equal((await fetch(url(`/issues/${old.key}-1`))).status, 404);
+  expect((await fetch(url(`/issues/${old.key}-1`))).status).toBe(404);
   const own = await newIssue(taker);
   const got = await fetch(url(`/issues/${old.key}-${own.number}`));
-  assert.equal(((await got.json()) as { title: string }).title, own.title);
+  expect(((await got.json()) as { title: string }).title).toBe(own.title);
   // The history still says where the issue came from, as text.
   const h = await readHistory(f.ws.ownerId, a.id);
-  assert.ok(h && h !== "rate_limited" && h.history.some((e) => e.was === `${old.key}-1`));
+  expect(h && h !== "rate_limited" && h.history.some((e) => e.was === `${old.key}-1`)).toBeTruthy();
   // The taker's own old key stays its alias.
-  assert.deepEqual((await projectRow(taker.id)).formerKeys, [taker.key]);
+  expect((await projectRow(taker.id)).formerKeys).toStrictEqual([taker.key]);
 });
 
 test("the current key of an emptied project is refused with what to do; a new project takes a key given up; taking back one's own key keeps moved issues' keys", async () => {
@@ -445,14 +444,14 @@ test("the current key of an emptied project is refused with what to do; a new pr
   const tmp = nextKey("TM");
   await tx([{ op: "update", m: "Project", id: p.id, set: { key: tmp } }]);
   await tx([{ op: "update", m: "Project", id: p.id, set: { key: p.key } }]);
-  assert.deepEqual((await row(i.id)).formerKeys, [`${p.key}-1`]);
+  expect((await row(i.id)).formerKeys).toStrictEqual([`${p.key}-1`]);
   // Renamed again, a new project takes the key it gave up.
   await tx([{ op: "update", m: "Project", id: p.id, set: { key: nextKey("TN") } }]);
   const fresh = uuidv7();
   const r = await tx(newProjectOps(fresh, { name: "Fresh", key: p.key }, uuidv7));
-  assert.ok(r.actions.some((x) => x.m === "Project" && x.a === "I" && x.mid === fresh));
-  assert.ok(!(await projectRow(p.id)).formerKeys.includes(p.key));
-  assert.deepEqual((await row(i.id)).formerKeys, []);
+  expect(r.actions.some((x) => x.m === "Project" && x.a === "I" && x.mid === fresh)).toBeTruthy();
+  expect(!(await projectRow(p.id)).formerKeys.includes(p.key)).toBeTruthy();
+  expect((await row(i.id)).formerKeys).toStrictEqual([]);
 });
 
 test("a key handed over while the last issue moves out: either order ends consistent", async () => {
@@ -467,18 +466,18 @@ test("a key handed over while the last issue moves out: either order ends consis
     await move(i.id, dst.id);
     await tx([{ op: "update", m: "Project", id: p.id, set: { key: renamed } }]);
     const [moved, took] = await Promise.allSettled([move(j.id, dst.id), tx([{ op: "update", m: "Project", id: taker.id, set: { key: p.key } }])]);
-    assert.equal(moved.status, "fulfilled");
-    assert.deepEqual((await row(j.id)).formerKeys, [`${renamed}-2`]);
+    expect(moved.status).toBe("fulfilled");
+    expect((await row(j.id)).formerKeys).toStrictEqual([`${renamed}-2`]);
     if (took.status === "fulfilled") {
       // The move went first: the key went over and the issue moved under it lost that key with it.
-      assert.deepEqual((await row(i.id)).formerKeys, []);
-      assert.equal((await projectRow(taker.id)).key, p.key);
-      assert.ok(!(await projectRow(p.id)).formerKeys.includes(p.key));
+      expect((await row(i.id)).formerKeys).toStrictEqual([]);
+      expect((await projectRow(taker.id)).key).toBe(p.key);
+      expect(!(await projectRow(p.id)).formerKeys.includes(p.key)).toBeTruthy();
     } else {
       // The hand-over went first and was refused: the last issue was still there.
-      assert.match(String((took.reason as Error).message), /issues/);
-      assert.deepEqual((await row(i.id)).formerKeys, [`${p.key}-1`]);
-      assert.ok((await projectRow(p.id)).formerKeys.includes(p.key));
+      expect(String((took.reason as Error).message)).toMatch(/issues/);
+      expect((await row(i.id)).formerKeys).toStrictEqual([`${p.key}-1`]);
+      expect((await projectRow(p.id)).formerKeys.includes(p.key)).toBeTruthy();
     }
   }
 });
@@ -493,16 +492,16 @@ test("the Timeline of both projects shows the move; the target's shows the issue
   for (const level of ["steps", "everything"] as const) {
     const s = await readProjectHistory(f.ws.ownerId, { projectId: src.id }, level);
     const d = await readProjectHistory(f.ws.ownerId, { projectId: dst.id }, level);
-    assert.ok(s && s !== "rate_limited" && d && d !== "rate_limited");
+    if (!(s && s !== "rate_limited" && d && d !== "rate_limited")) expect.unreachable();
     const out = s.history.find((e) => e.id === id);
-    assert.ok(out, `${level}: the old project shows the move`);
-    assert.equal(out.was, `${src.key}-1`);
-    assert.ok(d.history.some((e) => e.id === id), `${level}: the new project shows it`);
+    if (!out) expect.unreachable(`${level}: the old project shows the move`);
+    expect(out.was).toBe(`${src.key}-1`);
+    expect(d.history.some((e) => e.id === id), `${level}: the new project shows it`).toBeTruthy();
   }
   const all = await readProjectHistory(f.ws.ownerId, { projectId: dst.id }, "everything");
-  assert.ok(all && all !== "rate_limited" && all.history.some((e) => e.i === i.id && "priority" in e.d), "the story before the move goes with it");
+  expect(all && all !== "rate_limited" && all.history.some((e) => e.i === i.id && "priority" in e.d), "the story before the move goes with it").toBeTruthy();
   const outcomes = await readProjectHistory(f.ws.ownerId, { projectId: src.id }, "outcomes");
-  assert.ok(outcomes && outcomes !== "rate_limited" && !outcomes.history.some((e) => e.id === id), "outcomes show no moves");
+  expect(outcomes && outcomes !== "rate_limited" && !outcomes.history.some((e) => e.id === id), "outcomes show no moves").toBeTruthy();
 });
 
 test("API: PATCH with project names the target's state and labels; POST …/issues/move moves many, sub-issues on request", async () => {
@@ -512,14 +511,14 @@ test("API: PATCH with project names the target's state and labels; POST …/issu
   const i = await newIssue(src);
   const res = await fetch(url(`/issues/${src.key}-${i.number}`), { method: "PATCH", body: JSON.stringify({ project: dst.key.toLowerCase(), state: "Done", labels: ["m"] }) });
   const text = await res.text();
-  assert.equal(res.status, 200, text);
+  expect(res.status, text).toBe(200);
   const out = JSON.parse(text) as { key: string; was: string };
-  assert.equal(out.key, `${dst.key}-1`);
-  assert.equal(out.was, `${src.key}-${i.number}`);
+  expect(out.key).toBe(`${dst.key}-1`);
+  expect(out.was).toBe(`${src.key}-${i.number}`);
   const r = await row(i.id);
-  assert.equal(r.stateId, dst.state("Done").id);
-  assert.deepEqual(r.labelIds, [dst.label("m").id]);
-  assert.equal((await fetch(url(`/issues/${out.key}`), { method: "PATCH", body: JSON.stringify({ project: "NOPE" }) })).status, 400);
+  expect(r.stateId).toBe(dst.state("Done").id);
+  expect(r.labelIds).toStrictEqual([dst.label("m").id]);
+  expect((await fetch(url(`/issues/${out.key}`), { method: "PATCH", body: JSON.stringify({ project: "NOPE" }) })).status).toBe(400);
 
   // A parent with a sub-issue and a grandchild; one sub-issue in the trash stays.
   const parent = await newIssue(src);
@@ -529,31 +528,31 @@ test("API: PATCH with project names the target's state and labels; POST …/issu
   await tx([{ op: "update", m: "Issue", id: trashed.id, set: { deletedAt: new Date().toISOString() } }]);
   const alone = await newIssue(src);
   const without = await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${src.key}-${alone.number}`], project: dst.key }) });
-  assert.equal(without.status, 200);
-  assert.deepEqual(((await without.json()) as { moved: unknown[] }).moved, [{ key: `${dst.key}-2`, was: `${src.key}-${alone.number}` }]);
+  expect(without.status).toBe(200);
+  expect(((await without.json()) as { moved: unknown[] }).moved).toStrictEqual([{ key: `${dst.key}-2`, was: `${src.key}-${alone.number}` }]);
 
   const bulk = await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${src.key}-${parent.number}`, `${src.key}-${parent.number}`], project: dst.key, subIssues: true }) });
   const bulkText = await bulk.text();
-  assert.equal(bulk.status, 200, bulkText);
+  expect(bulk.status, bulkText).toBe(200);
   const moved = (JSON.parse(bulkText) as { moved: { key: string }[] }).moved;
-  assert.equal(moved.length, 3);
-  for (const x of [parent, child, grand]) assert.equal((await row(x.id)).projectId, dst.id);
-  assert.equal((await row(trashed.id)).projectId, src.id);
-  assert.equal((await row(child.id)).parentId, parent.id);
+  expect(moved.length).toBe(3);
+  for (const x of [parent, child, grand]) expect((await row(x.id)).projectId).toBe(dst.id);
+  expect((await row(trashed.id)).projectId).toBe(src.id);
+  expect((await row(child.id)).parentId).toBe(parent.id);
 
   // Without sub-issues, a sub-issue left behind keeps its parent across projects.
   const p2 = await newIssue(src);
   const c2 = await newIssue(src, { parentId: p2.id });
   await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${src.key}-${p2.number}`], project: dst.key }) });
-  assert.equal((await row(c2.id)).projectId, src.id);
-  assert.equal((await row(c2.id)).parentId, p2.id);
+  expect((await row(c2.id)).projectId).toBe(src.id);
+  expect((await row(c2.id)).parentId).toBe(p2.id);
 
   // Already there: nothing to do. A deleted issue named: refused. Not a list: refused.
   const again = await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${dst.key}-1`], project: dst.key }) });
-  assert.deepEqual(await again.json(), { ok: true, moved: [] });
-  assert.equal((await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${src.key}-${trashed.number}`], project: dst.key }) })).status, 400);
-  assert.equal((await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: "x", project: dst.key }) })).status, 400);
-  assert.equal((await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: ["NOPE-1"], project: dst.key }) })).status, 400);
+  expect(await again.json()).toStrictEqual({ ok: true, moved: [] });
+  expect((await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${src.key}-${trashed.number}`], project: dst.key }) })).status).toBe(400);
+  expect((await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: "x", project: dst.key }) })).status).toBe(400);
+  expect((await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: ["NOPE-1"], project: dst.key }) })).status).toBe(400);
 });
 
 test("API: POST …/issues/move refuses more keys than it takes before looking any up; duplicates and old keys resolve in one go", async () => {
@@ -564,17 +563,17 @@ test("API: POST …/issues/move refuses more keys than it takes before looking a
   const a = await newIssue(src);
   const key = `${src.key}-${a.number}`;
   const many = await post(Array(501).fill(key));
-  assert.equal(many.status, 400);
-  assert.match(((await many.json()) as { message: string }).message, /at most 500 issues move at once/);
+  expect(many.status).toBe(400);
+  expect(((await many.json()) as { message: string }).message).toMatch(/at most 500 issues move at once/);
   // The cap comes before the lookup: a key that names nothing does not change the answer.
-  assert.match(((await (await post([...Array(500).fill(key), "NOPE-1"])).json()) as { message: string }).message, /at most 500/);
+  expect(((await (await post([...Array(500).fill(key), "NOPE-1"])).json()) as { message: string }).message).toMatch(/at most 500/);
   // 500 copies of one key are one issue.
   const dup = await post(Array(500).fill(key));
-  assert.equal(dup.status, 200);
-  assert.deepEqual(((await dup.json()) as { moved: unknown[] }).moved, [{ key: `${dst.key}-1`, was: key }]);
+  expect(dup.status).toBe(200);
+  expect(((await dup.json()) as { moved: unknown[] }).moved).toStrictEqual([{ key: `${dst.key}-1`, was: key }]);
   // Its old key and its new one name it together, and a key that names nothing is still refused.
-  assert.deepEqual(((await (await post([key, `${dst.key}-1`])).json()) as { moved: unknown[] }).moved, []);
-  assert.equal((await post([key, `${src.key}-99999`])).status, 400);
+  expect(((await (await post([key, `${dst.key}-1`])).json()) as { moved: unknown[] }).moved).toStrictEqual([]);
+  expect((await post([key, `${src.key}-99999`])).status).toBe(400);
 });
 
 test("a read token cannot move; an agent's write token can", async () => {
@@ -583,11 +582,11 @@ test("a read token cannot move; an agent's write token can", async () => {
   const i = await newIssue(src);
   const read = fetchAs({ ...(await asToken(f.ws.workspaceId, f.ws.agentId, "read")), "content-type": "application/json" });
   const r = await read(url(`/issues/${src.key}-${i.number}`), { method: "PATCH", body: JSON.stringify({ project: dst.key }) });
-  assert.equal(r.status, 403);
+  expect(r.status).toBe(403);
   const write = fetchAs({ ...(await asToken(f.ws.workspaceId, f.ws.agentId)), "content-type": "application/json" });
   const w = await write(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${src.key}-${i.number}`], project: dst.key }) });
-  assert.equal(w.status, 200);
-  assert.equal((await row(i.id)).projectId, dst.id);
+  expect(w.status).toBe(200);
+  expect((await row(i.id)).projectId).toBe(dst.id);
 });
 
 test("the snapshot carries formerKeys", async () => {
@@ -598,7 +597,7 @@ test("the snapshot carries formerKeys", async () => {
   const lines = [];
   for await (const l of snapshot(f.ws.slug, undefined)) lines.push(l);
   const b = lines.find((l) => l.t === "b" && l.m === "Issue" && l.r.some((r) => r[l.c.indexOf("id")] === i.id));
-  assert.ok(b && b.t === "b");
+  if (!(b && b.t === "b")) expect.unreachable();
   const r = b.r.find((x) => x[b.c.indexOf("id")] === i.id)!;
-  assert.deepEqual(r[b.c.indexOf("formerKeys")], [`${src.key}-1`]);
+  expect(r[b.c.indexOf("formerKeys")]).toStrictEqual([`${src.key}-1`]);
 });

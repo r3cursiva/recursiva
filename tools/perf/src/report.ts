@@ -9,13 +9,25 @@
 //
 // perf:net's byte baseline comes from CI alone (ADR 0023): the same commit measured 62.1 KB there and 69.8 KB on the Mac,
 // across a 2 % tolerance. Off CI its growth is a note, and `--update` takes CI's values instead of this machine's.
-import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export const ROOT = new URL("../../../", import.meta.url).pathname;
 const PERF = join(ROOT, "perf");
+
+type RunOptions = Pick<Bun.SpawnOptions.SpawnSyncOptions<"ignore", "pipe" | "inherit", "pipe" | "inherit" | "ignore">, "cwd" | "env" | "stdout" | "stderr">;
+
+/**
+ * Runs a command and returns its stdout, throwing when it fails, as execFileSync did. Bun.spawnSync only reports the
+ * exit, pipes stderr by default (here it goes to ours, so a failing tool says why) and hands the child the environment
+ * the process started with, not process.env as it is now.
+ */
+export function exec(cmd: string[], o: RunOptions = {}): string {
+  const r = Bun.spawnSync(cmd, { stdin: "ignore", stdout: "pipe", stderr: "inherit", env: { ...process.env }, ...o });
+  if (!r.success) throw new Error(`${cmd.join(" ")}: exited with ${r.signalCode ?? r.exitCode}`);
+  return r.stdout?.toString() ?? "";
+}
 
 export interface Metric {
   /** Key in the budget and baseline, e.g. `bundle.initial.br`. */
@@ -95,7 +107,7 @@ export function check(section: string, metrics: Metric[], extra: unknown): void 
   if (update) return accept(section, metrics, gitSha());
   if (failures.length) {
     console.error("\nFailed:\n  " + failures.join("\n  "));
-    console.error(`\nIf the growth is justified: pnpm perf:${section} --update and explain it in the commit.`);
+    console.error(`\nIf the growth is justified: bun run perf:${section} --update and explain it in the commit.`);
     process.exitCode = 1;
   }
 }
@@ -119,7 +131,7 @@ function accept(section: string, metrics: Metric[], commit: string | null): void
 
 /** Moves `section`'s ratcheted metrics to the values of the last Perf run on main, finished red or green. */
 export function acceptFromCi(section: string): void {
-  const gh = (...args: string[]) => execFileSync("gh", args, { cwd: ROOT, encoding: "utf8" });
+  const gh = (...args: string[]) => exec(["gh", ...args], { cwd: ROOT });
   const runs = JSON.parse(gh("run", "list", "--workflow", "Perf", "--branch", "main", "--limit", "10", "--json", "databaseId,headSha,conclusion")) as { databaseId: number; headSha: string; conclusion: string }[];
   const run = runs.find((r) => r.conclusion === "success" || r.conclusion === "failure");
   if (!run) throw new Error("no finished Perf run on main");
@@ -161,7 +173,7 @@ function sortKeys(o: Baseline): Baseline {
 
 function gitSha(): string | null {
   try {
-    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+    return exec(["git", "rev-parse", "--short", "HEAD"], { cwd: ROOT, stderr: "ignore" }).trim();
   } catch {
     return null;
   }
