@@ -14,10 +14,11 @@
     "build": "bun run --filter '*' build",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun run --filter '*' test",
-    "check": "bun run typecheck && bun run check:dupes && bun run check:copies && bun run check:dead && bun run test && bun run build && bun run perf:bundle",
+    "check": "bun run typecheck && bun run check:dupes && bun run check:copies && bun run check:dead && bun run check:hooks && bun run test && bun run build && bun run perf:bundle",
     "check:dupes": "jscpd",
     "check:dead": "knip",
     "check:copies": "bun tools/copies/src/cli.ts",
+    "check:hooks": "oxlint --deny-warnings",
     "sync:lab": "bun tools/sync-lab/src/cli.ts",
     "sync:browser": "bun tools/sync-lab/src/browser.ts",
     "perf:bundle": "bun tools/perf/src/bundle.ts",
@@ -40,6 +41,7 @@
     "cn": "0.5.0",
     "jscpd": "5.4.2",
     "knip": "6.42.1",
+    "oxlint": "1.95.0",
     "typescript": "7.0.2"
   },
   "workspaces": [
