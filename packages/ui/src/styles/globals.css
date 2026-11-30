@@ -3,8 +3,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-/* Mono is set at 400 only: 21 KB instead of 40 KB for the variable file. 500 renders as 400. */
-@import "@fontsource/jetbrains-mono/latin-400.css";
+/* Mono is set at 400 only: 21 KB instead of 40 KB for the variable file. 500 renders as 400. Named without ".css": `bun fmt`
+   reads this file to sort Tailwind classes and cannot resolve the name with it through the package's exports. */
+@import "@fontsource/jetbrains-mono/latin-400";
 /* The themes' colors (Ledger, Graphite and the rest): in @rsva/display, so the TUI reads them without React. */
 @import "@rsva/display/themes.css";
 

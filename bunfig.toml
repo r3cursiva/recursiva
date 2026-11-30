@@ -12,3 +12,24 @@ linker = "isolated"
 # `node` in scripts and `#!/usr/bin/env node` tools (knip, jscpd, cn) run on Bun. Bun reads this file only for `bun run`
 # from the root, `--filter` included; a package's own scripts say `bun --bun <tool>` so they run on Bun from its folder too.
 bun = true
+
+[fmt]
+# The formatter: `bun fmt` writes, `bun run check:fmt` (in `bun run check`) only checks. Width 120, the code's own.
+printWidth = 120
+# Template literals stay as written: with this on, the formatter re-indents an html`` tag's text and changes what it
+# says (a Telegram message gained line breaks).
+embeddedLanguageFormatting = "off"
+# Not formatted: files tools write (drizzle-kit's migration snapshots, the TUI mockups grid.py draws from the canvas),
+# the editor's HTML fixtures, kept byte for byte as pasted, and agents' worktrees in .claude (ignored only globally).
+ignorePatterns = [
+  "packages/schema/migrations/**",
+  "apps/tui/test/mockups/**",
+  "packages/editor/test/fixtures/**",
+  ".claude/**",
+]
+
+# Tailwind classes in a fixed order. The web's stylesheet, so the theme's own classes (text-ink-3, bg-signal…) count as
+# Tailwind's and are not pushed to the front; inside cn() and cva() too.
+[fmt.sortTailwindcss]
+stylesheet = "packages/ui/src/styles/globals.css"
+functions = ["cn", "cva"]

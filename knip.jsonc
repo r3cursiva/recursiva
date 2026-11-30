@@ -4,7 +4,9 @@
   "$schema": "https://unpkg.com/knip@6.42.1/schema-jsonc.json",
   "ignoreBinaries": [
     // Installed globally: gives `bun run dev` a stable https://rsva.localhost.
-    "portless"
+    "portless",
+    // Bun's own command (`bun fmt` in check:fmt), which knip reads as a binary named fmt.
+    "fmt"
   ],
   "workspaces": {
     // Its tests run through src/test/run.ts (`bun test` with a database of their own), which knip does not read; the
