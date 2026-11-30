@@ -8,7 +8,7 @@ Instructions for coding agents working in this repository. People: see [CONTRIBU
 - Bun at the version in `packageManager` of the root package.json, Docker for Postgres. `bun install`, `docker compose up -d db`,
   `bun run build`.
 - `bun run check` before every push: typecheck, duplicate code (`jscpd`, fails on any repeat of 50 tokens), unused files, exports and
-  dependencies (`knip`), tests, build, startup-bundle size. The `pre-push` hook in `.githooks` runs it.
+  dependencies (`knip`), the rules of hooks (`oxlint`, that rule only), tests, build, startup-bundle size. The `pre-push` hook in `.githooks` runs it.
 - Setup details, running the server and sample data: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Speed and size
