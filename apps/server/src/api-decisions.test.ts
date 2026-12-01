@@ -12,6 +12,18 @@ const json = async <T>(r: Promise<Response>) => (await (await r).json()) as T;
 const post = (as: Fetch, path: string, b: unknown = {}) => as(f.api(path), { method: "POST", body: JSON.stringify(b) });
 const tokenOf = async (userId: string, scope: "read" | "write" = "write") =>
   fetchAs({ ...(await asToken(f.ws.workspaceId, userId, scope)), "content-type": "application/json" });
+/** The owner's custom token that may only write comments. */
+async function commentsOnlyToken(): Promise<Fetch> {
+  const { secret } = await createToken({
+    workspaceId: f.ws.workspaceId,
+    userId: f.ws.ownerId,
+    name: "comments only",
+    scope: "custom",
+    grants: ["comments.write"],
+    createdById: f.ws.ownerId,
+  });
+  return fetchAs({ authorization: `Bearer ${secret}`, "content-type": "application/json" });
+}
 
 interface View {
   id: string;
@@ -323,15 +335,7 @@ test("a close proposal's close moves the issue to its done or canceled state, sa
     "a close proposal says where it takes the issue",
   ).toBe(400);
 
-  const { secret } = await createToken({
-    workspaceId: f.ws.workspaceId,
-    userId: f.ws.ownerId,
-    name: "comments only",
-    scope: "custom",
-    grants: ["comments.write"],
-    createdById: f.ws.ownerId,
-  });
-  const commentsOnly = fetchAs({ authorization: `Bearer ${secret}`, "content-type": "application/json" });
+  const commentsOnly = await commentsOnlyToken();
   const guarded = await issue("Shipped thing two");
   const d4 = ((await json<{ decision: View }>(ask(guarded, { ...CLOSE, as: "done" }))) as { decision: View }).decision;
   expect((await post(commentsOnly, `/decisions/${d4.id}/answer`, { option: 1 })).status).toBe(403);
@@ -400,15 +404,7 @@ test("no rule for hand-offs: none is saved from one, and none answers one", asyn
 });
 
 test("a hand-over writes the description: a token without the issues grant is refused before anything is written; its other answers go", async () => {
-  const { secret } = await createToken({
-    workspaceId: f.ws.workspaceId,
-    userId: f.ws.ownerId,
-    name: "comments only",
-    scope: "custom",
-    grants: ["comments.write"],
-    createdById: f.ws.ownerId,
-  });
-  const commentsOnly = fetchAs({ authorization: `Bearer ${secret}`, "content-type": "application/json" });
+  const commentsOnly = await commentsOnlyToken();
   const HAND = {
     kind: "handoff",
     question: "Hand it to Claude?",

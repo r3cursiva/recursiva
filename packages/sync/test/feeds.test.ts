@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { Action, IssueFeeds, IssueHistory, KeptFeed } from "@rsva/protocol";
 import type { Comment, GithubLink } from "@rsva/schema/models";
-import { harness, ISSUE, ME, online, reopened, snapshot, until, type Harness } from "./fake.ts";
+import { harness, ISSUE, ME, online, reopened, snapshot, subscribed, until, type Harness } from "./fake.ts";
 
 const [A] = ISSUE;
 const T0 = "2026-10-30T10:00:00.000Z";
@@ -137,8 +137,7 @@ test("before the catch-up a copy shows and is read-only: only `caught-up` vouche
   await until(() => feed.status === "ready", "feed");
   expect(feed.behind, "offline, or on the way: someone may have saved a description meanwhile").toBe(true);
   expect(feed.threads.map((t) => t.comment.body)).toStrictEqual(["kept"]);
-  again.socket().hello();
-  await until(() => again.socket().frames("sub").length > 0, "sub");
+  await subscribed(again);
   expect(feed.behind, "subscribed is not caught up").toBe(true);
   again.socket().push({ t: "caught-up" });
   expect(feed.behind).toBe(false);
@@ -152,8 +151,7 @@ test("what the catch-up brought makes the copy stale, and it is read again befor
   const feed = again.store.feed(A);
   await until(() => feed.status === "ready", "feed");
   again.history.set(A, { s: 11, history: [], comments: [], reactions: [], github: [], doc: null });
-  again.socket().hello();
-  await until(() => again.socket().frames("sub").length > 0, "sub");
+  await subscribed(again);
   again.socket().push({
     t: "d",
     a: [
@@ -209,8 +207,7 @@ test("while a resync loads its snapshot deltas are dropped, so a copy opened the
 test("a reload that fails after `caught-up` is tried again with no render asking", async () => {
   const h = await filled(kept(A, 10, { comments: [comment(CID, "old")] }));
   const again = await reopened(h);
-  again.socket().hello();
-  await until(() => again.socket().frames("sub").length > 0, "sub");
+  await subscribed(again);
   again.socket().push({ t: "d", a: [said(11, comment(CID, "old"))] });
   let fail = () => {};
   again.history.set(A, new Promise((_, no) => (fail = () => no(new Error("down")))));
@@ -287,8 +284,7 @@ const showsFresh = async (h: Harness) => {
 
 test("what changed while the tab was closed is known from the catch-up", async () => {
   const again = await reloaded(await filled(kept(A, 10, { comments: [comment(CID, "old")] })));
-  again.socket().hello();
-  await until(() => again.socket().frames("sub").length > 0, "sub");
+  await subscribed(again);
   expect(again.socket().frames("sub")[0]!.s).toBe(10);
   again.socket().push({ t: "d", a: [said(11, comment(CID, "old"))] });
   await showsFresh(again);

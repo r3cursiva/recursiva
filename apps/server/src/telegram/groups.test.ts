@@ -3,7 +3,6 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { NOTIFY_DEFAULTS, type Op, type TelegramGroupLink, type TelegramView } from "@rsva/protocol";
 import { ISSUE_KEY } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
-import { forgetRoles } from "../auth/access.ts";
 import type { Mail } from "../auth/mail.ts";
 import { db, schema } from "../db.ts";
 import { follow as followAll } from "../notify/follow.ts";
@@ -11,7 +10,7 @@ import { notifyFixture, setPrefs } from "../notify/fixture.ts";
 import { sendGroupCycles } from "../notify/morning.ts";
 import { sendDue } from "../notify/send.ts";
 import { sendGroupsDue, sendTelegramDue } from "../notify/telegram.ts";
-import { addMember, agedSession, asUser, fetchAs, startServer, tenThenLimited } from "../test/helpers.ts";
+import { addMember, agedSession, asUser, fetchAs, makeGuest, startServer, tenThenLimited } from "../test/helpers.ts";
 import { TelegramError, webhookSecret } from "./api.ts";
 import { fakeTelegram } from "./fake.ts";
 
@@ -259,11 +258,7 @@ test("an event the group was not given, or a group whose linker lost access, get
   await patch({ events: ["urgent"] });
   await newIssue(f.ws.ownerId, { priority: 1 });
   await follow(now);
-  await db
-    .update(member)
-    .set({ role: "guest" })
-    .where(and(eq(member.workspaceId, f.ws.workspaceId), eq(member.userId, me.id)));
-  forgetRoles();
+  await makeGuest(f.ws.workspaceId, me.id);
   await sendGroupsDue(api, ORIGIN, now, f.ws.workspaceId);
   expect(toGroup(chatId).length, "the group reads only what its linker may").toBe(0);
 });

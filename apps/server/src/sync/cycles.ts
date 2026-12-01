@@ -33,10 +33,10 @@ import { db, schema, type Tx } from "../db.ts";
 import { name } from "../http.ts";
 import { cycleColumns } from "./columns.ts";
 import { metered } from "./history.ts";
-import { created, diff, lockOwned, unusedBy } from "./rows.ts";
+import { created, diff, lockOwned, projectInWorkspace, unusedBy } from "./rows.ts";
 import { TxError, type Pending } from "./tx-error.ts";
 
-const { project, cycle, issue, member, workflowState, syncAction, accountSettings } = schema;
+const { cycle, issue, member, workflowState, syncAction, accountSettings } = schema;
 
 const uuid = z.uuid();
 const day = z.iso.date();
@@ -84,14 +84,8 @@ export const cycleOpSchemas = [
 export const todayUtc = () => new Date().toISOString().slice(0, 10);
 
 /** The project row, locked: date changes and numbers of its cycles take turns on it. */
-async function lockProject(tx: Tx, workspaceId: string, projectId: string): Promise<void> {
-  const [p] = await tx
-    .select({ id: project.id })
-    .from(project)
-    .where(and(eq(project.id, projectId), eq(project.workspaceId, workspaceId)))
-    .for("update");
-  if (!p) throw new TxError("bad_ref", "project is not in the workspace");
-}
+const lockProject = (tx: Tx, workspaceId: string, projectId: string) =>
+  projectInWorkspace(tx, workspaceId, projectId, true);
 
 /** Dates a cycle may take: both or none, in order, not too long, and clear of the project's other cycles. */
 async function checkDates(

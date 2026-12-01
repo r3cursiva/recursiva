@@ -4,9 +4,10 @@ import { ME, online, reopened, WS } from "./fake.ts";
 
 const SAM = "00000000-0000-7000-8000-0000000000f1";
 
-test("a member who joins shows up; a role change shows at once and reverts when refused", async () => {
-  const { store, socket } = await online();
-  socket().push({
+/** Online, after Sam joined as a member. */
+async function withSam() {
+  const h = await online();
+  h.socket().push({
     t: "d",
     a: [
       {
@@ -18,6 +19,11 @@ test("a member who joins shows up; a role change shows at once and reverts when 
       },
     ],
   });
+  return h;
+}
+
+test("a member who joins shows up; a role change shows at once and reverts when refused", async () => {
+  const { store, socket } = await withSam();
   expect(store.users.get(SAM)?.role).toBe("member");
 
   store.setMemberRole(SAM, "admin");
@@ -30,19 +36,7 @@ test("a member who joins shows up; a role change shows at once and reverts when 
 });
 
 test("removing a member keeps their row with role null, so their name still shows", async () => {
-  const { store, socket } = await online();
-  socket().push({
-    t: "d",
-    a: [
-      {
-        id: 11,
-        m: "User",
-        mid: SAM,
-        a: "I",
-        d: { id: SAM, email: "sam@x.dev", name: "Sam", kind: "human", role: "member" },
-      },
-    ],
-  });
+  const { store, socket } = await withSam();
   store.removeMember(SAM);
   expect(store.users.get(SAM)?.name).toBe("Sam");
   expect(store.users.get(SAM)?.role).toBe(null);

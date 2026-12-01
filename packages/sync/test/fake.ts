@@ -25,6 +25,13 @@ export const WS = {
   triagers: [],
 };
 export const ME = "00000000-0000-7000-8000-0000000000a1";
+/** The viewer's settings a harness's snapshot answer carries unless a test changes them. */
+export const SETTINGS: AccountSettings = {
+  timeZone: "Europe/Sofia",
+  weekStart: 0,
+  theme: { mode: "dark", light: "latte", dark: "mocha" },
+  ui: { panes: "flat", density: "comfortable", start: "inbox", project: "issues", quiet: 7 },
+};
 export const PROJECT = "00000000-0000-7000-8000-0000000000b1";
 export const TODO = "00000000-0000-7000-8000-0000000000c1";
 export const DONE = "00000000-0000-7000-8000-0000000000c2";
@@ -212,12 +219,7 @@ export function harness(opts: Partial<SyncStoreOptions> & { idb?: IDBFactory; se
     idb: opts.idb ?? new IDBFactory(),
     serve: opts.serve ?? snapshot(10),
     refuse: null,
-    settings: {
-      timeZone: "Europe/Sofia",
-      weekStart: 0,
-      theme: { mode: "dark", light: "latte", dark: "mocha" },
-      ui: { panes: "flat", density: "comfortable", start: "inbox", project: "issues", quiet: 7 },
-    },
+    settings: structuredClone(SETTINGS),
     me: ME,
     history: new Map(),
     projectHistory: new Map(),
@@ -276,15 +278,31 @@ export const until = (cond: () => boolean, what = "condition"): Promise<number> 
 export async function online(opts: Parameters<typeof harness>[0] = {}): Promise<Harness> {
   const h = harness(opts);
   await h.store.start();
-  h.socket().hello();
-  await until(() => h.socket().frames("sub").length > 0, "sub");
+  await subscribed(h);
   return h;
 }
+
+/** Says `hello` on the latest socket and waits for the store to subscribe. */
+export async function subscribed(h: Harness): Promise<void> {
+  h.socket().hello();
+  await until(() => h.socket().frames("sub").length > 0, "sub");
+}
+
+/** An answer to GET /sync/history/:issueId, cut at s = 10: empty but for `history`. */
+export const historyAnswer = (history: Partial<IssueHistory> = {}): IssueHistory => ({
+  s: 10,
+  history: [],
+  comments: [],
+  reactions: [],
+  github: [],
+  doc: null,
+  ...history,
+});
 
 /** A started store with issue `id`'s feed loaded from `history` (answer cut at s = 10). */
 export async function openedFeed(id: string, history: Partial<IssueHistory> = {}) {
   const h = await online();
-  h.history.set(id, { s: 10, history: [], comments: [], reactions: [], github: [], doc: null, ...history });
+  h.history.set(id, historyAnswer(history));
   const feed = h.store.feed(id);
   expect(feed.status).toBe("loading");
   await until(() => feed.status === "ready", "feed");

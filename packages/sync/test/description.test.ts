@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Action, IssueHistory } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
-import { ISSUE, ME, online, openedFeed, PROJECT, TODO, until } from "./fake.ts";
+import { historyAnswer, ISSUE, ME, online, openedFeed, PROJECT, TODO, until } from "./fake.ts";
 
 const [A] = ISSUE;
 const OTHER = "00000000-0000-7000-8000-0000000000a2";
@@ -20,8 +20,10 @@ const saved = (id: number, text: string | null, at = T1, by = OTHER): Action => 
   by,
 });
 
-const opened = (h: Partial<IssueHistory> = {}) =>
-  openedFeed(A, { doc: { id: A, doc: doc("server v1"), updatedAt: T1 }, ...h });
+/** The description the server holds when a test starts. */
+const V1 = { id: A, doc: doc("server v1"), updatedAt: T1 };
+
+const opened = (h: Partial<IssueHistory> = {}) => openedFeed(A, { doc: V1, ...h });
 
 test("the description loads with the feed and follows deltas; the issue's updatedAt moves with it; history says only that it changed", async () => {
   const { store, feed, socket } = await opened();
@@ -79,14 +81,7 @@ test("an edit made offline survives a reload and is sent when the socket is back
   await h.store.persist();
   h.store.dispose();
   const again = await online({ idb: h.idb });
-  again.history.set(A, {
-    s: 10,
-    history: [],
-    comments: [],
-    reactions: [],
-    github: [],
-    doc: { id: A, doc: doc("server v1"), updatedAt: T1 },
-  });
+  again.history.set(A, historyAnswer({ doc: V1 }));
   const tx = again
     .socket()
     .frames("tx")
@@ -108,14 +103,7 @@ test("a failed first load leaves the description unknown (no document, status er
   const feed = h.store.feed(A);
   await until(() => feed.status === "error", "the failed load");
   expect(h.store.description(A)).toBe(undefined);
-  h.history.set(A, {
-    s: 10,
-    history: [],
-    comments: [],
-    reactions: [],
-    github: [],
-    doc: { id: A, doc: doc("server v1"), updatedAt: T1 },
-  });
+  h.history.set(A, historyAnswer({ doc: V1 }));
   feed.retry();
   expect(feed.status).toBe("loading");
   await until(() => feed.status === "ready", "the retry");

@@ -1,6 +1,6 @@
 // Agent runs over REST (RSVA-636): claims, leases, the stop rules and their reset, against a database of the test run.
 import { expect, test } from "bun:test";
-import { and, eq, isNull, sql as dsql } from "drizzle-orm";
+import { and, eq, isNull, sql as dsql, type SQL } from "drizzle-orm";
 import type { Fetch } from "@rsva/protocol";
 import { db, schema } from "./db.ts";
 import { doneComment } from "./runs.ts";
@@ -85,6 +85,13 @@ const commentsStarting = async (key: string, start: string) =>
 const stopComments = (key: string) => commentsStarting(key, "Stopped the");
 const complete = (as: Fetch, key: string, body: Record<string, unknown> = {}) =>
   call(as, "POST", runs(key, "/complete"), body);
+/** The runs of the workspace's issue with this title, narrowed by `more`. */
+const runsTitled = (title: string, ...more: SQL[]) =>
+  db
+    .select({ id: schema.run.id })
+    .from(schema.run)
+    .innerJoin(schema.issue, eq(schema.issue.id, schema.run.issueId))
+    .where(and(...more, eq(schema.issue.workspaceId, f.ws.workspaceId), eq(schema.issue.title, title)));
 
 test("a claim is a live run; a second claim on the issue is refused, naming who holds it and until when", async () => {
   const key = await newIssue("Claimed by one agent");
@@ -110,17 +117,7 @@ test("two claims racing leave exactly one live run", async () => {
   const key = await newIssue("Raced for");
   const both = await Promise.all([claim(f.agent, key), claim(other, key)]);
   expect(both.map((r) => r.status).sort(), JSON.stringify(both.map((r) => r.body))).toStrictEqual([201, 409]);
-  const live = await db
-    .select({ id: schema.run.id })
-    .from(schema.run)
-    .innerJoin(schema.issue, eq(schema.issue.id, schema.run.issueId))
-    .where(
-      and(
-        isNull(schema.run.outcome),
-        eq(schema.issue.workspaceId, f.ws.workspaceId),
-        eq(schema.issue.title, "Raced for"),
-      ),
-    );
+  const live = await runsTitled("Raced for", isNull(schema.run.outcome));
   expect(live.length).toBe(1);
 });
 
@@ -376,11 +373,7 @@ test("the same error with a done between still stops the loop", async () => {
 test("attempts older than a day do not count", async () => {
   const key = await newIssue("Came back later");
   await failTwice(key);
-  const old = await db
-    .select({ id: schema.run.id })
-    .from(schema.run)
-    .innerJoin(schema.issue, eq(schema.issue.id, schema.run.issueId))
-    .where(and(eq(schema.issue.workspaceId, f.ws.workspaceId), eq(schema.issue.title, "Came back later")));
+  const old = await runsTitled("Came back later");
   for (const { id } of old)
     await db
       .update(schema.run)
@@ -423,6 +416,21 @@ async function reviewForPeople(then: () => Promise<void>): Promise<void> {
   } finally {
     await db.update(schema.workflowState).set({ onlyPeople: false }).where(eq(schema.workflowState.id, review[0]!.id));
   }
+}
+
+/** A done work run, inside reviewForPeople: the move to review is refused and the issue stays; its one comment. */
+async function completeRefused(key: string, body: Record<string, unknown>): Promise<{ done: Answer; comment: string }> {
+  await claim(f.agent, key);
+  const done = await complete(f.agent, key, body);
+  expect(done.status, JSON.stringify(done.body)).toBe(200);
+  expect([done.body.review?.moved, done.body.comment], JSON.stringify(done.body)).toStrictEqual([
+    false,
+    { written: true },
+  ]);
+  expect(await stateOf(key)).toBe("In Progress");
+  const [comment, ...more] = await commentsStarting(key, "Completed the");
+  expect(more.length).toBe(0);
+  return { done, comment: comment!.body };
 }
 
 test("a refused move to review still leaves the comment of what was tried, saying the issue stays", async () => {
@@ -566,18 +574,9 @@ test("a done work run whose move to review is refused still leaves the evidence,
     state: "In Progress",
   });
   await reviewForPeople(async () => {
-    await claim(f.agent, key);
-    const done = await complete(f.agent, key, { evidence: ["it does"] });
-    expect(done.status, JSON.stringify(done.body)).toBe(200);
-    expect([done.body.review?.moved, done.body.comment], JSON.stringify(done.body)).toStrictEqual([
-      false,
-      { written: true },
-    ]);
+    const { done, comment } = await completeRefused(key, { evidence: ["it does"] });
     expect(done.body.review!.refused!).toMatch(/people set this state/);
-    expect(await stateOf(key)).toBe("In Progress");
-    const [comment, ...more] = await commentsStarting(key, "Completed the");
-    expect(more.length).toBe(0);
-    expect(comment!.body).toMatch(
+    expect(comment).toMatch(
       /^1\. it works — it does\n\nThe move to review was refused \(.*people set this state.*\), so the issue stays where it is\.$/m,
     );
   });
@@ -614,17 +613,8 @@ test("a failure of the environment is recorded as blocked, takes no agent attemp
 test("a done work run without criteria whose move to review is refused still says why on the issue", async () => {
   const key = await newIssue("Nothing to prove, review for people", { state: "In Progress" });
   await reviewForPeople(async () => {
-    await claim(f.agent, key);
-    const done = await complete(f.agent, key, { note: "PR #7" });
-    expect(done.status, JSON.stringify(done.body)).toBe(200);
-    expect([done.body.review?.moved, done.body.comment], JSON.stringify(done.body)).toStrictEqual([
-      false,
-      { written: true },
-    ]);
-    expect(await stateOf(key)).toBe("In Progress");
-    const [comment, ...more] = await commentsStarting(key, "Completed the");
-    expect(more.length).toBe(0);
-    expect(comment!.body).toMatch(
+    const { comment } = await completeRefused(key, { note: "PR #7" });
+    expect(comment).toMatch(
       /^Completed the work stage\.\n\nPR #7\n\nThe move to review was refused \(.*people set this state.*\), so the issue stays where it is\.$/,
     );
   });

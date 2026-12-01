@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import type { AccountMe, DeltaFrame } from "@rsva/protocol";
+import type { AccountMe } from "@rsva/protocol";
 import { PICTURE_MAX } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
 import { createHash } from "node:crypto";
@@ -15,7 +15,9 @@ import {
   importFixture,
   lastSyncId,
   limited,
+  ownersOf,
   startServer,
+  userSet,
   type Fixture,
 } from "../test/helpers.ts";
 
@@ -172,12 +174,8 @@ test("a bad value, an unknown field or a token is refused", async () => {
 
 test("a new name reaches every workspace of the person in one action each, live", async () => {
   const p = await inBoth();
-  const [ca, cb] = await Promise.all([
-    (await Client.open(server.url, await asUser(a.ownerId))).subscribe(a),
-    (await Client.open(server.url, await asUser(b.ownerId))).subscribe(b),
-  ]);
-  const renamed = (f: { t: string }) =>
-    f.t === "d" && (f as DeltaFrame).a.some((x) => x.m === "User" && x.mid === p.id && x.d?.name === "Ада Лавлейс");
+  const [ca, cb] = await ownersOf(server.url, a, b);
+  const renamed = userSet(p.id, "name", "Ада Лавлейс");
   const seen = [ca.next(renamed), cb.next(renamed)];
 
   const r = await patch(p.headers, { name: "  Ада   Лавлейс " });
@@ -202,13 +200,9 @@ test("a new name reaches every workspace of the person in one action each, live"
 
 test("a creature for the avatar reaches every workspace of the person, and null goes back to the name's own", async () => {
   const p = await inBoth();
-  const [ca, cb] = await Promise.all([
-    (await Client.open(server.url, await asUser(a.ownerId))).subscribe(a),
-    (await Client.open(server.url, await asUser(b.ownerId))).subscribe(b),
-  ]);
+  const [ca, cb] = await ownersOf(server.url, a, b);
   const creature = "c1:5,40,60,-12,82,2,40,30,50,1";
-  const drawn = (to: string | null) => (f: { t: string }) =>
-    f.t === "d" && (f as DeltaFrame).a.some((x) => x.m === "User" && x.mid === p.id && x.d?.avatar === to);
+  const drawn = (to: string | null) => userSet(p.id, "avatar", to);
   const seen = [ca.next(drawn(creature)), cb.next(drawn(creature))];
   expect((await patch(p.headers, { avatar: creature })).status).toBe(200);
   await Promise.all(seen);
@@ -238,14 +232,10 @@ const pictureOf = async (id: string) =>
 
 test("a picture reaches every workspace of the person in one action each, live, and is served to their colleagues", async () => {
   const p = await inBoth();
-  const [ca, cb] = await Promise.all([
-    (await Client.open(server.url, await asUser(a.ownerId))).subscribe(a),
-    (await Client.open(server.url, await asUser(b.ownerId))).subscribe(b),
-  ]);
+  const [ca, cb] = await ownersOf(server.url, a, b);
   const bytes = png(256, 256);
   const hash = sha(bytes);
-  const changed = (f: { t: string }) =>
-    f.t === "d" && (f as DeltaFrame).a.some((x) => x.m === "User" && x.mid === p.id && x.d?.picture === hash);
+  const changed = userSet(p.id, "picture", hash);
   const seen = [ca.next(changed), cb.next(changed)];
 
   const r = await put(p.headers, bytes);
@@ -316,9 +306,7 @@ test("taking the picture away puts the creature back everywhere and the old addr
   expect((await get(p.headers, hash)).status).toBe(404);
 
   const ca = await (await Client.open(server.url, await asUser(a.ownerId))).subscribe(a);
-  const gone = ca.next(
-    (f) => f.t === "d" && (f as DeltaFrame).a.some((x) => x.m === "User" && x.mid === p.id && x.d?.picture === null),
-  );
+  const gone = ca.next(userSet(p.id, "picture", null));
   const r = await remove(p.headers);
   expect(r.status).toBe(200);
   expect(await r.json()).toStrictEqual({ picture: null });

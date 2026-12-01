@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { forgetRoles } from "../auth/access.ts";
 import { db, schema } from "../db.ts";
 import { setPrefs } from "../notify/fixture.ts";
-import { addMember } from "../test/helpers.ts";
+import { addMember, makeGuest } from "../test/helpers.ts";
 import { parseCommand } from "./commands.ts";
 import { muteFor } from "./mute.ts";
 import { chatHarness, type Answer } from "./test-chat.ts";
@@ -13,6 +13,11 @@ import { chatHarness, type Answer } from "./test-chat.ts";
 const { telegramChat, issue, attachment, blob, inboxMark, notifyOutbox } = schema;
 const { answered, files, f, tx, newIssue, say, press, buttons, person, deliver } = chatHarness();
 const stateOf = (group: string) => f.refs.states.find((s) => s.group === group)!.id;
+const marksOf = (userId: string, issueId: string) =>
+  db
+    .select()
+    .from(inboxMark)
+    .where(and(eq(inboxMark.userId, userId), eq(inboxMark.issueId, issueId)));
 
 test("a command and what follows it; a duration for /mute", () => {
   expect(parseCommand("/new  Fix the login ")).toStrictEqual({ name: "new", args: "Fix the login" });
@@ -78,10 +83,7 @@ test("/inbox: unread lines with Read buttons; Read marks the line, Mark all read
   const one = await press(chatId, read[0]!.callback_data);
   expect(one.text).toMatch(/1 unread/);
   expect(answered.at(-1)!.text).toBe("Marked as read");
-  const [mark] = await db
-    .select()
-    .from(inboxMark)
-    .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, b)));
+  const [mark] = await marksOf(me.id, b);
   expect(mark && mark.readId > 0, "the newest line was the first").toBeTruthy();
 
   // Drawn before anything happened: nothing on it to mark.
@@ -102,10 +104,7 @@ test("Read marks a line up to the message's time: what came after keeps it unrea
   await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id, set: { stateId: stateOf("started") } }]);
   const answer = await press(chatId, `r:0:${id}`, drawn, true);
   expect(answer.text, "the newer event keeps the line").toMatch(/1 unread/);
-  const [mark] = await db
-    .select()
-    .from(inboxMark)
-    .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id)));
+  const [mark] = await marksOf(me.id, id);
   expect(mark && mark.readId > 0, "read up to the first event").toBeTruthy();
   const now = await press(chatId, `r:0:${id}`);
   expect(now.text).toMatch(/Nothing unread/);
@@ -166,11 +165,7 @@ test("/new: an issue in the project of the person's last one; a photo as its cap
     .where(and(eq(blob.workspaceId, f.ws.workspaceId), eq(blob.sha256, att!.sha256!)));
   expect(stored!.size).toBe(30);
 
-  await db
-    .update(schema.member)
-    .set({ role: "guest" })
-    .where(and(eq(schema.member.workspaceId, f.ws.workspaceId), eq(schema.member.userId, me.id)));
-  forgetRoles();
+  await makeGuest(f.ws.workspaceId, me.id);
   expect((await say(chatId, { text: "/new Not allowed" })).text, "no project the person may write in").toMatch(
     /cannot create issues in any project/,
   );
@@ -334,10 +329,7 @@ test("a notification carries Open and Snooze 2h; Snooze 2h snoozes the line, say
 
   const at = Date.now();
   const answer = await press(chatId, `sn:${id}`);
-  const [mark] = await db
-    .select()
-    .from(inboxMark)
-    .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id)));
+  const [mark] = await marksOf(me.id, id);
   expect(
     mark && Math.abs(Date.parse(mark.snoozedUntil!) - at - 2 * 3_600_000) < 60_000,
     "snoozed for two hours",
@@ -351,10 +343,7 @@ test("a notification carries Open and Snooze 2h; Snooze 2h snoozes the line, say
 
   // Again: a word, nothing changes.
   const again = await press(chatId, `sn:${id}`);
-  const [same] = await db
-    .select()
-    .from(inboxMark)
-    .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id)));
+  const [same] = await marksOf(me.id, id);
   expect(same!.snoozedUntil).toBe(mark!.snoozedUntil);
   expect(answered.findLast((x) => x.callbackId === `qsn:${id}`)!.text!).toMatch(/^Already snoozed until \d\d:\d\d$/);
   expect(shown(again).map((b) => b.text)).toStrictEqual([toast, "⋯"]);
@@ -365,12 +354,7 @@ test("Snooze 2h from a chat that is not linked, or for an issue the person canno
   const stranger = await press(777_001, `sn:${id}`);
   expect<unknown>(stranger).toStrictEqual({});
   expect(answered.findLast((x) => x.callbackId === `qsn:${id}`)!.text!).toMatch(/not connected/);
-  expect(
-    await db
-      .select()
-      .from(inboxMark)
-      .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id))),
-  ).toStrictEqual([]);
+  expect(await marksOf(me.id, id)).toStrictEqual([]);
 
   await db
     .delete(schema.member)
@@ -379,12 +363,7 @@ test("Snooze 2h from a chat that is not linked, or for an issue the person canno
   expect<unknown>(await press(chatId, `sn:${id}`)).toStrictEqual({});
   expect(answered.findLast((x) => x.callbackId === `qsn:${id}`)!.text).toBe("You cannot see this issue any more");
   expect<unknown>(await press(chatId, "sn:not-an-id")).toStrictEqual({});
-  expect(
-    await db
-      .select()
-      .from(inboxMark)
-      .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id))),
-  ).toStrictEqual([]);
+  expect(await marksOf(me.id, id)).toStrictEqual([]);
 });
 
 /** A button pressed on a message whose text Telegram sends along, as it does for every callback. */
@@ -524,11 +503,5 @@ test("notifications only: a notification has Open alone, and the chat takes no c
     expect<unknown>(await press(chatId, data), data).toStrictEqual({});
     expect(answered.findLast((x) => x.callbackId === `q${data}`)!.text!, data).toMatch(/notifications only/);
   }
-  expect(
-    await db
-      .select()
-      .from(inboxMark)
-      .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id))),
-    "not snoozed, not read",
-  ).toStrictEqual([]);
+  expect(await marksOf(me.id, id), "not snoozed, not read").toStrictEqual([]);
 });

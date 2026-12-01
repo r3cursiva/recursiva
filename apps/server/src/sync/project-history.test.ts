@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { COMMENT_EXCERPT, type HistoryLevel, type Op, type ProjectHistory } from "@rsva/protocol";
 import { fromMarkdown } from "@rsva/editor/markdown";
 import type { DocJSON, GithubEvent } from "@rsva/schema/models";
-import { importFixture, issueWithRefs, serverWithIssue, type ServerWithIssue } from "../test/helpers.ts";
+import { importFixture, issueWithRefs, newComment, serverWithIssue, type ServerWithIssue } from "../test/helpers.ts";
 import { applyServerChange, applyTx } from "./write.ts";
 
 let { server, ws, refs, owner } = {} as ServerWithIssue;
@@ -11,12 +11,6 @@ beforeAll(async () => ({ server, ws, refs, owner } = await serverWithIssue()));
 afterAll(() => server.close());
 
 const as = (actor: string, ops: Op[]) => applyTx(ws.workspaceId, actor, randomUUID(), ops);
-const say = (issueId: string, body: string): Op => ({
-  op: "create",
-  m: "Comment",
-  id: randomUUID(),
-  set: { issueId, body },
-});
 const url = (projectId: string, level: string, until?: string) =>
   `${server.url}/sync/project-history?project=${projectId}&level=${level}${until ? `&until=${encodeURIComponent(until)}` : ""}`;
 const read = async (level: HistoryLevel, until?: string) => {
@@ -40,7 +34,7 @@ test("GET /sync/project-history: the level decides which changes and whether com
     { op: "update", m: "Issue", id, set: { stateId: second!.id, labelIds: [otherLabels[0]!.id] } },
   ]);
   await as(ws.agentId, [{ op: "update", m: "Issue", id, set: { priority: 2 } }]);
-  await as(ws.agentId, [say(id, "x".repeat(COMMENT_EXCERPT + 50))]);
+  await as(ws.agentId, [newComment(id, "x".repeat(COMMENT_EXCERPT + 50))]);
   const last = await as(ws.agentId, [
     { op: "update", m: "Document", id, set: { doc: fromMarkdown("The plan") as DocJSON } },
   ]);
@@ -138,7 +132,7 @@ test("GET /sync/project-history without a project: the whole workspace's, every 
     },
   ]);
   await as(ws.ownerId, [{ op: "update", m: "Issue", id: here, set: { priority: 1 } }]);
-  await as(ws.agentId, [say(there, "seen")]);
+  await as(ws.agentId, [newComment(there, "seen")]);
   const r = await owner(`${server.url}/sync/project-history?ws=${ws.slug}&level=steps`);
   expect(r.status).toBe(200);
   const h = (await r.json()) as ProjectHistory;
@@ -172,7 +166,7 @@ test("GET /sync/project-history comes in pages: newest first, `until` gives the 
   const made: string[] = [];
   // 300 comments of a kilobyte, ten to a transaction: over a page of 256 KB.
   for (let t = 0; t < 30; t++) {
-    const ops = Array.from({ length: 10 }, (_, n) => say(id, `${t}:${n} ${"y".repeat(1000)}`));
+    const ops = Array.from({ length: 10 }, (_, n) => newComment(id, `${t}:${n} ${"y".repeat(1000)}`));
     made.push(...ops.map((o) => o.id));
     await as(ws.agentId, ops);
   }

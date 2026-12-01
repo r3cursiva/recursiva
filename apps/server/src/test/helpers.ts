@@ -4,10 +4,11 @@ import { randomBytes, randomUUID } from "node:crypto";
 import net from "node:net";
 import { afterAll, beforeAll, expect } from "bun:test";
 import { generate, type PresetName } from "@rsva/fixtures";
-import { parseServerFrame, type ClientFrame, type Fetch, type ServerFrame } from "@rsva/protocol";
+import { parseServerFrame, type ClientFrame, type Fetch, type Op, type ServerFrame } from "@rsva/protocol";
 import { and, eq } from "drizzle-orm";
 import type { Scope } from "@rsva/policy";
 import { buildApp, type AppOptions } from "../app.ts";
+import { forgetRoles } from "../auth/access.ts";
 import { serve } from "../http/serve.ts";
 import type { Mail } from "../auth/mail.ts";
 import { sha256 } from "../auth/secret.ts";
@@ -15,7 +16,7 @@ import { createSession, forgetSessions } from "../auth/sessions.ts";
 import { createToken } from "../auth/tokens.ts";
 import { db, schema, sql } from "../db.ts";
 import { importBundle } from "../import.ts";
-import { TxError } from "../sync/write.ts";
+import { applyTx, TxError } from "../sync/write.ts";
 
 // The pool keeps the process alive: close it when the file's tests are done.
 afterAll(() => sql.end({ timeout: 1 }));
@@ -129,6 +130,21 @@ export function apiFixture(then?: (ws: Fixture) => Promise<unknown>): {
   afterAll(() => f.server.close());
   f.api = (path, slug = f.ws.slug) => `${f.server.url}/api/v1/workspaces/${slug}${path}`;
   return f;
+}
+
+/** Sets the rights the workspace opens to members (and agents), as its owner. */
+export const setMemberRights = (ws: Fixture, rights: string[]) =>
+  applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [
+    { op: "update", m: "Workspace", id: ws.workspaceId, set: { memberRights: rights } },
+  ]);
+
+/** Makes the member a guest of the workspace, with the cached roles dropped. */
+export async function makeGuest(workspaceId: string, userId: string): Promise<void> {
+  await db
+    .update(schema.member)
+    .set({ role: "guest" })
+    .where(and(eq(schema.member.workspaceId, workspaceId), eq(schema.member.userId, userId)));
+  forgetRoles();
 }
 
 /** A loopback Origin: what a page of the local server sends, and what the guard lets through. */
@@ -285,6 +301,18 @@ export class Client {
   }
 }
 
+/** Clients of the owners of both workspaces, each subscribed to its own. */
+export async function ownersOf(url: string, a: Fixture, b: Fixture): Promise<[Client, Client]> {
+  return Promise.all([
+    (await Client.open(url, await asUser(a.ownerId))).subscribe(a),
+    (await Client.open(url, await asUser(b.ownerId))).subscribe(b),
+  ]);
+}
+
+/** A delta frame that sets this field of the user to `value`. */
+export const userSet = (id: string, field: string, value: unknown) => (f: ServerFrame) =>
+  f.t === "d" && f.a.some((x) => x.m === "User" && x.mid === id && x.d?.[field] === value);
+
 /**
  * Asks for /ws over a bare TCP socket: the status the server answered and the socket, with the server's frames left
  * unread. A WebSocket shows neither: a refused upgrade reaches it as an error event only, and it answers every ping.
@@ -341,6 +369,14 @@ export const rejects = async (p: Promise<unknown>, code: string, msg?: RegExp) =
   expect(await rejection(p)).toSatisfy(
     (e: unknown) => e instanceof TxError && e.code === code && (!msg || msg.test(e.message)),
   );
+
+/** The op that writes a new comment on the issue. */
+export const newComment = (issueId: string, body: string): Op => ({
+  op: "create",
+  m: "Comment",
+  id: randomUUID(),
+  set: { issueId, body },
+});
 
 export const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

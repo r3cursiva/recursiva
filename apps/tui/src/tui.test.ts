@@ -571,30 +571,36 @@ test("the issue screen at 80×24, as TuiIssue80: the head, the key, the title, i
   expect(page).toBe(22 - 8);
 });
 
+/** A draft pull request with passing checks, PLNR-7's in the properties panel; a test changes what it checks. */
+const pull412 = (more: Partial<IssueDetails["pulls"][number]> = {}): IssueDetails["pulls"][number] => ({
+  number: 412,
+  title: "Dock the view panel",
+  state: "draft",
+  checks: "pass",
+  failing: 0,
+  url: "https://github.com/r3cursiva/recursiva/pull/412",
+  ...more,
+});
+
+/** PLNR-7's properties panel with every section filled but sub-issues; a test changes what it checks. */
+const panelDetails = (more: Partial<IssueDetails> = {}): IssueDetails => ({
+  project: { key: "PLNR", name: "Recursiva", tile: ["#ffffff", "#7a5c34"] },
+  parent: { key: "PLNR-290", title: "Views: saved, shared and docked" },
+  assignees: [{ email: "a@acme.test", initials: "AV", tone: "slate" }],
+  delegate: { email: "bot@example.com", agent: true },
+  cycle: { name: "C7", dates: "Nov 3 – 16", done: 9, total: 14 },
+  relations: [{ kind: "blocks", key: "PLNR-307", mark: { name: "Todo", glyph: "○", tone: "status-todo" } }],
+  pulls: [pull412()],
+  links: [{ site: "Figma", title: "View panel", url: "https://www.figma.com/file/view-panel" }],
+  children: [],
+  created: { day: "Oct 28", by: "a@acme.test" },
+  updated: "2m ago",
+  ...more,
+});
+
 test("from 120 columns the properties sit in a panel on the right, as TuiIssue: state, priority, cycle and its progress, people, labels, project, parent, relations, pull request, links", () => {
   const v = reading();
-  const details: IssueDetails = {
-    project: { key: "PLNR", name: "Recursiva", tile: ["#ffffff", "#7a5c34"] },
-    parent: { key: "PLNR-290", title: "Views: saved, shared and docked" },
-    assignees: [{ email: "a@acme.test", initials: "AV", tone: "slate" }],
-    delegate: { email: "bot@example.com", agent: true },
-    cycle: { name: "C7", dates: "Nov 3 – 16", done: 9, total: 14 },
-    relations: [{ kind: "blocks", key: "PLNR-307", mark: { name: "Todo", glyph: "○", tone: "status-todo" } }],
-    pulls: [
-      {
-        number: 412,
-        title: "Dock the view panel",
-        state: "draft",
-        checks: "pass",
-        failing: 0,
-        url: "https://github.com/r3cursiva/recursiva/pull/412",
-      },
-    ],
-    links: [{ site: "Figma", title: "View panel", url: "https://www.figma.com/file/view-panel" }],
-    children: [],
-    created: { day: "Oct 28", by: "a@acme.test" },
-    updated: "2m ago",
-  };
+  const details = panelDetails();
   const g = new Grid(120, 36);
   paintIssue(g, { ...v, place: { at: 2, of: 7, prev: "PLNR-306", next: "PLNR-304" }, details });
   const rows = [...Array(g.h).keys()].map((y) => row(g, y));
@@ -644,28 +650,14 @@ test("a click (RSVA-479): a pull request or a link opens its address, an issue's
     who: null,
     when: "Oct 30",
   };
-  const details: IssueDetails = {
-    project: { key: "PLNR", name: "Recursiva", tile: ["#ffffff", "#7a5c34"] },
+  const details = panelDetails({
     parent: { key: "PLNR-290", title: "Views" },
-    assignees: [{ email: "a@acme.test", initials: "AV", tone: "slate" }],
     delegate: null,
     cycle: null,
-    relations: [{ kind: "blocks", key: "PLNR-307", mark: { name: "Todo", glyph: "○", tone: "status-todo" } }],
-    pulls: [
-      {
-        number: 412,
-        title: "Dock the view panel",
-        state: "draft",
-        checks: "pass",
-        failing: 0,
-        url: "https://github.com/r3cursiva/recursiva/pull/412",
-      },
-    ],
-    links: [{ site: "Figma", title: "View panel", url: "https://www.figma.com/file/view-panel" }],
     children: [kid],
     created: { day: "Oct 28", by: null },
     updated: "now",
-  };
+  });
   const card = { ...v.card, description: "See [the spec](https://example.com/spec) and PLNR-5." };
   const g = new Grid(120, 40);
   paintIssue(g, { ...v, card, activity: { status: "ready", comments: 0, older: false, rows: [] }, details });
@@ -699,14 +691,7 @@ test("a click (RSVA-479): a pull request or a link opens its address, an issue's
 });
 
 test("the panel's pull request says one failing check in the singular, the same words as the web", () => {
-  const pull = (failing: number): IssueDetails["pulls"][number] => ({
-    number: 412,
-    title: "Dock the view panel",
-    state: "open",
-    checks: "fail",
-    failing,
-    url: "https://github.com/r3cursiva/recursiva/pull/412",
-  });
+  const pull = (failing: number) => pull412({ state: "open", checks: "fail", failing });
   const panel = (failing: number) => {
     const g = new Grid(120, 36);
     paintIssue(g, {
@@ -734,14 +719,12 @@ test("the panel's pull request says one failing check in the singular, the same 
 
 test("the issue screen at any size from 60×12 to 212×50: nothing crosses into the panel or past the window, the panel only from 120 columns, its end said when cut", () => {
   const v = reading();
-  const details: IssueDetails = {
-    project: { key: "PLNR", name: "Recursiva", tile: ["#ffffff", "#7a5c34"] },
+  const details = panelDetails({
     parent: { key: "PLNR-290", title: "Views: saved, shared and docked with a long title that does not fit" },
     assignees: [
       { email: "a@acme.test", initials: "AV", tone: "slate" },
       { email: "someone.with.a.long.address@example.com", initials: "SL", tone: "sand" },
     ],
-    delegate: { email: "bot@example.com", agent: true },
     cycle: { name: "C7", dates: "Nov 3 – 16", done: 3, total: 14 },
     relations: Array.from({ length: 6 }, (_, n) => ({
       kind: "related",
@@ -749,20 +732,14 @@ test("the issue screen at any size from 60×12 to 212×50: nothing crosses into 
       mark: { name: "Todo", glyph: "○", tone: "status-todo" as const },
     })),
     pulls: [
-      {
-        number: 412,
+      pull412({
         title: "Dock the view panel beside the list on every wide screen we have",
         state: "open",
         checks: "fail",
         failing: 2,
-        url: "https://github.com/r3cursiva/recursiva/pull/412",
-      },
+      }),
     ],
-    links: [{ site: "Figma", title: "View panel", url: "https://www.figma.com/file/view-panel" }],
-    children: [],
-    created: { day: "Oct 28", by: "a@acme.test" },
-    updated: "2m ago",
-  };
+  });
   const long = {
     ...v,
     source: "label:feature state:open assignee:me a query long enough to reach the place",

@@ -17,19 +17,17 @@ import { DiskBlobStore } from "../files/store.ts";
 import { follow as followAll } from "../notify/follow.ts";
 import { notifyFixture, quietAround, setPrefs } from "../notify/fixture.ts";
 import { sendTelegramDue } from "../notify/telegram.ts";
-import { forgetRoles } from "../auth/access.ts";
 import { DAILY_FAILURES } from "../auth/codes.ts";
 import { randomSecret, sha256 } from "../auth/secret.ts";
 import type { Mail } from "../auth/mail.ts";
-import { addMember, agedSession, asUser, fetchAs, startServer, tenThenLimited } from "../test/helpers.ts";
+import { addMember, agedSession, asUser, fetchAs, makeGuest, startServer, tenThenLimited } from "../test/helpers.ts";
 import { TelegramError, webhookSecret } from "./api.ts";
 import { fakeTelegram } from "./fake.ts";
 import { maskEmail } from "./message.ts";
 import { qrPath } from "./routes.ts";
 import { codeToTelegram, dropTelegramCode } from "./sign-in.ts";
 
-const { notifyOutbox, telegramChat, telegramCode, comment, member, loginFailure, loginCode, signInDevice, blob } =
-  schema;
+const { notifyOutbox, telegramChat, telegramCode, comment, loginFailure, loginCode, signInDevice, blob } = schema;
 const ORIGIN = "https://plan.example.test";
 const SECRET = webhookSecret("123:test");
 
@@ -47,6 +45,19 @@ beforeAll(
     })),
 );
 afterAll(() => server.close());
+
+const telegramRows = (userId: string, issueId: string) =>
+  db
+    .select()
+    .from(notifyOutbox)
+    .where(
+      and(eq(notifyOutbox.userId, userId), eq(notifyOutbox.issueId, issueId), eq(notifyOutbox.channel, "telegram")),
+    );
+const commentsBy = (issueId: string, authorId: string) =>
+  db
+    .select()
+    .from(comment)
+    .where(and(eq(comment.issueId, issueId), eq(comment.authorId, authorId)));
 
 const post = (body: unknown, secret = SECRET) =>
   fetch(`${server.url}/api/telegram/webhook`, {
@@ -296,10 +307,7 @@ test("after Disconnect, what was on its way to the chat is dropped", async () =>
   const before = sent.length;
   await sendTelegramDue(api, ORIGIN, now, f.ws.workspaceId);
   expect(sent.filter((s, i) => i >= before && s.chatId === chatId).length).toBe(0);
-  const [row] = await db
-    .select()
-    .from(notifyOutbox)
-    .where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, id), eq(notifyOutbox.channel, "telegram")));
+  const [row] = await telegramRows(me.id, id);
   expect(row!.status).toBe("dropped");
 });
 
@@ -309,12 +317,7 @@ test("a server without a bot writes no Telegram rows", async () => {
   const id = await newIssue(f.ws.ownerId);
   await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id, set: { assigneeIds: [me.id] } }]);
   await followAll(f.ws.workspaceId, new Date());
-  expect(
-    await db
-      .select()
-      .from(notifyOutbox)
-      .where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, id), eq(notifyOutbox.channel, "telegram"))),
-  ).toStrictEqual([]);
+  expect(await telegramRows(me.id, id)).toStrictEqual([]);
 });
 
 test("the settings carry the chat; Send a test reaches it; Disconnect deletes it", async () => {
@@ -411,10 +414,7 @@ test("in quiet hours it goes silently, or waits for their end; a blocked bot sto
   await setPrefs(me.id, { ...quiet(false), rules: { assigned: { telegram: "now" } } }, "UTC");
   const held = await assign();
   await follow(f.ws.workspaceId, now);
-  const [row] = await db
-    .select()
-    .from(notifyOutbox)
-    .where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, held), eq(notifyOutbox.channel, "telegram")));
+  const [row] = await telegramRows(me.id, held);
   expect(Date.parse(row!.dueAt) > now.getTime(), "held until quiet hours end").toBeTruthy();
 
   await refusing(new TelegramError(403, "Forbidden: bot was blocked by the user"), async () => {
@@ -427,12 +427,7 @@ test("in quiet hours it goes silently, or waits for their end; a blocked bot sto
   // No new rows for a chat that refuses.
   const next = await assign();
   await follow(f.ws.workspaceId, now);
-  expect(
-    await db
-      .select()
-      .from(notifyOutbox)
-      .where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, next), eq(notifyOutbox.channel, "telegram"))),
-  ).toStrictEqual([]);
+  expect(await telegramRows(me.id, next)).toStrictEqual([]);
 });
 
 test("a 429 holds the chat for its retry_after without spending a try; another refusal waits for the lease (RSVA-212)", async () => {
@@ -510,10 +505,7 @@ test("a reply to a notification posts as the person's comment, in the thread it 
   const answer = await say(chatId, "Works for me, ship it", messageId);
   expect(answer.text!).toMatch(new RegExp(`Posted to <code>${ISSUE_KEY}</code> as your comment`));
   expect(answer.reply_parameters?.message_id, "the answer sits under the reply").toBe(9000);
-  const [c] = await db
-    .select()
-    .from(comment)
-    .where(and(eq(comment.issueId, id), eq(comment.authorId, me.id)));
+  const [c] = await commentsBy(id, me.id);
   expect(c!.body).toBe("Works for me, ship it");
   expect(c!.parentId, "in the mention's thread").toBe(root);
 });
@@ -551,10 +543,7 @@ test("a comment's pictures follow its message as a reply to it, and a reply to o
     const before = pictures.length;
     await sendTelegramDue(api, ORIGIN, new Date(now.getTime() + 11 * 60_000), f.ws.workspaceId, blobs);
     const messageId = sent.findLastIndex((s) => s.chatId === chatId) + 1;
-    const [row] = await db
-      .select()
-      .from(notifyOutbox)
-      .where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, id), eq(notifyOutbox.channel, "telegram")));
+    const [row] = await telegramRows(me.id, id);
     return { id, messageId, html: sent[messageId - 1]!.html, row: row!, albums: pictures.slice(before) };
   };
   try {
@@ -584,10 +573,7 @@ test("a comment's pictures follow its message as a reply to it, and a reply to o
 
     const answer = await say(chatId, "The second one is cut off", album!.ids[1]);
     expect(answer.text!).toMatch(new RegExp(`Posted to <code>${ISSUE_KEY}</code> as your comment`));
-    const [c] = await db
-      .select()
-      .from(comment)
-      .where(and(eq(comment.issueId, both.id), eq(comment.authorId, me.id)));
+    const [c] = await commentsBy(both.id, me.id);
     expect(c!.body).toBe("The second one is cut off");
 
     // A picture whose bytes are gone: the message went, and stays sent.
@@ -622,18 +608,9 @@ test("a message that is no reply, or a reply to something else, posts nothing an
 
 test("a person who lost access to the workspace cannot comment from Telegram", async () => {
   const { me, chatId, id, messageId } = await mentionedInTelegram();
-  await db
-    .update(member)
-    .set({ role: "guest" })
-    .where(and(eq(member.workspaceId, f.ws.workspaceId), eq(member.userId, me.id)));
-  forgetRoles();
+  await makeGuest(f.ws.workspaceId, me.id);
   expect((await say(chatId, "still here?", messageId)).text!).toMatch(/no longer have access/);
-  expect(
-    await db
-      .select()
-      .from(comment)
-      .where(and(eq(comment.issueId, id), eq(comment.authorId, me.id))),
-  ).toStrictEqual([]);
+  expect(await commentsBy(id, me.id)).toStrictEqual([]);
 });
 
 test("after moving to another chat, a reply there to the same message number posts nothing", async () => {
@@ -644,12 +621,7 @@ test("after moving to another chat, a reply there to the same message number pos
   await start(other, `/start ${link.code}`);
   expect((await setActions(as, true)).status).toBe(204);
   expect((await say(other, "wrong place", messageId)).text!).toMatch(/not about an issue/);
-  expect(
-    await db
-      .select()
-      .from(comment)
-      .where(and(eq(comment.issueId, id), eq(comment.authorId, me.id))),
-  ).toStrictEqual([]);
+  expect(await commentsBy(id, me.id)).toStrictEqual([]);
 });
 
 // ── Sign-in codes (PLNR-215) ─────────────────────────────────────────────────────────────────────────────────────────
@@ -866,12 +838,7 @@ test("Not me under the notice voids the code; again, from another chat or for a 
 test("a linked chat gets notifications only: a reply posts nothing, the test message says so (RSVA-496)", async () => {
   const { me, as, chatId, id, messageId } = await mentionedInTelegram(false);
   expect((await say(chatId, "Works for me", messageId)).text!).toMatch(/notifications only/);
-  expect(
-    await db
-      .select()
-      .from(comment)
-      .where(and(eq(comment.issueId, id), eq(comment.authorId, me.id))),
-  ).toStrictEqual([]);
+  expect(await commentsBy(id, me.id)).toStrictEqual([]);
   expect((await as(`${server.url}/auth/telegram/test`, { method: "POST" })).status).toBe(204);
   expect(sent.at(-1)!.html).toMatch(/Notifications only/);
 });

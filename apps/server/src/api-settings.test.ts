@@ -5,8 +5,7 @@ import { LABEL_COLORS } from "@rsva/schema/settings";
 import { eq, sql } from "drizzle-orm";
 import type { Fetch } from "@rsva/protocol";
 import { db, schema } from "./db.ts";
-import { applyTx } from "./sync/write.ts";
-import { importFixture, jsonTokens, startServer, type Fixture } from "./test/helpers.ts";
+import { importFixture, jsonTokens, setMemberRights, startServer, type Fixture } from "./test/helpers.ts";
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let ws: Fixture;
@@ -259,13 +258,9 @@ test("rights come before any write: the agent's delete of a label on more issues
   expect(n > 500, `${n} issues: more than one transaction`).toBeTruthy();
 
   // Labels closed to members for this test: the agent's delete is refused before any of its transactions.
-  const rights = (r: string[]) =>
-    applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [
-      { op: "update", m: "Workspace", id: ws.workspaceId, set: { memberRights: r } },
-    ]);
-  await rights([]);
+  await setMemberRights(ws, []);
   const refused = await call(agent, "DELETE", "/labels/wide?project=CORE");
-  await rights(["labels.write"]);
+  await setMemberRights(ws, ["labels.write"]);
   expect([refused.status, refused.data.message]).toStrictEqual([
     403,
     "a member cannot change Label; an admin can open Labels to members in Settings › Members",

@@ -26,7 +26,6 @@ import {
 } from "@rsva/protocol";
 import { Button } from "@rsva/ui/components/button";
 import { Checkbox } from "@rsva/ui/components/checkbox";
-import { Dialog, DialogContent, DialogTitle } from "@rsva/ui/components/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,6 +47,7 @@ import { ProjectChip } from "./project-chip.tsx";
 import {
   CopyField,
   left,
+  LinkDialog,
   reauthOr,
   ReauthNote,
   Step,
@@ -279,141 +279,135 @@ export const GroupDialog = observer(function GroupDialog({
     );
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        showCloseButton
-        aria-describedby={undefined}
-        className="gap-0 p-0 text-[13px]/[1.45] sm:max-w-[600px]"
-      >
-        <div className="flex items-center gap-2.5 border-b px-5 py-4">
-          <UsersThreeIcon className="size-4" />
-          <DialogTitle className="text-[15px] font-semibold">
-            {mode.kind === "edit"
-              ? mode.group.title
-              : mode.kind === "relink"
-                ? `Link ${mode.group.title} again`
-                : "Add a group chat"}
-          </DialogTitle>
-        </div>
-        <div className="flex flex-col gap-5 p-5">
-          {linking &&
-            (reauth ? (
-              <ReauthNote
-                why="A group keeps getting notifications after this session ends, so linking it needs a recent sign-in."
-                onConfirm={() => setDeclined(false)}
-              />
-            ) : error ? (
-              <p role="alert" className="m-0 text-ink-2">
-                {error}
-              </p>
-            ) : (
-              <ol className="m-0 flex list-none flex-col gap-3.5 p-0">
-                <Step n={linked ? <CheckIcon weight="bold" className="size-[11px]" /> : "1"}>
-                  <span>
-                    Add <b className="font-semibold">@{bot}</b> to the group: Telegram asks which one and sends the code
-                    there itself.
-                  </span>
-                  {link && !expired && !linked && (
-                    <Button render={<a href={link.url} target="_blank" rel="noreferrer" />} nativeButton={false}>
-                      <ArrowSquareOutIcon />
-                      Open Telegram
-                    </Button>
-                  )}
-                </Step>
-                {!linked && (
-                  <Step n="2">
-                    <span>Or, in a group the bot is already in, send:</span>
-                    {link && !expired && <CopyField text={link.command} label="Copy command" what="Command" />}
-                  </Step>
-                )}
-                <Step n={linked ? <CheckIcon weight="bold" className="size-[11px]" /> : "3"}>
-                  {linked ? (
-                    <span className="flex items-center gap-2 self-stretch rounded-[6px] bg-ground px-3 py-2">
-                      <UsersThreeIcon className="size-4 shrink-0 text-ink-2" />
-                      <span className="min-w-0 flex-1 truncate">
-                        <b className="font-semibold">{found.title}</b>
-                        {found.members ? ` · ${found.members} members` : ""}, linked by you
-                      </span>
-                    </span>
-                  ) : link && expired ? (
-                    <span className="flex items-center gap-2.5 self-stretch rounded-[6px] bg-ground px-3 py-2 text-[12.5px] text-ink-2">
-                      <span className="flex-1">This code has expired.</span>
-                      <Button variant="outline" size="sm" onClick={() => setRound((r) => r + 1)}>
-                        New code
-                      </Button>
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-2.5 self-stretch rounded-[6px] bg-ground px-3 py-2 text-[12.5px] text-ink-2">
-                      <Spinner className="size-[15px] shrink-0 text-ink-3 motion-reduce:animate-none" />
-                      <span className="flex-1">Waiting for the group. This updates on its own.</span>
-                      {link && (
-                        <span className="font-mono text-[11px] text-ink-3">
-                          code works {left(Date.parse(link.expiresAt) - now)}
-                        </span>
-                      )}
-                    </span>
-                  )}
-                </Step>
-              </ol>
-            ))}
-          <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold">Projects</span>
-            <div role="group" aria-label="Projects" className="flex flex-wrap gap-1.5">
-              {list.map((p) => {
-                const on = projects.includes(p.id);
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setProjects(toggle(projects, p.id))}
-                    className={cn(
-                      "inline-flex h-7 items-center gap-1.5 rounded-[6px] border pr-2.5 pl-1.5 text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:h-9",
-                      on
-                        ? "border-inverse bg-inverse text-inverse-ink"
-                        : "border-control-border bg-panel text-ink-2 hover:border-rule-strong",
-                    )}
-                  >
-                    <LetterTile
-                      name={p.key}
-                      {...(p.color ? { tone: p.color } : {})}
-                      className="size-4 rounded-[4px] text-[8.5px]"
-                    />
-                    {p.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[13px] font-semibold">Events</span>
-            {GROUP_EVENTS.map((e) => (
-              <label key={e.id} className="flex cursor-pointer items-start gap-2.5 rounded-[6px] py-1.5 max-md:py-2.5">
-                <Checkbox
-                  checked={events.includes(e.id)}
-                  onCheckedChange={() => setEvents(toggle(events, e.id))}
-                  className="mt-px"
-                />
-                <span className="flex flex-col gap-px">
-                  {e.label}
-                  <span className="text-[12px] text-ink-3">{e.hint}</span>
+    <LinkDialog
+      icon={UsersThreeIcon}
+      title={
+        mode.kind === "edit"
+          ? mode.group.title
+          : mode.kind === "relink"
+            ? `Link ${mode.group.title} again`
+            : "Add a group chat"
+      }
+      onClose={onClose}
+    >
+      <div className="flex flex-col gap-5 p-5">
+        {linking &&
+          (reauth ? (
+            <ReauthNote
+              why="A group keeps getting notifications after this session ends, so linking it needs a recent sign-in."
+              onConfirm={() => setDeclined(false)}
+            />
+          ) : error ? (
+            <p role="alert" className="m-0 text-ink-2">
+              {error}
+            </p>
+          ) : (
+            <ol className="m-0 flex list-none flex-col gap-3.5 p-0">
+              <Step n={linked ? <CheckIcon weight="bold" className="size-[11px]" /> : "1"}>
+                <span>
+                  Add <b className="font-semibold">@{bot}</b> to the group: Telegram asks which one and sends the code
+                  there itself.
                 </span>
-              </label>
-            ))}
+                {link && !expired && !linked && (
+                  <Button render={<a href={link.url} target="_blank" rel="noreferrer" />} nativeButton={false}>
+                    <ArrowSquareOutIcon />
+                    Open Telegram
+                  </Button>
+                )}
+              </Step>
+              {!linked && (
+                <Step n="2">
+                  <span>Or, in a group the bot is already in, send:</span>
+                  {link && !expired && <CopyField text={link.command} label="Copy command" what="Command" />}
+                </Step>
+              )}
+              <Step n={linked ? <CheckIcon weight="bold" className="size-[11px]" /> : "3"}>
+                {linked ? (
+                  <span className="flex items-center gap-2 self-stretch rounded-[6px] bg-ground px-3 py-2">
+                    <UsersThreeIcon className="size-4 shrink-0 text-ink-2" />
+                    <span className="min-w-0 flex-1 truncate">
+                      <b className="font-semibold">{found.title}</b>
+                      {found.members ? ` · ${found.members} members` : ""}, linked by you
+                    </span>
+                  </span>
+                ) : link && expired ? (
+                  <span className="flex items-center gap-2.5 self-stretch rounded-[6px] bg-ground px-3 py-2 text-[12.5px] text-ink-2">
+                    <span className="flex-1">This code has expired.</span>
+                    <Button variant="outline" size="sm" onClick={() => setRound((r) => r + 1)}>
+                      New code
+                    </Button>
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-2.5 self-stretch rounded-[6px] bg-ground px-3 py-2 text-[12.5px] text-ink-2">
+                    <Spinner className="size-[15px] shrink-0 text-ink-3 motion-reduce:animate-none" />
+                    <span className="flex-1">Waiting for the group. This updates on its own.</span>
+                    {link && (
+                      <span className="font-mono text-[11px] text-ink-3">
+                        code works {left(Date.parse(link.expiresAt) - now)}
+                      </span>
+                    )}
+                  </span>
+                )}
+              </Step>
+            </ol>
+          ))}
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold">Projects</span>
+          <div role="group" aria-label="Projects" className="flex flex-wrap gap-1.5">
+            {list.map((p) => {
+              const on = projects.includes(p.id);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setProjects(toggle(projects, p.id))}
+                  className={cn(
+                    "inline-flex h-7 items-center gap-1.5 rounded-[6px] border pr-2.5 pl-1.5 text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:h-9",
+                    on
+                      ? "border-inverse bg-inverse text-inverse-ink"
+                      : "border-control-border bg-panel text-ink-2 hover:border-rule-strong",
+                  )}
+                >
+                  <LetterTile
+                    name={p.key}
+                    {...(p.color ? { tone: p.color } : {})}
+                    className="size-4 rounded-[4px] text-[8.5px]"
+                  />
+                  {p.name}
+                </button>
+              );
+            })}
           </div>
-          <p className="m-0 text-caption text-ink-3">
-            Everyone in the group sees these, as far as you may read them in this workspace.
-          </p>
         </div>
-        <div className="flex items-center justify-end gap-2 rounded-b-xl border-t bg-ground px-5 py-3">
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button disabled={!linked || !projects.length || !events.length} onClick={save}>
-            Save group
-          </Button>
+        <div className="flex flex-col gap-1">
+          <span className="text-[13px] font-semibold">Events</span>
+          {GROUP_EVENTS.map((e) => (
+            <label key={e.id} className="flex cursor-pointer items-start gap-2.5 rounded-[6px] py-1.5 max-md:py-2.5">
+              <Checkbox
+                checked={events.includes(e.id)}
+                onCheckedChange={() => setEvents(toggle(events, e.id))}
+                className="mt-px"
+              />
+              <span className="flex flex-col gap-px">
+                {e.label}
+                <span className="text-[12px] text-ink-3">{e.hint}</span>
+              </span>
+            </label>
+          ))}
         </div>
-      </DialogContent>
-    </Dialog>
+        <p className="m-0 text-caption text-ink-3">
+          Everyone in the group sees these, as far as you may read them in this workspace.
+        </p>
+      </div>
+      <div className="flex items-center justify-end gap-2 rounded-b-xl border-t bg-ground px-5 py-3">
+        <Button variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button disabled={!linked || !projects.length || !events.length} onClick={save}>
+          Save group
+        </Button>
+      </div>
+    </LinkDialog>
   );
 });

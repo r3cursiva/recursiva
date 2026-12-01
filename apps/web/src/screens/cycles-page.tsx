@@ -102,6 +102,13 @@ export const ProjectCycles = observer(function ProjectCycles({ ws, project }: { 
   const by = (s: string) => all.filter((c) => statusOf(c) === s);
   const current = [...by("active"), ...by("ended")];
   const completed = by("completed").reverse();
+  // Upcoming cycles and drafts take a new cycle and edits; completed ones are read-only.
+  const editable = {
+    ws,
+    project,
+    onAdd: () => open({ kind: "new" }),
+    onEdit: (c: Cycle) => open({ kind: "edit", cycle: c }),
+  };
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-ground">
       <ProjectHeader ws={ws} project={project}>
@@ -128,23 +135,12 @@ export const ProjectCycles = observer(function ProjectCycles({ ws, project }: { 
                 onComplete={() => open({ kind: "complete", cycle: c })}
               />
             ))}
+            <Section {...editable} title="Upcoming" note="start in date order" cycles={by("upcoming")} />
             <Section
-              ws={ws}
-              project={project}
-              title="Upcoming"
-              note="start in date order"
-              cycles={by("upcoming")}
-              onAdd={() => open({ kind: "new" })}
-              onEdit={(c) => open({ kind: "edit", cycle: c })}
-            />
-            <Section
-              ws={ws}
-              project={project}
+              {...editable}
               title="Drafts"
               note="no dates yet: plan issues before picking dates"
               cycles={by("draft")}
-              onAdd={() => open({ kind: "new" })}
-              onEdit={(c) => open({ kind: "edit", cycle: c })}
             />
             <Section ws={ws} project={project} title="Completed" note="read-only" cycles={completed} />
           </div>

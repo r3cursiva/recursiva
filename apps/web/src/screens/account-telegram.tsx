@@ -34,7 +34,6 @@ import {
   type TelegramView,
 } from "@rsva/protocol";
 import { Button } from "@rsva/ui/components/button";
-import { Dialog, DialogContent, DialogTitle } from "@rsva/ui/components/dialog";
 import { RadioGroup, RadioGroupItem } from "@rsva/ui/components/radio-group";
 import { Segmented } from "@rsva/ui/components/segmented";
 import { SettingRow, SettingsSection } from "@rsva/ui/components/settings";
@@ -54,6 +53,7 @@ import { Toggle, useNotifySettings } from "./account-notifications.tsx";
 import { notice, reported } from "./notice.ts";
 import {
   CopyField,
+  LinkDialog,
   ReauthNote,
   Step,
   left,
@@ -557,136 +557,124 @@ function ConnectTelegram({
       />
     );
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        showCloseButton
-        aria-describedby={undefined}
-        className="gap-0 p-0 text-[13px]/[1.45] sm:max-w-[600px]"
-      >
-        <div className="flex items-center gap-2.5 border-b px-5 py-4">
-          <TelegramLogoIcon className="size-4" />
-          <DialogTitle className="text-[15px] font-semibold">
-            {chat ? "Telegram connected" : "Connect Telegram"}
-          </DialogTitle>
-        </div>
-        {!chat ? (
-          <>
-            <div className="flex flex-col gap-4 p-5">
-              {reauth ? (
-                <ReauthNote
-                  why="Sign-in codes go to this chat too, so connecting it needs a recent sign-in."
-                  onConfirm={() => setDeclined(false)}
-                />
-              ) : error ? (
-                <p role="alert" className="m-0 text-ink-2">
-                  {error}
-                </p>
-              ) : (
-                <div className="grid grid-cols-[184px_minmax(0,1fr)] items-start gap-[22px] max-md:grid-cols-1">
-                  <Qr link={link} expired={expired} />
-                  <ol className="m-0 flex list-none flex-col gap-3.5 p-0">
-                    <Step n="1">
-                      <span>
-                        {phone
-                          ? "Open the link in Telegram on this phone."
-                          : "Scan with your phone’s camera, or open the link on this computer."}
-                      </span>
-                      {link && !expired && (
-                        <>
-                          <Button render={<a href={link.url} target="_blank" rel="noreferrer" />} nativeButton={false}>
-                            <ArrowSquareOutIcon />
-                            Open Telegram
-                          </Button>
-                          <CopyField text={link.url.replace("https://", "")} label="Copy link" what="Link" />
-                        </>
-                      )}
-                    </Step>
-                    <Step n="2">
-                      <span>
-                        Press <b className="font-semibold">Start</b> in the chat with @{bot}.
-                      </span>
-                    </Step>
-                  </ol>
-                </div>
-              )}
-              {link &&
-                (expired ? (
-                  <div className="flex items-center gap-2.5 rounded-[6px] bg-ground px-3 py-2.5 text-[12.5px] text-ink-2">
-                    <span className="flex-1">This link has expired.</span>
-                    <Button variant="outline" size="sm" onClick={() => setRound((r) => r + 1)}>
-                      New link
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2.5 rounded-[6px] bg-ground px-3 py-2.5 text-[12.5px] text-ink-2">
-                    <Spinner className="size-[15px] shrink-0 text-ink-3 motion-reduce:animate-none" />
-                    <span className="flex-1">Waiting for Start in Telegram. This page updates on its own.</span>
-                    <span className="font-mono text-[11px] text-ink-3">
-                      link works {left(Date.parse(link.expiresAt) - now)}
+    <LinkDialog icon={TelegramLogoIcon} title={chat ? "Telegram connected" : "Connect Telegram"} onClose={onClose}>
+      {!chat ? (
+        <>
+          <div className="flex flex-col gap-4 p-5">
+            {reauth ? (
+              <ReauthNote
+                why="Sign-in codes go to this chat too, so connecting it needs a recent sign-in."
+                onConfirm={() => setDeclined(false)}
+              />
+            ) : error ? (
+              <p role="alert" className="m-0 text-ink-2">
+                {error}
+              </p>
+            ) : (
+              <div className="grid grid-cols-[184px_minmax(0,1fr)] items-start gap-[22px] max-md:grid-cols-1">
+                <Qr link={link} expired={expired} />
+                <ol className="m-0 flex list-none flex-col gap-3.5 p-0">
+                  <Step n="1">
+                    <span>
+                      {phone
+                        ? "Open the link in Telegram on this phone."
+                        : "Scan with your phone’s camera, or open the link on this computer."}
                     </span>
-                  </div>
-                ))}
-            </div>
-            <div className="flex items-center gap-2 rounded-b-xl border-t bg-ground px-5 py-3 max-md:flex-wrap">
-              <span className="flex-1 text-caption text-ink-3">
-                {link && !expired && (
-                  <>
-                    No camera? Send <span className="font-mono text-ink">/start {link.code}</span> to @{bot}.
-                  </>
-                )}
-              </span>
-              <Button variant="outline" onClick={onClose}>
-                Cancel
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="flex flex-col gap-4 p-5">
-              <div className="flex flex-col items-center gap-2 pt-1.5 pb-1 text-center">
-                <CheckCircleIcon className="size-9 text-success" />
-                <b className="text-[16px] font-semibold">
-                  Connected as {[chat.name, chat.username && `@${chat.username}`].filter(Boolean).join(" · ")}
-                </b>
-                <span className="text-caption text-ink-3">A test message is in your chat with @{bot}.</span>
+                    {link && !expired && (
+                      <>
+                        <Button render={<a href={link.url} target="_blank" rel="noreferrer" />} nativeButton={false}>
+                          <ArrowSquareOutIcon />
+                          Open Telegram
+                        </Button>
+                        <CopyField text={link.url.replace("https://", "")} label="Copy link" what="Link" />
+                      </>
+                    )}
+                  </Step>
+                  <Step n="2">
+                    <span>
+                      Press <b className="font-semibold">Start</b> in the chat with @{bot}.
+                    </span>
+                  </Step>
+                </ol>
               </div>
-              <div className="flex flex-col gap-2">
-                <span className="text-[13px] font-semibold">What should come to Telegram?</span>
-                <RadioGroup
-                  aria-label="What should come to Telegram?"
-                  value={start}
-                  onValueChange={(v) => setStart(v as typeof start)}
-                  className="gap-0 overflow-hidden rounded-lg border"
-                >
-                  {TELEGRAM_STARTS.map((s) => (
-                    <label
-                      key={s.id}
-                      className="flex cursor-pointer items-start gap-2.5 border-t border-rule-soft bg-panel px-3 py-2.5 first:border-t-0 hover:bg-row-hover has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset"
-                    >
-                      <RadioGroupItem value={s.id} className="mt-px" />
-                      <span className="flex flex-col gap-px">
-                        {s.label}
-                        <span className="text-[12px] text-ink-3">{s.hint}</span>
-                      </span>
-                    </label>
-                  ))}
-                </RadioGroup>
-                <span className="text-caption text-ink-3">You can change each event later in Notifications.</span>
-              </div>
+            )}
+            {link &&
+              (expired ? (
+                <div className="flex items-center gap-2.5 rounded-[6px] bg-ground px-3 py-2.5 text-[12.5px] text-ink-2">
+                  <span className="flex-1">This link has expired.</span>
+                  <Button variant="outline" size="sm" onClick={() => setRound((r) => r + 1)}>
+                    New link
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2.5 rounded-[6px] bg-ground px-3 py-2.5 text-[12.5px] text-ink-2">
+                  <Spinner className="size-[15px] shrink-0 text-ink-3 motion-reduce:animate-none" />
+                  <span className="flex-1">Waiting for Start in Telegram. This page updates on its own.</span>
+                  <span className="font-mono text-[11px] text-ink-3">
+                    link works {left(Date.parse(link.expiresAt) - now)}
+                  </span>
+                </div>
+              ))}
+          </div>
+          <div className="flex items-center gap-2 rounded-b-xl border-t bg-ground px-5 py-3 max-md:flex-wrap">
+            <span className="flex-1 text-caption text-ink-3">
+              {link && !expired && (
+                <>
+                  No camera? Send <span className="font-mono text-ink">/start {link.code}</span> to @{bot}.
+                </>
+              )}
+            </span>
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex flex-col gap-4 p-5">
+            <div className="flex flex-col items-center gap-2 pt-1.5 pb-1 text-center">
+              <CheckCircleIcon className="size-9 text-success" />
+              <b className="text-[16px] font-semibold">
+                Connected as {[chat.name, chat.username && `@${chat.username}`].filter(Boolean).join(" · ")}
+              </b>
+              <span className="text-caption text-ink-3">A test message is in your chat with @{bot}.</span>
             </div>
-            <div className="flex items-center justify-end gap-2 rounded-b-xl border-t bg-ground px-5 py-3">
-              <Button
-                variant="outline"
-                onClick={() => void reported(call("POST", "/auth/telegram/test"), "Test message sent")}
+            <div className="flex flex-col gap-2">
+              <span className="text-[13px] font-semibold">What should come to Telegram?</span>
+              <RadioGroup
+                aria-label="What should come to Telegram?"
+                value={start}
+                onValueChange={(v) => setStart(v as typeof start)}
+                className="gap-0 overflow-hidden rounded-lg border"
               >
-                Send another test
-              </Button>
-              <Button onClick={finish}>Done</Button>
+                {TELEGRAM_STARTS.map((s) => (
+                  <label
+                    key={s.id}
+                    className="flex cursor-pointer items-start gap-2.5 border-t border-rule-soft bg-panel px-3 py-2.5 first:border-t-0 hover:bg-row-hover has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset"
+                  >
+                    <RadioGroupItem value={s.id} className="mt-px" />
+                    <span className="flex flex-col gap-px">
+                      {s.label}
+                      <span className="text-[12px] text-ink-3">{s.hint}</span>
+                    </span>
+                  </label>
+                ))}
+              </RadioGroup>
+              <span className="text-caption text-ink-3">You can change each event later in Notifications.</span>
             </div>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+          </div>
+          <div className="flex items-center justify-end gap-2 rounded-b-xl border-t bg-ground px-5 py-3">
+            <Button
+              variant="outline"
+              onClick={() => void reported(call("POST", "/auth/telegram/test"), "Test message sent")}
+            >
+              Send another test
+            </Button>
+            <Button onClick={finish}>Done</Button>
+          </div>
+        </>
+      )}
+    </LinkDialog>
   );
 }
 

@@ -3,19 +3,13 @@ import { afterAll, expect, test } from "bun:test";
 import type { IssueFeeds, IssueHistory, Op } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
-import { addMember, asUser, fetchAs, importFixture, lastSyncId, serverWithIssue } from "../test/helpers.ts";
+import { addMember, asUser, fetchAs, importFixture, lastSyncId, newComment, serverWithIssue } from "../test/helpers.ts";
 import { applyTx } from "./write.ts";
 
 const { server, ws, refs, owner } = await serverWithIssue();
 afterAll(() => server.close());
 
 const tx = (ops: Op[]) => applyTx(ws.workspaceId, ws.ownerId, randomUUID(), ops);
-const say = (issueId: string, body: string): Op => ({
-  op: "create",
-  m: "Comment",
-  id: randomUUID(),
-  set: { issueId, body },
-});
 const post = (as: typeof owner, body: unknown, slug = ws.slug) =>
   as(`${server.url}/sync/feeds?ws=${slug}`, {
     method: "POST",
@@ -29,7 +23,10 @@ const feeds = async (body: unknown = {}) => {
 };
 
 test("a feed in the answer is what the issue's own history answers", async () => {
-  await tx([say(refs.issue.id, "a comment"), { op: "update", m: "Issue", id: refs.issue.id, set: { priority: 2 } }]);
+  await tx([
+    newComment(refs.issue.id, "a comment"),
+    { op: "update", m: "Issue", id: refs.issue.id, set: { priority: 2 } },
+  ]);
   await db
     .insert(schema.githubInstallation)
     .values({ id: 880, account: "acme", accountType: "Organization", installedBy: "robin" });
@@ -68,7 +65,7 @@ test("ids narrow the answer to the workspace's own issues", async () => {
 });
 
 test("a long issue stays out of the answer and loads when opened", async () => {
-  for (let i = 0; i < 5; i++) await tx([say(refs.issue.id, "x".repeat(60_000))]);
+  for (let i = 0; i < 5; i++) await tx([newComment(refs.issue.id, "x".repeat(60_000))]);
   const { feeds: named } = await feeds({ ids: [refs.issue.id] });
   expect(named).toStrictEqual([]);
 });

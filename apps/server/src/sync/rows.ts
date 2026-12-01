@@ -6,7 +6,7 @@ import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { schema, type Tx } from "../db.ts";
 import { TxError } from "./tx-error.ts";
 
-const { workspace, issue } = schema;
+const { workspace, issue, project } = schema;
 
 /**
  * Fields of `set` that differ from the row, with their values before. Compared as JSON: lists (labels, assignees, former
@@ -59,6 +59,16 @@ export async function unusedBy(tx: Tx, uses: SQL | undefined, why: (n: number) =
     .from(issue)
     .where(uses);
   if (used!.n) throw new TxError("bad_ref", why(used!.n));
+}
+
+/** Refuses a project of another workspace; with `lock`, takes its row for update. */
+export async function projectInWorkspace(tx: Tx, workspaceId: string, projectId: string, lock = false): Promise<void> {
+  const q = tx
+    .select({ id: project.id })
+    .from(project)
+    .where(and(eq(project.id, projectId), eq(project.workspaceId, workspaceId)));
+  const [p] = await (lock ? q.for("update") : q);
+  if (!p) throw new TxError("bad_ref", "project is not in the workspace");
 }
 
 /** Locks the workspace row: parent and relation changes of a workspace take turns on it (the commit takes it anyway). */

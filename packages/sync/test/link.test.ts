@@ -3,7 +3,19 @@ import { expect, test } from "bun:test";
 import { CLOSE_FORBIDDEN, CLOSE_TOO_BIG, MAX_FRAME_BYTES, type Action } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
 import { IDBFactory } from "fake-indexeddb";
-import { editSaved, harness, ISSUE, ME, online, openedFeed, PROJECT, TODO, until, type Harness } from "./fake.ts";
+import {
+  editSaved,
+  harness,
+  ISSUE,
+  ME,
+  online,
+  openedFeed,
+  PROJECT,
+  subscribed,
+  TODO,
+  until,
+  type Harness,
+} from "./fake.ts";
 
 const [A, B] = ISSUE;
 const FAST = { every: 20, pong: 20, ack: 10, connect: 30, stall: 30, stable: 40 };
@@ -28,12 +40,23 @@ const txIds = async (idb: IDBFactory): Promise<string[]> => {
   return keys;
 };
 
+/** Leaves changes in the saved queue as another tab or an older version would: each a new title for A. */
+const queued = async (idb: IDBFactory, rows: { id: string; n: number; at: string; title: string }[]) => {
+  const db = await rawDb(idb);
+  await new Promise((resolve) => {
+    const t = db.transaction("tx", "readwrite");
+    for (const { id, n, at, title } of rows)
+      t.objectStore("tx").put({ id, n, at, ops: [{ op: "update", m: "Issue", id: A, set: { title } }] }, id);
+    t.oncomplete = resolve;
+  });
+  db.close();
+};
+
 /** Online, on short link times; this test answers pings by hand, or not at all. */
 async function live(opts: Parameters<typeof online>[0] = {}): Promise<Harness> {
   const h = harness({ link: FAST, ...opts });
   await h.store.start();
-  h.socket().hello();
-  await until(() => h.socket().frames("sub").length > 0, "sub");
+  await subscribed(h);
   return h;
 }
 
@@ -180,24 +203,12 @@ test("a change over the frame limit is refused here, with the text kept, and the
 
 test("the server closing on a frame too big refuses the frame that is, not the first one in line", async () => {
   const idb = new IDBFactory();
-  const db = await rawDb(idb);
-  const tx = (id: string, n: number, title: string) => ({
-    id,
-    n,
-    at: `2026-11-01T10:00:0${n}.000Z`,
-    ops: [{ op: "update", m: "Issue", id: A, set: { title } }],
-  });
-  await new Promise((resolve) => {
-    const t = db.transaction("tx", "readwrite");
-    // A queue from before the size was checked: a small change in front of a big one.
-    for (const row of [
-      tx("00000000-0000-7000-8000-000000000001", 1, "small"),
-      tx("00000000-0000-7000-8000-000000000002", 2, "x".repeat(MAX_FRAME_BYTES)),
-    ])
-      t.objectStore("tx").put(row, row.id);
-    t.oncomplete = resolve;
-  });
-  db.close();
+  const tx = (id: string, n: number, title: string) => ({ id, n, at: `2026-11-01T10:00:0${n}.000Z`, title });
+  // A queue from before the size was checked: a small change in front of a big one.
+  await queued(idb, [
+    tx("00000000-0000-7000-8000-000000000001", 1, "small"),
+    tx("00000000-0000-7000-8000-000000000002", 2, "x".repeat(MAX_FRAME_BYTES)),
+  ]);
   const h = await live({ idb });
   expect(h.socket().frames("tx").length).toBe(2);
   h.socket().closeBy(CLOSE_TOO_BIG);
@@ -479,23 +490,15 @@ test("losing access says how many unsent changes went with the copy", async () =
 
 test("a queue shared by two tabs comes back in time order: each tab counts its own numbers", async () => {
   const idb = new IDBFactory();
-  const db = await rawDb(idb);
-  const tx = (id: string, n: number, at: string, title: string) => ({
-    id,
-    n,
-    at,
-    ops: [{ op: "update", m: "Issue", id: A, set: { title } }],
-  });
-  await new Promise((resolve) => {
-    const t = db.transaction("tx", "readwrite");
-    for (const row of [
-      tx("00000000-0000-7000-8000-000000000001", 50, "2026-11-01T10:00:00.000Z", "older, tab with many"),
-      tx("00000000-0000-7000-8000-000000000002", 1, "2026-11-01T10:00:01.000Z", "newer, new tab"),
-    ])
-      t.objectStore("tx").put(row, row.id);
-    t.oncomplete = resolve;
-  });
-  db.close();
+  await queued(idb, [
+    {
+      id: "00000000-0000-7000-8000-000000000001",
+      n: 50,
+      at: "2026-11-01T10:00:00.000Z",
+      title: "older, tab with many",
+    },
+    { id: "00000000-0000-7000-8000-000000000002", n: 1, at: "2026-11-01T10:00:01.000Z", title: "newer, new tab" },
+  ]);
   const h = await online({ idb });
   expect(
     h

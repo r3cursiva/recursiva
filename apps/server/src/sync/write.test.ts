@@ -26,6 +26,16 @@ const update = (id: string, set: Extract<Op, { op: "update"; m: "Issue" }>["set"
 ];
 const tx = (ops: Op[] | unknown, txId = randomUUID()) => applyTx(ws.workspaceId, ws.ownerId, txId, ops);
 const actionsOf = (txId: string) => db.select().from(syncAction).where(eq(syncAction.txId, txId));
+/** Ids of the project's first `n` issues by number. */
+const firstIssues = async (n: number) =>
+  (
+    await db
+      .select({ id: issue.id })
+      .from(issue)
+      .where(eq(issue.projectId, refs.project.id))
+      .orderBy(issue.number)
+      .limit(n)
+  ).map((r) => r.id);
 
 test("50 parallel transactions from several clients get exactly s+1..s+50", async () => {
   const issues = await db.select({ id: issue.id }).from(issue).where(eq(issue.workspaceId, ws.workspaceId)).limit(50);
@@ -51,14 +61,7 @@ test("50 parallel transactions from several clients get exactly s+1..s+50", asyn
 test("overlapping bulk edits sent in opposite orders, and a parent change racing an edit, all commit", async () => {
   // Before: rows were locked in the order of the ops, and a parent change locked the workspace row in the middle of the
   // transaction, so these pairs deadlocked and Postgres aborted one of each (40P01): that person's edit was lost.
-  const rows = await db
-    .select({ id: issue.id })
-    .from(issue)
-    .where(eq(issue.projectId, refs.project.id))
-    .orderBy(issue.number)
-    .limit(12);
-  const ids = rows.map((r) => r.id);
-  const [parent, ...rest] = ids;
+  const [parent, ...rest] = await firstIssues(12);
   const runs: Promise<unknown>[] = [];
   for (let round = 0; round < 6; round++) {
     const bulk = rest.flatMap((id) => update(id, { priority: round % 4 }));
@@ -77,13 +80,7 @@ test("overlapping bulk edits sent in opposite orders, and a parent change racing
 });
 
 test("descriptions saved in opposite orders, and a save racing an edit of its issue, all commit", async () => {
-  const rows = await db
-    .select({ id: issue.id })
-    .from(issue)
-    .where(eq(issue.projectId, refs.project.id))
-    .orderBy(issue.number)
-    .limit(2);
-  const [a, b] = rows.map((r) => r.id) as [string, string];
+  const [a, b] = (await firstIssues(2)) as [string, string];
   const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
   const save = (id: string, text: string): Op => ({ op: "update", m: "Document", id, set: { doc: doc(text) } });
   // Both documents exist first: their rows are what the saves lock.

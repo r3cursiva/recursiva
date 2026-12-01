@@ -95,6 +95,20 @@ function press(v: ReturnType<typeof fakeView>, key: string, mods: { shift?: bool
   return v.state.plugins.some((p) => p.props.handleKeyDown?.call(p, v as never, e as never));
 }
 
+/** Clicks at a position as the browser would: a plain left click on `target`, changed by `mods`. */
+function clickAt(v: ReturnType<typeof fakeView>, pos: number, target: unknown, mods: Partial<MouseEvent> = {}) {
+  const p = v.state.plugins.find((x) => x.props.handleClick)!;
+  return p.props.handleClick!.call(p, v as never, pos, {
+    button: 0,
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+    target,
+    ...mods,
+  } as MouseEvent);
+}
+
 test("comments: Enter sends, Shift+Enter makes a new line or list item; descriptions keep Enter", () => {
   let sent = 0;
   const comment = fakeView("hello", { submit: () => sent++, enterSends: true });
@@ -757,19 +771,8 @@ test("issue keys in the editor: a plain click opens the issue where the app can,
   );
   const onKey = document.querySelector("b");
   const beside = document.querySelector("p");
-  const click = (opts: Parameters<typeof plugins>[0], target: unknown, mods: Partial<MouseEvent> = {}) => {
-    const v = fakeView("See PLNR-27 now", opts);
-    const p = v.state.plugins.find((x) => x.props.handleClick)!;
-    return p.props.handleClick!.call(p, v as never, 6, {
-      button: 0,
-      metaKey: false,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: false,
-      target,
-      ...mods,
-    } as MouseEvent);
-  };
+  const click = (opts: Parameters<typeof plugins>[0], target: unknown, mods: Partial<MouseEvent> = {}) =>
+    clickAt(fakeView("See PLNR-27 now", opts), 6, target, mods);
   const opened: string[] = [];
   const open = (h: string) => opened.push(h);
   expect(click({ issueHref: href, openIssue: open }, onKey)).toBe(true);
@@ -799,19 +802,10 @@ test("links in the editor: a click opens a new tab, with ⌘ or without; Shift- 
   const tabs: string[] = [];
   const click = (target: unknown, mods: Partial<MouseEvent> = {}) => {
     const v = fakeView("See [the docs](https://x.dev/docs) and PLNR-27");
-    const p = v.state.plugins.find((x) => x.props.handleClick)!;
     const was = globalThis.window;
     globalThis.window = { open: (u: string) => tabs.push(u) } as never;
     try {
-      return p.props.handleClick!.call(p, v as never, 6, {
-        button: 0,
-        metaKey: false,
-        ctrlKey: false,
-        shiftKey: false,
-        altKey: false,
-        target,
-        ...mods,
-      } as MouseEvent);
+      return clickAt(v, 6, target, mods);
     } finally {
       globalThis.window = was;
     }

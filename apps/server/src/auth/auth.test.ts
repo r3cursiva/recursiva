@@ -22,6 +22,7 @@ import {
   importFixture,
   issueWithRefs,
   ORIGIN,
+  setMemberRights,
   startServer,
   tenThenLimited,
   type Fixture,
@@ -62,6 +63,14 @@ const json = (body: unknown, headers: Record<string, string> = {}) => ({
 });
 const post = (path: string, body: unknown, headers?: Record<string, string>, base?: string) =>
   fetch(url(path, base), json(body, headers));
+const send = (method: string, path: string, body: unknown, headers: Record<string, string>) =>
+  fetch(url(path), { ...json(body, headers), method });
+/** Ends the login code of this address, as if its time had run out. */
+const expireCode = (email: string) =>
+  db
+    .update(schema.loginCode)
+    .set({ expiresAt: new Date(Date.now() - 1000).toISOString() })
+    .where(eq(schema.loginCode.email, email));
 
 /** A server of its own, for tests that would use up the shared one's per-IP sign-in limits. */
 async function ownServer(): Promise<{
@@ -247,10 +256,7 @@ test("the fifth wrong guess ends the code; an expired code is refused", async ()
 
   await post("/auth/code", { email: m.email });
   const fresh = await codeFor(m.email);
-  await db
-    .update(schema.loginCode)
-    .set({ expiresAt: new Date(Date.now() - 1000).toISOString() })
-    .where(eq(schema.loginCode.email, m.email));
+  await expireCode(m.email);
   expect(
     ((await (await post("/auth/verify", { email: m.email, code: fresh })).json()) as { error: string }).error,
   ).toBe("expired_code");
@@ -849,17 +855,7 @@ test("tokens: Read or Write per resource, never past the member; member rights o
   const agentEmail = `bot@${ws.slug}.test`;
   const admin = await addMember(ws.workspaceId, "admin");
   const adminCookie = await asUser(admin.id);
-  const send = (method: string, path: string, body: unknown, headers: Record<string, string>) =>
-    fetch(url(path), {
-      method,
-      headers: { "content-type": "application/json", origin: ORIGIN, ...headers },
-      body: JSON.stringify(body),
-    });
-  const rights = (r: string[]) =>
-    applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [
-      { op: "update", m: "Workspace", id: ws.workspaceId, set: { memberRights: r } },
-    ]);
-  await rights(["labels.write"]);
+  await setMemberRights(ws, ["labels.write"]);
 
   // What may be given: never members or tokens, never past the member, even by an admin.
   expect(
@@ -949,7 +945,7 @@ test("tokens: Read or Write per resource, never past the member; member rights o
   ).toBe(200);
 
   // Closed to members, labels stop for the agent at once, its stored grant held back, not dropped; opened, it is back.
-  await rights([]);
+  await setMemberRights(ws, []);
   const closed = await send("POST", labels, { project: project.key, name: "made-c" }, agent);
   expect(closed.status).toBe(403);
   expect(((await closed.json()) as { message: string }).message).toMatch(
@@ -963,7 +959,7 @@ test("tokens: Read or Write per resource, never past the member; member rights o
     grants: ["issues.write", "labels.write"],
     held: ["issues.write"],
   });
-  await rights(["labels.write"]);
+  await setMemberRights(ws, ["labels.write"]);
   expect((await send("POST", labels, { project: project.key, name: "made-c" }, agent)).status).toBe(201);
 
   // Narrowing needs no fresh sign-in; widening does. A widened token's open sockets close and reconnect.
@@ -1030,9 +1026,7 @@ test("tokens: grants follow a role down and do not come back; a guarded state st
   expect(row!.grants, "dropped from the row, not asleep").toStrictEqual(["issues.write"]);
 
   // States opened to members: the agent sets up workflows, but never Todo.
-  await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [
-    { op: "update", m: "Workspace", id: ws.workspaceId, set: { memberRights: ["labels.write", "states.write"] } },
-  ]);
+  await setMemberRights(ws, ["labels.write", "states.write"]);
   const { secret } = await createToken({
     workspaceId: ws.workspaceId,
     userId: ws.agentId,
@@ -1042,27 +1036,22 @@ test("tokens: grants follow a role down and do not come back; a guarded state st
     createdById: ws.ownerId,
   });
   const agent = { authorization: `Bearer ${secret}` };
-  const send = (method: string, path: string, body: unknown) =>
-    fetch(url(path), {
-      method,
-      headers: { "content-type": "application/json", origin: ORIGIN, ...agent },
-      body: JSON.stringify(body),
-    });
+  const asAgent = (method: string, path: string, body: unknown) => send(method, path, body, agent);
   const states = `/api/v1/workspaces/${ws.slug}/states`;
   // Made the default, Todo would take every issue a person makes without picking a state; moved to another group, it
   // would complete (or reopen) every issue in it.
-  const todoDefault = await send("PATCH", `${states}/Todo?project=${project.key}`, { default: true });
+  const todoDefault = await asAgent("PATCH", `${states}/Todo?project=${project.key}`, { default: true });
   expect(await todoDefault.json()).toStrictEqual({
     error: "forbidden",
     message: 'agents cannot make "Todo" the default state or move it to another group: people set it',
   });
-  const regroup = await send("PATCH", `${states}/Todo?project=${project.key}`, { group: "completed" });
+  const regroup = await asAgent("PATCH", `${states}/Todo?project=${project.key}`, { group: "completed" });
   expect(await regroup.json()).toStrictEqual({
     error: "forbidden",
     message: 'agents cannot make "Todo" the default state or move it to another group: people set it',
   });
   // A new one that reads as Todo comes guarded: the agent cannot move issues into it either.
-  expect((await send("POST", states, { project: project.key, name: "TODO", group: "unstarted" })).status).toBe(201);
+  expect((await asAgent("POST", states, { project: project.key, name: "TODO", group: "unstarted" })).status).toBe(201);
   const shouty = (
     (await (await fetch(url(`${states}?project=${project.key}`), { headers: agent })).json()) as {
       name: string;
@@ -1070,14 +1059,14 @@ test("tokens: grants follow a role down and do not come back; a guarded state st
     }[]
   ).find((x) => x.name === "TODO");
   expect(shouty?.onlyPeople).toBe(true);
-  const into = await send("PATCH", `/api/v1/workspaces/${ws.slug}/issues/${project.key}-${issue.number}`, {
+  const into = await asAgent("PATCH", `/api/v1/workspaces/${ws.slug}/issues/${project.key}-${issue.number}`, {
     state: "TODO",
   });
   expect(await into.json()).toStrictEqual({
     error: "forbidden",
     message: 'agents cannot move issues to "TODO": people set this state',
   });
-  expect((await send("POST", states, { project: project.key, name: "Ready for QA", group: "started" })).status).toBe(
+  expect((await asAgent("POST", states, { project: project.key, name: "Ready for QA", group: "started" })).status).toBe(
     201,
   );
 
@@ -1093,7 +1082,7 @@ test("tokens: grants follow a role down and do not come back; a guarded state st
     [{ op: "update", m: "WorkflowState", id: todo!.id, set: { name: "Ready to start" } }],
     true,
   );
-  const moved = await send("PATCH", `/api/v1/workspaces/${ws.slug}/issues/${project.key}-${issue.number}`, {
+  const moved = await asAgent("PATCH", `/api/v1/workspaces/${ws.slug}/issues/${project.key}-${issue.number}`, {
     state: "Ready to start",
   });
   expect(await moved.json()).toStrictEqual({
@@ -1107,9 +1096,7 @@ test("tokens: grants follow a role down and do not come back; a guarded state st
     [{ op: "update", m: "WorkflowState", id: todo!.id, set: { name: "Todo" } }],
     true,
   );
-  await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [
-    { op: "update", m: "Workspace", id: ws.workspaceId, set: { memberRights: ["labels.write"] } },
-  ]);
+  await setMemberRights(ws, ["labels.write"]);
 });
 
 test("tokens: a guard comes off only by a signed-in admin: neither a member opened to labels nor an admin's token drops it by delete and remake", async () => {
@@ -1134,12 +1121,6 @@ test("tokens: a guard comes off only by a signed-in admin: neither a member open
     createdById: member.id,
   });
   const byMember = { authorization: `Bearer ${memberSecret}` };
-  const send = (method: string, path: string, body: unknown, headers: Record<string, string>) =>
-    fetch(url(path), {
-      method,
-      headers: { "content-type": "application/json", origin: ORIGIN, ...headers },
-      body: JSON.stringify(body),
-    });
   await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [
     {
       op: "create",
@@ -1605,10 +1586,7 @@ test("past the daily cap of wrong codes the code stops working, and the mail bri
   // An expired link is refused, and a new one is sent after it.
   expect((await post("/auth/code", { email: m.email })).status).toBe(204);
   const late = await linkFor(m.email);
-  await db
-    .update(schema.loginCode)
-    .set({ expiresAt: new Date(Date.now() - 1000).toISOString() })
-    .where(eq(schema.loginCode.email, m.email));
+  await expireCode(m.email);
   expect(await answer("/auth/link", late)).toStrictEqual(bad);
   expect((await post("/auth/code", { email: m.email })).status).toBe(204);
   expect((await linkFor(m.email)).secret).not.toBe(late.secret);

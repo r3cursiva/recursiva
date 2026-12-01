@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import type { DeltaFrame, TerminalCode } from "@rsva/protocol";
+import type { TerminalCode } from "@rsva/protocol";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, schema, sql } from "../db.ts";
 import {
@@ -8,11 +8,12 @@ import {
   agedSession,
   asToken,
   asUser,
-  Client,
   delay,
   fetchAs,
   importFixture,
+  ownersOf,
   startServer,
+  userSet,
   type Fixture,
 } from "../test/helpers.ts";
 import type { Mail } from "./mail.ts";
@@ -89,12 +90,8 @@ test("only a fresh session asks for a change; a token, a stale session and the s
 test("the code to the new address changes it in every workspace, live, and the old one hears of it", async () => {
   const p = await person();
   const to = newAddress();
-  const [ca, cb] = await Promise.all([
-    (await Client.open(server.url, await asUser(a.ownerId))).subscribe(a),
-    (await Client.open(server.url, await asUser(b.ownerId))).subscribe(b),
-  ]);
-  const changed = (f: { t: string }) =>
-    f.t === "d" && (f as DeltaFrame).a.some((x) => x.m === "User" && x.mid === p.id && x.d?.email === to);
+  const [ca, cb] = await ownersOf(server.url, a, b);
+  const changed = userSet(p.id, "email", to);
   const seen = [ca.next(changed), cb.next(changed)];
 
   expect((await post(p.headers, "/auth/email", { email: to.toUpperCase() })).status).toBe(204);

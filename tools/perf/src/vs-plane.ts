@@ -816,16 +816,9 @@ async function run(app: App, issue: Fixture, n: number): Promise<Run> {
     await page.waitForTimeout(500);
     await app.list(page);
     await rowsReady(page, app.rows, LIST, ROWS);
-    await page.waitForFunction(
-      ({ sel, key }) =>
-        new Set(
-          [...document.querySelectorAll(sel)]
-            .filter((e) => e.textContent?.includes(`${key}-`))
-            .map((e) => Math.round(e.getBoundingClientRect().x)),
-        ).size === 1,
-      { sel: app.rows, key: LIST },
-      { polling: 100, timeout: 30_000 },
-    );
+    // Back to the list: its rows in one column again, checked every 100 ms for up to 30 s.
+    for (const end = Date.now() + 30_000; (await columns(page, app.rows, LIST)) !== 1; await page.waitForTimeout(100))
+      if (Date.now() > end) throw new Error(`${app.name}: the list does not come back from the board`);
     await page.waitForTimeout(500);
 
     await step("create");

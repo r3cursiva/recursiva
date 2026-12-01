@@ -11,7 +11,20 @@ import {
 import { autorun } from "mobx";
 import { OTHER_PERSON } from "../src/client.ts";
 import { lines } from "../src/lines.ts";
-import { deleteCopy, DONE, editSaved, harness, ISSUE, ME, online, PROJECT, snapshot, TODO, until } from "./fake.ts";
+import {
+  deleteCopy,
+  DONE,
+  editSaved,
+  harness,
+  ISSUE,
+  ME,
+  online,
+  PROJECT,
+  SETTINGS,
+  snapshot,
+  TODO,
+  until,
+} from "./fake.ts";
 
 const [A, B, C] = ISSUE;
 const U = (id: number, mid: string, d: Record<string, unknown>): Action => ({ id, m: "Issue", mid, a: "U", d });
@@ -20,14 +33,7 @@ test("the viewer's own settings come with the snapshot; from a server that sends
   const got: AccountSettings[] = [];
   const h = harness({ onAccount: (s) => got.push(s) });
   await h.store.start();
-  expect(got).toStrictEqual([
-    {
-      timeZone: "Europe/Sofia",
-      weekStart: 0,
-      theme: { mode: "dark", light: "latte", dark: "mocha" },
-      ui: { panes: "flat", density: "comfortable", start: "inbox", project: "issues", quiet: 7 },
-    },
-  ]);
+  expect(got).toStrictEqual([SETTINGS]);
   const old = harness({ onAccount: (s) => got.push(s) });
   old.settings = null;
   await old.store.start();

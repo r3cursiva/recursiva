@@ -28,7 +28,7 @@ import { projectKeyIs, schema, type Tx } from "../db.ts";
 import { name } from "../http.ts";
 import { COLUMNS, labelColumns, stateColumns } from "./columns.ts";
 import { momentChanges, moment } from "./moments.ts";
-import { created, diff, lockOwned, unusedBy } from "./rows.ts";
+import { created, diff, lockOwned, projectInWorkspace, unusedBy } from "./rows.ts";
 import { TxError, type Pending } from "./tx-error.ts";
 
 const { workspace, project, workflowState, label, issue } = schema;
@@ -303,14 +303,6 @@ export async function updateProject(tx: Tx, workspaceId: string, id: string, set
 
 /** Projects whose states a transaction changed: checkProjects runs over them before commit. */
 export type Touched = Set<string>;
-
-async function projectInWorkspace(tx: Tx, workspaceId: string, projectId: string): Promise<void> {
-  const [p] = await tx
-    .select({ id: project.id })
-    .from(project)
-    .where(and(eq(project.id, projectId), eq(project.workspaceId, workspaceId)));
-  if (!p) throw new TxError("bad_ref", "project is not in the workspace");
-}
 
 async function stateRow(tx: Tx, workspaceId: string, id: string) {
   const [s] = await tx

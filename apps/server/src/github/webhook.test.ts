@@ -473,16 +473,18 @@ test("a key edited out drops the link; the commits of the pull request count", a
   expect((await history(j.id)).github.length).toBe(1);
 });
 
+/** A commit of a push payload. */
+const commit = (id: string, message: string) => ({
+  id,
+  distinct: true,
+  message,
+  timestamp: "2026-10-31T09:58:00Z",
+  author: { username: "atlas", name: "Robin" },
+});
+
 test("pushes to the default branch link commits; a closing one closes, a rerun does nothing", async () => {
   const i = await freshIssue();
   const before = await stateOf(i.id);
-  const commit = (id: string, message: string) => ({
-    id,
-    distinct: true,
-    message,
-    timestamp: "2026-10-31T09:58:00Z",
-    author: { username: "atlas", name: "Robin" },
-  });
   await deliver("push", {
     ref: "refs/heads/topic",
     commits: [commit("feature", `Fixes ${keyOf(i)}`)],
@@ -762,13 +764,6 @@ test("a renamed project stays bound: its old key and the new one link, settings 
     .where(eq(githubRepo.id, repoId));
   await rename(refs.project.id, now);
   try {
-    const commit = (id: string, message: string) => ({
-      id,
-      distinct: true,
-      message,
-      timestamp: "2026-10-31T09:58:00Z",
-      author: { username: "atlas", name: "Robin" },
-    });
     await deliver("push", {
       ref: "refs/heads/main",
       commits: [
