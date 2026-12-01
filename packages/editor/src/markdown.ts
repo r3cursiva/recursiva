@@ -126,33 +126,60 @@ function tableStart(lines: string[], i: number): { header: string[]; aligns: Cel
   if (delim === undefined || !isDelimiterRow(delim) || !lines[i]!.includes("|")) return null;
   const header = tableCells(lines[i]!);
   const marks = tableCells(delim);
-  if (header.length !== marks.length || header.length > TABLE_COLUMNS_MAX || header.length * 2 > cellBudget) return null;
-  const aligns = marks.map((m): CellAlign => (m.startsWith(":") ? (m.endsWith(":") ? "center" : "left") : m.endsWith(":") ? "right" : ""));
+  if (header.length !== marks.length || header.length > TABLE_COLUMNS_MAX || header.length * 2 > cellBudget)
+    return null;
+  const aligns = marks.map((m): CellAlign =>
+    m.startsWith(":") ? (m.endsWith(":") ? "center" : "left") : m.endsWith(":") ? "right" : "",
+  );
   return { header, aligns };
 }
 
 /** The table at `i` (tableStart said there is one); returns the line after it. */
-function table(lines: string[], i: number, start: { header: string[]; aligns: CellAlign[] }, out: DocNode[], depth: number): number {
+function table(
+  lines: string[],
+  i: number,
+  start: { header: string[]; aligns: CellAlign[] },
+  out: DocNode[],
+  depth: number,
+): number {
   const width = start.header.length;
   const row = (cells: string[]) =>
     node(
       "table_row",
       null,
-      Array.from({ length: width }, (_, k) => node("table_cell", { align: start.aligns[k]! }, inline(cells[k] ?? "", depth + 1))),
+      Array.from({ length: width }, (_, k) =>
+        node("table_cell", { align: start.aligns[k]! }, inline(cells[k] ?? "", depth + 1)),
+      ),
     );
   cellBudget -= width;
   const rows = [row(start.header)];
-  for (i += 2; i < lines.length && lines[i]!.trim() && !startsBlock(lines[i]!) && cellBudget >= width; i++, cellBudget -= width) rows.push(row(tableCells(lines[i]!)));
+  for (
+    i += 2;
+    i < lines.length && lines[i]!.trim() && !startsBlock(lines[i]!) && cellBudget >= width;
+    i++, cellBudget -= width
+  )
+    rows.push(row(tableCells(lines[i]!)));
   out.push(node("table", null, rows));
   return i;
 }
 
 const indentOf = (l: string) => l.length - l.trimStart().length;
 const startsBlock = (l: string) =>
-  FENCE.test(l) || HEADING.test(l) || RULE.test(l) || QUOTE.test(l) || ITEM.test(l) || DETAILS_OPEN.test(l) || DETAILS_CLOSE.test(l) || imageLine(l) !== null;
+  FENCE.test(l) ||
+  HEADING.test(l) ||
+  RULE.test(l) ||
+  QUOTE.test(l) ||
+  ITEM.test(l) ||
+  DETAILS_OPEN.test(l) ||
+  DETAILS_CLOSE.test(l) ||
+  imageLine(l) !== null;
 
 export function fromMarkdown(md: string, opts: { mention?: MentionResolver } = {}): DocNode {
-  const lines = md.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").replace(/\u0000/g, "�").split("\n");
+  const lines = md
+    .replace(/\r\n?/g, "\n")
+    .replace(/\t/g, "    ")
+    .replace(/\u0000/g, "�")
+    .split("\n");
   const outer = resolveMention;
   const outerBudget = cellBudget;
   resolveMention = opts.mention ?? userIdOnly;
@@ -211,7 +238,12 @@ function blocks(lines: string[], depth: number): DocNode[] {
       i = table(lines, i, t, out, depth);
     } else {
       const para: string[] = [];
-      for (; i < lines.length && lines[i]!.trim() && !(para.length && (startsBlock(lines[i]!) || tableStart(lines, i))); i++) para.push(lines[i]!);
+      for (
+        ;
+        i < lines.length && lines[i]!.trim() && !(para.length && (startsBlock(lines[i]!) || tableStart(lines, i)));
+        i++
+      )
+        para.push(lines[i]!);
       const content = inline(para.join("\n"), depth);
       if (content.length) out.push(node("paragraph", null, content));
     }
@@ -268,12 +300,14 @@ function list(lines: string[], start: number, out: DocNode[], depth: number): nu
       const l = lines[i]!;
       if (!l.trim()) {
         // A blank line continues the item only if indented content follows.
-        if (text <= i) for (text = i + 1; text < lines.length && !lines[text]!.trim(); ) text++;
+        if (text <= i) for (text = i + 1; text < lines.length && !lines[text]!.trim();) text++;
         if (text === lines.length || indentOf(lines[text]!) < col) break;
         item.push("");
       } else if (indentOf(l) >= col) item.push(l.slice(col));
-      else if (indentOf(l) > indent && ITEM.test(l)) item.push(l.trimStart()); // a nested list indented less than the text
-      else if (!startsBlock(l) && item.at(-1)?.trim()) item.push(l.trimStart()); // lazy continuation of the paragraph
+      else if (indentOf(l) > indent && ITEM.test(l))
+        item.push(l.trimStart()); // a nested list indented less than the text
+      else if (!startsBlock(l) && item.at(-1)?.trim())
+        item.push(l.trimStart()); // lazy continuation of the paragraph
       else break;
     }
     // Blank lines between items keep the list going.
@@ -288,14 +322,20 @@ function list(lines: string[], start: number, out: DocNode[], depth: number): nu
   }
   // Runs of task items and plain items become separate lists: the schema keeps them apart.
   const order = ordered ? parseInt(first[2]!, 10) : 1;
-  for (let k = 0; k < items.length; ) {
+  for (let k = 0; k < items.length;) {
     const isTask = items[k]!.task !== null;
     const run: DocNode[] = [];
     for (; k < items.length && (items[k]!.task !== null) === isTask; k++) {
       const it = items[k]!;
       run.push(isTask ? node("task_item", { checked: it.task! }, it.blocks) : node("list_item", null, it.blocks));
     }
-    out.push(isTask ? node("task_list", null, run) : ordered ? node("ordered_list", { order }, run) : node("bullet_list", null, run));
+    out.push(
+      isTask
+        ? node("task_list", null, run)
+        : ordered
+          ? node("ordered_list", { order }, run)
+          : node("bullet_list", null, run),
+    );
   }
   return i;
 }
@@ -487,7 +527,7 @@ function tokens(src: string, sc: Scan, from: number, to: number, depth: number, 
     trail = 0;
   };
   const at = (i: number) => (i < from || i >= to ? " " : src[i]!);
-  for (let i = from; i < to; ) {
+  for (let i = from; i < to;) {
     const c = src[i]!;
     if (c === "\\" && src[i + 1] === "\n" && i + 1 < to) {
       trimEnd();
@@ -543,7 +583,18 @@ function tokens(src: string, sc: Scan, from: number, to: number, depth: number, 
         i += auto[0].length;
       } else if (tag) {
         flush();
-        toks.push({ k: "delim", ch: "<", len: 1, orig: 1, canOpen: !tag[1], canClose: !!tag[1], tag: MARK_TAGS.get(tag[2]!.toLowerCase()) as Tag, src: tag[0], opens: [], closes: [] });
+        toks.push({
+          k: "delim",
+          ch: "<",
+          len: 1,
+          orig: 1,
+          canOpen: !tag[1],
+          canClose: !!tag[1],
+          tag: MARK_TAGS.get(tag[2]!.toLowerCase()) as Tag,
+          src: tag[0],
+          opens: [],
+          closes: [],
+        });
         i += tag[0].length;
       } else {
         add(c);
@@ -560,15 +611,24 @@ function tokens(src: string, sc: Scan, from: number, to: number, depth: number, 
         continue;
       }
       flush();
-      const mention = !img && dest.url.startsWith(MENTION_SCHEME) ? resolveMention(dest.url.slice(MENTION_SCHEME.length)) : null;
+      const mention =
+        !img && dest.url.startsWith(MENTION_SCHEME) ? resolveMention(dest.url.slice(MENTION_SCHEME.length)) : null;
       if (mention) {
-        toks.push({ k: "mention", id: mention.id, label: mentionLabel(src.slice(open + 1, close!)) || (mention.label ?? "") });
+        toks.push({
+          k: "mention",
+          id: mention.id,
+          label: mentionLabel(src.slice(open + 1, close!)) || (mention.label ?? ""),
+        });
         i = dest.end;
         continue;
       }
       const href = safeHref(dest.url);
       const label = tokens(src, sc, open + 1, close!, depth + 1, true);
-      if (href) toks.push({ k: "open", m: "link", href }, ...(label.length ? label : [{ k: "text" as const, s: href }]), { k: "close", m: "link" });
+      if (href)
+        toks.push({ k: "open", m: "link", href }, ...(label.length ? label : [{ k: "text" as const, s: href }]), {
+          k: "close",
+          m: "link",
+        });
       else toks.push(...label); // an unsafe link keeps its text
       i = dest.end;
     } else if ((c === "h" || c === "H") && !inLink && /[\s*_~(]/.test(at(i - 1))) {
@@ -641,7 +701,13 @@ function resolve(toks: Tok[]): void {
           continue;
         }
         if (o.ch !== c.ch) continue;
-        if (c.ch !== "~" && (o.canClose || c.canOpen) && (o.orig + c.orig) % 3 === 0 && !(o.orig % 3 === 0 && c.orig % 3 === 0)) continue;
+        if (
+          c.ch !== "~" &&
+          (o.canClose || c.canOpen) &&
+          (o.orig + c.orig) % 3 === 0 &&
+          !(o.orig % 3 === 0 && c.orig % 3 === 0)
+        )
+          continue;
         found = s;
         break;
       }
@@ -663,8 +729,9 @@ function resolve(toks: Tok[]): void {
 /** A mention's label as written: escapes and entities decoded, without the leading `@`, on one line, at most a name long. */
 function mentionLabel(raw: string): string {
   // Escapes and entities in one pass, as tokens() reads them: `\&amp;` is the text "&amp;".
-  const text = raw.replace(/\\([!-/:-@[-`{-~])|&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,6});/gi, (e, esc: string | undefined, ent: string | undefined) =>
-    esc ?? decodeEntity(ent!) ?? e,
+  const text = raw.replace(
+    /\\([!-/:-@[-`{-~])|&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,6});/gi,
+    (e, esc: string | undefined, ent: string | undefined) => esc ?? decodeEntity(ent!) ?? e,
   );
   return mentionLabelOf(text.replace(/^\s*@/, ""));
 }
@@ -674,9 +741,10 @@ function mentionLabel(raw: string): string {
  * destination they could also be the title's or the closing ones, which made `(` and 2 KB of spaces cost 5 ms (RSVA-621).
  */
 function destination(src: string, i: number, to: number): { url: string; end: number } | null {
-  const m = /^\((?=(\s*))\1(?:<([^<>\n]*)>|((?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.)*\))*))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?\s*\)/.exec(
-    src.slice(i, Math.min(to, i + 2048)),
-  );
+  const m =
+    /^\((?=(\s*))\1(?:<([^<>\n]*)>|((?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.)*\))*))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?\s*\)/.exec(
+      src.slice(i, Math.min(to, i + 2048)),
+    );
   if (!m) return null;
   return { url: (m[2] ?? m[3] ?? "").replace(/\\([!-/:-@[-`{-~])/g, "$1"), end: i + m[0].length };
 }
@@ -748,8 +816,20 @@ function joinBlocks(nodes: DocNode[], inItem = false): string {
   let prevMarker = "";
   let prev: DocNode | null = null;
   for (const n of nodes) {
-    const sameKind = prev && LISTS.has(n.type) && (n.type === "ordered_list") === (prev.type === "ordered_list") && LISTS.has(prev.type);
-    const marker = !LISTS.has(n.type) ? "" : n.type === "ordered_list" ? (sameKind && prevMarker === "." ? ")" : ".") : sameKind && prevMarker === "-" ? "*" : "-";
+    const sameKind =
+      prev &&
+      LISTS.has(n.type) &&
+      (n.type === "ordered_list") === (prev.type === "ordered_list") &&
+      LISTS.has(prev.type);
+    const marker = !LISTS.has(n.type)
+      ? ""
+      : n.type === "ordered_list"
+        ? sameKind && prevMarker === "."
+          ? ")"
+          : "."
+        : sameKind && prevMarker === "-"
+          ? "*"
+          : "-";
     const s = block(n, marker);
     // A block with no Markdown (an empty or blank paragraph) does not separate two lists: the next one still alternates.
     if (!s) continue;
@@ -801,13 +881,25 @@ function block(n: DocNode, marker: string): string | null {
     case "ordered_list": {
       const start = Number(n.attrs?.order ?? 1);
       const width = String(start + kids.length - 1).length + 2;
-      return kids.map((li, i) => indent(joinBlocks(li.content ?? [], true), `${start + i}${marker} `.padEnd(width), " ".repeat(width)).trimEnd()).join("\n");
+      return kids
+        .map((li, i) =>
+          indent(
+            joinBlocks(li.content ?? [], true),
+            `${start + i}${marker} `.padEnd(width),
+            " ".repeat(width),
+          ).trimEnd(),
+        )
+        .join("\n");
     }
     case "table": {
       const rows = normalTable(n).content!;
       const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
       const cellsOf = (r: DocNode) => r.content!.map((c) => escapePipes(inlineMd(c.content ?? [], "line")));
-      const delim = rows[0]!.content!.map((c) => ({ "": "---", left: ":---", center: ":---:", right: "---:" })[String(c.attrs?.align ?? "") as CellAlign] ?? "---");
+      const delim = rows[0]!.content!.map(
+        (c) =>
+          ({ "": "---", left: ":---", center: ":---:", right: "---:" })[String(c.attrs?.align ?? "") as CellAlign] ??
+          "---",
+      );
       return [line(cellsOf(rows[0]!)), line(delim), ...rows.slice(1).map((r) => line(cellsOf(r)))].join("\n");
     }
     default:
@@ -819,7 +911,12 @@ function block(n: DocNode, marker: string): string | null {
 
 type Style = Record<Tag, readonly [string, string]>;
 const MARKDOWN: Style = { bold: ["**", "**"], italic: ["*", "*"], strike: ["~~", "~~"], underline: ["<u>", "</u>"] };
-const TAGGED: Style = { bold: ["<strong>", "</strong>"], italic: ["<em>", "</em>"], strike: ["<s>", "</s>"], underline: ["<u>", "</u>"] };
+const TAGGED: Style = {
+  bold: ["<strong>", "</strong>"],
+  italic: ["<em>", "</em>"],
+  strike: ["<s>", "</s>"],
+  underline: ["<u>", "</u>"],
+};
 
 /**
  * Inline content of a textblock. `block`: a paragraph, whose lines may start with block syntax that needs escaping;
@@ -829,7 +926,9 @@ function inlineMd(nodes: DocNode[], where: "block" | "line"): string {
   const want = normalizeInline(nodes, where);
   const md = writeInline(want, where, MARKDOWN);
   // Read it back: marks that emphasis cannot express this way are written as tags instead.
-  return sameDoc({ type: "doc", content: inline(md, 0) }, { type: "doc", content: want }) ? md : writeInline(want, where, TAGGED);
+  return sameDoc({ type: "doc", content: inline(md, 0) }, { type: "doc", content: want })
+    ? md
+    : writeInline(want, where, TAGGED);
 }
 
 /**
@@ -878,8 +977,14 @@ function normalizeInline(nodes: DocNode[], where: "block" | "line"): DocNode[] {
     const near = (k: DocNode | undefined) => (k?.type === "text" ? (k.marks ?? []) : []);
     const prev = near(runs[i - 1]);
     const next = near(runs[i + 1]);
-    const keepIf = (other: DocMark[]) => marks.filter((m) => !EMPHASIS.has(m.type) || other.some((o) => sameMark(o, m)));
-    if (!n.text.trim()) return pushText(out, n.text, keepIf(prev).filter((m) => keepIf(next).includes(m)));
+    const keepIf = (other: DocMark[]) =>
+      marks.filter((m) => !EMPHASIS.has(m.type) || other.some((o) => sameMark(o, m)));
+    if (!n.text.trim())
+      return pushText(
+        out,
+        n.text,
+        keepIf(prev).filter((m) => keepIf(next).includes(m)),
+      );
     const lead = /^\s*/.exec(n.text)![0];
     const trail = /\s*$/.exec(n.text)![0];
     pushText(out, lead, keepIf(prev));
@@ -939,7 +1044,8 @@ function normalTable(n: DocNode): DocNode {
   };
 }
 
-const has = (n: DocNode | undefined, m: DocMark) => !!n && (n.type === "text" || n.type === "mention") && (n.marks ?? []).some((x) => sameMark(x, m));
+const has = (n: DocNode | undefined, m: DocMark) =>
+  !!n && (n.type === "text" || n.type === "mention") && (n.marks ?? []).some((x) => sameMark(x, m));
 
 function writeInline(items: DocNode[], where: "block" | "line", style: Style): string {
   let out = "";
@@ -975,7 +1081,9 @@ function writeInline(items: DocNode[], where: "block" | "line", style: Style): s
         out += style[m.type as Tag][0];
         open.push(m);
       }
-      out = bangSafe(out) + `[@${escapeText(String(it.attrs?.label ?? ""), false)}](${MENTION_SCHEME}${String(it.attrs?.id)})`;
+      out =
+        bangSafe(out) +
+        `[@${escapeText(String(it.attrs?.label ?? ""), false)}](${MENTION_SCHEME}${String(it.attrs?.id)})`;
       lineStart = false;
       continue;
     }

@@ -1,6 +1,15 @@
 // WebSocket: subscription to the workspace log and incoming transactions, as the actor the upgrade authenticated.
 import { can, refusal, type Viewer } from "@rsva/policy";
-import { CLOSE_FORBIDDEN, CLOSE_NOT_FOUND, CLOSE_TRY_AGAIN, CLOSE_UNAUTHORIZED, PROTOCOL_VERSION, type ClientFrame, type RejectFrame, type ServerFrame } from "@rsva/protocol";
+import {
+  CLOSE_FORBIDDEN,
+  CLOSE_NOT_FOUND,
+  CLOSE_TRY_AGAIN,
+  CLOSE_UNAUTHORIZED,
+  PROTOCOL_VERSION,
+  type ClientFrame,
+  type RejectFrame,
+  type ServerFrame,
+} from "@rsva/protocol";
 import { eq } from "drizzle-orm";
 import { accessBySlug, type Access } from "../auth/access.ts";
 import type { Actor } from "../auth/actor.ts";
@@ -56,7 +65,8 @@ const subscriberKey = (workspaceId: string, userId: string) => `${workspaceId}:$
 
 onMembershipChange((workspaceId, userId, role) => {
   if (role !== null) return; // a new role reaches the socket on its next transaction: the role cache was dropped
-  for (const ws of bySubscriber.get(subscriberKey(workspaceId, userId)) ?? []) ws.close(CLOSE_FORBIDDEN, "no longer a member");
+  for (const ws of bySubscriber.get(subscriberKey(workspaceId, userId)) ?? [])
+    ws.close(CLOSE_FORBIDDEN, "no longer a member");
 });
 
 /** Closes every socket opened with a session or token that just ended; their clients see the sign-in screen. */
@@ -69,7 +79,12 @@ export function closeSockets(credentialId: string): void {
  * `recheck` authenticates the upgrade request again (sessions.ts and tokens.ts cache it, so it is cheap): a session that
  * ended, a revoked token or a changed role reach an open socket on its next transaction or within RECHECK_MS.
  */
-export function handleSocket(ws: SyncSocket, actor: Actor, recheck: () => Promise<Actor | null>, livenessMs = LIVENESS_MS): void {
+export function handleSocket(
+  ws: SyncSocket,
+  actor: Actor,
+  recheck: () => Promise<Actor | null>,
+  livenessMs = LIVENESS_MS,
+): void {
   const send = (f: ServerFrame) => sendFrame(ws, JSON.stringify(f));
   let ctx: { slug: string; workspaceId: string; viewer: Viewer; unsubscribe: () => void } | null = null;
   let mine = byCredential.get(actor.credentialId);
@@ -108,14 +123,17 @@ export function handleSocket(ws: SyncSocket, actor: Actor, recheck: () => Promis
   let expiry: ReturnType<typeof setTimeout> | undefined;
   const arm = (at: number | null) => {
     if (at === null || ws.readyState >= ws.CLOSING) return;
-    expiry = setTimeout(() => {
-      if (Date.now() < at) return arm(at);
-      queue = queue
-        .then(async () => {
-          if (!(await recheck())) ws.close(CLOSE_UNAUTHORIZED, "signed out");
-        })
-        .catch(() => {});
-    }, Math.min(Math.max(at - Date.now(), 0) + 10, MAX_TIMER_MS)).unref();
+    expiry = setTimeout(
+      () => {
+        if (Date.now() < at) return arm(at);
+        queue = queue
+          .then(async () => {
+            if (!(await recheck())) ws.close(CLOSE_UNAUTHORIZED, "signed out");
+          })
+          .catch(() => {});
+      },
+      Math.min(Math.max(at - Date.now(), 0) + 10, MAX_TIMER_MS),
+    ).unref();
   };
   expiresAt(actor).then(arm, (e: unknown) => console.error("socket: reading the credential's expiry failed", e));
   let alive = true;
@@ -137,10 +155,12 @@ export function handleSocket(ws: SyncSocket, actor: Actor, recheck: () => Promis
   ws.on("message", (raw) => {
     alive = true;
     if (isPing(raw)) return pong();
-    queue = queue.then(() => onFrame(raw)).catch((e: unknown) => {
-      ws.close(1011, "internal error");
-      console.error(e);
-    });
+    queue = queue
+      .then(() => onFrame(raw))
+      .catch((e: unknown) => {
+        ws.close(1011, "internal error");
+        console.error(e);
+      });
   });
 
   // After a refused transaction nothing else is taken until that one comes again: the client sends everything unconfirmed
@@ -148,7 +168,13 @@ export function handleSocket(ws: SyncSocket, actor: Actor, recheck: () => Promis
   // client that does not send it again (it reloaded, or it was a repeat of a confirmed one) must not be stuck for good.
   let blocked: { id: string; until: number } | null = null;
   function hold(id: string, msg: string, waitMs = MIN_WAIT_MS): void {
-    send({ t: "rej", id, code: "rate_limited", msg, wait: Math.ceil(Math.max(waitMs, MIN_WAIT_MS)) } satisfies RejectFrame);
+    send({
+      t: "rej",
+      id,
+      code: "rate_limited",
+      msg,
+      wait: Math.ceil(Math.max(waitMs, MIN_WAIT_MS)),
+    } satisfies RejectFrame);
   }
   function holdTx(id: string, msg: string, waitMs = MIN_WAIT_MS): void {
     blocked ??= { id, until: Date.now() + waitMs + BLOCK_GRACE_MS };
@@ -162,7 +188,8 @@ export function handleSocket(ws: SyncSocket, actor: Actor, recheck: () => Promis
 
   /** Sends a read's answer, if any, charged to the reader's budget: ANSWER_RESERVE before the query, its size after. */
   async function answer(id: "views" | "inbox", read: () => Promise<ServerFrame | null>): Promise<void> {
-    if (!reads.take(actor.userId, ANSWER_RESERVE)) return hold(id, "too many requests", reads.retryAfter(actor.userId, ANSWER_RESERVE) * 1000);
+    if (!reads.take(actor.userId, ANSWER_RESERVE))
+      return hold(id, "too many requests", reads.retryAfter(actor.userId, ANSWER_RESERVE) * 1000);
     let cost = ANSWER_RESERVE;
     try {
       const f = await read();
@@ -278,9 +305,11 @@ export function handleSocket(ws: SyncSocket, actor: Actor, recheck: () => Promis
       // a row each, against the person's ops like a transaction's. More than MARKS_MAX is refused below as invalid.
       if (actor.token && !perToken.take(actor.token.id)) return hold("mark", "too many requests for this token");
       const n = Math.min(f.m.length, MARKS_MAX);
-      if (!takeWrite(actor.userId, n, text.length)) return hold("mark", "too many changes", writeRetryAfter(actor.userId, n, text.length) * 1000);
+      if (!takeWrite(actor.userId, n, text.length))
+        return hold("mark", "too many changes", writeRetryAfter(actor.userId, n, text.length) * 1000);
       if (!(await stillAllowed())) return;
-      if (ctx.viewer.scope === "read") return send({ t: "rej", id: "mark", code: "forbidden", msg: "the token is read-only" });
+      if (ctx.viewer.scope === "read")
+        return send({ t: "rej", id: "mark", code: "forbidden", msg: "the token is read-only" });
       try {
         const r = await writeMarks(ctx.workspaceId, actor.userId, f.m);
         sendToUser(ctx.workspaceId, actor.userId, JSON.stringify({ t: "marks", ...r } satisfies ServerFrame));
@@ -297,12 +326,21 @@ export function handleSocket(ws: SyncSocket, actor: Actor, recheck: () => Promis
       if (f.t === "views") {
         const { workspaceId } = ctx;
         const at = f.at;
-        return answer("views", () => (at ? viewsSince(workspaceId, actor.userId, at) : readViews(workspaceId, actor.userId)));
+        return answer("views", () =>
+          at ? viewsSince(workspaceId, actor.userId, at) : readViews(workspaceId, actor.userId),
+        );
       }
-      if (!takeWrite(actor.userId, 1, text.length)) return hold("view", "too many changes", writeRetryAfter(actor.userId, 1, text.length) * 1000);
+      if (!takeWrite(actor.userId, 1, text.length))
+        return hold("view", "too many changes", writeRetryAfter(actor.userId, 1, text.length) * 1000);
       if (!(await stillAllowed())) return;
       // Saved views are shared data too: a custom token needs Views: write (PLNR-271); writeView adds who may change which.
-      if (!can(ctx.viewer, "views.write")) return send({ t: "rej", id: "view", code: "forbidden", msg: refusal(ctx.viewer, "views.write", "change saved views") });
+      if (!can(ctx.viewer, "views.write"))
+        return send({
+          t: "rej",
+          id: "view",
+          code: "forbidden",
+          msg: refusal(ctx.viewer, "views.write", "change saved views"),
+        });
       try {
         const change = await writeView(ctx.workspaceId, actor.userId, ctx.viewer.role, f.w);
         if ("own" in change) {
@@ -313,7 +351,11 @@ export function handleSocket(ws: SyncSocket, actor: Actor, recheck: () => Promis
             return frame && JSON.stringify(frame);
           });
         } else {
-          sendToUser(ctx.workspaceId, actor.userId, JSON.stringify(viewFrameFor(change, actor.userId) satisfies ServerFrame | null));
+          sendToUser(
+            ctx.workspaceId,
+            actor.userId,
+            JSON.stringify(viewFrameFor(change, actor.userId) satisfies ServerFrame | null),
+          );
         }
       } catch (e) {
         if (!(e instanceof ViewError)) throw e;
@@ -338,12 +380,24 @@ export function handleSocket(ws: SyncSocket, actor: Actor, recheck: () => Promis
       };
       try {
         // The frame's length is what the transaction weighs; parseClientFrame checked that ops is an array.
-        const out = await submitTx({ workspaceId: ctx.workspaceId, userId: actor.userId, txId: f.id, ops: f.ops, bytes: text.length, viewer, signedIn: actor.via === "session" });
+        const out = await submitTx({
+          workspaceId: ctx.workspaceId,
+          userId: actor.userId,
+          txId: f.id,
+          ops: f.ops,
+          bytes: text.length,
+          viewer,
+          signedIn: actor.via === "session",
+        });
         if (!out) return;
         if (out.ok) return send({ t: "ack", id: f.id, s: out.r.s });
         const no = out.refused;
         if (no.by === "budget") return holdTx(f.id, "too many changes", no.retryAfter * 1000);
-        send(no.by === "rights" ? { t: "rej", id: f.id, code: "forbidden", msg: no.msg } : { t: "rej", id: f.id, code: no.code, msg: no.msg });
+        send(
+          no.by === "rights"
+            ? { t: "rej", id: f.id, code: "forbidden", msg: no.msg }
+            : { t: "rej", id: f.id, code: no.code, msg: no.msg },
+        );
       } catch (e) {
         if (!checked) throw e;
         console.error("sync: transaction failed", e);
@@ -377,7 +431,10 @@ async function expiresAt(actor: Actor): Promise<number | null> {
 
 /** Exactly what the client sends: the one frame read before it is parsed, as the queue's turn is what it must not wait for. */
 const PING = '{"t":"ping"}';
-const isPing = (raw: unknown) => (typeof raw === "string" ? raw === PING : Buffer.isBuffer(raw) && raw.length === PING.length && raw.toString() === PING);
+const isPing = (raw: unknown) =>
+  typeof raw === "string"
+    ? raw === PING
+    : Buffer.isBuffer(raw) && raw.length === PING.length && raw.toString() === PING;
 
 /** The frame if it is well-formed; ops are validated by the write pipeline, marks by writeMarks. */
 function parseClientFrame(data: string): ClientFrame | null {
@@ -389,8 +446,10 @@ function parseClientFrame(data: string): ClientFrame | null {
   }
   if (typeof f !== "object" || f === null) return null;
   const o = f as Record<string, unknown>;
-  if (o.t === "sub" && typeof o.ws === "string" && Number.isSafeInteger(o.s) && (o.s as number) >= 0) return o as unknown as ClientFrame;
-  if (o.t === "tx" && typeof o.id === "string" && o.id.length <= 64 && Array.isArray(o.ops)) return o as unknown as ClientFrame;
+  if (o.t === "sub" && typeof o.ws === "string" && Number.isSafeInteger(o.s) && (o.s as number) >= 0)
+    return o as unknown as ClientFrame;
+  if (o.t === "tx" && typeof o.id === "string" && o.id.length <= 64 && Array.isArray(o.ops))
+    return o as unknown as ClientFrame;
   if (o.t === "inbox" && (o.at === undefined || isServerTime(o.at))) return o as unknown as ClientFrame;
   if (o.t === "mark" && Array.isArray(o.m)) return o as unknown as ClientFrame;
   if (o.t === "views" && (o.at === undefined || isServerTime(o.at))) return o as unknown as ClientFrame;

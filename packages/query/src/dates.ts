@@ -194,7 +194,10 @@ export function describeDateRange(r: DateRange): string {
   if (r.preset) {
     const p = r.preset;
     if (p === "<today") return "Overdue";
-    const t = p.replace(/^([<>]=?)/, (m) => ({ "<": "before ", "<=": "on or before ", ">": "after ", ">=": "on or after " })[m] ?? m);
+    const t = p.replace(
+      /^([<>]=?)/,
+      (m) => ({ "<": "before ", "<=": "on or before ", ">": "after ", ">=": "on or after " })[m] ?? m,
+    );
     const s = t.replace(/-/g, " ").replace(/\.\./g, " – ");
     return s.charAt(0).toUpperCase() + s.slice(1);
   }

@@ -20,18 +20,47 @@ test("the keys lines: the list's (the artboard's and . more), the issue screen's
     ["q", "quit"],
   ]);
   expect(hintsOf(LIST_KEYS, true, on(null))).toStrictEqual(hintsOf(LIST_KEYS, false, on(null)).slice(0, 6));
-  expect(hintsOf(ISSUE_KEYS, false, on("list")).map(([k]) => k)).toStrictEqual(["↑↓", "j/k ←→", "s", "p", "a", "r", "d", ".", "Esc"]);
+  expect(hintsOf(ISSUE_KEYS, false, on("list")).map(([k]) => k)).toStrictEqual([
+    "↑↓",
+    "j/k ←→",
+    "s",
+    "p",
+    "a",
+    "r",
+    "d",
+    ".",
+    "Esc",
+  ]);
   // At 80 columns p and a go: the menu and the sheet have them.
-  expect(hintsOf(ISSUE_KEYS, true, on("list")).map(([k]) => k)).toStrictEqual(["↑↓", "j/k ←→", "s", "r", "d", ".", "Esc"]);
+  expect(hintsOf(ISSUE_KEYS, true, on("list")).map(([k]) => k)).toStrictEqual([
+    "↑↓",
+    "j/k ←→",
+    "s",
+    "r",
+    "d",
+    ".",
+    "Esc",
+  ]);
   // From the queue j, k, ← and → are the queue's: the line does not offer them.
-  expect(hintsOf(ISSUE_KEYS, false, on("queue")).map(([k]) => k)).toStrictEqual(["↑↓", "s", "p", "a", "r", "d", ".", "Esc"]);
+  expect(hintsOf(ISSUE_KEYS, false, on("queue")).map(([k]) => k)).toStrictEqual([
+    "↑↓",
+    "s",
+    "p",
+    "a",
+    "r",
+    "d",
+    ".",
+    "Esc",
+  ]);
   expect(QUEUE_HINTS.map(([k]) => k)).toStrictEqual(["↵", "d", "→", "←", "c", "o", "u", "Esc"]);
 });
 
 test("every key a line or the sheet names is one its screen takes, and every key it takes is in its sheet", () => {
   for (const table of [LIST_KEYS, ISSUE_KEYS, QUEUE_KEYS, ACTIVITY_KEYS] as unknown as Binding<unknown>[][]) {
     // An entry with a line of its own runs, or says a key taken before the screen's (q, ⌃K, the mouse).
-    for (const b of table) if (b.hint || b.help) expect(b.run || b.keys.length === 0, `${b.help?.[0] ?? b.hint?.[0]} does nothing`).toBeTruthy();
+    for (const b of table)
+      if (b.hint || b.help)
+        expect(b.run || b.keys.length === 0, `${b.help?.[0] ?? b.hint?.[0]} does nothing`).toBeTruthy();
     // A key taken with no line of its own is the pair of the entry right before it (k of j, end of home), which names both.
     table.forEach((b, i) => {
       if (b.run && !b.help) expect(table[i - 1]?.help, `${b.keys.join(" ")} is in no sheet`).toBeTruthy();

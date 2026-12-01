@@ -7,7 +7,10 @@ import { schema } from "../src/schema.ts";
 
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
-const docs = input.split("\n").filter(Boolean).map((l) => JSON.parse(l) as DocNode);
+const docs = input
+  .split("\n")
+  .filter(Boolean)
+  .map((l) => JSON.parse(l) as DocNode);
 const strip = (n: DocNode): DocNode => {
   if (!n.content) return n;
   const kids = n.content.map(strip).filter((c) => !(c.type === "paragraph" && !c.content));

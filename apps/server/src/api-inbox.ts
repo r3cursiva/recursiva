@@ -1,7 +1,15 @@
 // The viewer's inbox for agents and the CLI (PLNR-232), and for the bot's /inbox (PLNR-205). The lines are the ones the browser draws (inboxGroups of
 // @rsva/protocol) over the same read (sync/inbox.ts), named by keys and emails. Marks are made as the browser makes
 // them (markRead, markArchived) and reach the viewer's open tabs at once, as a mark sent over the socket does.
-import { blankMark, inboxGroups, markArchived, markRead, type InboxGroup, type InboxMark, type ServerFrame } from "@rsva/protocol";
+import {
+  blankMark,
+  inboxGroups,
+  markArchived,
+  markRead,
+  type InboxGroup,
+  type InboxMark,
+  type ServerFrame,
+} from "@rsva/protocol";
 import { isLiveIssue } from "@rsva/schema/models";
 import { inArray } from "drizzle-orm";
 import { keyOf, loadNames } from "./api-names.ts";
@@ -34,7 +42,17 @@ export async function linesOf(workspaceId: string, me: string) {
   const { issue } = schema;
   const rows = ids.length
     ? await db
-        .select({ id: issue.id, projectId: issue.projectId, number: issue.number, title: issue.title, stateId: issue.stateId, createdById: issue.createdById, assigneeIds: issue.assigneeIds, archivedAt: issue.archivedAt, deletedAt: issue.deletedAt })
+        .select({
+          id: issue.id,
+          projectId: issue.projectId,
+          number: issue.number,
+          title: issue.title,
+          stateId: issue.stateId,
+          createdById: issue.createdById,
+          assigneeIds: issue.assigneeIds,
+          archivedAt: issue.archivedAt,
+          deletedAt: issue.deletedAt,
+        })
         .from(issue)
         .where(inArray(issue.id, ids))
     : [];
@@ -85,31 +103,42 @@ export function inboxRoutes(app: Registrar): void {
   });
 
   // {"read": ["PLNR-9"]}, {"unread": […]} or {"archive": […]}; "all" instead of a list: every line that is not snoozed.
-  app.post<{ Params: Ws; Body: Partial<Record<(typeof ACTIONS)[number], unknown>> | null }>("/api/v1/workspaces/:ws/inbox", async (req) => {
-    const w = await inboxAccess(req);
-    if (w.viewer.scope === "read") return answer(403, { error: "forbidden", message: "the token is read-only" });
-    const body = req.body ?? {};
-    const given = ACTIONS.filter((a) => body[a] !== undefined);
-    const target = given.length === 1 ? body[given[0]!] : undefined;
-    const keys = Array.isArray(target) && target.length && target.every((k) => typeof k === "string") ? (target as string[]).map((k) => k.toUpperCase()) : null;
-    if (target !== "all" && !keys) return answer(400, { error: "invalid", message: 'one of "read", "unread", "archive": a list of issue keys or "all"' });
-    const me = req.actor!.userId;
-    const { groups, marks, key } = await linesOf(w.workspaceId, me);
-    const byKey = new Map(groups.map((g) => [key(g), g]));
-    const missing = keys?.filter((k) => !byKey.has(k)) ?? [];
-    if (missing.length) return answer(400, { error: "bad_ref", message: `nothing in your inbox for ${missing.join(", ")}` });
-    const chosen = keys ? [...new Set(keys)].map((k) => byKey.get(k)!) : groups.filter((g) => !g.snoozedUntil);
-    const action = given[0]!;
-    const next = chosen.map((g) => {
-      const m = marks.get(g.issueId) ?? blankMark(g.issueId);
-      return action === "archive" ? markArchived(m, g.latest.id) : markRead(m, g.latest.id, action === "read");
-    });
-    try {
-      await writeLineMarks(w.workspaceId, me, next);
-    } catch (e) {
-      if (!(e instanceof MarkError)) throw e;
-      return answer(400, { error: "invalid", message: e.message });
-    }
-    return { ok: true, marked: next.length };
-  });
+  app.post<{ Params: Ws; Body: Partial<Record<(typeof ACTIONS)[number], unknown>> | null }>(
+    "/api/v1/workspaces/:ws/inbox",
+    async (req) => {
+      const w = await inboxAccess(req);
+      if (w.viewer.scope === "read") return answer(403, { error: "forbidden", message: "the token is read-only" });
+      const body = req.body ?? {};
+      const given = ACTIONS.filter((a) => body[a] !== undefined);
+      const target = given.length === 1 ? body[given[0]!] : undefined;
+      const keys =
+        Array.isArray(target) && target.length && target.every((k) => typeof k === "string")
+          ? (target as string[]).map((k) => k.toUpperCase())
+          : null;
+      if (target !== "all" && !keys)
+        return answer(400, {
+          error: "invalid",
+          message: 'one of "read", "unread", "archive": a list of issue keys or "all"',
+        });
+      const me = req.actor!.userId;
+      const { groups, marks, key } = await linesOf(w.workspaceId, me);
+      const byKey = new Map(groups.map((g) => [key(g), g]));
+      const missing = keys?.filter((k) => !byKey.has(k)) ?? [];
+      if (missing.length)
+        return answer(400, { error: "bad_ref", message: `nothing in your inbox for ${missing.join(", ")}` });
+      const chosen = keys ? [...new Set(keys)].map((k) => byKey.get(k)!) : groups.filter((g) => !g.snoozedUntil);
+      const action = given[0]!;
+      const next = chosen.map((g) => {
+        const m = marks.get(g.issueId) ?? blankMark(g.issueId);
+        return action === "archive" ? markArchived(m, g.latest.id) : markRead(m, g.latest.id, action === "read");
+      });
+      try {
+        await writeLineMarks(w.workspaceId, me, next);
+      } catch (e) {
+        if (!(e instanceof MarkError)) throw e;
+        return answer(400, { error: "invalid", message: e.message });
+      }
+      return { ok: true, marked: next.length };
+    },
+  );
 }

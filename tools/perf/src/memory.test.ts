@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { ownMemoryMB, parseFootprint, parseRssAnon } from "./memory.ts";
 
 test("the physical footprint is read from vmmap in any unit, and its peak is not taken for it", () => {
-  const vmmap = (v: string) => `Process:         bun [1]\nPhysical footprint:         ${v}\nPhysical footprint (peak):  98.2M\n`;
+  const vmmap = (v: string) =>
+    `Process:         bun [1]\nPhysical footprint:         ${v}\nPhysical footprint (peak):  98.2M\n`;
   expect(parseFootprint(vmmap("43.5M"))).toBe(43.5);
   expect(parseFootprint(vmmap("3040K"))).toBeCloseTo(2.97, 2);
   expect(parseFootprint(vmmap("1.5G"))).toBe(1536);

@@ -16,7 +16,10 @@ import { join } from "node:path";
 export const ROOT = new URL("../../../", import.meta.url).pathname;
 const PERF = join(ROOT, "perf");
 
-type RunOptions = Pick<Bun.SpawnOptions.SpawnSyncOptions<"ignore", "pipe" | "inherit", "pipe" | "inherit" | "ignore">, "cwd" | "env" | "stdout" | "stderr">;
+type RunOptions = Pick<
+  Bun.SpawnOptions.SpawnSyncOptions<"ignore", "pipe" | "inherit", "pipe" | "inherit" | "ignore">,
+  "cwd" | "env" | "stdout" | "stderr"
+>;
 
 /**
  * Runs a command and returns its stdout, throwing when it fails, as execFileSync did. Bun.spawnSync only reports the
@@ -62,7 +65,8 @@ export function judge(m: Metric, limit: number | undefined, base: number | undef
   // Every comparison with NaN or undefined is false, so without this a metric that measured nothing would pass.
   if (!Number.isFinite(m.value)) return "NONE";
   if (limit !== undefined && m.value > limit) return rules.warnTimings && m.unit === "ms" ? "SLOW" : "BUDGET";
-  if (!rules.update && m.ratchet && base !== undefined && m.value > base * (1 + rules.ratchetPct / 100)) return rules.noteGrowth ? "BIGGER" : "GREW";
+  if (!rules.update && m.ratchet && base !== undefined && m.value > base * (1 + rules.ratchetPct / 100))
+    return rules.noteGrowth ? "BIGGER" : "GREW";
   return "ok";
 }
 
@@ -74,7 +78,12 @@ export function check(section: string, metrics: Metric[], extra: unknown): void 
   const warnings: string[] = [];
   const notes: string[] = [];
   const missing: string[] = [];
-  const rules = { ratchetPct: budgets.ratchetPct, update, warnTimings: process.env.PERF_TIMINGS === "warn", noteGrowth: section === "net" && !process.env.CI };
+  const rules = {
+    ratchetPct: budgets.ratchetPct,
+    update,
+    warnTimings: process.env.PERF_TIMINGS === "warn",
+    noteGrowth: section === "net" && !process.env.CI,
+  };
 
   const rows = metrics.map((m) => {
     const limit = budgets.limits[m.key];
@@ -88,12 +97,22 @@ export function check(section: string, metrics: Metric[], extra: unknown): void 
     if (status === "GREW") failures.push(growth);
     if (status === "BIGGER") notes.push(growth);
     if (status === "NONE") missing.push(`${m.label}: ${String(m.value)}`);
-    return [m.label, fmt(m.value, m.unit), base === undefined ? "—" : fmt(base, m.unit), delta, limit === undefined ? "—" : fmt(limit, m.unit), status];
+    return [
+      m.label,
+      fmt(m.value, m.unit),
+      base === undefined ? "—" : fmt(base, m.unit),
+      delta,
+      limit === undefined ? "—" : fmt(limit, m.unit),
+      status,
+    ];
   });
   printTable(["metric", "now", "base", "Δ", "budget", ""], rows);
   // A workflow command: GitHub lists it on the run's page, where a line in the log of a green step would go unseen.
   for (const w of warnings) console.log(`::warning title=Timing over budget::${w}`);
-  if (notes.length) console.log(`\nOver a baseline measured in CI, so only a note here; the Perf run on main decides:\n  ${notes.join("\n  ")}`);
+  if (notes.length)
+    console.log(
+      `\nOver a baseline measured in CI, so only a note here; the Perf run on main decides:\n  ${notes.join("\n  ")}`,
+    );
 
   mkdirSync(join(PERF, "out"), { recursive: true });
   writeFileSync(join(PERF, "out", `${section}.json`), JSON.stringify({ metrics, extra }, null, 2) + "\n");
@@ -124,7 +143,12 @@ function accept(section: string, metrics: Metric[], commit: string | null): void
   const baseline = readJson<Baseline>("baseline.json");
   for (const m of metrics) baseline[m.key] = Math.round(m.value);
   writeFileSync(join(PERF, "baseline.json"), JSON.stringify(sortKeys(baseline), null, 2) + "\n");
-  const entry = { date: new Date().toISOString(), commit, section, ...Object.fromEntries(metrics.map((m) => [m.key, Math.round(m.value)])) };
+  const entry = {
+    date: new Date().toISOString(),
+    commit,
+    section,
+    ...Object.fromEntries(metrics.map((m) => [m.key, Math.round(m.value)])),
+  };
   appendFileSync(join(PERF, "history.ndjson"), JSON.stringify(entry) + "\n");
   console.log(`\nBaseline updated (${section}). Explain the growth in the commit message.`);
 }
@@ -132,13 +156,30 @@ function accept(section: string, metrics: Metric[], commit: string | null): void
 /** Moves `section`'s ratcheted metrics to the values of the last Perf run on main, finished red or green. */
 export function acceptFromCi(section: string): void {
   const gh = (...args: string[]) => exec(["gh", ...args], { cwd: ROOT });
-  const runs = JSON.parse(gh("run", "list", "--workflow", "Perf", "--branch", "main", "--limit", "10", "--json", "databaseId,headSha,conclusion")) as { databaseId: number; headSha: string; conclusion: string }[];
+  const runs = JSON.parse(
+    gh(
+      "run",
+      "list",
+      "--workflow",
+      "Perf",
+      "--branch",
+      "main",
+      "--limit",
+      "10",
+      "--json",
+      "databaseId,headSha,conclusion",
+    ),
+  ) as { databaseId: number; headSha: string; conclusion: string }[];
   const run = runs.find((r) => r.conclusion === "success" || r.conclusion === "failure");
   if (!run) throw new Error("no finished Perf run on main");
   const dir = mkdtempSync(join(tmpdir(), "perf-ci-"));
   gh("run", "download", String(run.databaseId), "--name", "perf", "--dir", dir);
   const { metrics } = JSON.parse(readFileSync(join(dir, `${section}.json`), "utf8")) as { metrics: Metric[] };
-  accept(section, metrics.filter((m) => m.ratchet), run.headSha.slice(0, 7));
+  accept(
+    section,
+    metrics.filter((m) => m.ratchet),
+    run.headSha.slice(0, 7),
+  );
 }
 
 export function fmt(v: number, unit: Metric["unit"]): string {

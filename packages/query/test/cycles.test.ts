@@ -5,7 +5,12 @@ import { formatQuery, parseQuery, runQuery, sortedCycles, type Filter } from "..
 import { ctx as baseCtx, display, issue } from "./fixture.ts";
 
 const P = "00000000-0000-4000-8000-000000000001";
-const cycle = (n: number, startDate: string | null, endDate: string | null, completedAt: string | null = null): Cycle => ({
+const cycle = (
+  n: number,
+  startDate: string | null,
+  endDate: string | null,
+  completedAt: string | null = null,
+): Cycle => ({
   id: `00000000-0000-4000-8000-${String(900 + n).padStart(12, "0")}`,
   projectId: P,
   number: n,
@@ -37,7 +42,8 @@ const ISSUES = [
   issue(4, { cycleId: null }),
   issue(5, { cycleId: C.c15.id }),
 ];
-const flat = (f: Filter) => runQuery(ISSUES, f, display({ groupBy: "none" }), ctx()).flatMap((g) => g.issues.map((i) => i.number));
+const flat = (f: Filter) =>
+  runQuery(ISSUES, f, display({ groupBy: "none" }), ctx()).flatMap((g) => g.issues.map((i) => i.number));
 
 test("cycle: names, the short C12, active, next and none", () => {
   const q = (text: string) => parseQuery(text, ctx());
@@ -62,7 +68,14 @@ test("formatQuery writes a cycle by name and the words as they are", () => {
 
 test("grouping by cycle: time order, drafts after dated cycles, a completed one only when used, no cycle last", () => {
   const groups = runQuery(ISSUES, {}, display({ groupBy: "cycle", showEmptyGroups: true }), ctx());
-  expect(groups.map((g) => [g.name, g.issues.map((i) => i.number)])).toStrictEqual([["Cycle 12", [1]], ["Cycle 13", [2]], ["Cycle 14", []], ["Cycle 15", [5]], ["Cycle 11", [3]], ["No cycle", [4]]]);
+  expect(groups.map((g) => [g.name, g.issues.map((i) => i.number)])).toStrictEqual([
+    ["Cycle 12", [1]],
+    ["Cycle 13", [2]],
+    ["Cycle 14", []],
+    ["Cycle 15", [5]],
+    ["Cycle 11", [3]],
+    ["No cycle", [4]],
+  ]);
 });
 
 test("sortedCycles leaves completed cycles out unless asked", () => {

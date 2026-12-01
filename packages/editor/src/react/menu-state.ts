@@ -8,7 +8,11 @@ export interface Session<T> {
 }
 
 /** The search for the query at `at`: opened once per trigger (the "#" index), kept while the query lasts, dropped after. */
-export function sessionFor<T>(prev: Session<T> | null, at: string | null, open: (() => T) | undefined): Session<T> | null {
+export function sessionFor<T>(
+  prev: Session<T> | null,
+  at: string | null,
+  open: (() => T) | undefined,
+): Session<T> | null {
   if (at === null || !open) return null;
   return prev?.at === at ? prev : { at, find: open() };
 }

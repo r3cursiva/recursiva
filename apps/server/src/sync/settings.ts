@@ -9,7 +9,19 @@
 // Deleting a state or a label that issues still use is refused instead of cascading: the client moves those issues
 // first, as ordinary issue updates in the transactions before, so each move is in the issue's history and shows at once.
 import { MEMBER_RIGHTS } from "@rsva/policy";
-import { TILE_COLORS, PROJECT_KEY, STATE_GROUPS, isClosedGroup, type LabelCreate, type LabelPatch, type ProjectCreate, type ProjectPatch, type StateCreate, type StatePatch, type WorkspacePatch } from "@rsva/schema/models";
+import {
+  TILE_COLORS,
+  PROJECT_KEY,
+  STATE_GROUPS,
+  isClosedGroup,
+  type LabelCreate,
+  type LabelPatch,
+  type ProjectCreate,
+  type ProjectPatch,
+  type StateCreate,
+  type StatePatch,
+  type WorkspacePatch,
+} from "@rsva/schema/models";
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql as dsql } from "drizzle-orm";
 import { z } from "zod";
 import { projectKeyIs, schema, type Tx } from "../db.ts";
@@ -31,19 +43,43 @@ const memberRights = z
   .refine((r) => new Set(r).size === r.length, "each member right once")
   .transform((r) => MEMBER_RIGHTS.filter((x) => r.includes(x)));
 /** Who triages: members by id, each once; empty is every owner and admin. */
-const triagers = z.array(uuid).max(200).refine((r) => new Set(r).size === r.length, "each person once");
-const workspacePatch = z.object({ name, color: z.enum(TILE_COLORS).nullable(), memberRights, triagers }).partial().strict();
+const triagers = z
+  .array(uuid)
+  .max(200)
+  .refine((r) => new Set(r).size === r.length, "each person once");
+const workspacePatch = z
+  .object({ name, color: z.enum(TILE_COLORS).nullable(), memberRights, triagers })
+  .partial()
+  .strict();
 const projectKey = z.string().regex(PROJECT_KEY, "a key is a letter, then up to 11 letters or digits, upper case");
 const tileColor = z.enum(TILE_COLORS).nullable();
-const projectPatch = z.object({ name, key: projectKey, color: tileColor, archivedAt: moment, cycleRollover: z.boolean() }).partial().strict();
-const statePatch = z.object({ name, group: z.enum(STATE_GROUPS), position, isDefault: z.boolean(), onlyPeople: z.boolean() }).partial().strict();
-const labelPatch = z.object({ name, color: hex, parentId: uuid.nullable(), position, onlyPeople: z.boolean() }).partial().strict();
+const projectPatch = z
+  .object({ name, key: projectKey, color: tileColor, archivedAt: moment, cycleRollover: z.boolean() })
+  .partial()
+  .strict();
+const statePatch = z
+  .object({ name, group: z.enum(STATE_GROUPS), position, isDefault: z.boolean(), onlyPeople: z.boolean() })
+  .partial()
+  .strict();
+const labelPatch = z
+  .object({ name, color: hex, parentId: uuid.nullable(), position, onlyPeople: z.boolean() })
+  .partial()
+  .strict();
 
 const target = { id: uuid };
 export const settingsOpSchemas = [
-  z.discriminatedUnion("op", [z.object({ op: z.literal("update"), m: z.literal("Workspace"), ...target, set: workspacePatch }).strict()]),
   z.discriminatedUnion("op", [
-    z.object({ op: z.literal("create"), m: z.literal("Project"), ...target, set: z.object({ name, key: projectKey, color: tileColor.optional() }).strict() }).strict(),
+    z.object({ op: z.literal("update"), m: z.literal("Workspace"), ...target, set: workspacePatch }).strict(),
+  ]),
+  z.discriminatedUnion("op", [
+    z
+      .object({
+        op: z.literal("create"),
+        m: z.literal("Project"),
+        ...target,
+        set: z.object({ name, key: projectKey, color: tileColor.optional() }).strict(),
+      })
+      .strict(),
     z.object({ op: z.literal("update"), m: z.literal("Project"), ...target, set: projectPatch }).strict(),
   ]),
   z.discriminatedUnion("op", [
@@ -63,7 +99,14 @@ export const settingsOpSchemas = [
     z.object({ op: z.literal("delete"), m: z.literal("WorkflowState"), ...target }).strict(),
   ]),
   z.discriminatedUnion("op", [
-    z.object({ op: z.literal("create"), m: z.literal("Label"), ...target, set: labelPatch.required({ name: true, color: true, position: true }).extend({ projectId: uuid }).strict() }).strict(),
+    z
+      .object({
+        op: z.literal("create"),
+        m: z.literal("Label"),
+        ...target,
+        set: labelPatch.required({ name: true, color: true, position: true }).extend({ projectId: uuid }).strict(),
+      })
+      .strict(),
     z.object({ op: z.literal("update"), m: z.literal("Label"), ...target, set: labelPatch }).strict(),
     z.object({ op: z.literal("delete"), m: z.literal("Label"), ...target }).strict(),
   ]),
@@ -84,9 +127,23 @@ export const GROUP_COLOR: Record<string, string> = {
  * Locks the workspace row before the log numbers do, so the client sends this op alone in its transaction: mixed with
  * issue ops it could wait on rows another transaction holds while that one waits for the workspace row.
  */
-export async function updateWorkspace(tx: Tx, workspaceId: string, id: string, set: WorkspacePatch): Promise<Pending | null> {
+export async function updateWorkspace(
+  tx: Tx,
+  workspaceId: string,
+  id: string,
+  set: WorkspacePatch,
+): Promise<Pending | null> {
   if (id !== workspaceId) throw new TxError("not_found", `no workspace ${id}`);
-  const [row] = await tx.select({ name: workspace.name, color: workspace.color, memberRights: workspace.memberRights, triagers: workspace.triagers }).from(workspace).where(eq(workspace.id, id)).for("update");
+  const [row] = await tx
+    .select({
+      name: workspace.name,
+      color: workspace.color,
+      memberRights: workspace.memberRights,
+      triagers: workspace.triagers,
+    })
+    .from(workspace)
+    .where(eq(workspace.id, id))
+    .for("update");
   const { changed, prev } = diff(row!, set);
   if (Object.keys(changed).length === 0) return null;
   await tx.update(workspace).set(changed).where(eq(workspace.id, id));
@@ -100,20 +157,41 @@ export async function updateWorkspace(tx: Tx, workspaceId: string, id: string, s
  * another project had before a rename (its old links lead there) while that project has issues. An emptied project
  * gives such a key up (PLNR-448): `from` is it, to lose the key from its former keys.
  */
-async function keyHolder(tx: Tx, workspaceId: string, key: string, except?: string): Promise<{ problem: string } | { from?: { id: string; formerKeys: string[] } }> {
+async function keyHolder(
+  tx: Tx,
+  workspaceId: string,
+  key: string,
+  except?: string,
+): Promise<{ problem: string } | { from?: { id: string; formerKeys: string[] } }> {
   const [taken] = await tx
     .select({ id: project.id, key: project.key, formerKeys: project.formerKeys })
     .from(project)
     .where(and(eq(project.workspaceId, workspaceId), except ? ne(project.id, except) : undefined, projectKeyIs(key)));
   if (!taken) return {};
-  const [{ n }] = (await tx.select({ n: dsql<number>`count(*)::int` }).from(issue).where(eq(issue.projectId, taken.id))) as [{ n: number }];
-  if (taken.key === key) return { problem: n ? `project ${key} exists` : `project ${key} exists; it has no issues: change its key first, and ${key} is free to take` };
-  if (n) return { problem: `${key} was a key of project ${taken.key}: its old links lead there (${n} issues, archived and deleted ones too; move them out to free the key)` };
+  const [{ n }] = (await tx
+    .select({ n: dsql<number>`count(*)::int` })
+    .from(issue)
+    .where(eq(issue.projectId, taken.id))) as [{ n: number }];
+  if (taken.key === key)
+    return {
+      problem: n
+        ? `project ${key} exists`
+        : `project ${key} exists; it has no issues: change its key first, and ${key} is free to take`,
+    };
+  if (n)
+    return {
+      problem: `${key} was a key of project ${taken.key}: its old links lead there (${n} issues, archived and deleted ones too; move them out to free the key)`,
+    };
   return { from: { id: taken.id, formerKeys: taken.formerKeys } };
 }
 
 /** The key's holder, or a conflict naming why it cannot be taken. */
-async function takeKey(tx: Tx, workspaceId: string, key: string, except?: string): Promise<{ id: string; formerKeys: string[] } | undefined> {
+async function takeKey(
+  tx: Tx,
+  workspaceId: string,
+  key: string,
+  except?: string,
+): Promise<{ id: string; formerKeys: string[] } | undefined> {
   const h = await keyHolder(tx, workspaceId, key, except);
   if ("problem" in h) throw new TxError("conflict", h.problem);
   return h.from;
@@ -124,7 +202,12 @@ async function takeKey(tx: Tx, workspaceId: string, key: string, except?: string
  * issues moved out with keys under it ("KEY-3", PLNR-448) stop answering to them. The new owner wins: KEY-3 is its issue
  * 3 from now on, and a moved issue's history keeps "was KEY-3" as text.
  */
-async function handOver(tx: Tx, workspaceId: string, key: string, from: { id: string; formerKeys: string[] } | undefined): Promise<Pending[]> {
+async function handOver(
+  tx: Tx,
+  workspaceId: string,
+  key: string,
+  from: { id: string; formerKeys: string[] } | undefined,
+): Promise<Pending[]> {
   const out: Pending[] = [];
   if (from) {
     const formerKeys = from.formerKeys.filter((k) => k !== key);
@@ -135,7 +218,13 @@ async function handOver(tx: Tx, workspaceId: string, key: string, from: { id: st
   const moved = await tx
     .select({ id: issue.id, formerKeys: issue.formerKeys })
     .from(issue)
-    .where(and(eq(issue.workspaceId, workspaceId), dsql`${issue.formerKeys} <> '{}'`, dsql`exists (select 1 from unnest(${issue.formerKeys}) k where starts_with(k, ${prefix}))`))
+    .where(
+      and(
+        eq(issue.workspaceId, workspaceId),
+        dsql`${issue.formerKeys} <> '{}'`,
+        dsql`exists (select 1 from unnest(${issue.formerKeys}) k where starts_with(k, ${prefix}))`,
+      ),
+    )
     .orderBy(issue.id)
     .for("update");
   for (const i of moved) {
@@ -147,18 +236,40 @@ async function handOver(tx: Tx, workspaceId: string, key: string, from: { id: st
 }
 
 /** Every project of the workspace, locked: two key changes at once cannot both take a key, former keys included. */
-const lockProjects = (tx: Tx, workspaceId: string) => tx.select({ id: project.id }).from(project).where(eq(project.workspaceId, workspaceId)).orderBy(project.id).for("update");
+const lockProjects = (tx: Tx, workspaceId: string) =>
+  tx
+    .select({ id: project.id })
+    .from(project)
+    .where(eq(project.workspaceId, workspaceId))
+    .orderBy(project.id)
+    .for("update");
 
 /**
  * A new project, last in everyone's order. Its states follow in the same transaction: it is touched, so checkProjects
  * refuses it without them. Two projects created at once with one key: the unique index stops the second.
  */
-export async function createProject(tx: Tx, workspaceId: string, touched: Touched, id: string, set: ProjectCreate): Promise<Pending[]> {
+export async function createProject(
+  tx: Tx,
+  workspaceId: string,
+  touched: Touched,
+  id: string,
+  set: ProjectCreate,
+): Promise<Pending[]> {
   await lockProjects(tx, workspaceId);
   const from = await takeKey(tx, workspaceId, set.key);
-  const row = await created(tx.insert(project).values({ id, workspaceId, key: set.key, name: set.name, color: set.color ?? null }).onConflictDoNothing().returning(COLUMNS.Project), `project ${set.key} or ${id}`);
+  const row = await created(
+    tx
+      .insert(project)
+      .values({ id, workspaceId, key: set.key, name: set.name, color: set.color ?? null })
+      .onConflictDoNothing()
+      .returning(COLUMNS.Project),
+    `project ${set.key} or ${id}`,
+  );
   touched.add(id);
-  return [...(await handOver(tx, workspaceId, set.key, from)), { m: "Project", mid: id, a: "I", d: row as Record<string, unknown> }];
+  return [
+    ...(await handOver(tx, workspaceId, set.key, from)),
+    { m: "Project", mid: id, a: "I", d: row as Record<string, unknown> },
+  ];
 }
 
 export async function updateProject(tx: Tx, workspaceId: string, id: string, set: ProjectPatch): Promise<Pending[]> {
@@ -179,7 +290,11 @@ export async function updateProject(tx: Tx, workspaceId: string, id: string, set
   }
   const update: Record<string, unknown> = { ...changed, ...momentChanges(row, { archivedAt }, prev) };
   if (Object.keys(update).length === 0) return [];
-  const [after] = await tx.update(project).set(update).where(eq(project.id, id)).returning({ archivedAt: project.archivedAt });
+  const [after] = await tx
+    .update(project)
+    .set(update)
+    .where(eq(project.id, id))
+    .returning({ archivedAt: project.archivedAt });
   if ("archivedAt" in update) changed.archivedAt = after!.archivedAt;
   return [...before, { m: "Project", mid: id, a: "U", d: changed, p: prev }];
 }
@@ -190,7 +305,10 @@ export async function updateProject(tx: Tx, workspaceId: string, id: string, set
 export type Touched = Set<string>;
 
 async function projectInWorkspace(tx: Tx, workspaceId: string, projectId: string): Promise<void> {
-  const [p] = await tx.select({ id: project.id }).from(project).where(and(eq(project.id, projectId), eq(project.workspaceId, workspaceId)));
+  const [p] = await tx
+    .select({ id: project.id })
+    .from(project)
+    .where(and(eq(project.id, projectId), eq(project.workspaceId, workspaceId)));
   if (!p) throw new TxError("bad_ref", "project is not in the workspace");
 }
 
@@ -205,12 +323,27 @@ async function stateRow(tx: Tx, workspaceId: string, id: string) {
   return s.state;
 }
 
-export async function createState(tx: Tx, workspaceId: string, touched: Touched, id: string, set: StateCreate): Promise<Pending> {
+export async function createState(
+  tx: Tx,
+  workspaceId: string,
+  touched: Touched,
+  id: string,
+  set: StateCreate,
+): Promise<Pending> {
   await projectInWorkspace(tx, workspaceId, set.projectId);
   const row = await created(
     tx
       .insert(workflowState)
-      .values({ id, projectId: set.projectId, name: set.name, group: set.group, position: set.position, isDefault: set.isDefault ?? false, onlyPeople: set.onlyPeople ?? false, color: GROUP_COLOR[set.group]! })
+      .values({
+        id,
+        projectId: set.projectId,
+        name: set.name,
+        group: set.group,
+        position: set.position,
+        isDefault: set.isDefault ?? false,
+        onlyPeople: set.onlyPeople ?? false,
+        color: GROUP_COLOR[set.group]!,
+      })
       .onConflictDoNothing()
       .returning(stateColumns),
     `state ${id}`,
@@ -223,7 +356,13 @@ export async function createState(tx: Tx, workspaceId: string, touched: Touched,
  * A group change moves the state's issues between open and closed: their completedAt follows (set once on closing,
  * cleared on reopening), as when an issue itself changes state.
  */
-export async function updateState(tx: Tx, workspaceId: string, touched: Touched, id: string, set: StatePatch): Promise<Pending[]> {
+export async function updateState(
+  tx: Tx,
+  workspaceId: string,
+  touched: Touched,
+  id: string,
+  set: StatePatch,
+): Promise<Pending[]> {
   const row = await stateRow(tx, workspaceId, id);
   const { changed, prev } = diff(row, set);
   if (Object.keys(changed).length === 0) return [];
@@ -233,8 +372,16 @@ export async function updateState(tx: Tx, workspaceId: string, touched: Touched,
   if (changed.group) {
     if (isClosedGroup(row.group) !== isClosedGroup(changed.group as string)) {
       const moved = isClosedGroup(changed.group as string)
-        ? await tx.update(issue).set({ completedAt: dsql`now()` }).where(and(eq(issue.stateId, id), isNull(issue.completedAt))).returning({ id: issue.id, completedAt: issue.completedAt })
-        : await tx.update(issue).set({ completedAt: null }).where(and(eq(issue.stateId, id), isNotNull(issue.completedAt))).returning({ id: issue.id, completedAt: issue.completedAt });
+        ? await tx
+            .update(issue)
+            .set({ completedAt: dsql`now()` })
+            .where(and(eq(issue.stateId, id), isNull(issue.completedAt)))
+            .returning({ id: issue.id, completedAt: issue.completedAt })
+        : await tx
+            .update(issue)
+            .set({ completedAt: null })
+            .where(and(eq(issue.stateId, id), isNotNull(issue.completedAt)))
+            .returning({ id: issue.id, completedAt: issue.completedAt });
       for (const i of moved) out.push({ m: "Issue", mid: i.id, a: "U", d: { completedAt: i.completedAt } });
     }
   }
@@ -243,7 +390,11 @@ export async function updateState(tx: Tx, workspaceId: string, touched: Touched,
 
 export async function deleteState(tx: Tx, workspaceId: string, touched: Touched, id: string): Promise<Pending> {
   const row = await stateRow(tx, workspaceId, id);
-  await unusedBy(tx, eq(issue.stateId, id), (n) => `state ${row.name} still has ${n} issues: move them to another state first`);
+  await unusedBy(
+    tx,
+    eq(issue.stateId, id),
+    (n) => `state ${row.name} still has ${n} issues: move them to another state first`,
+  );
   await tx.delete(workflowState).where(eq(workflowState.id, id));
   touched.add(row.projectId);
   return { m: "WorkflowState", mid: id, a: "D", d: { projectId: row.projectId }, p: { name: row.name } };
@@ -254,7 +405,10 @@ export async function checkProjects(tx: Tx, touched: Touched): Promise<void> {
   if (!touched.size) return;
   const ids = [...touched];
   const rows = await tx
-    .select({ projectId: workflowState.projectId, defaults: dsql<number>`count(*) filter (where ${workflowState.isDefault})::int` })
+    .select({
+      projectId: workflowState.projectId,
+      defaults: dsql<number>`count(*) filter (where ${workflowState.isDefault})::int`,
+    })
     .from(workflowState)
     .where(inArray(workflowState.projectId, ids))
     .groupBy(workflowState.projectId);
@@ -270,23 +424,46 @@ export async function checkProjects(tx: Tx, touched: Touched): Promise<void> {
 const labelRow = (tx: Tx, workspaceId: string, id: string) => lockOwned(tx, label, workspaceId, id, "label");
 
 /** Names are unique among the labels a project's issues can use (its own and the workspace's), ignoring case. */
-async function nameFree(tx: Tx, workspaceId: string, projectId: string | null, nameValue: string, except?: string): Promise<void> {
+async function nameFree(
+  tx: Tx,
+  workspaceId: string,
+  projectId: string | null,
+  nameValue: string,
+  except?: string,
+): Promise<void> {
   const scope = projectId ? or(isNull(label.projectId), eq(label.projectId, projectId)) : undefined;
   const [dup] = await tx
     .select({ id: label.id })
     .from(label)
-    .where(and(eq(label.workspaceId, workspaceId), scope, dsql`lower(${label.name}) = lower(${nameValue})`, except ? ne(label.id, except) : undefined));
+    .where(
+      and(
+        eq(label.workspaceId, workspaceId),
+        scope,
+        dsql`lower(${label.name}) = lower(${nameValue})`,
+        except ? ne(label.id, except) : undefined,
+      ),
+    );
   if (dup) throw new TxError("conflict", `label ${nameValue} exists`);
 }
 
 /** A parent is a label of the same workspace, usable in the child's project, and not the child or below it. */
-async function checkParent(tx: Tx, workspaceId: string, projectId: string | null, parentId: string, childId: string): Promise<void> {
+async function checkParent(
+  tx: Tx,
+  workspaceId: string,
+  projectId: string | null,
+  parentId: string,
+  childId: string,
+): Promise<void> {
   let at: string | null = parentId;
   for (let depth = 0; at; depth++) {
     if (at === childId || depth > 32) throw new TxError("bad_ref", "a label cannot be inside itself");
-    const [p] = await tx.select({ projectId: label.projectId, parentId: label.parentId }).from(label).where(and(eq(label.id, at), eq(label.workspaceId, workspaceId)));
+    const [p] = await tx
+      .select({ projectId: label.projectId, parentId: label.parentId })
+      .from(label)
+      .where(and(eq(label.id, at), eq(label.workspaceId, workspaceId)));
     if (!p) throw new TxError("bad_ref", "parent label is not in the workspace");
-    if (depth === 0 && p.projectId !== null && p.projectId !== projectId) throw new TxError("bad_ref", "parent label is in another project");
+    if (depth === 0 && p.projectId !== null && p.projectId !== projectId)
+      throw new TxError("bad_ref", "parent label is in another project");
     at = p.parentId;
   }
 }
@@ -298,7 +475,16 @@ export async function createLabel(tx: Tx, workspaceId: string, id: string, set: 
   const row = await created(
     tx
       .insert(label)
-      .values({ id, workspaceId, projectId: set.projectId, parentId: set.parentId ?? null, name: set.name, color: set.color, position: set.position, onlyPeople: set.onlyPeople ?? false })
+      .values({
+        id,
+        workspaceId,
+        projectId: set.projectId,
+        parentId: set.parentId ?? null,
+        name: set.name,
+        color: set.color,
+        position: set.position,
+        onlyPeople: set.onlyPeople ?? false,
+      })
       .onConflictDoNothing()
       .returning(labelColumns),
     `label ${id}`,
@@ -318,7 +504,11 @@ export async function updateLabel(tx: Tx, workspaceId: string, id: string, set: 
 
 export async function deleteLabel(tx: Tx, workspaceId: string, id: string): Promise<Pending> {
   const row = await labelRow(tx, workspaceId, id);
-  await unusedBy(tx, and(eq(issue.workspaceId, workspaceId), dsql`${id}::uuid = any(${issue.labelIds})`), (n) => `label ${row.name} is still on ${n} issues: take it off them first`);
+  await unusedBy(
+    tx,
+    and(eq(issue.workspaceId, workspaceId), dsql`${id}::uuid = any(${issue.labelIds})`),
+    (n) => `label ${row.name} is still on ${n} issues: take it off them first`,
+  );
   const [child] = await tx.select({ id: label.id }).from(label).where(eq(label.parentId, id)).limit(1);
   if (child) throw new TxError("bad_ref", `label ${row.name} has labels inside: move them out first`);
   await tx.delete(label).where(eq(label.id, id));

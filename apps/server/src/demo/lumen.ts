@@ -4,7 +4,17 @@
 // is added through the API by seed.ts. Dates are relative to `now`, so the cycle is always in progress.
 import { DEMO } from "@rsva/protocol";
 import type { SQL } from "bun";
-import type { BundleComment, BundleHeader, BundleIssue, BundleLabel, BundleLine, BundleLink, BundleProject, BundleState, BundleUser } from "@rsva/schema/bundle";
+import type {
+  BundleComment,
+  BundleHeader,
+  BundleIssue,
+  BundleLabel,
+  BundleLine,
+  BundleLink,
+  BundleProject,
+  BundleState,
+  BundleUser,
+} from "@rsva/schema/bundle";
 
 const DAY = 86_400_000;
 
@@ -35,7 +45,14 @@ const STATES: [string, BundleState["group"], string][] = [
   ["Done", "completed", "#16a34a"],
   ["Cancelled", "cancelled", "#dc2626"],
 ];
-const LABELS: [string, string][] = [["bug", "#ef4444"], ["feature", "#3b82f6"], ["improvement", "#14b8a6"], ["design", "#ec4899"], ["docs", "#6b7280"], ["security", "#f97316"]];
+const LABELS: [string, string][] = [
+  ["bug", "#ef4444"],
+  ["feature", "#3b82f6"],
+  ["improvement", "#14b8a6"],
+  ["design", "#ec4899"],
+  ["docs", "#6b7280"],
+  ["security", "#f97316"],
+];
 
 interface Extra {
   /** Parent issue number in the same project. */
@@ -48,20 +65,51 @@ interface Extra {
   blockedBy?: string;
   pr?: [url: string, title: string];
 }
-type Row = [project: string, title: string, state: string, priority: BundleIssue["priority"], who: string, labels: string, extra?: Extra];
+type Row = [
+  project: string,
+  title: string,
+  state: string,
+  priority: BundleIssue["priority"],
+  who: string,
+  labels: string,
+  extra?: Extra,
+];
 
 // Priority: 0 none, 1 urgent, 2 high, 3 medium, 4 low. Numbers follow the order of the rows within a project.
 const ROWS: Row[] = [
-  ["WEB", "Add CSV export to the issue list", "In Review", 2, "maya", "feature", {
-    by: "atlas", due: 2, pr: ["https://github.com/lumen-app/web/pull/412", "Export the filtered list as CSV"],
-    description: "Export what the list shows, after filters and sorting, as a CSV file.\n\n- One row per issue; the columns are the ones on screen\n- Labels joined with `;`\n- Large lists stream, so the tab does not freeze\n\nOut of scope: a scheduled export.",
-  }],
+  [
+    "WEB",
+    "Add CSV export to the issue list",
+    "In Review",
+    2,
+    "maya",
+    "feature",
+    {
+      by: "atlas",
+      due: 2,
+      pr: ["https://github.com/lumen-app/web/pull/412", "Export the filtered list as CSV"],
+      description:
+        "Export what the list shows, after filters and sorting, as a CSV file.\n\n- One row per issue; the columns are the ones on screen\n- Labels joined with `;`\n- Large lists stream, so the tab does not freeze\n\nOut of scope: a scheduled export.",
+    },
+  ],
   ["WEB", "Fix focus ring clipped in the sidebar", "Done", 3, "priya", "bug"],
   ["WEB", "Keyboard shortcut cheat sheet", "In Progress", 3, "maya", "feature", { due: 5 }],
   ["WEB", "Dark theme: contrast on muted text", "In Progress", 2, "priya", "design,bug", { due: 3 }],
   ["WEB", "Empty state for projects without issues", "Done", 3, "hana", "design"],
   ["WEB", "Onboarding checklist for new members", "Done", 2, "hana", "feature"],
-  ["WEB", "Slow scroll on boards with 500+ cards", "In Progress", 1, "jonas", "bug", { due: 1, description: "Scrolling a column with hundreds of cards drops to 20 fps on a laptop.\n\nWindow the cards instead of rendering them all." }],
+  [
+    "WEB",
+    "Slow scroll on boards with 500+ cards",
+    "In Progress",
+    1,
+    "jonas",
+    "bug",
+    {
+      due: 1,
+      description:
+        "Scrolling a column with hundreds of cards drops to 20 fps on a laptop.\n\nWindow the cards instead of rendering them all.",
+    },
+  ],
   ["WEB", "Drag a card between columns", "Done", 3, "tomas", "feature"],
   ["WEB", "Saved views: share by link", "Done", 3, "priya", "feature"],
   ["WEB", "Notifications settings page", "In Progress", 3, "tomas", "feature"],
@@ -71,10 +119,21 @@ const ROWS: Row[] = [
   ["WEB", "Localise date formats", "Backlog", 4, "", "improvement"],
   ["WEB", "Replace the logo SVG", "Cancelled", 4, "hana", "design"],
   ["WEB", "Update the screenshots on the docs site", "In Review", 4, "maya", "docs", { by: "relay" }],
-  ["API", "Rate-limit the sign-in endpoint", "In Review", 1, "maya", "security,bug", {
-    by: "atlas", due: 1, pr: ["https://github.com/lumen-app/platform/pull/298", "Limit sign-in attempts per address and per account"],
-    description: "Sign-in codes can be requested and guessed without limit.\n\n- 5 attempts per code, then the code is void\n- 10 code requests per hour per address\n- Same answer for known and unknown addresses",
-  }],
+  [
+    "API",
+    "Rate-limit the sign-in endpoint",
+    "In Review",
+    1,
+    "maya",
+    "security,bug",
+    {
+      by: "atlas",
+      due: 1,
+      pr: ["https://github.com/lumen-app/platform/pull/298", "Limit sign-in attempts per address and per account"],
+      description:
+        "Sign-in codes can be requested and guessed without limit.\n\n- 5 attempts per code, then the code is void\n- 10 code requests per hour per address\n- Same answer for known and unknown addresses",
+    },
+  ],
   ["API", "Webhook retries with backoff", "In Progress", 2, "maya", "feature", { due: 4 }],
   ["API", "Paginate /issues with cursors", "Done", 2, "tomas", "improvement"],
   ["API", "Return 404 instead of 500 for unknown project keys", "Done", 3, "maya", "bug", { by: "relay" }],
@@ -93,7 +152,15 @@ const ROWS: Row[] = [
   ["MOB", "Crash when opening an issue offline", "Todo", 1, "jonas", "bug", { due: 3 }],
   ["MOB", "Haptics on swipe actions", "Backlog", 4, "", "improvement"],
   ["MOB", "Biometric unlock", "Backlog", 3, "", "feature"],
-  ["MOB", "Share sheet: create an issue from a link", "In Review", 3, "maya", "feature", { by: "atlas", pr: ["https://github.com/lumen-app/mobile/pull/77", "Share extension for links"] }],
+  [
+    "MOB",
+    "Share sheet: create an issue from a link",
+    "In Review",
+    3,
+    "maya",
+    "feature",
+    { by: "atlas", pr: ["https://github.com/lumen-app/mobile/pull/77", "Share extension for links"] },
+  ],
   ["MOB", "Tab bar badge stays after reading", "Done", 3, "priya", "bug"],
   ["MOB", "Larger tap targets on filters", "Todo", 3, "priya", "design"],
   ["MOB", "My work widget", "Backlog", 4, "", "feature"],
@@ -102,16 +169,56 @@ const ROWS: Row[] = [
 
 /** Comments: [issue key, author, text, days ago].  */
 const COMMENTS: [string, string, string, number][] = [
-  ["WEB-1", "atlas", "Opened the pull request. The export streams in chunks of 500 rows, so a list of 20,000 issues does not freeze the tab. Tests cover filters, sorting and labels; CI is green. Waiting for your review.", 0.3],
-  ["WEB-1", "priya", "Can the file name carry the project key and the date? `web-issues-2026-11-10.csv` would be easier to find later.", 0.2],
+  [
+    "WEB-1",
+    "atlas",
+    "Opened the pull request. The export streams in chunks of 500 rows, so a list of 20,000 issues does not freeze the tab. Tests cover filters, sorting and labels; CI is green. Waiting for your review.",
+    0.3,
+  ],
+  [
+    "WEB-1",
+    "priya",
+    "Can the file name carry the project key and the date? `web-issues-2026-11-10.csv` would be easier to find later.",
+    0.2,
+  ],
   ["WEB-1", "atlas", "Done: the name is now `<project>-issues-<date>.csv`. I did not touch the column order.", 0.15],
-  ["WEB-16", "relay", "Replaced the five outdated screenshots and added the Cycles page. Dark and light variants are both in the PR.", 0.8],
-  ["API-7", "relay", "Listed all 23 error codes with an example response each. Two codes had no test; I added them.", 0.9],
-  ["WEB-7", "jonas", "Profiled it: most of the time goes to laying out cards that are off screen. Windowing the column should cut it to a few milliseconds.", 1.5],
+  [
+    "WEB-16",
+    "relay",
+    "Replaced the five outdated screenshots and added the Cycles page. Dark and light variants are both in the PR.",
+    0.8,
+  ],
+  [
+    "API-7",
+    "relay",
+    "Listed all 23 error codes with an example response each. Two codes had no test; I added them.",
+    0.9,
+  ],
+  [
+    "WEB-7",
+    "jonas",
+    "Profiled it: most of the time goes to laying out cards that are off screen. Windowing the column should cut it to a few milliseconds.",
+    1.5,
+  ],
   ["WEB-7", "maya", "Let's ship this before the release. Ping me when there is a build to try.", 1.2],
-  ["WEB-4", "priya", "Muted text on the board is 3.9:1 against the card in the dark theme. Raising it to 4.6:1 passes AA.", 2.4],
-  ["MOB-3", "jonas", "Reproduced on a build without a network: the issue page reads a comment count that is not cached yet.", 2],
-  ["API-9", "tomas", "Plan: scopes per resource, read or write, as on the token dialog. Existing tokens keep full access until their owner narrows them.", 3],
+  [
+    "WEB-4",
+    "priya",
+    "Muted text on the board is 3.9:1 against the card in the dark theme. Raising it to 4.6:1 passes AA.",
+    2.4,
+  ],
+  [
+    "MOB-3",
+    "jonas",
+    "Reproduced on a build without a network: the issue page reads a comment count that is not cached yet.",
+    2,
+  ],
+  [
+    "API-9",
+    "tomas",
+    "Plan: scopes per resource, read or write, as on the token dialog. Existing tokens keep full access until their owner narrows them.",
+    3,
+  ],
   ["API-9", "maya", "Good. No silent narrowing, and show a notice in Settings for tokens that were never scoped.", 2.8],
 ];
 
@@ -120,14 +227,38 @@ const dateOf = (ms: number) => iso(ms).slice(0, 10);
 
 export function demo(now: number = Date.now()): (BundleHeader | BundleLine)[] {
   const ago = (days: number) => iso(now - days * DAY);
-  const users: BundleUser[] = PEOPLE.map(([ext, name, kind]) => ({ m: "User", ext: `u-${ext}`, email: `${ext}@example.com`, name, kind }));
+  const users: BundleUser[] = PEOPLE.map(([ext, name, kind]) => ({
+    m: "User",
+    ext: `u-${ext}`,
+    email: `${ext}@example.com`,
+    name,
+    kind,
+  }));
   const projects: BundleProject[] = [];
   const states: BundleState[] = [];
   PROJECTS.forEach(([key, name], n) => {
     projects.push({ m: "Project", ext: `p-${key}`, key, name, createdAt: ago(120 - n * 10) });
-    STATES.forEach(([s, group, color], i) => states.push({ m: "State", ext: `${key}-${s}`, project: { ext: `p-${key}` }, name: s, group, color, position: (i + 1) * 1000, isDefault: i === 0 }));
+    STATES.forEach(([s, group, color], i) =>
+      states.push({
+        m: "State",
+        ext: `${key}-${s}`,
+        project: { ext: `p-${key}` },
+        name: s,
+        group,
+        color,
+        position: (i + 1) * 1000,
+        isDefault: i === 0,
+      }),
+    );
   });
-  const labels: BundleLabel[] = LABELS.map(([name, color], i) => ({ m: "Label", ext: `l-${name}`, project: null, name, color, position: i }));
+  const labels: BundleLabel[] = LABELS.map(([name, color], i) => ({
+    m: "Label",
+    ext: `l-${name}`,
+    project: null,
+    name,
+    color,
+    position: i,
+  }));
 
   const counters: Record<string, number> = {};
   const issues: BundleIssue[] = [];
@@ -161,7 +292,16 @@ export function demo(now: number = Date.now()): (BundleHeader | BundleLine)[] {
     if (x.blockedBy) issue.blockedBy = [{ ext: x.blockedBy }];
     if (x.description) issue.description = x.description;
     issues.push(issue);
-    if (x.pr) links.push({ m: "Link", ext: `link-${ext}`, issue: { ext }, url: x.pr[0], title: x.pr[1], createdBy: { ext: `u-${x.by ?? "maya"}` }, createdAt: ago(0.3) });
+    if (x.pr)
+      links.push({
+        m: "Link",
+        ext: `link-${ext}`,
+        issue: { ext },
+        url: x.pr[0],
+        title: x.pr[1],
+        createdBy: { ext: `u-${x.by ?? "maya"}` },
+        createdAt: ago(0.3),
+      });
   });
 
   const comments: BundleComment[] = COMMENTS.map(([issue, author, body, days], n) => ({
@@ -173,7 +313,13 @@ export function demo(now: number = Date.now()): (BundleHeader | BundleLine)[] {
     createdAt: ago(days),
   }));
 
-  const header: BundleHeader = { m: "Bundle", version: 1, source: "demo", workspace: { slug: DEMO.slug, name: "Lumen" }, owner: { ext: "u-maya" } };
+  const header: BundleHeader = {
+    m: "Bundle",
+    version: 1,
+    source: "demo",
+    workspace: { slug: DEMO.slug, name: "Lumen" },
+    owner: { ext: "u-maya" },
+  };
   return [header, ...users, ...projects, ...states, ...labels, ...issues, ...links, ...comments];
 }
 
@@ -187,9 +333,16 @@ export const DEMO_CYCLES: [project: string, name: string, start: number, end: nu
 /** Issues an agent works on for the owner (delegate), and the agent. */
 /** Done issues of the running cycles and how many days ago each was finished (the key is "WEB-2"). */
 export const DEMO_FINISHED: [issue: string, daysAgo: number][] = [
-  ["WEB-2", 5], ["WEB-5", 4], ["WEB-6", 3], ["WEB-8", 2], ["WEB-9", 1],
-  ["API-3", 5], ["API-4", 3], ["API-12", 1],
-  ["MOB-2", 4], ["MOB-7", 2],
+  ["WEB-2", 5],
+  ["WEB-5", 4],
+  ["WEB-6", 3],
+  ["WEB-8", 2],
+  ["WEB-9", 1],
+  ["API-3", 5],
+  ["API-4", 3],
+  ["API-12", 1],
+  ["MOB-2", 4],
+  ["MOB-7", 2],
 ];
 const FINISHED: Record<string, number> = Object.fromEntries(DEMO_FINISHED);
 
@@ -218,5 +371,11 @@ export async function backdateDemo(db: SQL, workspaceId: string): Promise<void> 
 }
 
 export const DEMO_DELEGATES: [issue: string, agent: keyof typeof DEMO_AGENTS][] = [
-  ["WEB-1", "atlas"], ["WEB-16", "relay"], ["API-1", "atlas"], ["API-7", "relay"], ["MOB-6", "atlas"], ["WEB-3", "relay"], ["API-2", "atlas"],
+  ["WEB-1", "atlas"],
+  ["WEB-16", "relay"],
+  ["API-1", "atlas"],
+  ["API-7", "relay"],
+  ["MOB-6", "atlas"],
+  ["WEB-3", "relay"],
+  ["API-2", "atlas"],
 ];

@@ -14,11 +14,31 @@ export type Written = { ok: true; r: TxResult } | { ok: false; why: string };
  * leads the pipeline's refusal ("Not posted to PLNR-3: …"). A `txId` of the delivery makes its second delivery a replay.
  * `via` is where it was written: the history says "from Telegram" or "from Email" (PLNR-369).
  */
-export async function writeAs(workspaceId: string, userId: string, role: Role, ops: Op[], what: string, failed: string, txId: string = uuidv7(), via: Via = "telegram"): Promise<Written> {
+export async function writeAs(
+  workspaceId: string,
+  userId: string,
+  role: Role,
+  ops: Op[],
+  what: string,
+  failed: string,
+  txId: string = uuidv7(),
+  via: Via = "telegram",
+): Promise<Written> {
   // A linked chat writes like a token, not a signed-in browser: never the rules agents work under (packages/policy).
-  const out = (await submitTx({ workspaceId, userId, txId, ops, viewer: () => ({ role, scope: "write" }), signedIn: false, via }))!;
+  const out = (await submitTx({
+    workspaceId,
+    userId,
+    txId,
+    ops,
+    viewer: () => ({ role, scope: "write" }),
+    signedIn: false,
+    via,
+  }))!;
   if (out.ok) return out;
   const no = out.refused;
   if (no.by === "budget") return { ok: false, why: "Too many changes at once. Try again in a minute." };
-  return { ok: false, why: no.by === "rights" ? html`You cannot ${what}: ${no.msg}.`.value : html`${failed}: ${no.msg}`.value };
+  return {
+    ok: false,
+    why: no.by === "rights" ? html`You cannot ${what}: ${no.msg}.`.value : html`${failed}: ${no.msg}`.value,
+  };
 }

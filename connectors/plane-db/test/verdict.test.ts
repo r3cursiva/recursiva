@@ -1,7 +1,17 @@
 import { expect, test } from "bun:test";
 import { failures, type Comparison } from "../src/verdict.ts";
 
-const clean: Comparison = { rows: [{ model: "issuesLive", ok: "" }, { model: "members", ok: "" }], fieldDiffs: { title: 0 }, commentsMissing: 0, imagesWithoutFile: 0, planeLinks: 0, formatDiffs: [0, 0] };
+const clean: Comparison = {
+  rows: [
+    { model: "issuesLive", ok: "" },
+    { model: "members", ok: "" },
+  ],
+  fieldDiffs: { title: 0 },
+  commentsMissing: 0,
+  imagesWithoutFile: 0,
+  planeLinks: 0,
+  formatDiffs: [0, 0],
+};
 
 test("a clean comparison passes, and members alone do not stop it", () => {
   expect(failures(clean)).toStrictEqual([]);

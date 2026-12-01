@@ -30,15 +30,21 @@ export interface ReleaseRecord {
   warnings: string[];
 }
 
-export const moscow = (at: Date): string => `${at.toLocaleString("sv-SE", { timeZone: "Europe/Moscow" }).slice(0, 16)} MSK`;
+export const moscow = (at: Date): string =>
+  `${at.toLocaleString("sv-SE", { timeZone: "Europe/Moscow" }).slice(0, 16)} MSK`;
 
 function headline(r: ReleaseRecord): string {
   switch (r.outcome) {
-    case "shipped": return `**планировщик обновлён \`${r.from}\` → \`${r.to}\`**`;
-    case "start-failed": return `**выкладка планировщика \`${r.to}\` не поднялась, \`rsva-deploy\` вернул \`${r.from}\`**`;
-    case "rolled-back": return `**выкладка планировщика \`${r.to}\` не прошла проверку и откатилась на \`${r.from}\`**`;
-    case "left-failing": return `**планировщик обновлён \`${r.from}\` → \`${r.to}\`, проверка после выкладки не прошла, в выпуске миграции, откат не запускался**`;
-    case "manual-rollback": return `**планировщик откатан \`${r.from}\` → \`${r.to}\`**`;
+    case "shipped":
+      return `**планировщик обновлён \`${r.from}\` → \`${r.to}\`**`;
+    case "start-failed":
+      return `**выкладка планировщика \`${r.to}\` не поднялась, \`rsva-deploy\` вернул \`${r.from}\`**`;
+    case "rolled-back":
+      return `**выкладка планировщика \`${r.to}\` не прошла проверку и откатилась на \`${r.from}\`**`;
+    case "left-failing":
+      return `**планировщик обновлён \`${r.from}\` → \`${r.to}\`, проверка после выкладки не прошла, в выпуске миграции, откат не запускался**`;
+    case "manual-rollback":
+      return `**планировщик откатан \`${r.from}\` → \`${r.to}\`**`;
   }
 }
 
@@ -46,13 +52,19 @@ export function journalEntry(r: ReleaseRecord, at: Date): string {
   const command = r.outcome === "manual-rollback" ? "bun run release --rollback" : "bun run release";
   const what = r.commits.length ? `: ${r.commits.join("; ")}` : "";
   const parts = [`- ${moscow(at)} — ${headline(r)} (\`${command}\`)${what}.`];
-  parts.push(r.migrations.length ? `Миграции ${r.migrations.map((m) => `\`${m.file}\``).join(", ")}, перед выкладкой дамп \`${r.dump}\`.` : "Миграций нет, дамп не снимался.");
+  parts.push(
+    r.migrations.length
+      ? `Миграции ${r.migrations.map((m) => `\`${m.file}\``).join(", ")}, перед выкладкой дамп \`${r.dump}\`.`
+      : "Миграций нет, дамп не снимался.",
+  );
   for (const f of r.files) parts.push(`\`${f.path}\` заменён на версию из репозитория, копия \`${f.backup}\`.`);
   if (r.failures.length) parts.push(`Проверка: ${r.failures.join("; ")}.`);
   if (r.warnings.length) parts.push(`Предупреждения: ${r.warnings.join("; ")}.`);
   if (r.counts) {
     const c = r.counts;
-    parts.push(`После: задач ${c.issues}, проектов ${c.projects}, комментариев ${c.comments}, последняя запись \`sync_action\` ${c.lastAction}, миграций ${c.migrations}.`);
+    parts.push(
+      `После: задач ${c.issues}, проектов ${c.projects}, комментариев ${c.comments}, последняя запись \`sync_action\` ${c.lastAction}, миграций ${c.migrations}.`,
+    );
   }
   if (r.outcome === "shipped") parts.push(`Откат: \`bun run release --rollback\` (образ \`rsva:${r.from}\` на месте).`);
   return parts.join(" ");
@@ -76,6 +88,6 @@ export async function writeJournal(entry: string, tag: string): Promise<string> 
     await git("push", "-q");
     return `Journal: ${repo}/${JOURNAL}, pushed.`;
   } catch (e) {
-    return byHand(e instanceof Error ? e.message.split("\n")[0] as string : String(e));
+    return byHand(e instanceof Error ? (e.message.split("\n")[0] as string) : String(e));
   }
 }

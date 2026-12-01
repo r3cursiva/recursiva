@@ -74,7 +74,16 @@ export async function authenticate(headers: IncomingHttpHeaders): Promise<Actor 
     const m = /^(Bearer|Session) (\S+)$/.exec(auth);
     if (m?.[1] === "Session") {
       const s = await sessionFromToken(m[2]!);
-      return s ? { userId: s.userId, via: "session", credentialId: s.id, signedInAt: s.createdAt, header: true, ...(s.terminal ? { terminal: true } : {}) } : null;
+      return s
+        ? {
+            userId: s.userId,
+            via: "session",
+            credentialId: s.id,
+            signedInAt: s.createdAt,
+            header: true,
+            ...(s.terminal ? { terminal: true } : {}),
+          }
+        : null;
     }
     const t = m ? await tokenFromSecret(m[2]!) : null;
     return t ? { userId: t.userId, via: "token", credentialId: t.id, token: t } : null;
@@ -84,7 +93,14 @@ export async function authenticate(headers: IncomingHttpHeaders): Promise<Actor 
     const v = cookieValue(headers, [name]);
     if (!v) continue;
     const s = await sessionFromToken(v);
-    if (s) return { userId: s.userId, via: "session", credentialId: s.id, signedInAt: s.createdAt, ...(s.terminal ? { terminal: true } : {}) };
+    if (s)
+      return {
+        userId: s.userId,
+        via: "session",
+        credentialId: s.id,
+        signedInAt: s.createdAt,
+        ...(s.terminal ? { terminal: true } : {}),
+      };
   }
   return null;
 }
@@ -109,7 +125,10 @@ function presented(headers: IncomingHttpHeaders): string | null {
  * authenticate behind the failures limit, for every request from outside (requireActor, the WebSocket upgrade):
  * `retryAfter` (seconds) when the address used up its wrong credentials of this kind and nothing was looked up.
  */
-export async function authenticateFrom(headers: IncomingHttpHeaders, ip: string): Promise<{ actor: Actor | null; retryAfter?: number }> {
+export async function authenticateFrom(
+  headers: IncomingHttpHeaders,
+  ip: string,
+): Promise<{ actor: Actor | null; retryAfter?: number }> {
   const kind = presented(headers);
   if (!kind) return { actor: null };
   const key = `${kind}\n${clientKey(ip)}`;
@@ -133,7 +152,10 @@ const setCookie = (name: string, value: string, maxAge: number, flags: { secure:
 export function sessionCookies(token: string, expiresAt: Date, origin: string | undefined): string[] {
   const s = secure(origin);
   const maxAge = Math.floor(Math.min(MAX_MS, expiresAt.getTime() - Date.now()) / 1000);
-  return [setCookie(s ? SESSION_COOKIES[0] : SESSION_COOKIES[1], token, maxAge, { secure: s, httpOnly: true }), setCookie(SIGNED_IN_COOKIE, "1", maxAge, { secure: s, httpOnly: false })];
+  return [
+    setCookie(s ? SESSION_COOKIES[0] : SESSION_COOKIES[1], token, maxAge, { secure: s, httpOnly: true }),
+    setCookie(SIGNED_IN_COOKIE, "1", maxAge, { secure: s, httpOnly: false }),
+  ];
 }
 
 /** The browser's device token from its cookies (devices.ts), or undefined. */

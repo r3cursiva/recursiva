@@ -10,8 +10,10 @@ import { call } from "./api.ts";
 /** Whether this browser can take push: yes, after adding the app to the Home Screen (iOS), or not at all. */
 export type PushSupport = "yes" | "home-screen" | "no";
 
-const ios = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const standalone = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+const ios = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = () =>
+  matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
 export function pushSupport(): PushSupport {
   if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) return "yes";
@@ -21,7 +23,8 @@ export function pushSupport(): PushSupport {
 /** Whether the person blocked notifications for this site: then only the browser's own settings let them in again. */
 export const pushBlocked = () => "Notification" in window && Notification.permission === "denied";
 
-const registration = async () => (pushSupport() === "yes" ? ((await navigator.serviceWorker.getRegistration()) ?? null) : null);
+const registration = async () =>
+  pushSupport() === "yes" ? ((await navigator.serviceWorker.getRegistration()) ?? null) : null;
 
 /** This browser's subscription's address, to find this device among the person's: null while it has none. */
 export async function thisEndpoint(): Promise<string | null> {
@@ -29,8 +32,10 @@ export async function thisEndpoint(): Promise<string | null> {
   return sub?.endpoint ?? null;
 }
 
-const bytes = (b64url: string) => Uint8Array.from(atob(b64url.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-const sameKey = (a: ArrayBuffer | null, key: Uint8Array) => !!a && a.byteLength === key.length && new Uint8Array(a).every((x, i) => x === key[i]);
+const bytes = (b64url: string) =>
+  Uint8Array.from(atob(b64url.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const sameKey = (a: ArrayBuffer | null, key: Uint8Array) =>
+  !!a && a.byteLength === key.length && new Uint8Array(a).every((x, i) => x === key[i]);
 
 /**
  * Asks the browser for permission (from the click itself: iOS asks only then), subscribes with the server's key and
@@ -39,7 +44,12 @@ const sameKey = (a: ArrayBuffer | null, key: Uint8Array) => !!a && a.byteLength 
  */
 export async function turnOnPush(key: string): Promise<PushView> {
   const permission = await Notification.requestPermission();
-  if (permission !== "granted") throw new Error(permission === "denied" ? "Notifications are blocked for this site. Allow them in the browser’s settings, then try again." : "Notifications were not allowed.");
+  if (permission !== "granted")
+    throw new Error(
+      permission === "denied"
+        ? "Notifications are blocked for this site. Allow them in the browser’s settings, then try again."
+        : "Notifications were not allowed.",
+    );
   const reg = await registration();
   if (!reg) throw new Error("This build of the app has no service worker, so it cannot take push.");
   const applicationServerKey = bytes(key);

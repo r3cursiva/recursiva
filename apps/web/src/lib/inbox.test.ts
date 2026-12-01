@@ -1,9 +1,20 @@
 import { expect, test } from "bun:test";
 import type { InboxEvent, InboxKind, InboxRow } from "@rsva/sync";
 import type { Issue, WorkflowState } from "@rsva/schema/models";
-import { arrange, DEFAULT_INBOX_DISPLAY, dayGroup, filterCount, inboxActions, matches, reason, snoozeOptions, untilLabel } from "./inbox.ts";
+import {
+  arrange,
+  DEFAULT_INBOX_DISPLAY,
+  dayGroup,
+  filterCount,
+  inboxActions,
+  matches,
+  reason,
+  snoozeOptions,
+  untilLabel,
+} from "./inbox.ts";
 
-const state = (id: string, group: string, position: number) => ({ id, group, position, name: id, projectId: "p" }) as WorkflowState;
+const state = (id: string, group: string, position: number) =>
+  ({ id, group, position, name: id, projectId: "p" }) as WorkflowState;
 const STATES = [
   state("backlog", "backlog", 0),
   state("todo", "unstarted", 1),
@@ -13,7 +24,13 @@ const STATES = [
   state("done", "completed", 5),
 ];
 const ME = "me";
-const ev = (kind: InboxKind, at = "2026-10-28T10:00:00Z", id = 1): InboxEvent => ({ id, issueId: "i", kind, by: "dan", at });
+const ev = (kind: InboxKind, at = "2026-10-28T10:00:00Z", id = 1): InboxEvent => ({
+  id,
+  issueId: "i",
+  kind,
+  by: "dan",
+  at,
+});
 const row = (kinds: InboxKind[], issue: Partial<Issue> = {}, snoozedUntil: string | null = null): InboxRow => {
   const events = kinds.map((k, i) => ev(k, undefined, i + 1));
   return {
@@ -41,7 +58,9 @@ test("filter: each list needs one match, any event's actor counts", () => {
 });
 
 test("the reason line names the state it moved into", () => {
-  expect(reason({ ...ev("state"), stateId: "done" }, (id) => (id === "done" ? "Done" : undefined))).toBe("moved it to Done");
+  expect(reason({ ...ev("state"), stateId: "done" }, (id) => (id === "done" ? "Done" : undefined))).toBe(
+    "moved it to Done",
+  );
   expect(reason(ev("review"), () => undefined)).toBe("requested your review");
 });
 
@@ -56,7 +75,9 @@ test("actions: approve or send back while in review; start an assignment; done a
   expect(inboxActions(row(["review"], { stateId: "review" }), STATES, ME)).toStrictEqual([]);
   const assigned = inboxActions(row(["assigned"], { assigneeIds: [ME] }), STATES, ME);
   expect(assigned.map((a) => a.stateId)).toStrictEqual(["backlog", "doing"]);
-  expect(inboxActions(row(["approved"], { stateId: "approved", assigneeIds: [ME] }), STATES, ME).map((a) => a.stateId)).toStrictEqual(["done"]);
+  expect(
+    inboxActions(row(["approved"], { stateId: "approved", assigneeIds: [ME] }), STATES, ME).map((a) => a.stateId),
+  ).toStrictEqual(["done"]);
 });
 
 test("order, groups and snooze times; days follow the local calendar", () => {
@@ -64,10 +85,18 @@ test("order, groups and snooze times; days follow the local calendar", () => {
   expect(dayGroup(new Date(2026, 9, 28, 0, 5).toISOString(), now)).toBe("Today");
   expect(dayGroup(new Date(2026, 9, 27, 23, 55).toISOString(), now)).toBe("Yesterday");
   expect(dayGroup(new Date(2026, 9, 20).toISOString(), now)).toBe("Earlier");
-  const at = (r: InboxRow, t: Date, p: Partial<Issue> = {}) => ({ ...r, issue: { ...r.issue, ...p }, latest: ev(r.latest.kind, t.toISOString()) });
+  const at = (r: InboxRow, t: Date, p: Partial<Issue> = {}) => ({
+    ...r,
+    issue: { ...r.issue, ...p },
+    latest: ev(r.latest.kind, t.toISOString()),
+  });
   const today = at(row(["assigned"]), new Date(now), { id: "a", projectId: "p1", priority: 4 });
-  const older = { ...at(row(["comment"]), new Date(2026, 9, 26), { id: "b", projectId: "p2", priority: 1 }), unread: false };
-  const names = (gs: { name: string; rows: InboxRow[] }[]) => gs.map((g) => [g.name, g.rows.map((r) => r.issue.id).join("")]);
+  const older = {
+    ...at(row(["comment"]), new Date(2026, 9, 26), { id: "b", projectId: "p2", priority: 1 }),
+    unread: false,
+  };
+  const names = (gs: { name: string; rows: InboxRow[] }[]) =>
+    gs.map((g) => [g.name, g.rows.map((r) => r.issue.id).join("")]);
   const name = (id: string) => id.toUpperCase();
   const flat = { ...DEFAULT_INBOX_DISPLAY, groupBy: "none" as const };
   expect(names(arrange([older, today], flat, now, name))).toStrictEqual([["", "ab"]]);
@@ -76,12 +105,16 @@ test("order, groups and snooze times; days follow the local calendar", () => {
     ["Today", "a"],
     ["Earlier", "b"],
   ]);
-  expect(names(arrange([today, older], { ...DEFAULT_INBOX_DISPLAY, orderBy: "priority", groupBy: "project" }, now, name))).toStrictEqual([
+  expect(
+    names(arrange([today, older], { ...DEFAULT_INBOX_DISPLAY, orderBy: "priority", groupBy: "project" }, now, name)),
+  ).toStrictEqual([
     ["P2", "b"],
     ["P1", "a"],
   ]);
   expect(names(arrange([today, older], { ...flat, orderBy: "oldest" }, now, name))).toStrictEqual([["", "ba"]]);
-  expect(names(arrange([older, today], { ...flat, orderBy: "oldest", unreadFirst: true }, now, name))).toStrictEqual([["", "ab"]]);
+  expect(names(arrange([older, today], { ...flat, orderBy: "oldest", unreadFirst: true }, now, name))).toStrictEqual([
+    ["", "ab"],
+  ]);
 
   // Wednesday 11:00: later today 18:00, tomorrow 09:00, Monday Nov 2, a week on.
   const opts = snoozeOptions(now);

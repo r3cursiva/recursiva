@@ -42,7 +42,8 @@ export class Budget {
    * beyond its reservation, below zero if need be, so the key waits until it has refilled that too.
    */
   refund(key: string, n: number, now = Date.now()): void {
-    if (n !== 0 && this.left.has(key)) this.left.set(key, { n: Math.min(this.perMinute, this.available(key, now) + n), at: now });
+    if (n !== 0 && this.left.has(key))
+      this.left.set(key, { n: Math.min(this.perMinute, this.available(key, now) + n), at: now });
   }
 
   /** Seconds until the key has n units again. */

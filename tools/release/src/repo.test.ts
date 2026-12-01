@@ -8,7 +8,11 @@ import { gitRepo } from "./repo.ts";
 
 const MIGRATIONS = "packages/schema/migrations";
 let root: string;
-const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "diff.renames=copies", ...args], { cwd: root, encoding: "utf8" }).trim();
+const git = (...args: string[]) =>
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "diff.renames=copies", ...args], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim();
 
 function commit(files: Record<string, string>): string {
   for (const [path, text] of Object.entries(files)) {
@@ -30,7 +34,12 @@ beforeAll(() => {
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 test("changes finds migrations and the total from a subdirectory, as the CLI runs it", async () => {
-  const from = commit({ "packages/protocol/src/index.ts": "export const PROTOCOL_VERSION = 13;", [`${MIGRATIONS}/0000_init.sql`]: "CREATE TABLE a (id int);", [`${MIGRATIONS}/meta/_journal.json`]: journal(1), "apps/a.ts": "1" });
+  const from = commit({
+    "packages/protocol/src/index.ts": "export const PROTOCOL_VERSION = 13;",
+    [`${MIGRATIONS}/0000_init.sql`]: "CREATE TABLE a (id int);",
+    [`${MIGRATIONS}/meta/_journal.json`]: journal(1),
+    "apps/a.ts": "1",
+  });
   const to = commit({
     // Like the file before it: under diff.renames=copies it must still be an addition.
     [`${MIGRATIONS}/0001_more.sql`]: "CREATE TABLE a (id int);",

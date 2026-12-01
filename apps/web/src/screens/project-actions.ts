@@ -1,7 +1,16 @@
 // Actions on a project shared by the sidebar, All projects and its settings; the sidebar's groups of projects (RSVA-566).
 import { uuidv7, type PinRef, type ProjectGroup, type SidebarGroups } from "@rsva/protocol";
 import type { Project } from "@rsva/schema/models";
-import { addGroup, groupOf, keepVisible, markQuiet, moveGroup, moveToGroup, removeGroup, renameGroup } from "../lib/project-groups.ts";
+import {
+  addGroup,
+  groupOf,
+  keepVisible,
+  markQuiet,
+  moveGroup,
+  moveToGroup,
+  removeGroup,
+  renameGroup,
+} from "../lib/project-groups.ts";
 import { paths } from "../router.ts";
 import { currentWs, store } from "../store.ts";
 import { attachDragDrop } from "./drag-drop.ts";
@@ -30,7 +39,12 @@ export function restoreProject(project: Project): void {
  * before (undefined: last). Returns the cleanup. The row under the pointer is as wide as the list and sits on the drop
  * line: `previewClass` keeps it see-through.
  */
-function attachRowDrag(list: HTMLElement, scroller: HTMLElement, previewClass: string, move: (id: string, next: string | undefined) => void): () => void {
+function attachRowDrag(
+  list: HTMLElement,
+  scroller: HTMLElement,
+  previewClass: string,
+  move: (id: string, next: string | undefined) => void,
+): () => void {
   return attachDragDrop(list, {
     scroller,
     vertical: true,
@@ -41,7 +55,8 @@ function attachRowDrag(list: HTMLElement, scroller: HTMLElement, previewClass: s
   });
 }
 
-const cardsOf = (el: Element, but: string) => [...el.querySelectorAll<HTMLElement>("[data-card]")].map((r) => r.dataset.card!).filter((r) => r !== but);
+const cardsOf = (el: Element, but: string) =>
+  [...el.querySelectorAll<HTMLElement>("[data-card]")].map((r) => r.dataset.card!).filter((r) => r !== but);
 
 /**
  * The projects' rows into the viewer's own order, and from one cell of `root` to another into that group (the sidebar's
@@ -56,12 +71,16 @@ export function attachProjectDrag(root: HTMLElement, scroller: HTMLElement, prev
     previewClass,
     onDrop: (id, from, to) => {
       if (from.groupKey !== to.groupKey) setGroups(moveToGroup(store.views.groups, [id], to.groupKey || null));
-      const cell = [...root.querySelectorAll<HTMLElement>("[data-cell]")].find((c) => c.dataset.group === to.groupKey) ?? root;
+      const cell =
+        [...root.querySelectorAll<HTMLElement>("[data-cell]")].find((c) => c.dataset.group === to.groupKey) ?? root;
       const rows = cardsOf(cell, id);
       const next = rows[to.index];
       const last = rows.at(-1);
       if (!next && !last) return;
-      const others = store.projectList().map((p) => p.id).filter((p) => p !== id);
+      const others = store
+        .projectList()
+        .map((p) => p.id)
+        .filter((p) => p !== id);
       store.moveProject(id, next ? others.indexOf(next) : others.indexOf(last!) + 1);
     },
   });
@@ -83,7 +102,9 @@ function attachGroupDrag(root: HTMLElement, scroller: HTMLElement, previewClass:
     handle: "[data-group-handle]",
     onDrop: (id, _, to) => {
       const cell = root.querySelector("[data-group-cell]");
-      const rows = cell ? [...cell.children].map((c) => c.getAttribute("data-group-card")).filter((g): g is string => !!g && g !== id) : [];
+      const rows = cell
+        ? [...cell.children].map((c) => c.getAttribute("data-group-card")).filter((g): g is string => !!g && g !== id)
+        : [];
       setGroups(moveGroup(store.views.groups, id, rows[to.index]));
     },
   });
@@ -91,13 +112,17 @@ function attachGroupDrag(root: HTMLElement, scroller: HTMLElement, previewClass:
 
 /** Pins dragged in the sidebar's Pinned section. */
 export function attachPinDrag(list: HTMLElement, scroller: HTMLElement, previewClass: string): () => void {
-  return attachRowDrag(list, scroller, previewClass, (id, next) => store.views.movePin(id as PinRef, next as PinRef | undefined));
+  return attachRowDrag(list, scroller, previewClass, (id, next) =>
+    store.views.movePin(id as PinRef, next as PinRef | undefined),
+  );
 }
 
 /** Out of the viewer's sidebar or back in, with Undo in the toast; All projects keeps showing it. */
 export function hideProject(project: Project, hidden: boolean): void {
   store.views.hideProject(project.id, hidden);
-  notice.show(hidden ? `${project.name} hidden from the sidebar` : `${project.name} back in the sidebar`, () => store.views.hideProject(project.id, !hidden));
+  notice.show(hidden ? `${project.name} hidden from the sidebar` : `${project.name} back in the sidebar`, () =>
+    store.views.hideProject(project.id, !hidden),
+  );
 }
 
 // ── Groups of projects in the sidebar (RSVA-566) ─────────────────────────────────────────────────────────────────
@@ -134,7 +159,10 @@ export function addToGroup(group: ProjectGroup, ids: readonly string[]): void {
 /** Into a group, or out of its group with null. */
 export function moveProjectToGroup(project: Project, to: ProjectGroup | null): void {
   if ((groupOf(store.views.groups, project.id)?.id ?? null) === (to?.id ?? null)) return;
-  changeGroups(moveToGroup(store.views.groups, [project.id], to?.id ?? null), to ? `${project.name} moved to ${to.name}` : `${project.name} out of its group`);
+  changeGroups(
+    moveToGroup(store.views.groups, [project.id], to?.id ?? null),
+    to ? `${project.name} moved to ${to.name}` : `${project.name} out of its group`,
+  );
 }
 
 export function keepProjectVisible(project: Project, on: boolean): void {

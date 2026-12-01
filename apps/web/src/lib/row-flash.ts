@@ -18,6 +18,8 @@ export function flashRows(issueIds: readonly string[]): void {
     if (!signal) return;
     // One keyframe at the start: the end is the row's own background, whatever it is (selected, hovered, a card's panel).
     const from = [{ offset: 0, backgroundColor: `color-mix(in oklab, ${signal} 16%, transparent)` }];
-    for (const id of issueIds) for (const el of root.querySelectorAll(`[data-issue="${CSS.escape(id)}"]`)) el.animate(from, { duration: FLASH_MS, easing: "ease-out" });
+    for (const id of issueIds)
+      for (const el of root.querySelectorAll(`[data-issue="${CSS.escape(id)}"]`))
+        el.animate(from, { duration: FLASH_MS, easing: "ease-out" });
   });
 }

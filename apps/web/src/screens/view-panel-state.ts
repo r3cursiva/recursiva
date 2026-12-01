@@ -44,7 +44,12 @@ class ViewPanel {
   run = 0;
 
   constructor() {
-    makeAutoObservable(this, { list: observableRef, from: observableRef, project: observableRef, leaving: observableRef });
+    makeAutoObservable(this, {
+      list: observableRef,
+      from: observableRef,
+      project: observableRef,
+      leaving: observableRef,
+    });
   }
 
   get open(): boolean {
@@ -75,7 +80,9 @@ class ViewPanel {
     this.list = draftState(from, project && !names ? `project:${project.key}` : "");
     this.project = project;
     this.focusQuery = false;
-    this.meta = copy ? { ...metaOf(copy), name: `${copy.name} copy`, shared: false } : { name: "", icon: "stack", shared: false, tab: !!project };
+    this.meta = copy
+      ? { ...metaOf(copy), name: `${copy.name} copy`, shared: false }
+      : { name: "", icon: "stack", shared: false, tab: !!project };
     this.pin = !project;
   }
 

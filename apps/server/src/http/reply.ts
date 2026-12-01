@@ -27,15 +27,18 @@ const JSON_TYPE = "application/json; charset=utf-8";
 
 type ResponseBody = ConstructorParameters<typeof Response>[0];
 
-const isStream = (b: unknown): b is ReadableStream | Readable => b instanceof ReadableStream || b instanceof NodeReadable;
+const isStream = (b: unknown): b is ReadableStream | Readable =>
+  b instanceof ReadableStream || b instanceof NodeReadable;
 
 /** The body as Bun sends it and the content type it implies, unless the route set one. */
 function encodeBody(body: unknown): { body: ResponseBody | null; type?: string; json?: string } {
   if (body === undefined) return { body: null };
   if (typeof body === "string") return { body, type: "text/plain; charset=utf-8" };
-  if (body instanceof Uint8Array || body instanceof ArrayBuffer) return { body: body as ResponseBody, type: "application/octet-stream" };
+  if (body instanceof Uint8Array || body instanceof ArrayBuffer)
+    return { body: body as ResponseBody, type: "application/octet-stream" };
   if (body instanceof Blob) return { body };
-  if (body instanceof NodeReadable) return { body: NodeReadable.toWeb(body) as ReadableStream, type: "application/octet-stream" };
+  if (body instanceof NodeReadable)
+    return { body: NodeReadable.toWeb(body) as ReadableStream, type: "application/octet-stream" };
   if (isStream(body)) return { body, type: "application/octet-stream" };
   const json = JSON.stringify(body);
   return { body: json, type: JSON_TYPE, json };
@@ -72,7 +75,11 @@ export function finish(result: unknown, o: FinishOptions): Response {
   if (type && !headers.has("content-type")) headers.set("content-type", type);
   let out: ResponseBody | null = body;
   // JSON built per request is compressed here, the one place for it (PLNR-234): over 1 KB, when the client takes it.
-  if (json !== undefined && !headers.has("content-encoding") && headers.get("content-type")!.startsWith("application/json")) {
+  if (
+    json !== undefined &&
+    !headers.has("content-encoding") &&
+    headers.get("content-type")!.startsWith("application/json")
+  ) {
     headers.set("vary", "accept-encoding");
     const enc = pickEncoding(o.acceptEncoding ?? undefined);
     const packed = compressBody(json, enc);

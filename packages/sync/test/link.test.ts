@@ -7,7 +7,8 @@ import { editSaved, harness, ISSUE, ME, online, openedFeed, PROJECT, TODO, until
 
 const [A, B] = ISSUE;
 const FAST = { every: 20, pong: 20, ack: 10, connect: 30, stall: 30, stable: 40 };
-const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] }) as DocJSON;
+const doc = (text: string) =>
+  ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] }) as DocJSON;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const rawDb = (idb: IDBFactory) =>
@@ -68,7 +69,10 @@ test("a quiet connection is asked after `every`; an answer keeps it, silence end
   await until(() => first.frames("ping").length === 2, "the next ping");
   expect(h.store.connection).toBe("online");
   await until(() => h.store.connection !== "online", "silence read as a dead link");
-  expect(!first.closed || first.onclose === null, "the old socket is left alone: its close could take minutes").toBeTruthy();
+  expect(
+    !first.closed || first.onclose === null,
+    "the old socket is left alone: its close could take minutes",
+  ).toBeTruthy();
   await until(() => h.sockets.length === 2, "a new socket");
   h.store.dispose();
 });
@@ -119,7 +123,14 @@ test("rate_limited keeps the change, reports nothing, stops sending, then sends 
   store.updateIssue(A, { priority: 1 });
   expect(h.socket().frames("tx").length, "nothing goes out during the wait").toBe(2);
   await until(() => h.socket().frames("tx").length === 5, "the queue again");
-  expect(h.socket().frames("tx").slice(2, 4).map((f) => f.id), "the refused one first").toStrictEqual([t1!.id, t2!.id]);
+  expect(
+    h
+      .socket()
+      .frames("tx")
+      .slice(2, 4)
+      .map((f) => f.id),
+    "the refused one first",
+  ).toStrictEqual([t1!.id, t2!.id]);
   store.dispose();
 });
 
@@ -170,11 +181,20 @@ test("a change over the frame limit is refused here, with the text kept, and the
 test("the server closing on a frame too big refuses the frame that is, not the first one in line", async () => {
   const idb = new IDBFactory();
   const db = await rawDb(idb);
-  const tx = (id: string, n: number, title: string) => ({ id, n, at: `2026-11-01T10:00:0${n}.000Z`, ops: [{ op: "update", m: "Issue", id: A, set: { title } }] });
+  const tx = (id: string, n: number, title: string) => ({
+    id,
+    n,
+    at: `2026-11-01T10:00:0${n}.000Z`,
+    ops: [{ op: "update", m: "Issue", id: A, set: { title } }],
+  });
   await new Promise((resolve) => {
     const t = db.transaction("tx", "readwrite");
     // A queue from before the size was checked: a small change in front of a big one.
-    for (const row of [tx("00000000-0000-7000-8000-000000000001", 1, "small"), tx("00000000-0000-7000-8000-000000000002", 2, "x".repeat(MAX_FRAME_BYTES))]) t.objectStore("tx").put(row, row.id);
+    for (const row of [
+      tx("00000000-0000-7000-8000-000000000001", 1, "small"),
+      tx("00000000-0000-7000-8000-000000000002", 2, "x".repeat(MAX_FRAME_BYTES)),
+    ])
+      t.objectStore("tx").put(row, row.id);
     t.oncomplete = resolve;
   });
   db.close();
@@ -185,7 +205,12 @@ test("the server closing on a frame too big refuses the frame that is, not the f
   expect(h.store.issues.get(A)!.title, "the innocent one stays").toBe("small");
   await until(() => h.sockets.length === 2, "reconnect");
   h.socket().hello();
-  expect(h.socket().frames("tx").map((f) => f.id)).toStrictEqual(["00000000-0000-7000-8000-000000000001"]);
+  expect(
+    h
+      .socket()
+      .frames("tx")
+      .map((f) => f.id),
+  ).toStrictEqual(["00000000-0000-7000-8000-000000000001"]);
   h.store.dispose();
 });
 
@@ -271,7 +296,9 @@ test("an action this code cannot apply does not freeze the copy: a new snapshot 
 });
 
 test("a description names the text it was edited from, and a second save names the first", async () => {
-  const { store, socket, feed } = await openedFeed(A, { doc: { id: A, doc: null, updatedAt: "2026-10-27T00:00:00Z", tx: "00000000-0000-7000-8000-00000000aaaa" } });
+  const { store, socket, feed } = await openedFeed(A, {
+    doc: { id: A, doc: null, updatedAt: "2026-10-27T00:00:00Z", tx: "00000000-0000-7000-8000-00000000aaaa" },
+  });
   expect(feed.status).toBe("ready");
   store.updateDescription(A, doc("one"));
   store.updateDescription(A, doc("two"));
@@ -282,11 +309,34 @@ test("a description names the text it was edited from, and a second save names t
 });
 
 test("a refused description: the text goes back to theirs and the refusal holds what was typed", async () => {
-  const { store, socket } = await openedFeed(A, { doc: { id: A, doc: doc("old") as never, updatedAt: "2026-10-27T00:00:00Z", tx: null } });
+  const { store, socket } = await openedFeed(A, {
+    doc: { id: A, doc: doc("old") as never, updatedAt: "2026-10-27T00:00:00Z", tx: null },
+  });
   store.updateDescription(A, doc("mine"));
-  socket().push({ t: "d", a: [{ id: 11, m: "Document", mid: A, a: "U", d: { issueId: A, doc: doc("theirs"), updatedAt: "2026-10-27T01:00:00Z", tx: "00000000-0000-7000-8000-00000000bbbb" } }] });
+  socket().push({
+    t: "d",
+    a: [
+      {
+        id: 11,
+        m: "Document",
+        mid: A,
+        a: "U",
+        d: {
+          issueId: A,
+          doc: doc("theirs"),
+          updatedAt: "2026-10-27T01:00:00Z",
+          tx: "00000000-0000-7000-8000-00000000bbbb",
+        },
+      },
+    ],
+  });
   expect(store.description(A)!.doc, "until the answer, what is being typed stays").toStrictEqual(doc("mine"));
-  socket().push({ t: "rej", id: socket().frames("tx")[0]!.id, code: "conflict", msg: "someone else changed the description meanwhile" });
+  socket().push({
+    t: "rej",
+    id: socket().frames("tx")[0]!.id,
+    code: "conflict",
+    msg: "someone else changed the description meanwhile",
+  });
   expect(store.description(A)!.doc).toStrictEqual(doc("theirs"));
   expect(store.lastRejection?.lost[0]?.doc).toStrictEqual(doc("mine"));
   expect(store.description(A)!.tx, "the next save starts from theirs").toBe("00000000-0000-7000-8000-00000000bbbb");
@@ -306,8 +356,13 @@ test("offline, description saves that never left replace each other; one that le
   h.socket().hello();
   const out = h.socket().frames("tx");
   expect(out[0]!.id).toBe(sent!.id);
-  expect((out[0]!.ops[0] as { set: { doc: unknown } }).set.doc, "one that may have reached the server keeps its text").toStrictEqual(doc("sent"));
-  expect((out[1]!.ops[0] as { set: { doc: unknown } }).set.doc, "only the last offline text goes").toStrictEqual(doc("c"));
+  expect(
+    (out[0]!.ops[0] as { set: { doc: unknown } }).set.doc,
+    "one that may have reached the server keeps its text",
+  ).toStrictEqual(doc("sent"));
+  expect((out[1]!.ops[0] as { set: { doc: unknown } }).set.doc, "only the last offline text goes").toStrictEqual(
+    doc("c"),
+  );
   store.dispose();
 });
 
@@ -369,7 +424,13 @@ test("two lists change at once: every change of a list says what it replaced", a
   const other = "00000000-0000-7000-8000-0000000000e1";
   h.store.updateIssue(A, { labelIds: [other], title: "with a label" });
   const [tx] = h.socket().frames("tx");
-  expect(tx!.ops[0]).toStrictEqual({ op: "update", m: "Issue", id: A, set: { labelIds: [other], title: "with a label" }, base: { labelIds: [] } });
+  expect(tx!.ops[0]).toStrictEqual({
+    op: "update",
+    m: "Issue",
+    id: A,
+    set: { labelIds: [other], title: "with a label" },
+    base: { labelIds: [] },
+  });
   h.store.updateIssue(A, { title: "no list" });
   expect("base" in h.socket().frames("tx")[1]!.ops[0]!).toBe(false);
   h.store.dispose();
@@ -419,15 +480,29 @@ test("losing access says how many unsent changes went with the copy", async () =
 test("a queue shared by two tabs comes back in time order: each tab counts its own numbers", async () => {
   const idb = new IDBFactory();
   const db = await rawDb(idb);
-  const tx = (id: string, n: number, at: string, title: string) => ({ id, n, at, ops: [{ op: "update", m: "Issue", id: A, set: { title } }] });
+  const tx = (id: string, n: number, at: string, title: string) => ({
+    id,
+    n,
+    at,
+    ops: [{ op: "update", m: "Issue", id: A, set: { title } }],
+  });
   await new Promise((resolve) => {
     const t = db.transaction("tx", "readwrite");
-    for (const row of [tx("00000000-0000-7000-8000-000000000001", 50, "2026-11-01T10:00:00.000Z", "older, tab with many"), tx("00000000-0000-7000-8000-000000000002", 1, "2026-11-01T10:00:01.000Z", "newer, new tab")]) t.objectStore("tx").put(row, row.id);
+    for (const row of [
+      tx("00000000-0000-7000-8000-000000000001", 50, "2026-11-01T10:00:00.000Z", "older, tab with many"),
+      tx("00000000-0000-7000-8000-000000000002", 1, "2026-11-01T10:00:01.000Z", "newer, new tab"),
+    ])
+      t.objectStore("tx").put(row, row.id);
     t.oncomplete = resolve;
   });
   db.close();
   const h = await online({ idb });
-  expect(h.socket().frames("tx").map((f) => f.ops[0]!.id && (f.ops[0] as { set: { title: string } }).set.title)).toStrictEqual(["older, tab with many", "newer, new tab"]);
+  expect(
+    h
+      .socket()
+      .frames("tx")
+      .map((f) => f.ops[0]!.id && (f.ops[0] as { set: { title: string } }).set.title),
+  ).toStrictEqual(["older, tab with many", "newer, new tab"]);
   expect(h.store.issues.get(A)!.title).toBe("newer, new tab");
   h.store.dispose();
 });

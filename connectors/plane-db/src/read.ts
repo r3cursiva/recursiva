@@ -19,7 +19,9 @@ export function connect(url: string): SQL {
 
 /** Dates as YYYY-MM-DD and timestamps as ISO strings, whatever the driver returns. */
 function plain<T>(rows: readonly Record<string, unknown>[]): T[] {
-  return rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v])) as T);
+  return rows.map(
+    (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v])) as T,
+  );
 }
 
 export async function readWorkspace(sql: SQL, slug: string): Promise<PlaneRows> {
@@ -93,7 +95,10 @@ export async function readWorkspace(sql: SQL, slug: string): Promise<PlaneRows> 
         coalesce(deleted_at, case when is_deleted then updated_at end) as "deletedAt"
       from file_assets where workspace_id = ${w} and is_uploaded`);
     // The fork's GitHub tables (Plane CE has none): pull requests and direct commits that name an issue.
-    const [{ fork }] = (await tx`select to_regclass('lsrd_github_pull_request_issues') is not null as fork`) as unknown as [{ fork: boolean }];
+    const [{ fork }] =
+      (await tx`select to_regclass('lsrd_github_pull_request_issues') is not null as fork`) as unknown as [
+        { fork: boolean },
+      ];
     const githubLinks = fork
       ? await q<PlaneRows["links"][number]>(tx`
           select l.id, l.issue_id as "issueId", pr.url, nullif(pr.title, '') as title, null::uuid as "createdById", l.created_at as "createdAt",
@@ -121,9 +126,27 @@ export async function readWorkspace(sql: SQL, slug: string): Promise<PlaneRows> 
       from users where id = any(${[...ids]}::uuid[]) order by date_joined`);
 
     return {
-      workspace: { id: w, slug: ws.slug as string, name: ws.name as string, ownerId: (ws.ownerId as string | null) ?? null },
-      users, members, projects, states, labels, issues, assignees, issueLabels, comments, reactions, archiveEvents,
-      relations, links: [...issueLinks, ...githubLinks], subscriptions, assets,
+      workspace: {
+        id: w,
+        slug: ws.slug as string,
+        name: ws.name as string,
+        ownerId: (ws.ownerId as string | null) ?? null,
+      },
+      users,
+      members,
+      projects,
+      states,
+      labels,
+      issues,
+      assignees,
+      issueLabels,
+      comments,
+      reactions,
+      archiveEvents,
+      relations,
+      links: [...issueLinks, ...githubLinks],
+      subscriptions,
+      assets,
     };
   });
 }
@@ -133,7 +156,9 @@ export async function readWorkspace(sql: SQL, slug: string): Promise<PlaneRows> 
  * research note proposes the models.
  */
 export async function notMigrated(sql: SQL, slug: string): Promise<Record<string, number | string>> {
-  const [r] = await sql.begin("isolation level repeatable read read only", (tx) => tx`
+  const [r] = await sql.begin(
+    "isolation level repeatable read read only",
+    (tx) => tx`
     with ws as (select id from workspaces where slug = ${slug} and deleted_at is null),
     li as (select id from issues where workspace_id = (select id from ws) and deleted_at is null and not coalesce(is_draft, false))
     select
@@ -163,6 +188,7 @@ export async function notMigrated(sql: SQL, slug: string): Promise<Record<string
       (select count(*) from project_members m join projects p on p.id = m.project_id
          where m.workspace_id = (select id from ws) and m.deleted_at is null and m.is_active and p.deleted_at is null)::int as "projectMembers",
       (select count(*) from issue_votes v where v.issue_id in (select id from li) and v.deleted_at is null)::int as votes
-  `);
+  `,
+  );
   return r as Record<string, number | string>;
 }

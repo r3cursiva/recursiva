@@ -20,7 +20,9 @@ function blockRefs(block: Node, pos: number, href: IssueHref, out: Decoration[])
     if (!child.isText || child.marks.some((m) => m.type === schema.marks.link || m.type === schema.marks.code)) return;
     const at = pos + 1 + offset;
     for (const r of issueRefs(child.text!, href))
-      out.push(Decoration.inline(at + r.from, at + r.to, { class: "issue-ref", "data-issue": r.key }, { href: r.href }));
+      out.push(
+        Decoration.inline(at + r.from, at + r.to, { class: "issue-ref", "data-issue": r.key }, { href: r.href }),
+      );
   });
 }
 

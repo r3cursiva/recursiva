@@ -65,9 +65,22 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The panel's frame: a header, what scrolls, and a footer. */
-function Side({ head, foot, label = "Customize home", children }: { head: ReactNode; foot?: ReactNode; label?: string; children: ReactNode }) {
+function Side({
+  head,
+  foot,
+  label = "Customize home",
+  children,
+}: {
+  head: ReactNode;
+  foot?: ReactNode;
+  label?: string;
+  children: ReactNode;
+}) {
   return (
-    <aside aria-label={label} className="flex min-h-0 w-[340px] shrink-0 flex-col border-l border-rule-soft bg-panel max-md:w-full max-md:border-t max-md:border-l-0">
+    <aside
+      aria-label={label}
+      className="flex min-h-0 w-[340px] shrink-0 flex-col border-l border-rule-soft bg-panel max-md:w-full max-md:border-t max-md:border-l-0"
+    >
       <div className="flex h-[46px] shrink-0 items-center gap-2 border-b border-rule-soft pr-2 pl-4">{head}</div>
       <div className="min-h-0 flex-1 overflow-auto px-2.5 pt-3 pb-[18px]">{children}</div>
       {foot && <div className="flex gap-2 border-t border-rule-soft px-4 py-3">{foot}</div>}
@@ -76,7 +89,15 @@ function Side({ head, foot, label = "Customize home", children }: { head: ReactN
 }
 
 const Close = () => (
-  <Button type="button" variant="ghost" size="icon" aria-label="Close the widget's settings" title="Back to the widgets (Esc)" onClick={() => homeEditor.select(null)} className="ml-auto">
+  <Button
+    type="button"
+    variant="ghost"
+    size="icon"
+    aria-label="Close the widget's settings"
+    title="Back to the widgets (Esc)"
+    onClick={() => homeEditor.select(null)}
+    className="ml-auto"
+  >
     <XIcon />
   </Button>
 );
@@ -114,10 +135,22 @@ const GROUPS: { title: string; note?: string; kinds: HomeKind[] }[] = [
  * Save as default (RSVA-577): the draft becomes the default home of every project without a home of its own, and this
  * project follows it again. Apart from Save on purpose, so an edit in one project never changes the others by the way.
  */
-export const SaveAsDefault = observer(function SaveAsDefault({ project, className }: { project: Project; className?: string }) {
+export const SaveAsDefault = observer(function SaveAsDefault({
+  project,
+  className,
+}: {
+  project: Project;
+  className?: string;
+}) {
   if (!mayEditHome(project.id, "all")) return null;
   return (
-    <Button type="button" variant="outline" className={className} title="Every project without a home of its own shows it" onClick={() => homeEditor.save(project, "all")}>
+    <Button
+      type="button"
+      variant="outline"
+      className={className}
+      title="Every project without a home of its own shows it"
+      onClick={() => homeEditor.save(project, "all")}
+    >
       Save as default
     </Button>
   );
@@ -188,7 +221,15 @@ export const HomeLibrary = observer(function HomeLibrary({ project }: { project:
           {g.kinds.map((k) => {
             const on = !isQueryKind(k) && e.widgets.some((w) => w.kind === k);
             return (
-              <LibraryRow key={k} glyph={GLYPH[k]} name={k === "list" ? "List" : KIND_NAMES[k]} line={LINES[k]} disabled={full || on} add={on ? "on home" : full ? "full" : "+ add"} onClick={() => e.add(k)} />
+              <LibraryRow
+                key={k}
+                glyph={GLYPH[k]}
+                name={k === "list" ? "List" : KIND_NAMES[k]}
+                line={LINES[k]}
+                disabled={full || on}
+                add={on ? "on home" : full ? "full" : "+ add"}
+                onClick={() => e.add(k)}
+              />
             );
           })}
         </Section>
@@ -197,15 +238,31 @@ export const HomeLibrary = observer(function HomeLibrary({ project }: { project:
   );
 });
 
-function LibraryRow({ glyph, name, line, disabled, add, onClick }: { glyph: ReactNode; name: string; line: ReactNode; disabled: boolean; add: string; onClick: () => void }) {
+function LibraryRow({
+  glyph,
+  name,
+  line,
+  disabled,
+  add,
+  onClick,
+}: {
+  glyph: ReactNode;
+  name: string;
+  line: ReactNode;
+  disabled: boolean;
+  add: string;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="group/li grid w-full grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg px-1.5 py-[7px] text-left outline-none enabled:hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+      className="group/li grid w-full grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg px-1.5 py-[7px] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring enabled:hover:bg-row-hover disabled:cursor-default"
     >
-      <span className="grid size-[30px] place-items-center rounded-lg bg-sidebar font-mono text-[12px] font-semibold text-ink-2 [&_svg]:size-4">{glyph}</span>
+      <span className="grid size-[30px] place-items-center rounded-lg bg-sidebar font-mono text-[12px] font-semibold text-ink-2 [&_svg]:size-4">
+        {glyph}
+      </span>
       <span>
         <span className="block text-[13px] font-semibold">{name}</span>
         <span className="mt-0.5 block text-[12px] leading-[1.35] text-ink-3">{line}</span>
@@ -221,7 +278,9 @@ function LibraryRow({ glyph, name, line, disabled, add, onClick }: { glyph: Reac
  */
 const ReadyQueries = observer(function ReadyQueries({ project, full }: { project: Project; full: boolean }) {
   const e = homeEditor;
-  const ready = HOME_PRESETS.map((p) => ({ p, run: runWidget(project.id, p.query) })).filter((x) => !x.run.errors.length);
+  const ready = HOME_PRESETS.map((p) => ({ p, run: runWidget(project.id, p.query) })).filter(
+    (x) => !x.run.errors.length,
+  );
   if (!ready.length) return null;
   return (
     <Section title="Ready queries">
@@ -276,7 +335,13 @@ export const WidgetSettings = observer(function WidgetSettings({ project, w }: {
         <label htmlFor="home-title" className="text-[12px] font-medium text-ink-2">
           Title
         </label>
-        <Input id="home-title" value={w.title} placeholder={widgetTitle({ ...w, title: "" })} maxLength={80} onChange={(ev) => set({ title: ev.target.value })} />
+        <Input
+          id="home-title"
+          value={w.title}
+          placeholder={widgetTitle({ ...w, title: "" })}
+          maxLength={80}
+          onChange={(ev) => set({ title: ev.target.value })}
+        />
       </div>
       {query && result && (
         <div className="mx-1.5 mb-4 flex flex-col gap-1.5">
@@ -295,7 +360,8 @@ export const WidgetSettings = observer(function WidgetSettings({ project, w }: {
           />
           {!result.errors.length && (
             <span className="text-[12px] leading-[1.45] text-ink-3">
-              {result.rows.length === 1 ? "1 issue matches" : `${result.rows.length} issues match`} in {project.key} · the same line works in rsva, the API and Telegram
+              {result.rows.length === 1 ? "1 issue matches" : `${result.rows.length} issues match`} in {project.key} ·
+              the same line works in rsva, the API and Telegram
             </span>
           )}
           {!result.errors.length && <Reach query={w.query} />}
@@ -319,7 +385,14 @@ export const WidgetSettings = observer(function WidgetSettings({ project, w }: {
       )}
       {w.kind === "chart" && (
         <Field label="By">
-          <Segmented label="Chart by" variant="quiet" fill value={w.by} onChange={(by) => set({ by })} options={CHART_BY.map((b) => ({ value: b, label: BY_NAMES[b] }))} />
+          <Segmented
+            label="Chart by"
+            variant="quiet"
+            fill
+            value={w.by}
+            onChange={(by) => set({ by })}
+            options={CHART_BY.map((b) => ({ value: b, label: BY_NAMES[b] }))}
+          />
         </Field>
       )}
       <Field label="Width">
@@ -334,7 +407,14 @@ export const WidgetSettings = observer(function WidgetSettings({ project, w }: {
       </Field>
       {listish && (
         <Field label="Rows">
-          <Segmented label="Rows" variant="quiet" fill value={String(w.rows)} onChange={(v) => set({ rows: Number(v) as HomeWidget["rows"] })} options={HOME_ROWS.map((n) => ({ value: String(n), label: ROW_NAMES[n] }))} />
+          <Segmented
+            label="Rows"
+            variant="quiet"
+            fill
+            value={String(w.rows)}
+            onChange={(v) => set({ rows: Number(v) as HomeWidget["rows"] })}
+            options={HOME_ROWS.map((n) => ({ value: String(n), label: ROW_NAMES[n] }))}
+          />
         </Field>
       )}
       {query && <AsTab project={project} w={w} />}
@@ -350,7 +430,8 @@ const Reach = observer(function Reach({ query }: { query: string }) {
   return (
     <span className="text-[12px] leading-[1.45] text-signal-text" title={keys.join(", ")}>
       Not read in {failing.length} of {of} projects ({keys.slice(0, 4).join(", ")}
-      {keys.length > 4 ? ` and ${keys.length - 4} more` : ""}): a label or a status by name is each project’s own; <span className="font-mono text-[11px]">group:</span> and the workspace’s labels read everywhere.
+      {keys.length > 4 ? ` and ${keys.length - 4} more` : ""}): a label or a status by name is each project’s own;{" "}
+      <span className="font-mono text-[11px]">group:</span> and the workspace’s labels read everywhere.
     </span>
   );
 });
@@ -371,7 +452,16 @@ const AsTab = observer(function AsTab({ project, w }: { project: Project; w: Hom
     const id = uuidv7();
     const position = Math.max(0, ...store.views.list.map((v) => v.position)) + 1;
     const display = { ...DEFAULT_DISPLAY, orderBy: "updatedAt" };
-    store.views.save(id, { name, icon: "stack", query: `project:${project.key} ${w.query}`.trim(), display, layout: "list", shared: true, tab: true, position });
+    store.views.save(id, {
+      name,
+      icon: "stack",
+      query: `project:${project.key} ${w.query}`.trim(),
+      display,
+      layout: "list",
+      shared: true,
+      tab: true,
+      position,
+    });
     setActiveTab(project.id, id);
     notice.show(`${name} added as a tab`, () => {
       const v = store.views.get(id);
@@ -379,7 +469,11 @@ const AsTab = observer(function AsTab({ project, w }: { project: Project; w: Hom
     });
   };
   return (
-    <button type="button" onClick={make} className="flex w-full flex-col gap-0.5 rounded-lg px-1.5 py-2 text-left outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring">
+    <button
+      type="button"
+      onClick={make}
+      className="flex w-full flex-col gap-0.5 rounded-lg px-1.5 py-2 text-left outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring"
+    >
       <span className="text-[13px] font-semibold">Also open it as a tab</span>
       <span className="text-[12px] leading-[1.35] text-ink-3">
         A tab in {project.key}’s issues with the same query, for everyone. It stays when the widget goes.

@@ -18,7 +18,11 @@ export interface ChannelLike {
 
 /** navigator.locks: one holder of a name at a time; `steal` takes it from a holder that does not let go. */
 export interface LocksLike {
-  request(name: string, options: { steal?: boolean; signal?: AbortSignal }, callback: () => Promise<void>): Promise<unknown>;
+  request(
+    name: string,
+    options: { steal?: boolean; signal?: AbortSignal },
+    callback: () => Promise<void>,
+  ): Promise<unknown>;
 }
 
 export interface TabsOptions {
@@ -266,7 +270,8 @@ export class Tabs {
     if (f.t === "hello") {
       this.hello = f;
       this.post({ k: "up" });
-    } else if (f.t === "ack" || f.t === "rej" || f.t === "inbox" || f.t === "marks" || f.t === "views") this.post({ k: "f", f });
+    } else if (f.t === "ack" || f.t === "rej" || f.t === "inbox" || f.t === "marks" || f.t === "views")
+      this.post({ k: "f", f });
   }
 
   /** The leader's socket is gone: followers' links go too, and come back with its next hello. */

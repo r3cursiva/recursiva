@@ -35,7 +35,11 @@ function controls(area: Element): HTMLElement[] {
 
 /** On screen and for everyone: a select's hidden input (aria-hidden, Base UI) hands the focus back to its trigger. */
 function shown(el: HTMLElement): boolean {
-  return !el.closest("[inert], [aria-hidden=true]") && !(el as HTMLButtonElement).disabled && el.checkVisibility({ visibilityProperty: true });
+  return (
+    !el.closest("[inert], [aria-hidden=true]") &&
+    !(el as HTMLButtonElement).disabled &&
+    el.checkVisibility({ visibilityProperty: true })
+  );
 }
 
 /** The controls the arrows go through: the marked ones where the area marks them. */
@@ -81,7 +85,11 @@ function entryOf(root: Element): HTMLElement | null {
   const area = visible("[data-region-entry]") ?? visible(ROVING);
   if (area?.matches(ROVING)) return settle(area);
   const scope = area ?? root;
-  return [scope, ...scope.querySelectorAll(FOCUSABLE)].find((el): el is HTMLElement => el instanceof HTMLElement && el.tabIndex >= 0 && shown(el)) ?? null;
+  return (
+    [scope, ...scope.querySelectorAll(FOCUSABLE)].find(
+      (el): el is HTMLElement => el instanceof HTMLElement && el.tabIndex >= 0 && shown(el),
+    ) ?? null
+  );
 }
 
 function enterRegion(region: Element): boolean {

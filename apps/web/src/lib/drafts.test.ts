@@ -26,5 +26,6 @@ test("a draft typed on this page reopens nothing", () => {
 });
 
 test("junk in session storage gives no drafts", () => {
-  for (const junk of [null, "x", { a: 1 }, [["reply:c1"]], [[1, "x"]], [["reply:c1", 2]]]) expect(drafts(junk).texts.size).toBe(0);
+  for (const junk of [null, "x", { a: 1 }, [["reply:c1"]], [[1, "x"]], [["reply:c1", 2]]])
+    expect(drafts(junk).texts.size).toBe(0);
 });

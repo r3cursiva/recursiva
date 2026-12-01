@@ -29,7 +29,13 @@ export function diff(row: object, set: object): { changed: Record<string, unknow
 type Owned = PgTable & { id: PgColumn; workspaceId: PgColumn };
 
 /** The workspace's row of `t` by id, locked for the transaction; not_found "no <what> <id>" when there is none. */
-export async function lockOwned<T extends Owned>(tx: Tx, t: T, workspaceId: string, id: string, what: string): Promise<T["$inferSelect"]> {
+export async function lockOwned<T extends Owned>(
+  tx: Tx,
+  t: T,
+  workspaceId: string,
+  id: string,
+  what: string,
+): Promise<T["$inferSelect"]> {
   const [row] = await tx
     .select()
     .from(t as Owned)
@@ -48,7 +54,10 @@ export async function created<R>(insert: PromiseLike<R[]>, what: string): Promis
 
 /** Refuses removing a row issues still use (bad_ref): `why` says how many of them and what to do first. */
 export async function unusedBy(tx: Tx, uses: SQL | undefined, why: (n: number) => string): Promise<void> {
-  const [used] = await tx.select({ n: dsql<number>`count(*)::int` }).from(issue).where(uses);
+  const [used] = await tx
+    .select({ n: dsql<number>`count(*)::int` })
+    .from(issue)
+    .where(uses);
   if (used!.n) throw new TxError("bad_ref", why(used!.n));
 }
 

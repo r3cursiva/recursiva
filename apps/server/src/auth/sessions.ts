@@ -73,17 +73,30 @@ const idleCutoff = (now: number) =>
   dsql`case when ${session.method} = 'cli' then ${new Date(now - CLI_IDLE_MS).toISOString()}::timestamptz else ${new Date(now - IDLE_MS).toISOString()}::timestamptz end`;
 
 /** The person no longer has a session's right: their session rows. */
-const ineligible = () => dsql`not exists (select 1 from ${user} where ${user.id} = ${session.userId} and ${mayHaveSession()})`;
+const ineligible = () =>
+  dsql`not exists (select 1 from ${user} where ${user.id} = ${session.userId} and ${mayHaveSession()})`;
 
 /**
  * Opens a session; the token goes into the cookie and is never stored. `signedInAt`: when the person last signed in, if
  * not now (a terminal's session takes its browser's, terminal.ts); FRESH_MS and MAX_MS count from it.
  */
-export async function createSession(userId: string, method: SignInMethod, userAgent: string | undefined, signedInAt?: number): Promise<{ token: string; expiresAt: Date }> {
+export async function createSession(
+  userId: string,
+  method: SignInMethod,
+  userAgent: string | undefined,
+  signedInAt?: number,
+): Promise<{ token: string; expiresAt: Date }> {
   const token = randomSecret();
   const expiresAt = new Date((signedInAt ?? Date.now()) + MAX_MS);
   const createdAt = signedInAt === undefined ? {} : { createdAt: new Date(signedInAt).toISOString() };
-  await db.insert(session).values({ id: sha256(token), userId, method, userAgent: userAgent?.slice(0, 300) ?? null, expiresAt: expiresAt.toISOString(), ...createdAt });
+  await db.insert(session).values({
+    id: sha256(token),
+    userId,
+    method,
+    userAgent: userAgent?.slice(0, 300) ?? null,
+    expiresAt: expiresAt.toISOString(),
+    ...createdAt,
+  });
   return { token, expiresAt };
 }
 
@@ -100,7 +113,14 @@ export async function sessionById(id: string): Promise<SessionInfo | null> {
     if (misses.has(id, now)) return null;
     const before = generation;
     const [row] = await db
-      .select({ userId: session.userId, method: session.method, createdAt: session.createdAt, lastSeenAt: session.lastSeenAt, expiresAt: session.expiresAt, allowed: dsql<boolean>`${mayHaveSession()}` })
+      .select({
+        userId: session.userId,
+        method: session.method,
+        createdAt: session.createdAt,
+        lastSeenAt: session.lastSeenAt,
+        expiresAt: session.expiresAt,
+        allowed: dsql<boolean>`${mayHaveSession()}`,
+      })
       .from(session)
       .innerJoin(user, eq(user.id, session.userId))
       .where(eq(session.id, id));
@@ -110,7 +130,16 @@ export async function sessionById(id: string): Promise<SessionInfo | null> {
       if (row) await endSessionsIfIneligible({ userId: row.userId });
       return null;
     }
-    c = { id, userId: row.userId, createdAt: Date.parse(row.createdAt), expiresAt: Date.parse(row.expiresAt), terminal: row.method === "cli", idleMs: idleOf(row.method), lastSeen: Date.parse(row.lastSeenAt), checked: now };
+    c = {
+      id,
+      userId: row.userId,
+      createdAt: Date.parse(row.createdAt),
+      expiresAt: Date.parse(row.expiresAt),
+      terminal: row.method === "cli",
+      idleMs: idleOf(row.method),
+      lastSeen: Date.parse(row.lastSeenAt),
+      checked: now,
+    };
     if (generation === before) cache.set(id, c);
     if (cache.size > 10_000) cache.delete(cache.keys().next().value!);
   }
@@ -144,16 +173,37 @@ const handle = (id: string) => sha256(`session:${id}`).slice(0, 22);
 export async function listSessions(userId: string, currentId: string): Promise<SessionView[]> {
   const now = Date.now();
   const rows = await db
-    .select({ id: session.id, method: session.method, userAgent: session.userAgent, createdAt: session.createdAt, lastSeenAt: session.lastSeenAt, expiresAt: session.expiresAt })
+    .select({
+      id: session.id,
+      method: session.method,
+      userAgent: session.userAgent,
+      createdAt: session.createdAt,
+      lastSeenAt: session.lastSeenAt,
+      expiresAt: session.expiresAt,
+    })
     .from(session)
-    .where(and(eq(session.userId, userId), gt(session.expiresAt, new Date(now).toISOString()), gt(session.lastSeenAt, idleCutoff(now))))
+    .where(
+      and(
+        eq(session.userId, userId),
+        gt(session.expiresAt, new Date(now).toISOString()),
+        gt(session.lastSeenAt, idleCutoff(now)),
+      ),
+    )
     .orderBy(desc(session.lastSeenAt));
-  return rows.map(({ id, userAgent, ...r }) => ({ ...r, id: handle(id), device: deviceName(userAgent), current: id === currentId }));
+  return rows.map(({ id, userAgent, ...r }) => ({
+    ...r,
+    id: handle(id),
+    device: deviceName(userAgent),
+    current: id === currentId,
+  }));
 }
 
 /** The session a list's handle names, among this person's own; null for anyone else's. */
 export async function sessionByHandle(userId: string, h: string): Promise<{ id: string; createdAt: number } | null> {
-  const rows = await db.select({ id: session.id, createdAt: session.createdAt }).from(session).where(eq(session.userId, userId));
+  const rows = await db
+    .select({ id: session.id, createdAt: session.createdAt })
+    .from(session)
+    .where(eq(session.userId, userId));
   const s = rows.find((r) => handle(r.id) === h);
   return s ? { id: s.id, createdAt: Date.parse(s.createdAt) } : null;
 }
@@ -162,7 +212,13 @@ export async function sessionByHandle(userId: string, h: string): Promise<{ id: 
 export async function endOtherSessions(userId: string, keepId: string, signedInBy?: number): Promise<string[]> {
   const gone = await db
     .delete(session)
-    .where(and(eq(session.userId, userId), ne(session.id, keepId), signedInBy === undefined ? undefined : lte(session.createdAt, new Date(signedInBy).toISOString())))
+    .where(
+      and(
+        eq(session.userId, userId),
+        ne(session.id, keepId),
+        signedInBy === undefined ? undefined : lte(session.createdAt, new Date(signedInBy).toISOString()),
+      ),
+    )
     .returning({ id: session.id });
   // After the delete, so that a lookup running across it does not cache its answer.
   forgetUser(userId);
@@ -179,7 +235,13 @@ export async function endSessionsIfIneligible(who: { userId: string } | { email:
   const whose =
     "userId" in who
       ? eq(session.userId, who.userId)
-      : inArray(session.userId, db.select({ id: user.id }).from(user).where(eq(dsql`lower(${user.email})`, who.email.toLowerCase())));
+      : inArray(
+          session.userId,
+          db
+            .select({ id: user.id })
+            .from(user)
+            .where(eq(dsql`lower(${user.email})`, who.email.toLowerCase())),
+        );
   const gone = await db.delete(session).where(and(whose, ineligible())).returning({ id: session.id });
   return dropped(gone);
 }
@@ -205,7 +267,8 @@ export function forgetUser(userId: string): void {
 // their last workspace and no invite is left.
 onMembershipChange((_, userId, role) => {
   forgetUser(userId);
-  if (role === null) void endSessionsIfIneligible({ userId }).catch((e: unknown) => console.error("ending sessions failed", e));
+  if (role === null)
+    void endSessionsIfIneligible({ userId }).catch((e: unknown) => console.error("ending sessions failed", e));
 });
 
 /** Deletes sessions that can no longer be used and returns their ids; run now and then (main.ts). */
@@ -213,7 +276,9 @@ export async function sweepSessions(): Promise<string[]> {
   const now = Date.now();
   const gone = await db
     .delete(session)
-    .where(or(lt(session.expiresAt, new Date(now).toISOString()), lt(session.lastSeenAt, idleCutoff(now)), ineligible()))
+    .where(
+      or(lt(session.expiresAt, new Date(now).toISOString()), lt(session.lastSeenAt, idleCutoff(now)), ineligible()),
+    )
     .returning({ id: session.id });
   return dropped(gone);
 }

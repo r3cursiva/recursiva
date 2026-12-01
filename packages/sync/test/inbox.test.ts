@@ -33,7 +33,10 @@ test("the first connection asks for the whole inbox; deltas after its cut are cl
   socket().push({ t: "d", a: [commentBy(11, A, OTHER)] });
   socket().push(inbox());
   expect(store.inbox.status).toBe("ready");
-  expect(store.inbox.rows.map((r) => [r.issue.id, r.latest.kind, r.unread])).toStrictEqual([[A, "comment", true], [B, "assigned", true]]);
+  expect(store.inbox.rows.map((r) => [r.issue.id, r.latest.kind, r.unread])).toStrictEqual([
+    [A, "comment", true],
+    [B, "assigned", true],
+  ]);
   expect(store.inbox.unread).toBe(2);
   // The viewer's own comment: no event, but replies in that thread now concern them.
   socket().push({ t: "d", a: [commentBy(12, B, ME)] });
@@ -47,10 +50,37 @@ test("mentions in deltas: a comment, an edit and a description reach the viewer"
   socket().push(inbox({ e: [] }));
   const mention = { ...commentBy(11, B, OTHER), d: { ...commentBy(11, B, OTHER).d, mentionIds: [ME] } };
   socket().push({ t: "d", a: [mention] });
-  socket().push({ t: "d", a: [{ id: 12, m: "Comment", mid: cid(11), a: "U", by: OTHER, d: { issueId: B, body: "edited", editedAt: T0, mentionIds: [OTHER] } }] });
-  socket().push({ t: "d", a: [{ id: 13, m: "Document", mid: A, a: "U", by: OTHER, d: { issueId: A, doc: { type: "doc", content: [{ type: "paragraph" }] }, updatedAt: T0, mentionIds: [ME] } }] });
+  socket().push({
+    t: "d",
+    a: [
+      {
+        id: 12,
+        m: "Comment",
+        mid: cid(11),
+        a: "U",
+        by: OTHER,
+        d: { issueId: B, body: "edited", editedAt: T0, mentionIds: [OTHER] },
+      },
+    ],
+  });
+  socket().push({
+    t: "d",
+    a: [
+      {
+        id: 13,
+        m: "Document",
+        mid: A,
+        a: "U",
+        by: OTHER,
+        d: { issueId: A, doc: { type: "doc", content: [{ type: "paragraph" }] }, updatedAt: T0, mentionIds: [ME] },
+      },
+    ],
+  });
   const kinds = store.inbox.rows.map((r) => [r.issue.id, r.events.map((e) => [e.kind, e.commentId ?? null])]);
-  expect(kinds, "the edit mentions someone else").toStrictEqual([[A, [["mention", null]]], [B, [["mention", cid(11)]]]]);
+  expect(kinds, "the edit mentions someone else").toStrictEqual([
+    [A, [["mention", null]]],
+    [B, [["mention", cid(11)]]],
+  ]);
   store.dispose();
 });
 
@@ -73,7 +103,9 @@ test("marks apply at once, settle on the echo, and a newer event brings an archi
   store.inbox.archive([B]);
   socket().push({ t: "d", a: [{ id: 11, m: "Issue", mid: B, a: "U", by: OTHER, d: { assigneeIds: [ME] } }] });
   // The pool row had no assignees: a new assignment, newer than the archive.
-  expect(store.inbox.rows.map((r) => [r.issue.id, r.events.map((e) => e.id), r.unread])).toStrictEqual([[B, [11], true]]);
+  expect(store.inbox.rows.map((r) => [r.issue.id, r.events.map((e) => e.id), r.unread])).toStrictEqual([
+    [B, [11], true],
+  ]);
   store.dispose();
 });
 
@@ -104,10 +136,15 @@ test("a delta inside the answer's cut is not counted twice; a reply that came be
   // Before the answer: a reply to the viewer's thread, which the client only learns about from the answer.
   socket().push({ t: "d", a: [commentBy(11, B, OTHER, cid(3))] });
   socket().push(inbox({ s: 10, th: [cid(3)], c: [B] }));
-  expect(store.inbox.rows[0]!.events.map((e) => [e.id, e.kind])).toStrictEqual([[5, "assigned"], [11, "reply"]]);
+  expect(store.inbox.rows[0]!.events.map((e) => [e.id, e.kind])).toStrictEqual([
+    [5, "assigned"],
+    [11, "reply"],
+  ]);
   // The fan-out may deliver an action the answer already holds after the answer: it is in, not new.
   const h = await online();
-  h.socket().push(inbox({ s: 12, e: [{ id: 12, issueId: A, kind: "comment", by: OTHER, at: T0, commentId: cid(12) }] }));
+  h.socket().push(
+    inbox({ s: 12, e: [{ id: 12, issueId: A, kind: "comment", by: OTHER, at: T0, commentId: cid(12) }] }),
+  );
   h.socket().push({ t: "d", a: [commentBy(11, A, OTHER), commentBy(12, A, OTHER)] });
   expect(h.store.inbox.rows.find((r) => r.issue.id === A)!.events.map((e) => e.id)).toStrictEqual([12]);
   store.dispose();
@@ -116,7 +153,9 @@ test("a delta inside the answer's cut is not counted twice; a reply that came be
 
 test("saved before the answer's own deltas arrived: the warm start does not count them again", async () => {
   const h = await online();
-  h.socket().push(inbox({ s: 12, e: [{ id: 12, issueId: A, kind: "comment", by: OTHER, at: T0, commentId: cid(12) }] }));
+  h.socket().push(
+    inbox({ s: 12, e: [{ id: 12, issueId: A, kind: "comment", by: OTHER, at: T0, commentId: cid(12) }] }),
+  );
   await h.store.persist(); // the snapshot is still at 10
   h.store.dispose();
   const warm = await online({ idb: h.idb });
@@ -145,7 +184,9 @@ test("Unsubscribe and Subscribe are marks from the engine's lastSyncId: the clas
   // Undoing an archive puts back the inbox marks from before the choice, not the choice.
   store.inbox.archive([A]);
   store.inbox.restore(before);
-  expect(store.inbox.marksOf([A]).map((m) => [m.archivedId, m.subscribed, m.subscribedId])).toStrictEqual([[0, false, s]]);
+  expect(store.inbox.marksOf([A]).map((m) => [m.archivedId, m.subscribed, m.subscribedId])).toStrictEqual([
+    [0, false, s],
+  ]);
 
   store.inbox.subscribe(A, true);
   socket().push({ t: "d", a: [commentBy(s + 3, A, OTHER)] });

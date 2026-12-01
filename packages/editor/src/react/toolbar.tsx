@@ -19,7 +19,13 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 import { Button } from "@rsva/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from "@rsva/ui/components/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@rsva/ui/components/dropdown-menu";
 import { Separator } from "@rsva/ui/components/separator";
 import { Hint, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@rsva/ui/components/tooltip";
 import { keys } from "@rsva/ui/lib/keys";
@@ -174,23 +180,63 @@ export function SelectionToolbar({
           />
         ) : (
           <>
-            {!inTable && <BlockMenu label="Text style" items={STYLES} current={style} fallback={<TextAaIcon />} isActive={handle.isActive} run={run} onOpenChange={setMenu} />}
+            {!inTable && (
+              <BlockMenu
+                label="Text style"
+                items={STYLES}
+                current={style}
+                fallback={<TextAaIcon />}
+                isActive={handle.isActive}
+                run={run}
+                onOpenChange={setMenu}
+              />
+            )}
             {!inTable && <Divider />}
             {MARKS.map((m) => (
-              <ToolButton key={m.cmd} cmd={m.cmd} label={m.label} keys={m.keys} active={handle.isActive(m.cmd)} onClick={() => run(m.cmd)}>
+              <ToolButton
+                key={m.cmd}
+                cmd={m.cmd}
+                label={m.label}
+                keys={m.keys}
+                active={handle.isActive(m.cmd)}
+                onClick={() => run(m.cmd)}
+              >
                 {m.icon}
               </ToolButton>
             ))}
-            <ToolButton cmd="link" label="Link" keys={keys("mod", "K")} active={handle.isActive("link")} onClick={() => setLink(handle.linkAt())}>
+            <ToolButton
+              cmd="link"
+              label="Link"
+              keys={keys("mod", "K")}
+              active={handle.isActive("link")}
+              onClick={() => setLink(handle.linkAt())}
+            >
               <LinkSimpleIcon />
             </ToolButton>
             <Divider />
             {BLOCKS.filter((b) => !inTable || b.cmd === "code").map((b) => (
-              <ToolButton key={b.cmd} cmd={b.cmd} label={b.label} keys={b.keys} active={handle.isActive(b.cmd)} onClick={() => run(b.cmd)}>
+              <ToolButton
+                key={b.cmd}
+                cmd={b.cmd}
+                label={b.label}
+                keys={b.keys}
+                active={handle.isActive(b.cmd)}
+                onClick={() => run(b.cmd)}
+              >
                 {b.icon}
               </ToolButton>
             ))}
-            {!inTable && <BlockMenu label="Lists" items={LISTS} current={list} fallback={<ListBulletsIcon />} isActive={handle.isActive} run={run} onOpenChange={setMenu} />}
+            {!inTable && (
+              <BlockMenu
+                label="Lists"
+                items={LISTS}
+                current={list}
+                fallback={<ListBulletsIcon />}
+                isActive={handle.isActive}
+                run={run}
+                onOpenChange={setMenu}
+              />
+            )}
             {actions && (actions.createIssue || actions.share || actions.comment) && <Divider />}
             {actions?.createIssue && (
               <ToolButton action="createIssue" label="New issue from selection" onClick={act(actions.createIssue)}>
@@ -249,7 +295,12 @@ function BlockMenu({
       </Hint>
       <DropdownMenuContent align="start" className="w-48" finalFocus={false}>
         {items.map((b) => (
-          <DropdownMenuItem key={b.cmd} data-cmd={b.cmd} onClick={() => run(b.cmd)} className={cn(isActive(b.cmd) && "bg-accent/60")}>
+          <DropdownMenuItem
+            key={b.cmd}
+            data-cmd={b.cmd}
+            onClick={() => run(b.cmd)}
+            className={cn(isActive(b.cmd) && "bg-accent/60")}
+          >
             {b.icon}
             {b.label}
             <DropdownMenuShortcut>{b.keys}</DropdownMenuShortcut>
@@ -309,7 +360,15 @@ function ToolButton({
 }
 
 /** The link field in place of the buttons: Enter applies (empty removes), Esc goes back to the text. */
-function LinkField({ initial, apply, cancel }: { initial: string; apply: (url: string) => boolean; cancel: () => void }) {
+function LinkField({
+  initial,
+  apply,
+  cancel,
+}: {
+  initial: string;
+  apply: (url: string) => boolean;
+  cancel: () => void;
+}) {
   const [url, setUrl] = useState(initial);
   const [bad, setBad] = useState(false);
   return (

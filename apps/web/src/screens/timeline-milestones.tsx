@@ -26,7 +26,8 @@ const WORDS: CycleWords = {
   done: (i) => store.states.get(i.stateId)?.group === "completed",
 };
 
-const countsOf = (c: Cycle): CycleCounts => summaryCounts(c) ?? countIssues(store.issuesInCycle(c.id), store.states, (p) => store.statesOf(p));
+const countsOf = (c: Cycle): CycleCounts =>
+  summaryCounts(c) ?? countIssues(store.issuesInCycle(c.id), store.states, (p) => store.statesOf(p));
 
 const lead = (c: Cycle) => c.leadId && `lead ${userName(c.leadId)}`;
 
@@ -35,7 +36,10 @@ function wordsOf(e: CycleEvent, counts: CycleCounts): { title: string; meta: str
   const c = e.cycle;
   if (e.edge === "end" && e.mark === "planned") {
     const left = daysLeft(c);
-    return { title: `${c.name} ends`, meta: counts.total ? `so far ${counts.completed} of ${counts.total - counts.cancelled} done · ${left}` : left };
+    return {
+      title: `${c.name} ends`,
+      meta: counts.total ? `so far ${counts.completed} of ${counts.total - counts.cancelled} done · ${left}` : left,
+    };
   }
   if (e.edge === "end") return { title: `${c.name} ended`, meta: endText(c, counts, WORDS) };
   const planned = e.mark === "planned" ? counts.total : c.summary?.scope[0];
@@ -45,7 +49,15 @@ function wordsOf(e: CycleEvent, counts: CycleCounts): { title: string; meta: str
   };
 }
 
-const CycleRow = observer(function CycleRow({ event, ws, project }: { event: CycleEvent; ws: string; project: Project }) {
+const CycleRow = observer(function CycleRow({
+  event,
+  ws,
+  project,
+}: {
+  event: CycleEvent;
+  ws: string;
+  project: Project;
+}) {
   const [open, setOpen] = useState(false);
   const c = event.cycle;
   const counts = countsOf(c);
@@ -60,14 +72,24 @@ const CycleRow = observer(function CycleRow({ event, ws, project }: { event: Cyc
     <>
       <Line tall time={event.edge} node={node} row={event.key}>
         {opens && <Toggle expanded={open} label={title} onToggle={() => setOpen(!open)} />}
-        <Link href={href} className={cn("link-plate inline-flex items-center gap-[7px] no-underline", planned ? "font-medium text-ink-2" : "text-[14px] font-semibold text-ink")}>
+        <Link
+          href={href}
+          className={cn(
+            "link-plate inline-flex items-center gap-[7px] no-underline",
+            planned ? "font-medium text-ink-2" : "text-[14px] font-semibold text-ink",
+          )}
+        >
           <Icon className="size-[15px] shrink-0" />
           {title}
         </Link>
         {ends && counts.total > 0 && <ProgressBar counts={counts} className="w-[110px] shrink-0" />}
         <span className="font-mono text-[11px] whitespace-nowrap text-ink-3 max-md:whitespace-normal">{meta}</span>
         {(event.mark === "end" || (event.mark === "start" && statusOf(c) === "active")) && (
-          <Link href={href} tabIndex={-1} className={buttonVariants({ variant: "ghost", size: "xs", className: "gap-1 text-[12px] text-ink-2" })}>
+          <Link
+            href={href}
+            tabIndex={-1}
+            className={buttonVariants({ variant: "ghost", size: "xs", className: "gap-1 text-[12px] text-ink-2" })}
+          >
             Open cycle
             <ArrowRightIcon className="size-3" />
           </Link>
@@ -91,7 +113,19 @@ const TodayLine = ({ now }: { now: Date }) => (
   </div>
 );
 
-export const Milestones = observer(function Milestones({ days, today, now, ws, project }: { days: readonly CycleDay[]; today: string; now: Date; ws: string; project: Project }) {
+export const Milestones = observer(function Milestones({
+  days,
+  today,
+  now,
+  ws,
+  project,
+}: {
+  days: readonly CycleDay[];
+  today: string;
+  now: Date;
+  ws: string;
+  project: Project;
+}) {
   const line = days.findIndex((d) => d.key <= today);
   return days.map((d, i) => (
     <section key={d.key} aria-label={d.key}>
@@ -108,4 +142,3 @@ export const Milestones = observer(function Milestones({ days, today, now, ws, p
     </section>
   ));
 });
-

@@ -18,7 +18,14 @@ export const FavoriteButton = observer(function FavoriteButton({ pin, name }: { 
   const on = store.views.pinned(pin);
   return (
     <Hint label={pinLabel(pin)}>
-      <Button variant="ghost" size="icon-sm" aria-label={pinLabel(pin)} aria-pressed={on} onClick={() => togglePin(pin, name)} className="shrink-0 max-md:hidden">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={pinLabel(pin)}
+        aria-pressed={on}
+        onClick={() => togglePin(pin, name)}
+        className="shrink-0 max-md:hidden"
+      >
         <FavoriteStar on={on} className="text-warning" />
       </Button>
     </Hint>

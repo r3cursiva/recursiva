@@ -9,7 +9,16 @@
 // (32 bytes), both base64url, the format `web-push generate-vapid-keys` prints too. A browser subscribes with the public
 // one, and its push service takes messages for that subscription only when they are signed by the private one: a copy of
 // the database without the keys sends nothing to anybody's phone.
-import { createCipheriv, createECDH, createPrivateKey, hkdfSync, randomBytes, sign, type ECDH, type KeyObject } from "node:crypto";
+import {
+  createCipheriv,
+  createECDH,
+  createPrivateKey,
+  hkdfSync,
+  randomBytes,
+  sign,
+  type ECDH,
+  type KeyObject,
+} from "node:crypto";
 import { PUBLIC_ORIGIN } from "../auth/mail.ts";
 
 /** Where a push goes: the browser's subscription, as PushSubscription.toJSON() gives it. */
@@ -47,14 +56,33 @@ const info = (s: string) => Buffer.from(`${s}\0`, "latin1");
  * sender's one-time public key, then the payload sealed under a key both sides derive from ECDH and the device's secret.
  * `sender` and `salt` are fresh for every message; a test passes the RFC's to check the result.
  */
-export function encrypt(payload: Uint8Array, uaPublic: Buffer, authSecret: Buffer, sender: ECDH = newSender(), salt: Buffer = randomBytes(16)): Buffer {
+export function encrypt(
+  payload: Uint8Array,
+  uaPublic: Buffer,
+  authSecret: Buffer,
+  sender: ECDH = newSender(),
+  salt: Buffer = randomBytes(16),
+): Buffer {
   const asPublic = sender.getPublicKey();
-  const ikm = Buffer.from(hkdfSync("sha256", sender.computeSecret(uaPublic), authSecret, Buffer.concat([info("WebPush: info"), uaPublic, asPublic]), 32));
+  const ikm = Buffer.from(
+    hkdfSync(
+      "sha256",
+      sender.computeSecret(uaPublic),
+      authSecret,
+      Buffer.concat([info("WebPush: info"), uaPublic, asPublic]),
+      32,
+    ),
+  );
   const cek = Buffer.from(hkdfSync("sha256", ikm, salt, info("Content-Encoding: aes128gcm"), 16));
   const nonce = Buffer.from(hkdfSync("sha256", ikm, salt, info("Content-Encoding: nonce"), 12));
   const cipher = createCipheriv("aes-128-gcm", cek, nonce);
   // The last (and only) record ends with the delimiter 0x02 and no padding.
-  const sealed = Buffer.concat([cipher.update(payload), cipher.update(Buffer.of(2)), cipher.final(), cipher.getAuthTag()]);
+  const sealed = Buffer.concat([
+    cipher.update(payload),
+    cipher.update(Buffer.of(2)),
+    cipher.final(),
+    cipher.getAuthTag(),
+  ]);
   const header = Buffer.alloc(21);
   salt.copy(header, 0);
   header.writeUInt32BE(RECORD, 16);
@@ -72,14 +100,28 @@ function newSender(): ECDH {
 export function vapidKey(publicKey: string, privateKey: string): KeyObject {
   const point = Buffer.from(publicKey, "base64url");
   const d = Buffer.from(privateKey, "base64url");
-  if (point.length !== 65 || point[0] !== 4 || d.length !== 32) throw new Error("VAPID keys: a 65-byte public point and a 32-byte private key, base64url");
-  return createPrivateKey({ key: { kty: "EC", crv: "P-256", x: b64(point.subarray(1, 33)), y: b64(point.subarray(33)), d: b64(d) }, format: "jwk" });
+  if (point.length !== 65 || point[0] !== 4 || d.length !== 32)
+    throw new Error("VAPID keys: a 65-byte public point and a 32-byte private key, base64url");
+  return createPrivateKey({
+    key: { kty: "EC", crv: "P-256", x: b64(point.subarray(1, 33)), y: b64(point.subarray(33)), d: b64(d) },
+    format: "jwk",
+  });
 }
 
 /** The Authorization header for a push service (RFC 8292): a JWT for its origin, signed ES256, and the public key. */
-export function vapidAuth(endpoint: string, key: KeyObject, publicKey: string, subject: string, now = Date.now()): string {
+export function vapidAuth(
+  endpoint: string,
+  key: KeyObject,
+  publicKey: string,
+  subject: string,
+  now = Date.now(),
+): string {
   const head = b64(Buffer.from(JSON.stringify({ typ: "JWT", alg: "ES256" })));
-  const claims = b64(Buffer.from(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor((now + JWT_MS) / 1000), sub: subject })));
+  const claims = b64(
+    Buffer.from(
+      JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor((now + JWT_MS) / 1000), sub: subject }),
+    ),
+  );
   const signature = sign("sha256", Buffer.from(`${head}.${claims}`), { key, dsaEncoding: "ieee-p1363" });
   return `vapid t=${head}.${claims}.${b64(signature)}, k=${publicKey}`;
 }
@@ -90,7 +132,11 @@ function pushApi(publicKey: string, privateKey: string, subject: string): PushAp
   return {
     publicKey,
     async send(to, payload) {
-      const body = encrypt(Buffer.from(payload), Buffer.from(to.p256dh, "base64url"), Buffer.from(to.auth, "base64url"));
+      const body = encrypt(
+        Buffer.from(payload),
+        Buffer.from(to.p256dh, "base64url"),
+        Buffer.from(to.auth, "base64url"),
+      );
       const res = await fetch(to.endpoint, {
         method: "POST",
         headers: {

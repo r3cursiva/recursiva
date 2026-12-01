@@ -30,7 +30,11 @@ function bound(keys: readonly string[], k: string, orEqual: boolean): number {
  *
  * With both null (an empty group) the issue goes after everything else.
  */
-function boundsFor(projectKeys: readonly string[], above: string | null, below: string | null): [string | null, string | null] {
+function boundsFor(
+  projectKeys: readonly string[],
+  above: string | null,
+  below: string | null,
+): [string | null, string | null] {
   const keys = projectKeys.filter((k) => k !== "");
   let lo: string | null;
   let hi: string | null;
@@ -90,5 +94,8 @@ export function keysForMove(
   const rest = group.filter((i) => !moving.has(i.id));
   const clamped = Math.max(0, Math.min(at, rest.length));
   const keys = projectOrder.filter((i) => !moving.has(i.id)).map((i) => i.sortOrder);
-  return generateNKeysBetween(...boundsFor(keys, rest[clamped - 1]?.sortOrder || null, rest[clamped]?.sortOrder || null), ids.length);
+  return generateNKeysBetween(
+    ...boundsFor(keys, rest[clamped - 1]?.sortOrder || null, rest[clamped]?.sortOrder || null),
+    ids.length,
+  );
 }

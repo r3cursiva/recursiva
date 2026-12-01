@@ -12,7 +12,10 @@ test("a renamed project is found by its old keys too; archive hides it from the 
   expect(store.projectByKey("PL")?.id).toBe(PROJECT);
   expect(store.issueKey(store.issues.get(A)!)).toBe("PL-1");
   const [tx] = socket().frames("tx");
-  socket().push({ t: "d", a: [{ id: 11, m: "Project", mid: PROJECT, a: "U", d: { key: "PL", formerKeys: ["PLN", "PLANE"] } }] });
+  socket().push({
+    t: "d",
+    a: [{ id: 11, m: "Project", mid: PROJECT, a: "U", d: { key: "PL", formerKeys: ["PLN", "PLANE"] } }],
+  });
   socket().push({ t: "ack", id: tx!.id, s: 11 });
   expect(store.projectByKey("PLANE")?.key, "the old key leads to the project").toBe("PL");
   expect(store.issueByKey("PLANE-2")?.id).toBe(B);
@@ -39,8 +42,16 @@ test("a new project shows at once with its states, all in one transaction; a rej
     ["Cancelled", "cancelled", false],
   ]);
   const [tx] = socket().frames("tx");
-  expect(tx!.ops.map((o: Op) => `${o.op}:${o.m}`), "one transaction").toStrictEqual(["create:Project", ...Array(5).fill("create:WorkflowState")]);
-  expect(tx!.ops[0]).toStrictEqual({ op: "create", m: "Project", id: p.id, set: { name: "New site", key: "SITE", color: "teal" } });
+  expect(
+    tx!.ops.map((o: Op) => `${o.op}:${o.m}`),
+    "one transaction",
+  ).toStrictEqual(["create:Project", ...Array(5).fill("create:WorkflowState")]);
+  expect(tx!.ops[0]).toStrictEqual({
+    op: "create",
+    m: "Project",
+    id: p.id,
+    set: { name: "New site", key: "SITE", color: "teal" },
+  });
 
   socket().push({ t: "rej", id: tx!.id, code: "conflict", msg: "project SITE exists" });
   expect(store.projects.get(p.id)).toBe(undefined);
@@ -51,7 +62,10 @@ test("a new project shows at once with its states, all in one transaction; a rej
 test("moving the default sends the old one off and the new one on, in one transaction", async () => {
   const { store, socket } = await online();
   store.updateState(DONE, { isDefault: true });
-  expect(store.statesOf(PROJECT).map((s) => [s.name, s.isDefault])).toStrictEqual([["Todo", false], ["Done", true]]);
+  expect(store.statesOf(PROJECT).map((s) => [s.name, s.isDefault])).toStrictEqual([
+    ["Todo", false],
+    ["Done", true],
+  ]);
   expect(socket().frames("tx")[0]!.ops).toStrictEqual([
     { op: "update", m: "WorkflowState", id: TODO, set: { isDefault: false } },
     { op: "update", m: "WorkflowState", id: DONE, set: { isDefault: true } },
@@ -67,9 +81,18 @@ test("deleting a state moves its issues first; a rejection brings the state and 
   expect(store.statesOf(PROJECT).map((s) => [s.name, s.isDefault])).toStrictEqual([["Done", true]]);
   for (const id of [A, B, C]) expect(store.issues.get(id)!.stateId).toBe(DONE);
   const [tx] = socket().frames("tx");
-  expect(tx!.ops.map((o: Op) => `${o.op}:${o.m}`)).toStrictEqual(["update:Issue", "update:Issue", "update:Issue", "update:WorkflowState", "delete:WorkflowState"]);
+  expect(tx!.ops.map((o: Op) => `${o.op}:${o.m}`)).toStrictEqual([
+    "update:Issue",
+    "update:Issue",
+    "update:Issue",
+    "update:WorkflowState",
+    "delete:WorkflowState",
+  ]);
   socket().push({ t: "rej", id: tx!.id, code: "bad_ref", msg: "no" });
-  expect(store.statesOf(PROJECT).map((s) => [s.name, s.isDefault])).toStrictEqual([["Todo", true], ["Done", false]]);
+  expect(store.statesOf(PROJECT).map((s) => [s.name, s.isDefault])).toStrictEqual([
+    ["Todo", true],
+    ["Done", false],
+  ]);
   for (const id of [A, B, C]) expect(store.issues.get(id)!.stateId).toBe(TODO);
   store.dispose();
 });
@@ -78,7 +101,15 @@ test("a pending state removal is kept in the saved copy: after a reload, a rejec
   const h = await online();
   const s = h.store.createState(PROJECT, "Review", "started");
   const [create] = h.socket().frames("tx");
-  const row = { id: s.id, projectId: PROJECT, name: "Review", group: "started", color: "#F59E0B", position: s.position, isDefault: false };
+  const row = {
+    id: s.id,
+    projectId: PROJECT,
+    name: "Review",
+    group: "started",
+    color: "#F59E0B",
+    position: s.position,
+    isDefault: false,
+  };
   h.socket().push({ t: "d", a: [{ id: 11, m: "WorkflowState", mid: s.id, a: "I", d: row } satisfies Action] });
   h.socket().push({ t: "ack", id: create!.id, s: 11 });
   h.store.deleteState(s.id, TODO);
@@ -102,14 +133,25 @@ test("deleting a label takes it off issues and lifts labels inside it", async ()
   expect(store.issues.get(A)!.labelIds).toStrictEqual([child.id]);
   expect(store.labels.get(child.id)!.parentId).toBe(null);
   expect(store.labels.get(BUG)).toBe(undefined);
-  expect(socket().frames("tx").at(-1)!.ops.map((o: Op) => `${o.op}:${o.m}`)).toStrictEqual(["update:Issue", "update:Label", "delete:Label"]);
+  expect(
+    socket()
+      .frames("tx")
+      .at(-1)!
+      .ops.map((o: Op) => `${o.op}:${o.m}`),
+  ).toStrictEqual(["update:Issue", "update:Label", "delete:Label"]);
   store.dispose();
 });
 
 test("a local copy saved without the project's newer fields still opens, and keeps them once they arrive", async () => {
   // A snapshot of the current protocol whose Project batch lacks color and formerKeys (a half-updated dev server).
   const serve = snapshot(10).map((l) =>
-    l.t === "b" && l.m === "Project" ? { ...l, c: ["id", "key", "name", "issueCounter", "createdAt", "archivedAt"], r: [[PROJECT, "PLANE", "Plane", 3, "2026-10-27T00:00:00Z", null]] } : l,
+    l.t === "b" && l.m === "Project"
+      ? {
+          ...l,
+          c: ["id", "key", "name", "issueCounter", "createdAt", "archivedAt"],
+          r: [[PROJECT, "PLANE", "Plane", 3, "2026-10-27T00:00:00Z", null]],
+        }
+      : l,
   );
   const h = await online({ serve });
   expect(h.store.projectByKey("PLANE")?.id).toBe(PROJECT);
@@ -152,19 +194,26 @@ test("the saved copy keeps the server's workspace and the queue replays a pendin
 });
 
 test("a local copy saved before the workspace had a color opens with none", async () => {
-  const serve = snapshot(10).map((l) => (l.t === "meta" ? { ...l, ws: { id: WS.id, slug: WS.slug, name: WS.name } } : l)) as SnapshotLine[];
+  const serve = snapshot(10).map((l) =>
+    l.t === "meta" ? { ...l, ws: { id: WS.id, slug: WS.slug, name: WS.name } } : l,
+  ) as SnapshotLine[];
   const h = await online({ serve });
   expect(h.store.workspace?.color).toBe(null);
   h.store.dispose();
 });
 
 test("a big change is split under the server's limit: `first` over as many transactions as it takes, `last` with its end", () => {
-  const ops = (n: number, tag: string) => Array.from({ length: n }, (_, i): Op => ({ op: "delete", m: "Label", id: `${tag}${i}` }));
-  const sizes = (first: number, last: number) => txChunks({ first: ops(first, "first"), last: ops(last, "last") }, 500).map((tx) => tx.length);
+  const ops = (n: number, tag: string) =>
+    Array.from({ length: n }, (_, i): Op => ({ op: "delete", m: "Label", id: `${tag}${i}` }));
+  const sizes = (first: number, last: number) =>
+    txChunks({ first: ops(first, "first"), last: ops(last, "last") }, 500).map((tx) => tx.length);
   expect(sizes(499, 1)).toStrictEqual([500]);
   expect(sizes(500, 1)).toStrictEqual([500, 1]);
   expect(sizes(1001, 2)).toStrictEqual([500, 500, 3]);
   expect(sizes(0, 1)).toStrictEqual([1]);
   const [one, two] = txChunks({ first: ops(500, "first"), last: ops(1, "last") }, 500);
-  expect([one!.at(-1)!.id, two!.map((o) => o.id)], "in order, the last ops at the end").toStrictEqual(["first499", ["last0"]]);
+  expect([one!.at(-1)!.id, two!.map((o) => o.id)], "in order, the last ops at the end").toStrictEqual([
+    "first499",
+    ["last0"],
+  ]);
 });

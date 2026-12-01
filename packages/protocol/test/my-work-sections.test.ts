@@ -16,7 +16,16 @@ test("a list from before the sections went is read for the groups it folded", ()
   const old = [
     { id: "wait", kind: "wait", title: "", query: "", rows: 0, folded: false, hidden: false, hideEmpty: false },
     { id: "next", kind: "next", title: "", query: "", rows: 5, folded: true, hidden: true, hideEmpty: false },
-    { id: "q1", kind: "query", title: "Mine", query: "assignee:me", rows: 10, folded: true, hidden: false, hideEmpty: false },
+    {
+      id: "q1",
+      kind: "query",
+      title: "Mine",
+      query: "assignee:me",
+      rows: 10,
+      folded: true,
+      hidden: false,
+      hideEmpty: false,
+    },
     { id: "later", kind: "later", folded: true },
   ];
   expect(myWorkFolds(old)).toStrictEqual(["next", "later"]);

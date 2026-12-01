@@ -38,8 +38,15 @@ function freePort(): number {
 
 async function waitUp(url: string, proc: Subprocess): Promise<void> {
   for (let i = 0; i < UP_TRIES; i++) {
-    if (proc.exitCode !== null || proc.signalCode !== null) throw new Error(`the server exited with ${proc.exitCode ?? proc.signalCode}`);
-    if (await fetch(`${url}/healthz`).then((r) => r.ok, () => false)) return;
+    if (proc.exitCode !== null || proc.signalCode !== null)
+      throw new Error(`the server exited with ${proc.exitCode ?? proc.signalCode}`);
+    if (
+      await fetch(`${url}/healthz`).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      return;
     await Bun.sleep(100);
   }
   throw new Error("the server did not come up");
@@ -50,10 +57,17 @@ export async function localServer(o: LocalServerOptions): Promise<LocalServer> {
   const port = o.port ?? freePort();
   const url = `http://127.0.0.1:${port}`;
   const output = o.output ?? "inherit";
-  const stdio = ["ignore", output === "inherit" ? "inherit" : "ignore", output === "quiet" ? "ignore" : "inherit"] as const;
+  const stdio = [
+    "ignore",
+    output === "inherit" ? "inherit" : "ignore",
+    output === "quiet" ? "ignore" : "inherit",
+  ] as const;
   let proc!: Subprocess;
   const start = async () => {
-    proc = Bun.spawn([process.execPath, o.entry], { env: { ...process.env, ...o.env, PORT: String(port) }, stdio: [...stdio] });
+    proc = Bun.spawn([process.execPath, o.entry], {
+      env: { ...process.env, ...o.env, PORT: String(port) },
+      stdio: [...stdio],
+    });
     try {
       await waitUp(url, proc);
     } catch (e) {
@@ -102,5 +116,8 @@ export function signInCookies(origin: string, sid?: string): SignInCookie[] {
   const secure = origin.startsWith("https:");
   const signedIn: SignInCookie = { name: "rsva_in", value: "1", url: origin, secure, sameSite: "Lax" };
   if (sid === undefined) return [signedIn];
-  return [{ name: secure ? "__Host-rsva_sid" : "rsva_sid", value: sid, url: origin, secure, httpOnly: true, sameSite: "Lax" }, signedIn];
+  return [
+    { name: secure ? "__Host-rsva_sid" : "rsva_sid", value: sid, url: origin, secure, httpOnly: true, sameSite: "Lax" },
+    signedIn,
+  ];
 }

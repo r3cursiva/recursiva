@@ -4,7 +4,16 @@
 // An open feed loads once and then follows the log: deltas for it that arrive while an answer is on its way wait in its
 // buffer and go on top of the answer, past its cut. The engine owns the log and the pool; this owns which issues are
 // tracked, what their copies on disk vouch for, and the requests that fill them.
-import { FEEDS_MAX_IDS, type Action, type HistoryEntry, type HistoryLevel, type IssueFeeds, type IssueHistory, type KeptFeed, type ProjectHistory } from "@rsva/protocol";
+import {
+  FEEDS_MAX_IDS,
+  type Action,
+  type HistoryEntry,
+  type HistoryLevel,
+  type IssueFeeds,
+  type IssueHistory,
+  type KeptFeed,
+  type ProjectHistory,
+} from "@rsva/protocol";
 import { runInAction } from "mobx";
 import { warn } from "./log.ts";
 import type { Disk } from "./disk.ts";
@@ -86,19 +95,31 @@ export class FeedCache {
 
   feed(issueId: string): Feed {
     const fresh = !this.feeds.has(issueId);
-    const feed = recent(this.feeds, issueId, () => new Feed(
+    const feed = recent(
+      this.feeds,
       issueId,
-      this.pool,
-      () => this.host.meId,
-      (x) => void this.loadOlder(x),
-      (x) => {
-        runInAction(() => (x.status = "loading"));
-        void this.loadFeed(x);
-      },
-    ));
+      () =>
+        new Feed(
+          issueId,
+          this.pool,
+          () => this.host.meId,
+          (x) => void this.loadOlder(x),
+          (x) => {
+            runInAction(() => (x.status = "loading"));
+            void this.loadFeed(x);
+          },
+        ),
+    );
     if (fresh) this.evict();
     // Called from render: the load starts outside the reactive context.
-    if (!feed.queued && (feed.status === "loading" ? !feed.buffer : (feed.status === "error" || (feed.behind && this.host.caughtUp)) && !feed.buffer && Date.now() - feed.failedAt > FEED_RETRY_MS)) {
+    if (
+      !feed.queued &&
+      (feed.status === "loading"
+        ? !feed.buffer
+        : (feed.status === "error" || (feed.behind && this.host.caughtUp)) &&
+          !feed.buffer &&
+          Date.now() - feed.failedAt > FEED_RETRY_MS)
+    ) {
       // One render reads a feed from several components: without the mark each read would send its own request.
       feed.queued = true;
       queueMicrotask(() => {
@@ -112,8 +133,13 @@ export class FeedCache {
   projectHistory(projectId: string | null, level: HistoryLevel): ProjectFeed {
     // The workspace's (null) is asked for by its slug: the query names no project.
     const scope = projectId === null ? `ws=${encodeURIComponent(this.host.slug)}&` : "";
-    const feed = recent(this.projectFeeds, `${projectId ?? "*"}:${level}`, () => new ProjectFeed(projectId, level, (q) => this.fetchProjectHistory(scope + q), warn));
-    for (const [k, old] of this.projectFeeds) if (this.projectFeeds.size > MAX_PROJECT_FEEDS && !old.loadingOlder) this.projectFeeds.delete(k);
+    const feed = recent(
+      this.projectFeeds,
+      `${projectId ?? "*"}:${level}`,
+      () => new ProjectFeed(projectId, level, (q) => this.fetchProjectHistory(scope + q), warn),
+    );
+    for (const [k, old] of this.projectFeeds)
+      if (this.projectFeeds.size > MAX_PROJECT_FEEDS && !old.loadingOlder) this.projectFeeds.delete(k);
     // Called from render: the load starts outside the reactive context.
     if (feed.due(Date.now(), FEED_RETRY_MS)) queueMicrotask(() => void feed.load());
     return feed;
@@ -188,8 +214,10 @@ export class FeedCache {
     runInAction(() => {
       const keep = new Set([...h.comments.map((c) => c.id), ...h.reactions.map((x) => x.id)]);
       // On a reload, rows the server no longer has go, except the ones made here and not yet sent back.
-      for (const c of this.pool.commentsOf(f.issueId)) if (!keep.has(c.id) && !this.host.created.has(c.id)) this.pool.remove("Comment", c.id);
-      for (const x of this.pool.reactionsOf(f.issueId)) if (!keep.has(x.id) && !this.host.created.has(x.id)) this.pool.remove("Reaction", x.id);
+      for (const c of this.pool.commentsOf(f.issueId))
+        if (!keep.has(c.id) && !this.host.created.has(c.id)) this.pool.remove("Comment", c.id);
+      for (const x of this.pool.reactionsOf(f.issueId))
+        if (!keep.has(x.id) && !this.host.created.has(x.id)) this.pool.remove("Reaction", x.id);
       const linked = new Set(h.github.map((l) => l.id));
       for (const l of this.pool.githubOf(f.issueId)) if (!linked.has(l.id)) this.pool.remove("GithubLink", l.id);
       for (const c of h.comments) this.host.applyServer("Comment", "I", c.id, c as unknown as Row);
@@ -246,7 +274,8 @@ export class FeedCache {
    */
   private async fillAll(): Promise<void> {
     const db = this.host.db;
-    const saveData = (globalThis.navigator as { connection?: { saveData?: boolean } } | undefined)?.connection?.saveData;
+    const saveData = (globalThis.navigator as { connection?: { saveData?: boolean } } | undefined)?.connection
+      ?.saveData;
     if (!db || !this.host.linked || this.filling || (saveData && !this.kept)) return;
     const ids = this.kept ? [...this.stale.keys()].slice(0, FEEDS_MAX_IDS) : undefined;
     if (ids?.length === 0) return;
@@ -349,7 +378,10 @@ export class FeedCache {
   private addOlder(f: Feed, h: IssueHistory | null): void {
     const page = new Set<string>();
     if (h) {
-      for (const [m, rows] of [["Comment", h.comments], ["Reaction", h.reactions]] as const) {
+      for (const [m, rows] of [
+        ["Comment", h.comments],
+        ["Reaction", h.reactions],
+      ] as const) {
         for (const row of rows) {
           page.add(row.id);
           if (!this.pool.get(m, row.id)) this.host.applyServer(m, "I", row.id, row as unknown as Row);
@@ -378,7 +410,13 @@ export class FeedCache {
     for (const [issueId, f] of this.feeds) {
       if (this.feeds.size <= MAX_FEEDS) return;
       const rows = [...this.pool.commentsOf(issueId), ...this.pool.reactionsOf(issueId)];
-      if (rows.some((r) => this.host.isPending(r.id)) || this.host.isPending(issueId, "Document") || f.buffer || f.notSent.length) continue;
+      if (
+        rows.some((r) => this.host.isPending(r.id)) ||
+        this.host.isPending(issueId, "Document") ||
+        f.buffer ||
+        f.notSent.length
+      )
+        continue;
       runInAction(() => this.drop(issueId));
     }
   }

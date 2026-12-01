@@ -12,7 +12,9 @@ import { db, projectKeyIs, schema } from "../db.ts";
 import { snapshot } from "./bootstrap.ts";
 
 const brotli = promisify(brotliCompress);
-const params = (quality: number, size: number) => ({ params: { [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_SIZE_HINT]: size } });
+const params = (quality: number, size: number) => ({
+  params: { [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_SIZE_HINT]: size },
+});
 
 interface Entry {
   s: number;
@@ -74,7 +76,13 @@ export async function brotliSnapshot(slug: string, projectKey: string | undefine
   return built;
 }
 
-async function build(workspaceId: string, projectId: string, job: string, slug: string, projectKey: string | undefined): Promise<Entry> {
+async function build(
+  workspaceId: string,
+  projectId: string,
+  job: string,
+  slug: string,
+  projectKey: string | undefined,
+): Promise<Entry> {
   const lines: SnapshotLine[] = [];
   for await (const l of snapshot(slug, projectKey)) lines.push(l);
   const text = lines.map((l) => JSON.stringify(l)).join("\n") + "\n";

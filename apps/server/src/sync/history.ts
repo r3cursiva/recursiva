@@ -11,7 +11,15 @@
 // the client asks for the page before that with `until`. One time cut for entries, comments and reactions alike, so a
 // page is a stretch of the timeline the activity panel draws as it is. Considered: a count per kind (entries, comments)
 // bounds neither bytes nor the timeline's continuity; cursors per kind make the client merge two half-pages.
-import { descriptionEntry, githubOf, historyFields, movedFrom, type HistoryEntry, type IssueHistory, type Via } from "@rsva/protocol";
+import {
+  descriptionEntry,
+  githubOf,
+  historyFields,
+  movedFrom,
+  type HistoryEntry,
+  type IssueHistory,
+  type Via,
+} from "@rsva/protocol";
 import { and, asc, eq, gt, inArray, lte, sql as dsql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { db, schema, type Tx } from "../db.ts";
@@ -28,19 +36,53 @@ export const ITEM_BYTES = 300;
 
 /** The issues' log entries that make history: changes and archiving, not creation. */
 export const entriesOf = (issueIds: string[], workspaceId: string) =>
-  and(inArray(syncAction.modelId, issueIds), eq(syncAction.workspaceId, workspaceId), inArray(syncAction.model, ["Issue", "Document"]), inArray(syncAction.action, ["U", "A"]));
+  and(
+    inArray(syncAction.modelId, issueIds),
+    eq(syncAction.workspaceId, workspaceId),
+    inArray(syncAction.model, ["Issue", "Document"]),
+    inArray(syncAction.action, ["U", "A"]),
+  );
 
 // The document's own text stays out: an entry only says the description changed.
-export const ENTRY_COLUMNS = { id: syncAction.id, mid: syncAction.modelId, m: syncAction.model, a: syncAction.action, by: syncAction.actorId, at: syncAction.createdAt, d: dsql<unknown>`${syncAction.data} - 'doc'`, p: syncAction.prev, via: syncAction.via };
+export const ENTRY_COLUMNS = {
+  id: syncAction.id,
+  mid: syncAction.modelId,
+  m: syncAction.model,
+  a: syncAction.action,
+  by: syncAction.actorId,
+  at: syncAction.createdAt,
+  d: dsql<unknown>`${syncAction.data} - 'doc'`,
+  p: syncAction.prev,
+  via: syncAction.via,
+};
 
 /** A log row as a history entry; an update of nothing history shows is none. */
-export function toEntry(e: { id: number; m: string; a: string; by: string | null; at: string; d: unknown; p: unknown; via?: string | null }): HistoryEntry | null {
+export function toEntry(e: {
+  id: number;
+  m: string;
+  a: string;
+  by: string | null;
+  at: string;
+  d: unknown;
+  p: unknown;
+  via?: string | null;
+}): HistoryEntry | null {
   const via: { via?: Via } = e.via === "telegram" || e.via === "email" ? { via: e.via } : {};
   if (e.m === "Document") return { ...descriptionEntry(e.id, e.by, e.at), ...via };
   const d = historyFields(e.d);
   const gh = githubOf(e.d);
   if (e.a === "U" && Object.keys(d).length === 0 && !gh.gh) return null;
-  return { id: e.id, a: e.a as HistoryEntry["a"], by: e.by, at: e.at, d, p: historyFields(e.p), ...gh, ...via, ...movedFrom(e.d) };
+  return {
+    id: e.id,
+    a: e.a as HistoryEntry["a"],
+    by: e.by,
+    at: e.at,
+    d,
+    p: historyFields(e.p),
+    ...gh,
+    ...via,
+    ...movedFrom(e.d),
+  };
 }
 
 /** Every item of an issue's activity with its size, for pageStart. */
@@ -55,12 +97,20 @@ const issueItems = (issueId: string, workspaceId: string, upTo: (at: PgColumn) =
  * A page for a reader, counted against their read budget (sync/limits.ts): a whole page is reserved before reading, so
  * many requests at once cannot all start, and what the answer did not use is given back.
  */
-export function readHistory(userId: string, issueId: string, until?: string): Promise<IssueHistory | null | "rate_limited"> {
+export function readHistory(
+  userId: string,
+  issueId: string,
+  until?: string,
+): Promise<IssueHistory | null | "rate_limited"> {
   return metered(userId, HISTORY_PAGE_BYTES * 2, () => issueHistory(issueId, until));
 }
 
 /** A read of up to `reserve` bytes of answer, counted against the reader's budget; null answers cost nothing. */
-export async function metered<T>(userId: string, reserve: number, read: () => Promise<T | null>): Promise<T | null | "rate_limited"> {
+export async function metered<T>(
+  userId: string,
+  reserve: number,
+  read: () => Promise<T | null>,
+): Promise<T | null | "rate_limited"> {
   if (!reads.take(userId, reserve)) return "rate_limited";
   let used = reserve;
   try {
@@ -85,7 +135,12 @@ async function issueHistory(issueId: string, until?: string): Promise<IssueHisto
         .innerJoin(workspace, eq(workspace.id, issue.workspaceId))
         .where(eq(issue.id, issueId));
       if (!row) return null;
-      const { from, older } = await pageStart(tx, (upTo) => issueItems(issueId, row.workspaceId, upTo), until, HISTORY_PAGE_BYTES);
+      const { from, older } = await pageStart(
+        tx,
+        (upTo) => issueItems(issueId, row.workspaceId, upTo),
+        until,
+        HISTORY_PAGE_BYTES,
+      );
       const page = inPage(from, until);
       const [log, comments, reactions, github, [doc]] = await Promise.all([
         tx
@@ -94,10 +149,20 @@ async function issueHistory(issueId: string, until?: string): Promise<IssueHisto
           // Creation is not an entry: the client draws it from the issue's createdAt, also for imported issues.
           .where(and(entriesOf([issueId], row.workspaceId), page(syncAction.createdAt)))
           .orderBy(asc(syncAction.id)),
-        tx.select(ISSUE_MODEL_COLUMNS.Comment).from(comment).where(and(eq(comment.issueId, issueId), page(comment.createdAt))).orderBy(asc(comment.createdAt)),
-        tx.select(ISSUE_MODEL_COLUMNS.Reaction).from(reaction).where(and(eq(reaction.issueId, issueId), page(reaction.createdAt))).orderBy(asc(reaction.createdAt)),
+        tx
+          .select(ISSUE_MODEL_COLUMNS.Comment)
+          .from(comment)
+          .where(and(eq(comment.issueId, issueId), page(comment.createdAt)))
+          .orderBy(asc(comment.createdAt)),
+        tx
+          .select(ISSUE_MODEL_COLUMNS.Reaction)
+          .from(reaction)
+          .where(and(eq(reaction.issueId, issueId), page(reaction.createdAt)))
+          .orderBy(asc(reaction.createdAt)),
         until === undefined ? issueLinks(tx, [issueId]) : Promise.resolve([]),
-        until === undefined ? tx.select(ISSUE_MODEL_COLUMNS.Document).from(document).where(eq(document.id, issueId)) : Promise.resolve([]),
+        until === undefined
+          ? tx.select(ISSUE_MODEL_COLUMNS.Document).from(document).where(eq(document.id, issueId))
+          : Promise.resolve([]),
       ]);
       const history = log.map(toEntry).filter((e) => e !== null);
       return { s: row.s, history, comments, reactions, github, doc: doc ?? null, older };
@@ -127,7 +192,9 @@ export async function pageStart(
       select at, sum(n) over (order by at desc rows between unbounded preceding and current row) as total from items
     ), cut as (select max(at) as at from run where total > ${budget})
     select (select at from cut)::text as cut, (select max(at) from items)::text as newest,
-      (select max(at) from items where at < (select at from cut))::text as before`)) as unknown as [{ cut: string | null; newest: string | null; before: string | null }];
+      (select max(at) from items where at < (select at from cut))::text as before`)) as unknown as [
+    { cut: string | null; newest: string | null; before: string | null },
+  ];
   if (r!.cut === null) return { from: null, older: null };
   if (r!.cut !== r!.newest) return { from: { at: r!.cut, exact: false }, older: r!.cut };
   // One moment fills the page: take it alone; older starts at the moment before it.
@@ -137,5 +204,10 @@ export async function pageStart(
 type PageFrom = { at: string; exact: boolean } | null;
 
 /** Items in a page: after `from` (or exactly at it, when one moment alone fills a page) and at or before `until`. */
-export const inPage = (from: PageFrom, until: string | undefined) => (at: PgColumn): SQL | undefined =>
-  and(from === null ? undefined : from.exact ? eq(at, from.at) : gt(at, from.at), until === undefined ? undefined : lte(at, until));
+export const inPage =
+  (from: PageFrom, until: string | undefined) =>
+  (at: PgColumn): SQL | undefined =>
+    and(
+      from === null ? undefined : from.exact ? eq(at, from.at) : gt(at, from.at),
+      until === undefined ? undefined : lte(at, until),
+    );

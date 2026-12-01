@@ -8,7 +8,13 @@ import { observer } from "mobx-react-lite";
 import { store } from "../store.ts";
 import { copyIssueKey, copyKeyHint } from "./issue-actions.ts";
 
-export const CopyKeyButton = observer(function CopyKeyButton({ issue, className }: { issue: Issue; className?: string }) {
+export const CopyKeyButton = observer(function CopyKeyButton({
+  issue,
+  className,
+}: {
+  issue: Issue;
+  className?: string;
+}) {
   const key = store.issueKey(issue);
   // An issue the server has not numbered yet has no key to copy; it stays readable, as "Saving…" already says why.
   return (

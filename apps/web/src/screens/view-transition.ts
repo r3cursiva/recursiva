@@ -8,7 +8,8 @@
 import { flushSync } from "react-dom";
 
 /** The API is there and the person has not asked for less motion. */
-export const canAnimate = (): boolean => !!document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const canAnimate = (): boolean =>
+  !!document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Lazy parts render their fallback first while the browser holds the old frame: waits for `ready`, at most 100 ms. */
 export async function settle(ready: () => boolean): Promise<void> {

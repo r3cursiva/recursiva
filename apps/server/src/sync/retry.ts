@@ -13,9 +13,22 @@ const SQLSTATES = new Set(["40001", "40P01", "57P01", "57P02", "57P03"]);
  * errors under them; a host name stops resolving while its container restarts.
  */
 const CONNECTION = new Set([
-  "CONNECTION_CLOSED", "CONNECTION_ENDED", "CONNECTION_DESTROYED", "CONNECT_TIMEOUT",
-  "ERR_POSTGRES_CONNECTION_CLOSED", "ERR_POSTGRES_CONNECTION_FAILED", "ERR_POSTGRES_CONNECTION_REFUSED", "ERR_POSTGRES_CONNECTION_TIMEOUT",
-  "ECONNRESET", "ECONNREFUSED", "EPIPE", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH",
+  "CONNECTION_CLOSED",
+  "CONNECTION_ENDED",
+  "CONNECTION_DESTROYED",
+  "CONNECT_TIMEOUT",
+  "ERR_POSTGRES_CONNECTION_CLOSED",
+  "ERR_POSTGRES_CONNECTION_FAILED",
+  "ERR_POSTGRES_CONNECTION_REFUSED",
+  "ERR_POSTGRES_CONNECTION_TIMEOUT",
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "EPIPE",
+  "ETIMEDOUT",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
 ]);
 
 /**
@@ -25,13 +38,15 @@ const CONNECTION = new Set([
 function errorCodes(e: unknown): string[] {
   const out: string[] = [];
   for (let x = e, depth = 0; x && typeof x === "object" && depth < 5; x = (x as { cause?: unknown }).cause, depth++) {
-    for (const code of [(x as { code?: unknown }).code, (x as { errno?: unknown }).errno]) if (typeof code === "string") out.push(code);
+    for (const code of [(x as { code?: unknown }).code, (x as { errno?: unknown }).errno])
+      if (typeof code === "string") out.push(code);
   }
   return out;
 }
 
 /** Whether `e` (or what it wraps) is worth running the transaction again. Class 08: connection exception. */
-export const transient = (e: unknown): boolean => errorCodes(e).some((code) => SQLSTATES.has(code) || CONNECTION.has(code) || /^08...$/.test(code));
+export const transient = (e: unknown): boolean =>
+  errorCodes(e).some((code) => SQLSTATES.has(code) || CONNECTION.has(code) || /^08...$/.test(code));
 
 /** A unique index refused the write (SQLSTATE 23505), however deep the driver's error is wrapped. */
 export const uniqueViolation = (e: unknown): boolean => errorCodes(e).includes("23505");
@@ -39,7 +54,10 @@ export const uniqueViolation = (e: unknown): boolean => errorCodes(e).includes("
 const ATTEMPTS = 3;
 
 /** Runs `run` up to three times while it fails with a transient error, a short jittered pause between runs. */
-export async function retrying<T>(run: () => Promise<T>, pause = (ms: number) => new Promise((r) => setTimeout(r, ms))): Promise<T> {
+export async function retrying<T>(
+  run: () => Promise<T>,
+  pause = (ms: number) => new Promise((r) => setTimeout(r, ms)),
+): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await run();

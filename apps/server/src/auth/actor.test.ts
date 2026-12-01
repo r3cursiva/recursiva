@@ -16,7 +16,10 @@ const maxAge = `Max-Age=${MAX_MS / 1000}`;
 
 test("on https the session and device cookies are __Host-: Secure, HttpOnly, whole site, no Domain or Expires", () => {
   const [sid, marker] = sessionCookies("tok", far(), "https://app.example.com").map(parts);
-  expect(sid).toStrictEqual({ pair: "__Host-rsva_sid=tok", attrs: new Set(["Path=/", maxAge, "Secure", "HttpOnly", "SameSite=Lax"]) });
+  expect(sid).toStrictEqual({
+    pair: "__Host-rsva_sid=tok",
+    attrs: new Set(["Path=/", maxAge, "Secure", "HttpOnly", "SameSite=Lax"]),
+  });
   // The marker the page reads: everything but HttpOnly.
   expect(marker).toStrictEqual({ pair: "rsva_in=1", attrs: new Set(["Path=/", maxAge, "Secure", "SameSite=Lax"]) });
   expect(parts(deviceCookie("dev", "https://app.example.com"))).toStrictEqual({

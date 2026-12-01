@@ -52,6 +52,7 @@ from Settings. An invitation is a mail; without a mail provider the link is in t
   ```
 
   A new pair later stops push on every device until it is turned on there again.
+
 - **A domain.** Put a reverse proxy with TLS (Caddy, nginx, a tunnel) in front, keep `RSVA_BIND=127.0.0.1`, and set
   `RSVA_ALLOWED_HOSTS=recursiva.example.com`, `RSVA_ALLOWED_ORIGINS=https://recursiva.example.com` and `RSVA_TRUST_PROXY` to
   the proxy's address as the app sees it. Without them the app answers only to `localhost`.

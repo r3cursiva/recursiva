@@ -1,5 +1,12 @@
 // The server's routes without listening: main.ts starts them on Bun.serve (http/serve.ts), tests on a random port.
-import { FEEDS_MAX_IDS, HISTORY_LEVELS, VIEWER_HEADERS, isHistoryLevel, settingsHeaders, type WorkspaceListItem } from "@rsva/protocol";
+import {
+  FEEDS_MAX_IDS,
+  HISTORY_LEVELS,
+  VIEWER_HEADERS,
+  isHistoryLevel,
+  settingsHeaders,
+  type WorkspaceListItem,
+} from "@rsva/protocol";
 import { UUID } from "@rsva/schema/models";
 import { count, eq, inArray } from "drizzle-orm";
 import { registerAgentApi } from "./api.ts";
@@ -70,12 +77,22 @@ export function buildApp(opts: AppOptions = {}): App {
   const guard = opts.guard ?? guardConfig();
   // Behind a reverse proxy (Caddy in production), RSVA_TRUST_PROXY lists its addresses so rate limits see client IPs.
   const trust = compileTrust(trustedProxies());
-  const log = createLog({ level: opts.logLevel ?? process.env.LOG_LEVEL ?? "info", ...(opts.logStream ? { stream: opts.logStream } : {}) });
+  const log = createLog({
+    level: opts.logLevel ?? process.env.LOG_LEVEL ?? "info",
+    ...(opts.logStream ? { stream: opts.logStream } : {}),
+  });
   const app = new App({
     log,
     guard,
     security: securityHeaders(files, guard),
-    ip: (req, server) => clientIp({ headers: { "x-forwarded-for": req.headers.get("x-forwarded-for") ?? undefined }, socket: { remoteAddress: server.requestIP(req)?.address } }, trust),
+    ip: (req, server) =>
+      clientIp(
+        {
+          headers: { "x-forwarded-for": req.headers.get("x-forwarded-for") ?? undefined },
+          socket: { remoteAddress: server.requestIP(req)?.address },
+        },
+        trust,
+      ),
   });
   app.socketLiveness = opts.socketLiveness;
   const mailer = opts.mailer ?? mailerFromEnv(process.env, (msg) => log.warn(msg));
@@ -104,9 +121,13 @@ export function buildApp(opts: AppOptions = {}): App {
   app.get<{ Querystring: { ws?: string; project?: string } }>("/sync/bootstrap", signedInOnly, async (req) => {
     // Before any read: a snapshot is the whole workspace (RSVA-608).
     const userId = req.actor!.userId;
-    if (!bootstraps.take(userId, 1)) throw new RateLimited(bootstraps.retryAfter(userId, 1), "too many snapshot requests");
+    if (!bootstraps.take(userId, 1))
+      throw new RateLimited(bootstraps.retryAfter(userId, 1), "too many snapshot requests");
     // The viewer's settings (PLNR-210) are read in parallel with the access check: one row by primary key.
-    const [access, settings] = await Promise.all([accessBySlug(req.actor!, req.query.ws ?? "").then(granted), readSettings(req.actor!.userId)]);
+    const [access, settings] = await Promise.all([
+      accessBySlug(req.actor!, req.query.ws ?? "").then(granted),
+      readSettings(req.actor!.userId),
+    ]);
     const enc = pickEncoding(req.headers["accept-encoding"]);
     const headers = {
       "content-type": "application/x-ndjson",
@@ -140,78 +161,124 @@ export function buildApp(opts: AppOptions = {}): App {
     const { workspace, member } = schema;
     const actor = req.actor!;
     // Only workspaces the viewer may open: a guest's are left out until guests can open anything.
-    const mine = (await workspacesOf(actor.userId, "read")).filter((w) => !actor.token || actor.token.workspaceId === w.id);
+    const mine = (await workspacesOf(actor.userId, "read")).filter(
+      (w) => !actor.token || actor.token.workspaceId === w.id,
+    );
     const role = new Map(mine.map((r) => [r.id, r.role as WorkspaceListItem["role"]]));
     const rows = role.size
       ? await db
-          .select({ id: workspace.id, slug: workspace.slug, name: workspace.name, color: workspace.color, members: count(member.userId) })
+          .select({
+            id: workspace.id,
+            slug: workspace.slug,
+            name: workspace.name,
+            color: workspace.color,
+            members: count(member.userId),
+          })
           .from(workspace)
           .leftJoin(member, eq(member.workspaceId, workspace.id))
           .where(inArray(workspace.id, [...role.keys()]))
           .groupBy(workspace.id)
           .orderBy(workspace.name)
       : [];
-    return (rows.map(({ id, ...r }): WorkspaceListItem => ({ ...r, role: role.get(id)! })));
+    return rows.map(({ id, ...r }): WorkspaceListItem => ({ ...r, role: role.get(id)! }));
   });
 
   // Description, comments, reactions and history of an issue: loaded when it is opened, then kept live by deltas.
   // One page of it (sync/history.ts); `until` asks for the page before an answer's `older`.
-  app.get<{ Params: { id: string }; Querystring: { until?: string } }>("/sync/history/:id", signedInOnly, async (req) => {
-    // Not a UUID cannot be an issue; without this check Postgres rejects the cast and the client gets a 500.
-    if (!UUID.test(req.params.id)) return answer(404);
-    const until = req.query.until;
-    if (until !== undefined && !isServerTime(until)) return badUntil();
-    // Access first, from the issue's workspace; someone else's issue answers like a missing one.
-    const [i] = await db.select({ ws: schema.issue.workspaceId }).from(schema.issue).where(eq(schema.issue.id, req.params.id));
-    if (!i || "status" in (await accessById(req.actor!, i.ws))) return answer(404);
-    return sendPage(await readHistory(req.actor!.userId, req.params.id, until));
-  });
+  app.get<{ Params: { id: string }; Querystring: { until?: string } }>(
+    "/sync/history/:id",
+    signedInOnly,
+    async (req) => {
+      // Not a UUID cannot be an issue; without this check Postgres rejects the cast and the client gets a 500.
+      if (!UUID.test(req.params.id)) return answer(404);
+      const until = req.query.until;
+      if (until !== undefined && !isServerTime(until)) return badUntil();
+      // Access first, from the issue's workspace; someone else's issue answers like a missing one.
+      const [i] = await db
+        .select({ ws: schema.issue.workspaceId })
+        .from(schema.issue)
+        .where(eq(schema.issue.id, req.params.id));
+      if (!i || "status" in (await accessById(req.actor!, i.ws))) return answer(404);
+      return sendPage(await readHistory(req.actor!.userId, req.params.id, until));
+    },
+  );
 
   // Activity of many issues at once, for the browser to keep and open them without a request (PLNR-80). A POST: a list of
   // ids may not fit a URL.
-  app.post<{ Querystring: { ws?: string }; Body: { ids?: unknown } | null }>("/sync/feeds", signedInOnly, async (req) => {
-    const access = granted(await accessBySlug(req.actor!, req.query.ws ?? ""));
-    const ids = req.body?.ids;
-    if (ids !== undefined && !(Array.isArray(ids) && ids.length <= FEEDS_MAX_IDS && ids.every((id) => typeof id === "string" && UUID.test(id)))) {
-      return answer(400, { error: "invalid", message: `ids: up to ${FEEDS_MAX_IDS} issue ids` });
-    }
-    return sendPage(await readFeeds(req.actor!.userId, access.workspaceId, ids as string[] | undefined));
-  });
+  app.post<{ Querystring: { ws?: string }; Body: { ids?: unknown } | null }>(
+    "/sync/feeds",
+    signedInOnly,
+    async (req) => {
+      const access = granted(await accessBySlug(req.actor!, req.query.ws ?? ""));
+      const ids = req.body?.ids;
+      if (
+        ids !== undefined &&
+        !(
+          Array.isArray(ids) &&
+          ids.length <= FEEDS_MAX_IDS &&
+          ids.every((id) => typeof id === "string" && UUID.test(id))
+        )
+      ) {
+        return answer(400, { error: "invalid", message: `ids: up to ${FEEDS_MAX_IDS} issue ids` });
+      }
+      return sendPage(await readFeeds(req.actor!.userId, access.workspaceId, ids as string[] | undefined));
+    },
+  );
 
   // A project's history (PLNR-71): its issues' changes and comments at a level, newest first, a page at a time. Without a
   // project, the whole workspace's that `ws` names (RSVA-643).
-  app.get<{ Querystring: { project?: string; ws?: string; level?: string; until?: string } }>("/sync/project-history", signedInOnly, async (req) => {
-    const { project: projectId, ws, level, until } = req.query;
-    if (projectId === undefined ? !ws : !UUID.test(projectId)) return answer(404);
-    if (!isHistoryLevel(level)) return answer(400, { error: "invalid", message: `level: one of ${HISTORY_LEVELS.join(", ")}` });
-    if (until !== undefined && !isServerTime(until)) return badUntil();
-    if (projectId === undefined) {
-      const access = await accessBySlug(req.actor!, ws!);
-      if ("status" in access) return answer(404);
-      return sendPage(await readProjectHistory(req.actor!.userId, { workspaceId: access.workspaceId }, level, until));
-    }
-    const [p] = await db.select({ ws: schema.project.workspaceId }).from(schema.project).where(eq(schema.project.id, projectId));
-    if (!p || "status" in (await accessById(req.actor!, p.ws))) return answer(404);
-    return sendPage(await readProjectHistory(req.actor!.userId, { projectId }, level, until));
-  });
+  app.get<{ Querystring: { project?: string; ws?: string; level?: string; until?: string } }>(
+    "/sync/project-history",
+    signedInOnly,
+    async (req) => {
+      const { project: projectId, ws, level, until } = req.query;
+      if (projectId === undefined ? !ws : !UUID.test(projectId)) return answer(404);
+      if (!isHistoryLevel(level))
+        return answer(400, { error: "invalid", message: `level: one of ${HISTORY_LEVELS.join(", ")}` });
+      if (until !== undefined && !isServerTime(until)) return badUntil();
+      if (projectId === undefined) {
+        const access = await accessBySlug(req.actor!, ws!);
+        if ("status" in access) return answer(404);
+        return sendPage(await readProjectHistory(req.actor!.userId, { workspaceId: access.workspaceId }, level, until));
+      }
+      const [p] = await db
+        .select({ ws: schema.project.workspaceId })
+        .from(schema.project)
+        .where(eq(schema.project.id, projectId));
+      if (!p || "status" in (await accessById(req.actor!, p.ws))) return answer(404);
+      return sendPage(await readProjectHistory(req.actor!.userId, { projectId }, level, until));
+    },
+  );
 
   // A cycle's burn-up (PLNR-63): the counts of its days that are over, in the viewer's zone (`tz`, UTC without it); the
   // client adds today from its own data.
-  app.get<{ Params: { id: string }; Querystring: { tz?: string } }>("/sync/cycle-progress/:id", signedInOnly, async (req) => {
-    if (!UUID.test(req.params.id)) return answer(404);
-    const tz = req.query.tz === undefined ? "UTC" : req.query.tz.length <= 64 ? canonicalZone(req.query.tz) : null;
-    if (!tz) return answer(400, { error: "invalid", message: "tz is not a time zone" });
-    const [c] = await db.select({ ws: schema.cycle.workspaceId }).from(schema.cycle).where(eq(schema.cycle.id, req.params.id));
-    if (!c || "status" in (await accessById(req.actor!, c.ws))) return answer(404);
-    return sendPage(await readCycleProgress(req.actor!.userId, req.params.id, tz));
-  });
+  app.get<{ Params: { id: string }; Querystring: { tz?: string } }>(
+    "/sync/cycle-progress/:id",
+    signedInOnly,
+    async (req) => {
+      if (!UUID.test(req.params.id)) return answer(404);
+      const tz = req.query.tz === undefined ? "UTC" : req.query.tz.length <= 64 ? canonicalZone(req.query.tz) : null;
+      if (!tz) return answer(400, { error: "invalid", message: "tz is not a time zone" });
+      const [c] = await db
+        .select({ ws: schema.cycle.workspaceId })
+        .from(schema.cycle)
+        .where(eq(schema.cycle.id, req.params.id));
+      if (!c || "status" in (await accessById(req.actor!, c.ws))) return answer(404);
+      return sendPage(await readCycleProgress(req.actor!.userId, req.params.id, tz));
+    },
+  );
 
   // A project's open pull requests (RSVA-519, RSVA-572), for its home's widget: their links are not in the snapshot.
   app.get<{ Params: { id: string } }>("/sync/project-pulls/:id", signedInOnly, async (req) => {
     if (!UUID.test(req.params.id)) return answer(404);
-    const [p] = await db.select({ ws: schema.project.workspaceId }).from(schema.project).where(eq(schema.project.id, req.params.id));
+    const [p] = await db
+      .select({ ws: schema.project.workspaceId })
+      .from(schema.project)
+      .where(eq(schema.project.id, req.params.id));
     if (!p || "status" in (await accessById(req.actor!, p.ws))) return answer(404);
-    return sendPage(await metered(req.actor!.userId, 4096, async () => ({ pulls: await projectPulls(db, req.params.id) })));
+    return sendPage(
+      await metered(req.actor!.userId, 4096, async () => ({ pulls: await projectPulls(db, req.params.id) })),
+    );
   });
 
   registerAgentApi(app, mailer);
@@ -225,7 +292,12 @@ export function buildApp(opts: AppOptions = {}): App {
     // Any path without an extension is an app route: serve the shell.
     const file = files.get(path) ?? (path.includes(".") ? undefined : files.get("/index.html"));
     if (!file) return answer(404);
-    const headers = { "content-type": file.type, "cache-control": file.cacheControl, etag: file.etag, vary: "accept-encoding" };
+    const headers = {
+      "content-type": file.type,
+      "cache-control": file.cacheControl,
+      etag: file.etag,
+      vary: "accept-encoding",
+    };
     if (req.headers["if-none-match"] === file.etag) return answer(304, undefined, headers);
     const v = pickVariant(file, req.headers["accept-encoding"]);
     return answer(200, v.body, v.encoding ? { ...headers, "content-encoding": v.encoding } : headers);

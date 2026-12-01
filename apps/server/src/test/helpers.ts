@@ -45,7 +45,11 @@ export async function importFixture(preset: PresetName = "sample", s = slug(), s
 }
 
 /** A new member of the workspace with this role; returns the user's id and email. */
-export async function addMember(workspaceId: string, role: string, kind: "human" | "agent" = "human"): Promise<{ id: string; email: string }> {
+export async function addMember(
+  workspaceId: string,
+  role: string,
+  kind: "human" | "agent" = "human",
+): Promise<{ id: string; email: string }> {
   const email = `${role}-${randomUUID().slice(0, 8)}@example.test`;
   const [u] = await db.insert(schema.user).values({ email, name: role, kind }).returning({ id: schema.user.id });
   await db.insert(schema.member).values({ workspaceId, userId: u!.id, role });
@@ -53,7 +57,10 @@ export async function addMember(workspaceId: string, role: string, kind: "human"
 }
 
 export async function lastSyncId(workspaceId: string): Promise<number> {
-  const [w] = await db.select({ s: schema.workspace.lastSyncId }).from(schema.workspace).where(eq(schema.workspace.id, workspaceId));
+  const [w] = await db
+    .select({ s: schema.workspace.lastSyncId })
+    .from(schema.workspace)
+    .where(eq(schema.workspace.id, workspaceId));
   return w!.s;
 }
 
@@ -63,8 +70,17 @@ export async function issueWithRefs(workspaceId: string, projectKey?: string) {
   const projects = await db.select().from(project).where(eq(project.workspaceId, workspaceId)).orderBy(project.key);
   const p = projectKey ? projects.find((x) => x.key === projectKey)! : projects[0]!;
   const other = projects.find((x) => x.id !== p.id)!;
-  const [i] = await db.select().from(issue).where(and(eq(issue.projectId, p.id))).orderBy(issue.number).limit(1);
-  const states = await db.select().from(workflowState).where(eq(workflowState.projectId, p.id)).orderBy(workflowState.position);
+  const [i] = await db
+    .select()
+    .from(issue)
+    .where(and(eq(issue.projectId, p.id)))
+    .orderBy(issue.number)
+    .limit(1);
+  const states = await db
+    .select()
+    .from(workflowState)
+    .where(eq(workflowState.projectId, p.id))
+    .orderBy(workflowState.position);
   const labels = await db.select().from(label).where(eq(label.projectId, p.id));
   const otherStates = await db.select().from(workflowState).where(eq(workflowState.projectId, other.id));
   const otherLabels = await db.select().from(label).where(eq(label.projectId, other.id));
@@ -75,7 +91,11 @@ export async function issueWithRefs(workspaceId: string, projectKey?: string) {
  * A server and an imported workspace with its first issue's refs, for a whole test file: set up before its tests, closed
  * after them, `then` once they are. Read the fields inside tests (they are filled by then).
  */
-export function fileFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fixture; refs: Awaited<ReturnType<typeof issueWithRefs>>; server: Awaited<ReturnType<typeof startServer>> } {
+export function fileFixture(then?: (ws: Fixture) => Promise<unknown>): {
+  ws: Fixture;
+  refs: Awaited<ReturnType<typeof issueWithRefs>>;
+  server: Awaited<ReturnType<typeof startServer>>;
+} {
   const f = {} as ReturnType<typeof fileFixture>;
   beforeAll(async () => {
     [f.ws, f.server] = await Promise.all([importFixture(), startServer()]);
@@ -92,7 +112,13 @@ export function fileFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fix
  * `then` once they are; `api(path)` is a URL under the workspace (or under another one given by its slug). Read the fields
  * inside tests.
  */
-export function apiFixture(then?: (ws: Fixture) => Promise<unknown>): { ws: Fixture; server: Awaited<ReturnType<typeof startServer>>; agent: Fetch; owner: Fetch; api(path: string, slug?: string): string } {
+export function apiFixture(then?: (ws: Fixture) => Promise<unknown>): {
+  ws: Fixture;
+  server: Awaited<ReturnType<typeof startServer>>;
+  agent: Fetch;
+  owner: Fetch;
+  api(path: string, slug?: string): string;
+} {
   const f = {} as ReturnType<typeof apiFixture>;
   beforeAll(async () => {
     [f.ws, f.server] = await Promise.all([importFixture(), startServer()]);
@@ -118,13 +144,20 @@ export async function asUser(userId: string): Promise<Record<string, string>> {
 /** Ages the session of `headers` by `minutes`, past FRESH_MS by default: a cookie stolen some time ago. */
 export async function agedSession(headers: Record<string, string>, minutes = 11): Promise<Record<string, string>> {
   const token = headers.cookie!.split("=")[1]!;
-  await db.update(schema.session).set({ createdAt: new Date(Date.now() - minutes * 60_000).toISOString() }).where(eq(schema.session.id, sha256(token)));
+  await db
+    .update(schema.session)
+    .set({ createdAt: new Date(Date.now() - minutes * 60_000).toISOString() })
+    .where(eq(schema.session.id, sha256(token)));
   forgetSessions();
   return headers;
 }
 
 /** Request headers with a new API token of a member. */
-export async function asToken(workspaceId: string, userId: string, scope: Scope = "write"): Promise<Record<string, string>> {
+export async function asToken(
+  workspaceId: string,
+  userId: string,
+  scope: Scope = "write",
+): Promise<Record<string, string>> {
   const { secret } = await createToken({ workspaceId, userId, name: "test", scope, createdById: null });
   return { authorization: `Bearer ${secret}` };
 }
@@ -145,19 +178,37 @@ export const fetchAs =
     fetch(url, { ...init, headers: { ...headers, ...(init.headers as Record<string, string> | undefined) } });
 
 export async function startServer(opts: AppOptions = {}): Promise<{ url: string; close: () => Promise<void> }> {
-  const { url, close } = serve(buildApp({ logLevel: "warn", mailer: async () => {}, ...opts }), { port: 0, host: "127.0.0.1" });
+  const { url, close } = serve(buildApp({ logLevel: "warn", mailer: async () => {}, ...opts }), {
+    port: 0,
+    host: "127.0.0.1",
+  });
   return { url, close };
 }
 
 /** A request to a test server, answered in full: `payload` goes as JSON, or as it is when it is bytes. */
-export async function request(base: string, o: string | { method?: string; url: string; headers?: Record<string, string>; body?: string; payload?: object | Uint8Array }) {
+export async function request(
+  base: string,
+  o:
+    | string
+    | { method?: string; url: string; headers?: Record<string, string>; body?: string; payload?: object | Uint8Array },
+) {
   const r = typeof o === "string" ? { url: o } : o;
   const bytes = r.payload instanceof Uint8Array;
   const headers = { ...(r.payload && !bytes ? { "content-type": "application/json" } : {}), ...r.headers };
   const body = r.payload ? (bytes ? (r.payload as Uint8Array) : JSON.stringify(r.payload)) : r.body;
-  const res = await fetch(base + r.url, { method: r.method ?? "GET", headers, ...(body !== undefined ? { body } : {}) });
+  const res = await fetch(base + r.url, {
+    method: r.method ?? "GET",
+    headers,
+    ...(body !== undefined ? { body } : {}),
+  });
   const text = await res.text();
-  return { statusCode: res.status, headers: Object.fromEntries(res.headers), cookies: res.headers.getSetCookie(), body: text, json: <T = Record<string, unknown>>() => JSON.parse(text) as T };
+  return {
+    statusCode: res.status,
+    headers: Object.fromEntries(res.headers),
+    cookies: res.headers.getSetCookie(),
+    body: text,
+    json: <T = Record<string, unknown>>() => JSON.parse(text) as T,
+  };
 }
 
 /** A server and an imported workspace with its first issue's refs; fetch as the owner's browser and as the agent's token. */
@@ -216,7 +267,10 @@ export class Client {
       if (hit) return Promise.resolve(hit);
     }
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`no matching frame in ${timeoutMs} ms; got ${JSON.stringify(this.frames)}`)), timeoutMs);
+      const timer = setTimeout(
+        () => reject(new Error(`no matching frame in ${timeoutMs} ms; got ${JSON.stringify(this.frames)}`)),
+        timeoutMs,
+      );
       this.waiters.push({ pred, resolve: (f) => (clearTimeout(timer), resolve(f)) });
     });
   }
@@ -235,11 +289,25 @@ export class Client {
  * Asks for /ws over a bare TCP socket: the status the server answered and the socket, with the server's frames left
  * unread. A WebSocket shows neither: a refused upgrade reaches it as an error event only, and it answers every ping.
  */
-export async function rawUpgrade(url: string, headers: Record<string, string> = {}): Promise<{ status: number; socket: net.Socket }> {
+export async function rawUpgrade(
+  url: string,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; socket: net.Socket }> {
   const { host, hostname, port } = new URL(url);
-  const head = { host, upgrade: "websocket", connection: "Upgrade", "sec-websocket-key": randomBytes(16).toString("base64"), "sec-websocket-version": "13", ...headers };
+  const head = {
+    host,
+    upgrade: "websocket",
+    connection: "Upgrade",
+    "sec-websocket-key": randomBytes(16).toString("base64"),
+    "sec-websocket-version": "13",
+    ...headers,
+  };
   const socket = net.connect(Number(port), hostname);
-  socket.write(`GET /ws HTTP/1.1\r\n${Object.entries(head).map(([k, v]) => `${k}: ${v}\r\n`).join("")}\r\n`);
+  socket.write(
+    `GET /ws HTTP/1.1\r\n${Object.entries(head)
+      .map(([k, v]) => `${k}: ${v}\r\n`)
+      .join("")}\r\n`,
+  );
   const answer = await new Promise<string>((resolve, reject) => {
     let got = "";
     socket.on("data", function read(chunk) {
@@ -262,11 +330,17 @@ export async function upgradeStatus(url: string, headers: Record<string, string>
 }
 
 /** What `p` rejects with; the test fails when it resolves. */
-export const rejection = (p: Promise<unknown>): Promise<unknown> => p.then(() => expect.unreachable("it resolved"), (e: unknown) => e);
+export const rejection = (p: Promise<unknown>): Promise<unknown> =>
+  p.then(
+    () => expect.unreachable("it resolved"),
+    (e: unknown) => e,
+  );
 
 /** A transaction rejected with this code (and a message matching `msg`). */
 export const rejects = async (p: Promise<unknown>, code: string, msg?: RegExp) =>
-  expect(await rejection(p)).toSatisfy((e: unknown) => e instanceof TxError && e.code === code && (!msg || msg.test(e.message)));
+  expect(await rejection(p)).toSatisfy(
+    (e: unknown) => e instanceof TxError && e.code === code && (!msg || msg.test(e.message)),
+  );
 
 export const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

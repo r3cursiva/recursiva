@@ -19,10 +19,21 @@ let code = 1;
 try {
   // The environment passed on explicitly: Bun.spawn's default is the one the process started with, without the
   // DATABASE_URL globalSetup set, and the workers would fall back to db.ts's default, the local working database.
-  const proc = Bun.spawn([process.execPath, "test", `--parallel=${WORKERS}`, "--timeout=60000", `--preload=${GUARD}`, `--preload=${WATCHDOG}`, ...process.argv.slice(2)], {
-    stdio: ["inherit", "inherit", "inherit"],
-    env: { ...process.env },
-  });
+  const proc = Bun.spawn(
+    [
+      process.execPath,
+      "test",
+      `--parallel=${WORKERS}`,
+      "--timeout=60000",
+      `--preload=${GUARD}`,
+      `--preload=${WATCHDOG}`,
+      ...process.argv.slice(2),
+    ],
+    {
+      stdio: ["inherit", "inherit", "inherit"],
+      env: { ...process.env },
+    },
+  );
   code = await proc.exited;
 } finally {
   await globalTeardown();

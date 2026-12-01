@@ -10,7 +10,9 @@
    avatar's ring takes the band's color. A hovered reply lights alone (its own box, comment-thread.tsx), not its comment. */
 .comment-row {
   border-radius: 2px;
-  transition: background-color 120ms, box-shadow 120ms;
+  transition:
+    background-color 120ms,
+    box-shadow 120ms;
 }
 @variant md {
   .comment-row:hover:not(:has(.comment-box .comment-box:hover)) {
@@ -26,7 +28,9 @@
   opacity: 0;
   transform: translateY(2px);
   pointer-events: none;
-  transition: opacity 120ms, transform 120ms;
+  transition:
+    opacity 120ms,
+    transform 120ms;
 }
 .comment-box:hover:not(:has(.comment-box:hover)) > .comment-acts,
 .comment-acts:focus-within,

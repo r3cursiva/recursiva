@@ -41,13 +41,33 @@ export interface ParsedQuery {
 export const ORDER_KEYS = ["order", "sort"] as const;
 
 /** The words `order:` takes, canonical first: what formatQuery writes. The OrderBy names are taken too. */
-export const ORDER_WORDS: Record<OrderBy, string> = { updatedAt: "updated", createdAt: "created", priority: "priority", dueDate: "due", startDate: "start", manual: "manual" };
+export const ORDER_WORDS: Record<OrderBy, string> = {
+  updatedAt: "updated",
+  createdAt: "created",
+  priority: "priority",
+  dueDate: "due",
+  startDate: "start",
+  manual: "manual",
+};
 /** Every order by its name, the one `?order=` of the agent API and a view's display take. */
 export const ORDER_BYS = Object.keys(ORDER_WORDS) as readonly OrderBy[];
 const ORDER_BY_WORD = new Map<string, OrderBy>();
-for (const [o, w] of Object.entries(ORDER_WORDS) as [OrderBy, string][]) ORDER_BY_WORD.set(w, o).set(o.toLowerCase(), o);
+for (const [o, w] of Object.entries(ORDER_WORDS) as [OrderBy, string][])
+  ORDER_BY_WORD.set(w, o).set(o.toLowerCase(), o);
 
-type ListKey = "project" | "state" | "stateGroup" | "priority" | "assignee" | "label" | "createdBy" | "delegate" | "cycle" | "parent" | "is" | "has";
+type ListKey =
+  | "project"
+  | "state"
+  | "stateGroup"
+  | "priority"
+  | "assignee"
+  | "label"
+  | "createdBy"
+  | "delegate"
+  | "cycle"
+  | "parent"
+  | "is"
+  | "has";
 type DateKey = "startDate" | "dueDate" | "createdAt" | "updatedAt" | "completedAt";
 type Key = ListKey | DateKey;
 
@@ -73,10 +93,29 @@ export const QUERY_KEYS: Record<Key, readonly string[]> = {
 };
 
 const KEY_BY_NAME = new Map<string, Key>();
-for (const [k, names] of Object.entries(QUERY_KEYS) as [Key, readonly string[]][]) for (const n of names) KEY_BY_NAME.set(n, k);
+for (const [k, names] of Object.entries(QUERY_KEYS) as [Key, readonly string[]][])
+  for (const n of names) KEY_BY_NAME.set(n, k);
 
 /** Order in which formatQuery writes keys. */
-const KEY_ORDER: readonly Key[] = ["project", "state", "stateGroup", "priority", "assignee", "label", "createdBy", "delegate", "cycle", "parent", "is", "has", "startDate", "dueDate", "createdAt", "updatedAt", "completedAt"];
+const KEY_ORDER: readonly Key[] = [
+  "project",
+  "state",
+  "stateGroup",
+  "priority",
+  "assignee",
+  "label",
+  "createdBy",
+  "delegate",
+  "cycle",
+  "parent",
+  "is",
+  "has",
+  "startDate",
+  "dueDate",
+  "createdAt",
+  "updatedAt",
+  "completedAt",
+];
 const DATE_KEYS = new Set<Key>(["startDate", "dueDate", "createdAt", "updatedAt", "completedAt"]);
 /** The dates an issue may lack: `due:none` and `start:none` find those without one, `closed:none` those never closed. */
 const OPTIONAL_DATES = new Set<Key>(["startDate", "dueDate", "completedAt"]);
@@ -412,7 +451,12 @@ export function parseQuery(text: string, ctx: QueryContext): ParsedQuery {
       continue;
     }
     if (t.neg && DATE_KEYS.has(key)) {
-      errors.push({ message: `"-${keyName}:" is not supported: dates take a range instead`, start: t.start, end: t.keyEnd, suggestions: [] });
+      errors.push({
+        message: `"-${keyName}:" is not supported: dates take a range instead`,
+        start: t.start,
+        end: t.keyEnd,
+        suggestions: [],
+      });
       continue;
     }
     if (DATE_KEYS.has(key)) {
@@ -421,7 +465,12 @@ export function parseQuery(text: string, ctx: QueryContext): ParsedQuery {
       if ("error" in res) {
         errors.push({ message: res.error, start: t.keyEnd, end: t.end, suggestions: suggest(expr, DATE_PRESETS) });
       } else if (res.range.none && !OPTIONAL_DATES.has(key)) {
-        errors.push({ message: `"${keyName}:none" finds nothing: every issue has one`, start: t.keyEnd, end: t.end, suggestions: [] });
+        errors.push({
+          message: `"${keyName}:none" finds nothing: every issue has one`,
+          start: t.keyEnd,
+          end: t.end,
+          suggestions: [],
+        });
       } else {
         filter[key as DateKey] = res.range;
       }
@@ -432,7 +481,12 @@ export function parseQuery(text: string, ctx: QueryContext): ParsedQuery {
       if (!v.text && !v.quoted) continue;
       const got = r.resolve(lk, v);
       if (got?.[0] === "ready" && lk === "is" && ctx.issues && !ctx.issues.hasLiveRun) {
-        errors.push({ message: `"is:ready" needs the agents' runs, which only the server has: ask the API or rsva`, start: v.start, end: v.end, suggestions: [] });
+        errors.push({
+          message: `"is:ready" needs the agents' runs, which only the server has: ask the API or rsva`,
+          start: v.start,
+          end: v.end,
+          suggestions: [],
+        });
         continue;
       }
       if (!got) {
@@ -458,14 +512,40 @@ export function parseQuery(text: string, ctx: QueryContext): ParsedQuery {
 function orderOf(t: Token, text: string): { order: OrderBy } | { error: QueryError } {
   const keyName = text.slice(t.start + (t.neg ? 1 : 0), t.keyEnd - 1);
   const values = t.values.filter((v) => v.text || v.quoted);
-  if (t.neg) return { error: { message: `"-${keyName}:" is not supported: an order is one of ${Object.values(ORDER_WORDS).join(", ")}`, start: t.start, end: t.keyEnd, suggestions: [] } };
+  if (t.neg)
+    return {
+      error: {
+        message: `"-${keyName}:" is not supported: an order is one of ${Object.values(ORDER_WORDS).join(", ")}`,
+        start: t.start,
+        end: t.keyEnd,
+        suggestions: [],
+      },
+    };
   // Bare `order:` offers every order: there are few, and none is a name to remember.
-  if (!values.length) return { error: { message: `"${keyName}:" needs a value`, start: t.keyEnd, end: t.end, suggestions: Object.values(ORDER_WORDS) } };
-  if (values.length > 1) return { error: { message: `"${keyName}:" takes one order`, start: values[1]!.start, end: t.end, suggestions: [] } };
+  if (!values.length)
+    return {
+      error: {
+        message: `"${keyName}:" needs a value`,
+        start: t.keyEnd,
+        end: t.end,
+        suggestions: Object.values(ORDER_WORDS),
+      },
+    };
+  if (values.length > 1)
+    return {
+      error: { message: `"${keyName}:" takes one order`, start: values[1]!.start, end: t.end, suggestions: [] },
+    };
   const v = values[0]!;
   const order = ORDER_BY_WORD.get(v.text.toLowerCase());
   if (order) return { order };
-  return { error: { message: `No order named "${v.text}"`, start: v.start, end: v.end, suggestions: suggest(v.text, Object.values(ORDER_WORDS)) } };
+  return {
+    error: {
+      message: `No order named "${v.text}"`,
+      start: v.start,
+      end: v.end,
+      suggestions: suggest(v.text, Object.values(ORDER_WORDS)),
+    },
+  };
 }
 
 /** The query names an order (`order:` or `sort:`), right or wrong: a screen keeps its order while one is being typed. */
@@ -497,7 +577,10 @@ export function formatQuery(filter: Filter, ctx: QueryContext, order?: OrderBy):
       if (s) parts.push(`${name}:${s}`);
       continue;
     }
-    for (const [prefix, from] of [["", filter], ["-", filter.not]] as const) {
+    for (const [prefix, from] of [
+      ["", filter],
+      ["-", filter.not],
+    ] as const) {
       const values = from?.[key as ListKey] as (string | number)[] | undefined;
       if (!values || values.length === 0) continue;
       const out: string[] = [];

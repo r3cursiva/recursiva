@@ -38,7 +38,8 @@ export function registerGithub(app: Registrar, opts: GithubRouteOptions = {}): v
   const api = opts.api !== undefined ? opts.api : githubFromEnv(config);
 
   // Without its secret the integration is off: there is no such path, and nothing here reads a body.
-  if (config.webhookSecret) app.post("/api/github/webhook", rawWebhook(BODY_MAX), (req) => webhook(req, config.webhookSecret!, api));
+  if (config.webhookSecret)
+    app.post("/api/github/webhook", rawWebhook(BODY_MAX), (req) => webhook(req, config.webhookSecret!, api));
 
   let appCheck: { slug: string | null; error: string | null; checkedAt: string; until: number } | null = null;
   const checkApp = async () => {
@@ -57,7 +58,8 @@ export function registerGithub(app: Registrar, opts: GithubRouteOptions = {}): v
 
   app.get<{ Params: { ws: string } }>("/api/v1/workspaces/:ws/github", signedIn({ sessionOnly: true }), async (req) => {
     const a = granted(await accessBySlug(req.actor!, req.params.ws));
-    if (!can(a.viewer, "workspace.write")) return answer(403, { error: "forbidden", message: `a ${a.role} cannot see the integration's state` });
+    if (!can(a.viewer, "workspace.write"))
+      return answer(403, { error: "forbidden", message: `a ${a.role} cannot see the integration's state` });
     const { until: _, ...check } = await checkApp();
     return status(a.workspaceId, config, check);
   });
@@ -67,7 +69,8 @@ async function webhook(req: Ctx, secret: string, api: GithubApi | null) {
   const body = req.body as Buffer | null;
   const id = req.headers["x-github-delivery"];
   const event = req.headers["x-github-event"];
-  if (!Buffer.isBuffer(body) || typeof id !== "string" || typeof event !== "string") return answer(400, { error: "invalid", message: "not a GitHub delivery" });
+  if (!Buffer.isBuffer(body) || typeof id !== "string" || typeof event !== "string")
+    return answer(400, { error: "invalid", message: "not a GitHub delivery" });
   const signature = req.headers["x-hub-signature-256"];
   if (!validSignature(secret, body, typeof signature === "string" ? signature : undefined)) {
     // Nothing of an unsigned body is believed, not even which repository it names: anyone can name any, and would then
@@ -93,38 +96,83 @@ async function webhook(req: Ctx, secret: string, api: GithubApi | null) {
   const [claimedRow] = await db
     .insert(githubDelivery)
     .values({ id, event: name, repoId, repoName })
-    .onConflictDoUpdate({ target: githubDelivery.id, set: { status: 0, error: null, createdAt: dsql`now()` }, where: dsql`${githubDelivery.status} >= 400 or (${githubDelivery.status} = 0 and ${githubDelivery.createdAt} < now() - interval '1 minute')` })
+    .onConflictDoUpdate({
+      target: githubDelivery.id,
+      set: { status: 0, error: null, createdAt: dsql`now()` },
+      where: dsql`${githubDelivery.status} >= 400 or (${githubDelivery.status} = 0 and ${githubDelivery.createdAt} < now() - interval '1 minute')`,
+    })
     .returning({ id: githubDelivery.id });
   if (!claimedRow) return { ok: true, duplicate: true };
 
-  const finish = (status: number, error: string | null, workspaceId: string | null) => db.update(githubDelivery).set({ status, error, workspaceId }).where(eq(githubDelivery.id, id));
+  const finish = (status: number, error: string | null, workspaceId: string | null) =>
+    db.update(githubDelivery).set({ status, error, workspaceId }).where(eq(githubDelivery.id, id));
   try {
     const { repo, ignored } = await handleEvent({ api, log: req.log }, event, payload);
     await finish(200, ignored ?? null, repo?.workspaceId ?? null);
-    if (repo) await db.update(githubRepo).set({ lastDeliveryAt: dsql`now()`, lastError: ignored ?? null, lastErrorAt: ignored ? dsql`now()` : null }).where(eq(githubRepo.id, repo.id));
-    await db.delete(githubDelivery).where(lt(githubDelivery.createdAt, dsql`now() - make_interval(days => ${KEEP_DAYS})`));
+    if (repo)
+      await db
+        .update(githubRepo)
+        .set({ lastDeliveryAt: dsql`now()`, lastError: ignored ?? null, lastErrorAt: ignored ? dsql`now()` : null })
+        .where(eq(githubRepo.id, repo.id));
+    await db
+      .delete(githubDelivery)
+      .where(lt(githubDelivery.createdAt, dsql`now() - make_interval(days => ${KEEP_DAYS})`));
     return { ok: true };
   } catch (e) {
     req.log.error({ err: e, delivery: id, event: name }, "GitHub webhook failed");
     const message = "The server could not apply this delivery";
-    const [r] = repoId ? await db.update(githubRepo).set({ lastError: message, lastErrorAt: dsql`now()` }).where(eq(githubRepo.id, repoId)).returning({ ws: githubRepo.workspaceId }) : [];
+    const [r] = repoId
+      ? await db
+          .update(githubRepo)
+          .set({ lastError: message, lastErrorAt: dsql`now()` })
+          .where(eq(githubRepo.id, repoId))
+          .returning({ ws: githubRepo.workspaceId })
+      : [];
     await finish(500, message, r?.ws ?? null);
     return answer(500, { error: "internal", message });
   }
 }
 
-async function status(workspaceId: string, config: GithubConfig, app: { slug: string | null; error: string | null; checkedAt: string }): Promise<GithubStatus> {
-  const [{ n: installs } = { n: 0 }] = await db.select({ n: countDistinct(githubInstallation.id) }).from(githubInstallation);
-  const setup = { appId: !!config.appId, privateKey: !!config.privateKey, webhookSecret: !!config.webhookSecret, installed: installs > 0 };
-  if (!Object.values(setup).every(Boolean)) return { setup, app: { slug: null, error: null, checkedAt: null }, installations: [], lastDelivery: null, lastError: null, repositories: [] };
+async function status(
+  workspaceId: string,
+  config: GithubConfig,
+  app: { slug: string | null; error: string | null; checkedAt: string },
+): Promise<GithubStatus> {
+  const [{ n: installs } = { n: 0 }] = await db
+    .select({ n: countDistinct(githubInstallation.id) })
+    .from(githubInstallation);
+  const setup = {
+    appId: !!config.appId,
+    privateKey: !!config.privateKey,
+    webhookSecret: !!config.webhookSecret,
+    installed: installs > 0,
+  };
+  if (!Object.values(setup).every(Boolean))
+    return {
+      setup,
+      app: { slug: null, error: null, checkedAt: null },
+      installations: [],
+      lastDelivery: null,
+      lastError: null,
+      repositories: [],
+    };
 
-  const repos = await db.select().from(githubRepo).where(eq(githubRepo.workspaceId, workspaceId)).orderBy(githubRepo.fullName);
+  const repos = await db
+    .select()
+    .from(githubRepo)
+    .where(eq(githubRepo.workspaceId, workspaceId))
+    .orderBy(githubRepo.fullName);
   const ids = repos.map((r) => r.id);
   const [installations, projects, reached, last, failed] = await Promise.all([
     db
       .select()
       .from(githubInstallation)
-      .where(inArray(githubInstallation.id, repos.map((r) => r.installationId).filter((i) => i !== null))),
+      .where(
+        inArray(
+          githubInstallation.id,
+          repos.map((r) => r.installationId).filter((i) => i !== null),
+        ),
+      ),
     db.select({ id: project.id, key: project.key }).from(project).where(eq(project.workspaceId, workspaceId)),
     ids.length
       ? db
@@ -134,10 +182,27 @@ async function status(workspaceId: string, config: GithubConfig, app: { slug: st
           .innerJoin(project, eq(project.id, issue.projectId))
           .where(and(inArray(githubLink.repoId, ids), eq(githubLink.workspaceId, workspaceId)))
       : [],
-    db.select().from(githubDelivery).where(and(eq(githubDelivery.workspaceId, workspaceId), gte(githubDelivery.status, 200))).orderBy(desc(githubDelivery.createdAt)).limit(1),
-    db.select().from(githubDelivery).where(and(eq(githubDelivery.workspaceId, workspaceId), isNotNull(githubDelivery.error))).orderBy(desc(githubDelivery.createdAt)).limit(1),
+    db
+      .select()
+      .from(githubDelivery)
+      .where(and(eq(githubDelivery.workspaceId, workspaceId), gte(githubDelivery.status, 200)))
+      .orderBy(desc(githubDelivery.createdAt))
+      .limit(1),
+    db
+      .select()
+      .from(githubDelivery)
+      .where(and(eq(githubDelivery.workspaceId, workspaceId), isNotNull(githubDelivery.error)))
+      .orderBy(desc(githubDelivery.createdAt))
+      .limit(1),
   ]);
-  const view = (d: typeof githubDelivery.$inferSelect) => ({ id: d.id, event: d.event, repo: d.repoName, at: d.createdAt, status: d.status, error: d.error });
+  const view = (d: typeof githubDelivery.$inferSelect) => ({
+    id: d.id,
+    event: d.event,
+    repo: d.repoName,
+    at: d.createdAt,
+    status: d.status,
+    error: d.error,
+  });
   const keyOf = new Map(projects.map((p) => [p.id, p.key]));
   const suspended = new Set(installations.filter((i) => i.suspendedAt).map((i) => i.id));
   return {
@@ -156,7 +221,9 @@ async function status(workspaceId: string, config: GithubConfig, app: { slug: st
     lastError: failed[0] ? view(failed[0]) : null,
     repositories: repos.map((r) => ({
       name: r.fullName,
-      projects: r.projectIds.length ? r.projectIds.flatMap((id) => keyOf.get(id) ?? []) : [...new Set(reached.filter((x) => x.repoId === r.id).map((x) => x.key))],
+      projects: r.projectIds.length
+        ? r.projectIds.flatMap((id) => keyOf.get(id) ?? [])
+        : [...new Set(reached.filter((x) => x.repoId === r.id).map((x) => x.key))],
       defaultBranch: r.defaultBranch,
       enabled: r.enabled,
       lastDeliveryAt: r.lastDeliveryAt,

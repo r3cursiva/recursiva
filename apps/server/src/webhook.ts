@@ -32,7 +32,8 @@ export function rawWebhook(bodyLimit: number): RouteSpec {
     before: (req) => {
       const client = clientKey(req.ip);
       const mine = byClient.get(client) ?? 0;
-      if (reading >= READING_MAX || mine >= READING_PER_CLIENT) return answer(503, { error: "busy", message: "too many deliveries at once" }, { "retry-after": "5" });
+      if (reading >= READING_MAX || mine >= READING_PER_CLIENT)
+        return answer(503, { error: "busy", message: "too many deliveries at once" }, { "retry-after": "5" });
       reading++;
       byClient.set(client, mine + 1);
       let held = true;

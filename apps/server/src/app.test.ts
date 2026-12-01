@@ -4,7 +4,16 @@ import { freezeTime } from "./test/mock.ts";
 import type { IssueHistory, WorkspaceListItem, Fetch } from "@rsva/protocol";
 import { SERVER_PATHS } from "@rsva/schema/models";
 import { buildApp } from "./app.ts";
-import { addMember, asUser, fetchAs, importFixture, issueWithRefs, limited, startServer, type Fixture } from "./test/helpers.ts";
+import {
+  addMember,
+  asUser,
+  fetchAs,
+  importFixture,
+  issueWithRefs,
+  limited,
+  startServer,
+  type Fixture,
+} from "./test/helpers.ts";
 import { snapshotCacheStats } from "./sync/snapshot-cache.ts";
 
 let server: Awaited<ReturnType<typeof startServer>>;
@@ -28,7 +37,12 @@ test("GET /sync/history: 404 for a malformed or unknown id; the description come
 });
 
 test("POST /sync/feeds: over 1 KB it comes compressed as asked, with q=0 honoured (the one compression hook, PLNR-409)", async () => {
-  const get = (accept: string) => owner(`${server.url}/sync/feeds?ws=${ws.slug}`, { method: "POST", headers: { "accept-encoding": accept, "content-type": "application/json" }, body: "{}" });
+  const get = (accept: string) =>
+    owner(`${server.url}/sync/feeds?ws=${ws.slug}`, {
+      method: "POST",
+      headers: { "accept-encoding": accept, "content-type": "application/json" },
+      body: "{}",
+    });
   const plain = await (await get("identity")).text();
   expect(plain.length > 1024, `${plain.length} B is too small to prove compression`).toBeTruthy();
   const br = await get("br, gzip");
@@ -41,7 +55,9 @@ test("POST /sync/feeds: over 1 KB it comes compressed as asked, with q=0 honoure
 
 test("GET /sync/bootstrap: 404 for an unknown workspace, NDJSON from meta to end, the viewer in headers", async () => {
   expect((await owner(`${server.url}/sync/bootstrap?ws=no-such-workspace`)).status).toBe(404);
-  const r = await owner(`${server.url}/sync/bootstrap?ws=${ws.slug}&project=CORE`, { headers: { "accept-encoding": "br" } });
+  const r = await owner(`${server.url}/sync/bootstrap?ws=${ws.slug}&project=CORE`, {
+    headers: { "accept-encoding": "br" },
+  });
   expect(r.status).toBe(200);
   expect(r.headers.get("content-encoding")).toBe("br");
   expect(r.headers.get("x-rsva-me")).toBe(ws.ownerId);
@@ -49,13 +65,17 @@ test("GET /sync/bootstrap: 404 for an unknown workspace, NDJSON from meta to end
   // Their own settings too (PLNR-210): the defaults, and no zone header while they have none.
   expect(r.headers.get("x-rsva-week-start")).toBe("1");
   expect(r.headers.get("x-rsva-time-zone")).toBe(null);
-  const lines = (await r.text()).trim().split("\n").map((l) => JSON.parse(l) as { t: string });
+  const lines = (await r.text())
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l) as { t: string });
   expect(lines[0]!.t).toBe("meta");
   expect(lines.at(-1)!.t).toBe("end");
 });
 
 test("GET /sync/bootstrap without brotli is the cached snapshot too, the same NDJSON, not a new read of the workspace", async () => {
-  const bootstrap = (accept: string) => owner(`${server.url}/sync/bootstrap?ws=${ws.slug}&project=CORE`, { headers: { "accept-encoding": accept } });
+  const bootstrap = (accept: string) =>
+    owner(`${server.url}/sync/bootstrap?ws=${ws.slug}&project=CORE`, { headers: { "accept-encoding": accept } });
   // fetch decodes the body as its content-encoding says.
   const br = await bootstrap("br");
   expect(br.headers.get("content-encoding")).toBe("br");
@@ -74,7 +94,8 @@ test("GET /sync/bootstrap is held to a budget per person: past a minute's worth,
   freezeTime();
   const m = await addMember(ws.workspaceId, "member");
   const member = fetchAs(await asUser(m.id));
-  const bootstrap = () => member(`${server.url}/sync/bootstrap?ws=${ws.slug}`, { headers: { "accept-encoding": "br" } });
+  const bootstrap = () =>
+    member(`${server.url}/sync/bootstrap?ws=${ws.slug}`, { headers: { "accept-encoding": "br" } });
   for (let i = 0; i < 60; i++) {
     const r = await bootstrap();
     expect(r.status, `request ${i + 1}`).toBe(200);
@@ -82,7 +103,9 @@ test("GET /sync/bootstrap is held to a budget per person: past a minute's worth,
   }
   await limited(await bootstrap());
   // Someone else's budget is their own.
-  expect((await owner(`${server.url}/sync/bootstrap?ws=${ws.slug}`, { headers: { "accept-encoding": "br" } })).status).toBe(200);
+  expect(
+    (await owner(`${server.url}/sync/bootstrap?ws=${ws.slug}`, { headers: { "accept-encoding": "br" } })).status,
+  ).toBe(200);
 });
 
 test("GET /sync/workspaces: the viewer's workspaces with their role and member count", async () => {
@@ -105,6 +128,11 @@ test("every route the server registers starts with a SERVER_PATHS segment, or th
   const urls = Object.keys(buildApp({ logLevel: "silent", mailer: async () => {} }).table);
   expect(urls.length > 50, `${urls.length} routes seen: the hook missed some`).toBeTruthy();
   // "/*" is the shell itself.
-  const outside = [...new Set(urls.filter((u) => u !== "/*").map((u) => u.split("/")[1]!))].filter((seg) => !(SERVER_PATHS as readonly string[]).includes(seg));
-  expect(outside, "add these first segments to SERVER_PATHS (packages/schema/src/models.ts): the Service Worker answers a navigation to them with the app shell").toStrictEqual([]);
+  const outside = [...new Set(urls.filter((u) => u !== "/*").map((u) => u.split("/")[1]!))].filter(
+    (seg) => !(SERVER_PATHS as readonly string[]).includes(seg),
+  );
+  expect(
+    outside,
+    "add these first segments to SERVER_PATHS (packages/schema/src/models.ts): the Service Worker answers a navigation to them with the app shell",
+  ).toStrictEqual([]);
 });

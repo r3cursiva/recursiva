@@ -159,7 +159,10 @@ export type ReactionCreate = { issueId: string; commentId?: string | null; emoji
 export type ListBase = Partial<Record<(typeof ISSUE_LISTS)[number], string[]>>;
 export const ISSUE_LISTS = ["assigneeIds", "labelIds", "blockedByIds", "relatedIds"] as const;
 // Every list a client may change: a new one merges like these or fails here.
-true satisfies Equal<(typeof ISSUE_LISTS)[number], { [K in keyof IssuePatch]-?: NonNullable<IssuePatch[K]> extends readonly unknown[] ? K : never }[keyof IssuePatch]>;
+true satisfies Equal<
+  (typeof ISSUE_LISTS)[number],
+  { [K in keyof IssuePatch]-?: NonNullable<IssuePatch[K]> extends readonly unknown[] ? K : never }[keyof IssuePatch]
+>;
 
 /**
  * Every op names its model and row and carries its fields in `set`, so the client's optimistic machinery treats them
@@ -233,7 +236,8 @@ export interface TxFrame {
   ops: Op[];
 }
 
-export type ClientFrame = SubFrame | TxFrame | PingFrame | InboxRequestFrame | MarkFrame | ViewsRequestFrame | ViewWriteFrame;
+export type ClientFrame =
+  SubFrame | TxFrame | PingFrame | InboxRequestFrame | MarkFrame | ViewsRequestFrame | ViewWriteFrame;
 
 export interface HelloFrame {
   t: "hello";
@@ -294,7 +298,17 @@ export interface CaughtUpFrame {
   t: "caught-up";
 }
 
-export type ServerFrame = HelloFrame | DeltaFrame | AckFrame | RejectFrame | ResyncFrame | CaughtUpFrame | PongFrame | InboxFrame | MarksFrame | ViewsFrame;
+export type ServerFrame =
+  | HelloFrame
+  | DeltaFrame
+  | AckFrame
+  | RejectFrame
+  | ResyncFrame
+  | CaughtUpFrame
+  | PongFrame
+  | InboxFrame
+  | MarksFrame
+  | ViewsFrame;
 
 const SERVER_FRAMES = new Set(["hello", "d", "ack", "rej", "resync", "caught-up", "pong", "inbox", "marks", "views"]);
 

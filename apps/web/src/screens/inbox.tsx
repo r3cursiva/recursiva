@@ -125,7 +125,9 @@ function archive(e: Engine, issue: Issue): void {
 function snooze(e: Engine, issue: Issue, at: Date): void {
   const before = e.inbox.marksOf([issue.id]);
   e.inbox.snooze(issue.id, at);
-  notice.show(`${e.issueKey(issue)} snoozed until ${untilLabel(at.toISOString(), Date.now())}`, () => e.inbox.restore(before));
+  notice.show(`${e.issueKey(issue)} snoozed until ${untilLabel(at.toISOString(), Date.now())}`, () =>
+    e.inbox.restore(before),
+  );
 }
 
 function unsnooze(e: Engine, issue: Issue): void {
@@ -140,11 +142,17 @@ function toggleRead(e: Engine, row: InboxRow): void {
 function moveTo(e: Engine, issue: Issue, a: InboxAction): void {
   const prev = issue.stateId;
   e.updateIssue(issue.id, { stateId: a.stateId });
-  notice.show(`${e.issueKey(issue)} → ${e.states.get(a.stateId)?.name ?? a.label}`, () => e.updateIssue(issue.id, { stateId: prev }));
+  notice.show(`${e.issueKey(issue)} → ${e.states.get(a.stateId)?.name ?? a.label}`, () =>
+    e.updateIssue(issue.id, { stateId: prev }),
+  );
 }
 
 /** Marks of rows of several workspaces at once, each in its own; the undo puts every one back. */
-function markEach(rows: readonly WsRow[], engineOf: (ws: string) => Engine, act: (e: Engine, ids: string[]) => void): () => void {
+function markEach(
+  rows: readonly WsRow[],
+  engineOf: (ws: string) => Engine,
+  act: (e: Engine, ids: string[]) => void,
+): () => void {
   const byWs = new Map<string, string[]>();
   for (const r of rows) byWs.set(r.ws, [...(byWs.get(r.ws) ?? []), r.issue.id]);
   const undo = [...byWs].map(([ws, ids]) => {
@@ -218,7 +226,8 @@ export const Inbox = observer(function Inbox({ ws }: { ws: string }) {
       return;
     }
     const e = engineOf(row.ws);
-    if (!view.readBefore.has(row.issue.id)) view.readBefore.set(row.issue.id, e.inbox.marksOf([row.issue.id])[0]?.readId ?? 0);
+    if (!view.readBefore.has(row.issue.id))
+      view.readBefore.set(row.issue.id, e.inbox.marksOf([row.issue.id])[0]?.readId ?? 0);
     view.select(row.issue.id);
     if (!row.unread) return;
     view.readOnVisit(row.issue.id);
@@ -256,12 +265,20 @@ export const Inbox = observer(function Inbox({ ws }: { ws: string }) {
     const anyUnread = all.some((r) => r.unread && !r.snoozedUntil);
     view.setShow(anyUnread ? "unread" : "all");
     if (phone) return;
-    const left = arrange(all.filter((r) => listable(r) && (!anyUnread || r.unread)), display, Date.now(), () => "").flatMap((g) => g.rows);
+    const left = arrange(
+      all.filter((r) => listable(r) && (!anyUnread || r.unread)),
+      display,
+      Date.now(),
+      () => "",
+    ).flatMap((g) => g.rows);
     if (left[0]) select(left[0]);
   });
   /** Acts on the row; when that takes the selected row off the list (archived, snoozed), the next one is selected. */
   const leave = (row: WsRow, act: () => void) => {
-    const next = neighbour(rows.map((r) => r.issue.id), row.issue.id);
+    const next = neighbour(
+      rows.map((r) => r.issue.id),
+      row.issue.id,
+    );
     setMenuFor(null);
     act();
     const after = engineOf(row.ws).inbox.rows.find((r) => r.issue.id === row.issue.id);
@@ -273,12 +290,18 @@ export const Inbox = observer(function Inbox({ ws }: { ws: string }) {
   const markAll = () => {
     const which = awake.filter((r) => r.unread);
     if (!which.length) return;
-    notice.show(`Marked ${which.length} as read`, markEach(which, engineOf, (e, ids) => e.inbox.read(ids)));
+    notice.show(
+      `Marked ${which.length} as read`,
+      markEach(which, engineOf, (e, ids) => e.inbox.read(ids)),
+    );
   };
   const archiveAll = (which: WsRow[]) => {
     if (!which.length) return;
     if (selectedId && which.some((r) => r.issue.id === selectedId)) view.select(null);
-    notice.show(`Archived ${which.length}`, markEach(which, engineOf, (e, ids) => e.inbox.archive(ids)));
+    notice.show(
+      `Archived ${which.length}`,
+      markEach(which, engineOf, (e, ids) => e.inbox.archive(ids)),
+    );
   };
   const bulk = {
     markAll,
@@ -302,7 +325,10 @@ export const Inbox = observer(function Inbox({ ws }: { ws: string }) {
     }
     const eng = selected && engineOf(selected.ws);
     if (e.metaKey || e.ctrlKey || e.altKey) {
-      const primary = selected && eng && inboxActions(selected, eng.statesOf(selected.issue.projectId), eng.me?.id ?? "").find((a) => a.primary);
+      const primary =
+        selected &&
+        eng &&
+        inboxActions(selected, eng.statesOf(selected.issue.projectId), eng.me?.id ?? "").find((a) => a.primary);
       if (selected && eng && primary && (e.metaKey || e.ctrlKey) && e.key === "Enter") {
         e.preventDefault();
         leave(selected, () => moveTo(eng, selected.issue, primary));
@@ -316,7 +342,10 @@ export const Inbox = observer(function Inbox({ ws }: { ws: string }) {
         if (next) select(next);
       },
       // Into the pane, on the issue's properties (PLNR-304); ⤢ in its header opens the page.
-      enter: () => !!selected && !!eng && (enterPane() || router.push(paths.browse(selected.ws, eng.issueKey(selected.issue))), true),
+      enter: () =>
+        !!selected &&
+        !!eng &&
+        (enterPane() || router.push(paths.browse(selected.ws, eng.issueKey(selected.issue))), true),
       ownEnter: "button, a, [data-slot=split-detail]",
       // From the pane to the list, then the notification closes.
       leave: selected ? () => leavePane() || view.select(null) : undefined,
@@ -350,8 +379,12 @@ export const Inbox = observer(function Inbox({ ws }: { ws: string }) {
         <>
           <header className="flex h-(--topbar) shrink-0 items-center gap-1 border-b pr-2.5 pl-5 max-md:h-auto max-md:gap-0 max-md:border-b-0 max-md:bg-panel max-md:pt-2.5 max-md:pr-1 max-md:pb-1 max-md:pl-4">
             <TrayIcon aria-hidden className="mr-1.5 size-4 shrink-0 max-md:hidden" />
-            <h1 className="mr-1 text-[15px] font-semibold tracking-[-0.01em] max-md:text-[24px] max-md:tracking-[-0.02em]">Inbox</h1>
-            <span className="truncate pt-1.5 pl-1 font-mono text-id text-ink-3 md:hidden">{totalUnread ? `${totalUnread} unread` : "all read"}</span>
+            <h1 className="mr-1 text-[15px] font-semibold tracking-[-0.01em] max-md:text-[24px] max-md:tracking-[-0.02em]">
+              Inbox
+            </h1>
+            <span className="truncate pt-1.5 pl-1 font-mono text-id text-ink-3 md:hidden">
+              {totalUnread ? `${totalUnread} unread` : "all read"}
+            </span>
             <span className="flex-1 max-md:hidden" />
             <Hint label={<KeyHint label="Mark all as read" keys={keys("alt", "U")} />}>
               <Button variant="ghost" className="max-md:hidden" onClick={bulk.markAll}>
@@ -376,7 +409,13 @@ export const Inbox = observer(function Inbox({ ws }: { ws: string }) {
                   >
                     <TrayIcon />
                     {/* The dot is the state "something is unread", not a part of the glyph: with all read it is gone. */}
-                    {totalUnread > 0 && <span aria-hidden data-unread-dot className="absolute top-[5px] right-[5px] size-[5px] rounded-full bg-signal" />}
+                    {totalUnread > 0 && (
+                      <span
+                        aria-hidden
+                        data-unread-dot
+                        className="absolute top-[5px] right-[5px] size-[5px] rounded-full bg-signal"
+                      />
+                    )}
                   </Button>
                 </Hint>
                 <InboxFilterMenu view={view} rows={all} engines={engines} workspaces={many ? list : []} />
@@ -397,7 +436,14 @@ export const Inbox = observer(function Inbox({ ws }: { ws: string }) {
                     className={showTab}
                   >
                     {t.label}
-                    <span className={cn("font-mono text-meta tabular-nums", t.value === "unread" && unread > 0 ? "text-signal-text" : "text-ink-3")}>{counts[t.value]}</span>
+                    <span
+                      className={cn(
+                        "font-mono text-meta tabular-nums",
+                        t.value === "unread" && unread > 0 ? "text-signal-text" : "text-ink-3",
+                      )}
+                    >
+                      {counts[t.value]}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -436,7 +482,7 @@ export const Inbox = observer(function Inbox({ ws }: { ws: string }) {
                   {/* Framed, a group's name over rows that are plates is a bare caption with room above it, the FramedInbox
                       artboard's Today and Earlier: no band, no rule. */}
                   {g.name && (
-                    <div className="flex h-[calc(var(--row-head)-2px)] items-center gap-2 border-b border-rule-soft bg-group px-5 framed:h-auto framed:border-b-transparent framed:bg-transparent framed:pt-3 framed:pb-1.5 font-mono text-[10.5px] tracking-[.08em] text-ink-3 uppercase max-md:h-8 max-md:px-4">
+                    <div className="flex h-[calc(var(--row-head)-2px)] items-center gap-2 border-b border-rule-soft bg-group px-5 font-mono text-[10.5px] tracking-[.08em] text-ink-3 uppercase max-md:h-8 max-md:px-4 framed:h-auto framed:border-b-transparent framed:bg-transparent framed:pt-3 framed:pb-1.5">
                       {g.name}
                       <span>{g.rows.length}</span>
                     </div>
@@ -484,7 +530,12 @@ export const Inbox = observer(function Inbox({ ws }: { ws: string }) {
 // ── Header menus ────────────────────────────────────────────────────────────────────────────────────────────
 
 /** ⋯ next to the title: everything on screen at once. */
-function BulkMenu({ markAll, archiveAll, archiveRead, archiveFinished }: Record<"markAll" | "archiveAll" | "archiveRead" | "archiveFinished", () => void>) {
+function BulkMenu({
+  markAll,
+  archiveAll,
+  archiveRead,
+  archiveFinished,
+}: Record<"markAll" | "archiveAll" | "archiveRead" | "archiveFinished", () => void>) {
   return (
     <DropdownMenu>
       <Hint label="Inbox actions">
@@ -548,7 +599,11 @@ const FILTER_GROUPS: Record<FilterKey, string> = {
  * The filter as "key:value" choices; people and projects only as far as the inbox has them, workspaces when there are
  * several (`workspaces` is empty with one).
  */
-function filterOptions(rows: readonly WsRow[], engines: ReadonlyMap<string, Engine>, workspaces: readonly Workspace[]): SearchSelectOption[] {
+function filterOptions(
+  rows: readonly WsRow[],
+  engines: ReadonlyMap<string, Engine>,
+  workspaces: readonly Workspace[],
+): SearchSelectOption[] {
   const out: SearchSelectOption[] = [];
   const add = (key: FilterKey, value: string | number, label: string, icon: ReactNode) =>
     out.push({ value: `${key}:${value}`, label, icon, group: FILTER_GROUPS[key] });
@@ -558,11 +613,19 @@ function filterOptions(rows: readonly WsRow[], engines: ReadonlyMap<string, Engi
   }
   // A person in two workspaces is one choice.
   const actors = new Set(rows.flatMap((r) => r.events.map((e) => e.by)));
-  const people = new Map([...engines.values()].flatMap((e) => [...e.users.values()].filter((u) => actors.has(u.id)).map((u) => [u.id, u] as const)));
-  for (const u of [...people.values()].sort((a, b) => a.name.localeCompare(b.name))) add("from", u.id, u.name, <UserAvatar {...face(u)} className="size-4" />);
-  for (const w of workspaces) add("workspace", w.slug, w.name, <WorkspaceIcon workspace={w} className="size-4 rounded-[4px] text-[9px]" />);
+  const people = new Map(
+    [...engines.values()].flatMap((e) =>
+      [...e.users.values()].filter((u) => actors.has(u.id)).map((u) => [u.id, u] as const),
+    ),
+  );
+  for (const u of [...people.values()].sort((a, b) => a.name.localeCompare(b.name)))
+    add("from", u.id, u.name, <UserAvatar {...face(u)} className="size-4" />);
+  for (const w of workspaces)
+    add("workspace", w.slug, w.name, <WorkspaceIcon workspace={w} className="size-4 rounded-[4px] text-[9px]" />);
   const projects = new Set(rows.map((r) => r.issue.projectId));
-  for (const e of engines.values()) for (const p of [...e.projects.values()].filter((p) => projects.has(p.id))) add("project", p.id, p.name, <CubeIcon className="text-ink-3" />);
+  for (const e of engines.values())
+    for (const p of [...e.projects.values()].filter((p) => projects.has(p.id)))
+      add("project", p.id, p.name, <CubeIcon className="text-ink-3" />);
   for (const p of PRIORITY_ORDER) add("priority", p, priorityName(p), <PriorityIcon priority={p} />);
   for (const g of STATE_GROUP_ORDER) add("stateGroup", g, STATE_GROUP_LABELS[g]!, <StateIcon group={g} />);
   return out;
@@ -641,10 +704,20 @@ const InboxDisplayMenu = observer(function InboxDisplayMenu({ view }: { view: In
       </Hint>
       <PopoverContent align="end" className="w-56 gap-4 p-3">
         <Section title="Group by">
-          <Choice label="Group by" options={INBOX_GROUP_OPTIONS} value={d.groupBy} onChange={(groupBy) => view.setDisplay({ groupBy })} />
+          <Choice
+            label="Group by"
+            options={INBOX_GROUP_OPTIONS}
+            value={d.groupBy}
+            onChange={(groupBy) => view.setDisplay({ groupBy })}
+          />
         </Section>
         <Section title="Ordering">
-          <Choice label="Ordering" options={INBOX_ORDER_OPTIONS} value={d.orderBy} onChange={(orderBy) => view.setDisplay({ orderBy })} />
+          <Choice
+            label="Ordering"
+            options={INBOX_ORDER_OPTIONS}
+            value={d.orderBy}
+            onChange={(orderBy) => view.setDisplay({ orderBy })}
+          />
         </Section>
         <div className="flex flex-col gap-2 border-t pt-3">
           <label className="flex items-center gap-2 px-1 text-xs max-md:min-h-10 max-md:gap-3 max-md:text-[15px]">
@@ -671,16 +744,26 @@ const KIND_CHIPS: { label: string; kinds: InboxKind[] }[] = [
 
 const KindChips = observer(function KindChips({ view, rows }: { view: InboxView; rows: readonly InboxRow[] }) {
   const current = view.filter.kind ?? [];
-  const chosen = KIND_CHIPS.filter(({ kinds }) => current.length === kinds.length && kinds.every((k) => current.includes(k))).map((c) => c.label);
+  const chosen = KIND_CHIPS.filter(
+    ({ kinds }) => current.length === kinds.length && kinds.every((k) => current.includes(k)),
+  ).map((c) => c.label);
   return (
-    <ToggleGroup aria-label="Inbox filter" value={chosen} className="no-scrollbar w-auto shrink-0 gap-2 overflow-x-auto rounded-none border-b bg-panel px-4 pt-1 pb-3 md:hidden">
+    <ToggleGroup
+      aria-label="Inbox filter"
+      value={chosen}
+      className="no-scrollbar w-auto shrink-0 gap-2 overflow-x-auto rounded-none border-b bg-panel px-4 pt-1 pb-3 md:hidden"
+    >
       {KIND_CHIPS.map(({ label, kinds }) => {
-        const unread = rows.filter((r) => r.unread && !r.snoozedUntil && (!kinds.length || r.events.some((e) => kinds.includes(e.kind)))).length;
+        const unread = rows.filter(
+          (r) => r.unread && !r.snoozedUntil && (!kinds.length || r.events.some((e) => kinds.includes(e.kind))),
+        ).length;
         return (
           <ToggleGroupItem
             key={label}
             value={label}
-            onClick={() => view.setFilter(kinds.length ? { ...view.filter, kind: kinds } : { ...view.filter, kind: [] })}
+            onClick={() =>
+              view.setFilter(kinds.length ? { ...view.filter, kind: kinds } : { ...view.filter, kind: [] })
+            }
             className="h-8 min-w-0 gap-1.5 rounded-full border border-control-border px-3 text-[13px] font-normal text-ink-2 transition-colors duration-150 hover:bg-transparent hover:text-ink-2 focus-visible:border-control-border focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-inverse aria-pressed:bg-inverse aria-pressed:text-inverse-ink"
           >
             {label}
@@ -696,7 +779,17 @@ const KindChips = observer(function KindChips({ view, rows }: { view: InboxView;
  * The pane with no notification open (the list is empty, or Esc closed the row): where the inbox stands and what to do
  * about it, not a prompt to select something.
  */
-function Idle({ ws, unread, read, archiveRead }: { ws: string; unread: number; read: number; archiveRead: () => void }) {
+function Idle({
+  ws,
+  unread,
+  read,
+  archiveRead,
+}: {
+  ws: string;
+  unread: number;
+  read: number;
+  archiveRead: () => void;
+}) {
   return (
     <div className="grid flex-1 place-items-center">
       <div className="flex max-w-[320px] flex-col items-center gap-3 px-6 text-center">
@@ -733,7 +826,8 @@ function Empty({ title, text, children }: { title: string; text: string; childre
   );
 }
 
-const iconButton = "size-[26px] bg-panel text-ink-2 shadow-[0_0_0_1px_var(--color-control-border)] hover:bg-field hover:text-ink max-md:size-10 max-md:bg-transparent max-md:shadow-none";
+const iconButton =
+  "size-[26px] bg-panel text-ink-2 shadow-[0_0_0_1px_var(--color-control-border)] hover:bg-field hover:text-ink max-md:size-10 max-md:bg-transparent max-md:shadow-none";
 
 /** Snooze times; the trigger is the caller's (row or header). */
 function SnoozeMenu({
@@ -761,12 +855,26 @@ function SnoozeMenu({
   );
 }
 
-function SnoozeItems({ engine, issue, onSnoozed }: { engine: Engine; issue: Issue; onSnoozed: (act: () => void) => void }) {
+function SnoozeItems({
+  engine,
+  issue,
+  onSnoozed,
+}: {
+  engine: Engine;
+  issue: Issue;
+  onSnoozed: (act: () => void) => void;
+}) {
   return (
     <DropdownMenuGroup>
-      <DropdownMenuLabel className="pb-1 font-mono text-[10.5px] tracking-[.08em] text-ink-3 uppercase max-md:px-2 max-md:text-[10.5px] max-md:leading-[inherit]">Snooze until</DropdownMenuLabel>
+      <DropdownMenuLabel className="pb-1 font-mono text-[10.5px] tracking-[.08em] text-ink-3 uppercase max-md:px-2 max-md:text-[10.5px] max-md:leading-[inherit]">
+        Snooze until
+      </DropdownMenuLabel>
       {snoozeOptions(Date.now()).map((o) => (
-        <DropdownMenuItem key={o.label} onClick={() => onSnoozed(() => snooze(engine, issue, o.at))} className="justify-between">
+        <DropdownMenuItem
+          key={o.label}
+          onClick={() => onSnoozed(() => snooze(engine, issue, o.at))}
+          className="justify-between"
+        >
           <span>{o.label}</span>
           <span className="font-mono text-meta text-ink-3">{o.hint}</span>
         </DropdownMenuItem>
@@ -776,12 +884,27 @@ function SnoozeItems({ engine, issue, onSnoozed }: { engine: Engine; issue: Issu
 }
 
 /** A phone's row has no hover: its "…" opens what the hover buttons do elsewhere, as a sheet. */
-function PhoneRowMenu({ engine: e, row, onLeave }: { engine: Engine; row: InboxRow; onLeave: (act: () => void) => void }) {
+function PhoneRowMenu({
+  engine: e,
+  row,
+  onLeave,
+}: {
+  engine: Engine;
+  row: InboxRow;
+  onLeave: (act: () => void) => void;
+}) {
   const { issue } = row;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" aria-label="More actions" className="absolute top-0 right-0 size-11 text-ink-3 md:hidden" />}
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="More actions"
+            className="absolute top-0 right-0 size-11 text-ink-3 md:hidden"
+          />
+        }
       >
         <DotsThreeIcon weight="bold" />
       </DropdownMenuTrigger>
@@ -842,7 +965,7 @@ const Row = observer(function Row({
   return (
     <div
       className={cn(
-        "list-row group/row relative bg-ground transition-colors duration-120 hover:bg-row-hover",
+        "group/row relative list-row bg-ground transition-colors duration-120 hover:bg-row-hover",
         selected && "bg-row-selected hover:bg-row-selected",
       )}
     >
@@ -853,24 +976,58 @@ const Row = observer(function Row({
         onClick={onSelect}
         className="flex h-[calc(62px+2*var(--air))] cursor-pointer items-center gap-3 py-2.5 pr-3.5 pl-[26px] max-md:h-auto max-md:items-start max-md:py-[13px] max-md:pr-4 max-md:pl-5"
       >
-        {unread && <span aria-label="Unread" className="absolute top-1/2 left-[10px] size-[7px] -translate-y-1/2 rounded-full bg-signal max-md:top-[27px] max-md:left-[7px] max-md:translate-y-0" />}
+        {unread && (
+          <span
+            aria-label="Unread"
+            className="absolute top-1/2 left-[10px] size-[7px] -translate-y-1/2 rounded-full bg-signal max-md:top-[27px] max-md:left-[7px] max-md:translate-y-0"
+          />
+        )}
         {/* What happened leads, who did it is the badge (RSVA-571): one agent's face on every row told the rows apart by
             nothing. A kind addressed to the viewer is in the signal colour. */}
         <span aria-hidden className="relative shrink-0" title={KIND_LABELS[latest.kind]}>
-          <span className={cn("grid size-8 place-items-center rounded-full max-md:size-9", ADDRESSED.has(latest.kind) ? "bg-signal/15 text-signal-text" : "bg-sidebar text-ink-2")}>
+          <span
+            className={cn(
+              "grid size-8 place-items-center rounded-full max-md:size-9",
+              ADDRESSED.has(latest.kind) ? "bg-signal/15 text-signal-text" : "bg-sidebar text-ink-2",
+            )}
+          >
             <KindIcon className="size-4" />
           </span>
-          <UserAvatar {...faceIn(e, latest.by)} className="absolute -right-1 -bottom-1 size-[17px] text-[7px] shadow-[0_0_0_1.5px_var(--color-ground)]" />
+          <UserAvatar
+            {...faceIn(e, latest.by)}
+            className="absolute -right-1 -bottom-1 size-[17px] text-[7px] shadow-[0_0_0_1.5px_var(--color-ground)]"
+          />
         </span>
-        <div className={cn("flex min-w-0 flex-1 flex-col gap-[5px] max-md:gap-[3px]", !unread && !selected && "opacity-70")}>
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-col gap-[5px] max-md:gap-[3px]",
+            !unread && !selected && "opacity-70",
+          )}
+        >
           {/* A phone's order, from the LedgerPhoneInbox artboard: who and when, the title, then the key and the state. */}
           <div className="flex min-w-0 items-center gap-2 max-md:order-2 max-md:flex-wrap max-md:gap-x-1.5 max-md:gap-y-[3px]">
-            <span title={workspace?.name} className="flex shrink-0 items-center gap-1.5 font-mono text-id text-ink-3 max-md:order-2">
-              {workspace && <WorkspaceIcon workspace={workspace} current={current} className="size-[13px] rounded-[3px] text-[8px]" />}
+            <span
+              title={workspace?.name}
+              className="flex shrink-0 items-center gap-1.5 font-mono text-id text-ink-3 max-md:order-2"
+            >
+              {workspace && (
+                <WorkspaceIcon
+                  workspace={workspace}
+                  current={current}
+                  className="size-[13px] rounded-[3px] text-[8px]"
+                />
+              )}
               {e.issueKey(issue)}
             </span>
             {state && <StateGlyph state={state} className="shrink-0 max-md:order-3" />}
-            <span className={cn("min-w-0 flex-1 truncate max-md:order-1 max-md:line-clamp-2 max-md:basis-full max-md:text-[15px]/[1.35] max-md:whitespace-normal", unread ? "font-semibold text-ink" : "text-ink-2 max-md:font-medium max-md:text-ink")}>{issue.title}</span>
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate max-md:order-1 max-md:line-clamp-2 max-md:basis-full max-md:text-[15px]/[1.35] max-md:whitespace-normal",
+                unread ? "font-semibold text-ink" : "text-ink-2 max-md:font-medium max-md:text-ink",
+              )}
+            >
+              {issue.title}
+            </span>
             {state && <span className="order-4 font-mono text-id text-ink-3 md:hidden">{state.name}</span>}
           </div>
           {/* On a phone the first line leaves room for the row's "…" (PhoneRowMenu). */}
@@ -878,10 +1035,18 @@ const Row = observer(function Row({
             <span className="min-w-0 flex-1 truncate text-xs text-ink-2 max-md:text-[13.5px]">
               <span className="font-medium text-ink">{actor}</span> {reason(latest, (id) => e.states.get(id)?.name)}
             </span>
-            <span className={cn("flex shrink-0 items-center gap-2 transition-opacity group-hover/row:opacity-0", menuOpen && "opacity-0")}>
+            <span
+              className={cn(
+                "flex shrink-0 items-center gap-2 transition-opacity group-hover/row:opacity-0",
+                menuOpen && "opacity-0",
+              )}
+            >
               {issue.priority !== 0 && <PriorityIcon priority={issue.priority} />}
               {snoozedUntil ? (
-                <span title={`Snoozed until ${untilLabel(snoozedUntil, now)}`} className="flex items-center gap-1 font-mono text-[11px] text-signal-text">
+                <span
+                  title={`Snoozed until ${untilLabel(snoozedUntil, now)}`}
+                  className="flex items-center gap-1 font-mono text-[11px] text-signal-text"
+                >
                   <AlarmIcon className="size-3" />
                   {untilLabel(snoozedUntil, now)}
                 </span>
@@ -889,7 +1054,10 @@ const Row = observer(function Row({
                 <>
                   {/* A row is an issue, not an event (RSVA-574): how many notifications came before the one it says. */}
                   {row.events.length > 1 && (
-                    <span title={`${plural(row.events.length, "notification")} on this issue; the latest is shown`} className="font-mono text-[11px] text-ink-3">
+                    <span
+                      title={`${plural(row.events.length, "notification")} on this issue; the latest is shown`}
+                      className="font-mono text-[11px] text-ink-3"
+                    >
                       +{row.events.length - 1}
                     </span>
                   )}
@@ -902,7 +1070,12 @@ const Row = observer(function Row({
           </div>
           {primary && (
             <span className="order-3 mt-1.5 flex gap-2 md:hidden">
-              <Button variant="outline" size="xs" className="h-8 gap-[7px] px-3 text-[13px]" onClick={(ev) => (ev.stopPropagation(), onLeave(() => moveTo(e, issue, primary)))}>
+              <Button
+                variant="outline"
+                size="xs"
+                className="h-8 gap-[7px] px-3 text-[13px]"
+                onClick={(ev) => (ev.stopPropagation(), onLeave(() => moveTo(e, issue, primary)))}
+              >
                 {e.states.get(primary.stateId) && <StateGlyph state={e.states.get(primary.stateId)!} />}
                 {primary.label}
               </Button>
@@ -914,7 +1087,14 @@ const Row = observer(function Row({
         </div>
       </div>
       <RowHoverActions shown={menuOpen} className="absolute right-2.5 bottom-2 gap-0.5 max-md:hidden">
-        <InboxActions engine={e} row={row} onLeave={onLeave} menuOpen={menuOpen} onMenu={onMenu} className={iconButton} />
+        <InboxActions
+          engine={e}
+          row={row}
+          onLeave={onLeave}
+          menuOpen={menuOpen}
+          onMenu={onMenu}
+          className={iconButton}
+        />
       </RowHoverActions>
       <PhoneRowMenu engine={e} row={row} onLeave={onLeave} />
     </div>
@@ -943,7 +1123,14 @@ function InboxActions({
   return (
     <>
       {row.snoozedUntil ? (
-        <Button variant="ghost" size="icon" aria-label="Unsnooze" title="Unsnooze (H)" className={className} onClick={stop(() => onLeave(() => unsnooze(e, issue)))}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Unsnooze"
+          title="Unsnooze (H)"
+          className={className}
+          onClick={stop(() => onLeave(() => unsnooze(e, issue)))}
+        >
           <AlarmIcon />
         </Button>
       ) : (
@@ -954,14 +1141,28 @@ function InboxActions({
           {...(onMenu ? { onOpenChange: onMenu } : {})}
           onSnoozed={onLeave}
           trigger={
-            <Button variant="ghost" size="icon" aria-label="Snooze" title="Snooze (H)" className={className} onClick={(ev) => ev.stopPropagation()}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Snooze"
+              title="Snooze (H)"
+              className={className}
+              onClick={(ev) => ev.stopPropagation()}
+            >
               <AlarmIcon />
             </Button>
           }
         />
       )}
       <ReadButton engine={e} row={row} {...(className ? { className } : {})} />
-      <Button variant="ghost" size="icon" aria-label="Archive" title="Archive (E)" className={className} onClick={stop(() => onLeave(() => archive(e, issue)))}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Archive"
+        title="Archive (E)"
+        className={className}
+        onClick={stop(() => onLeave(() => archive(e, issue)))}
+      >
         <ArchiveIcon />
       </Button>
     </>
@@ -990,7 +1191,15 @@ function ReadButton({ engine, row, className }: { engine: Engine; row: InboxRow;
 // ── The issue ───────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Over the issue, out of its scroll: what happened and what it asks for stay in view at the comment far down the feed. */
-const Strip = observer(function Strip({ row, onLeave, children }: { row: InboxRow; onLeave: (act: () => void) => void; children: ReactNode }) {
+const Strip = observer(function Strip({
+  row,
+  onLeave,
+  children,
+}: {
+  row: InboxRow;
+  onLeave: (act: () => void) => void;
+  children: ReactNode;
+}) {
   const { issue, latest } = row;
   const now = useNow();
   const actor = userName(store, latest.by);
@@ -1009,8 +1218,15 @@ const Strip = observer(function Strip({ row, onLeave, children }: { row: InboxRo
         {actions.map((a) => {
           const target = store.states.get(a.stateId);
           return (
-            <Button key={a.stateId} variant={a.primary ? "default" : "outline"} className="max-md:h-11 max-md:flex-1" onClick={() => onLeave(() => moveTo(store, issue, a))}>
-              {target && <StateGlyph state={target} className={cn("size-3.5", a.primary && "text-primary-foreground")} />}
+            <Button
+              key={a.stateId}
+              variant={a.primary ? "default" : "outline"}
+              className="max-md:h-11 max-md:flex-1"
+              onClick={() => onLeave(() => moveTo(store, issue, a))}
+            >
+              {target && (
+                <StateGlyph state={target} className={cn("size-3.5", a.primary && "text-primary-foreground")} />
+              )}
               {a.label}
               {a.primary && <Kbd inverse>{keys("mod", "↵")}</Kbd>}
             </Button>

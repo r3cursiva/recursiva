@@ -43,23 +43,17 @@ export interface Bundle {
 
 /** A row of the list: an issue, or a project's folded proposals. */
 export type Entry = WorkItem | Bundle;
-export const isBundle = (e: Entry): e is Bundle =>
-  "kind" in e && e.kind === "bundle";
-export const entryId = (e: Entry): string =>
-  isBundle(e) ? e.id : `${e.ws}/${e.issue.id}`;
+export const isBundle = (e: Entry): e is Bundle => "kind" in e && e.kind === "bundle";
+export const entryId = (e: Entry): string => (isBundle(e) ? e.id : `${e.ws}/${e.issue.id}`);
 
-const foldable = (x: WorkItem) =>
-  x.ask === "proposed" && x.issue.priority !== 1;
+const foldable = (x: WorkItem) => x.ask === "proposed" && x.issue.priority !== 1;
 
 /**
  * Waiting on you with the proposals folded: the rows that stay rows first, in their order, then a project's proposals as
  * one row, the biggest pile first (the oldest first among equals); an open one is followed by its proposals. A project
  * with one proposal keeps it as a row: a fold of one hides nothing.
  */
-export function foldProposals(
-  rows: readonly WorkItem[],
-  open: ReadonlySet<string>,
-): Entry[] {
+export function foldProposals(rows: readonly WorkItem[], open: ReadonlySet<string>): Entry[] {
   const piles = new Map<string, WorkItem[]>();
   for (const x of rows) {
     if (!foldable(x)) continue;
@@ -76,20 +70,11 @@ export function foldProposals(
     ws: items[0]!.ws,
     projectId: items[0]!.issue.projectId,
     items,
-    oldest: items.reduce(
-      (a, x) => (x.since < a ? x.since : a),
-      items[0]!.since,
-    ),
+    oldest: items.reduce((a, x) => (x.since < a ? x.since : a), items[0]!.since),
     open: open.has(id),
   }));
-  bundles.sort(
-    (a, b) =>
-      b.items.length - a.items.length || a.oldest.localeCompare(b.oldest),
-  );
-  return [
-    ...rows.filter((x) => !folded.has(x)),
-    ...bundles.flatMap((b): Entry[] => (b.open ? [b, ...b.items] : [b])),
-  ];
+  bundles.sort((a, b) => b.items.length - a.items.length || a.oldest.localeCompare(b.oldest));
+  return [...rows.filter((x) => !folded.has(x)), ...bundles.flatMap((b): Entry[] => (b.open ? [b, ...b.items] : [b]))];
 }
 
 // ── Projects ────────────────────────────────────────────────────────────────────────────────────────────
@@ -118,8 +103,7 @@ export interface Parked {
   backlog: number;
 }
 export const PARKED = ["still", "todo", "backlog", "proposed"] as const;
-export const parkedTotal = (p: Parked): number =>
-  p.still + p.todo + p.backlog + p.proposed;
+export const parkedTotal = (p: Parked): number => p.still + p.todo + p.backlog + p.proposed;
 
 export interface Pulse {
   ws: string;
@@ -178,12 +162,9 @@ export function pulses(
   quiet?: (p: Pulse) => boolean,
 ): Pulse[] {
   const byProject = new Map<string, Pulse>();
-  for (const project of s.projectList())
-    byProject.set(project.id, blankPulse(ws, project));
+  for (const project of s.projectList()) byProject.set(project.id, blankPulse(ws, project));
   const proposed = proposedLabels(s);
-  const waiting = new Set(
-    items.filter((x) => x.group === "wait").map((x) => x.issue.id),
-  );
+  const waiting = new Set(items.filter((x) => x.group === "wait").map((x) => x.issue.id));
   // Moments are compared as numbers: the same instant is written with and without milliseconds.
   const stillBefore = now - STILL_DAYS * 86_400_000;
   for (const i of s.issues.values()) {
@@ -194,17 +175,9 @@ export function pulses(
     if (!isOpenIssue(i, group)) continue;
     p.open++;
     if (i.dueDate && i.dueDate < today) p.overdue++;
-    if (group === "backlog")
-      p.parked[
-        i.labelIds.some((id) => proposed.has(id)) ? "proposed" : "backlog"
-      ]++;
-    else if (group === "unstarted")
-      p.parked[Date.parse(i.updatedAt) <= stillBefore ? "still" : "todo"]++;
-    else if (
-      !waiting.has(i.id) &&
-      startedStage(s.statesOf(i.projectId), i.stateId) !== "progress"
-    )
-      p.review++;
+    if (group === "backlog") p.parked[i.labelIds.some((id) => proposed.has(id)) ? "proposed" : "backlog"]++;
+    else if (group === "unstarted") p.parked[Date.parse(i.updatedAt) <= stillBefore ? "still" : "todo"]++;
+    else if (!waiting.has(i.id) && startedStage(s.statesOf(i.projectId), i.stateId) !== "progress") p.review++;
   }
   for (const x of items) {
     const p = byProject.get(x.issue.projectId);
@@ -215,15 +188,11 @@ export function pulses(
     else if (x.group === "agents") (p.agents++, isIdle(x, now) && p.idle++);
   }
   for (const p of byProject.values()) {
-    const cycle = s
-      .cyclesOf(p.project.id)
-      .find((c) => cycleStatus(c, today) === "active");
+    const cycle = s.cyclesOf(p.project.id).find((c) => cycleStatus(c, today) === "active");
     if (cycle)
       p.cycle = {
         cycle,
-        counts: countIssues(s.issuesInCycle(cycle.id), s.states, (id) =>
-          s.statesOf(id),
-        ),
+        counts: countIssues(s.issuesInCycle(cycle.id), s.states, (id) => s.statesOf(id)),
       };
   }
   const rows = [...byProject.values()];
@@ -247,8 +216,7 @@ export function sortPulses(list: Pulse[]): Pulse[] {
   return list.sort((a, b) => {
     const ka = keys(a);
     const kb = keys(b);
-    for (let i = 0; i < ka.length; i++)
-      if (ka[i] !== kb[i]) return ka[i]! - kb[i]!;
+    for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i]! - kb[i]!;
     return (b.changed ?? "").localeCompare(a.changed ?? "");
   });
 }

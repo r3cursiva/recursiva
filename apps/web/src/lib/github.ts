@@ -9,7 +9,9 @@ const newest = (a: GithubLink, b: GithubLink) => (a.at < b.at ? 1 : a.at > b.at 
 
 /** Pull requests by state (open, draft, merged, closed), the latest first within one; commits newest first. */
 export function githubRows(links: readonly GithubLink[]): { pulls: GithubLink[]; commits: GithubLink[] } {
-  const pulls = links.filter((l) => l.kind === "pull").sort((a, b) => STATE_ORDER[a.state ?? "closed"] - STATE_ORDER[b.state ?? "closed"] || newest(a, b));
+  const pulls = links
+    .filter((l) => l.kind === "pull")
+    .sort((a, b) => STATE_ORDER[a.state ?? "closed"] - STATE_ORDER[b.state ?? "closed"] || newest(a, b));
   return { pulls, commits: links.filter((l) => l.kind === "commit").sort(newest) };
 }
 
@@ -17,12 +19,23 @@ export function githubRows(links: readonly GithubLink[]): { pulls: GithubLink[];
 export const pullRef = (l: Pick<GithubLink, "repo" | "number">): string => `${l.repo.split("/").pop()}#${l.number}`;
 
 /** A number is a repository's own: its name is said only when the pull requests shown span more than one repository. */
-export const pullLabel = (l: Pick<GithubLink, "repo" | "number">, among: readonly Pick<GithubLink, "repo">[]): string =>
-  new Set(among.map((p) => p.repo)).size > 1 ? pullRef(l) : `#${l.number}`;
+export const pullLabel = (
+  l: Pick<GithubLink, "repo" | "number">,
+  among: readonly Pick<GithubLink, "repo">[],
+): string => (new Set(among.map((p) => p.repo)).size > 1 ? pullRef(l) : `#${l.number}`);
 
-export const STATE_NAME: Record<PullState, string> = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed" };
+export const STATE_NAME: Record<PullState, string> = {
+  open: "Open",
+  draft: "Draft",
+  merged: "Merged",
+  closed: "Closed",
+};
 
-export const REVIEW_NAME: Record<PullReview, string> = { approved: "Approved", changes: "Changes requested", required: "Review required" };
+export const REVIEW_NAME: Record<PullReview, string> = {
+  approved: "Approved",
+  changes: "Changes requested",
+  required: "Review required",
+};
 
 // ── A project's open pull requests ─────────────────────────────────────────────────────────────────────────────
 //
@@ -59,4 +72,3 @@ export function openPulls(projectId: string): GithubLink[] | undefined {
   const seen = new Set<string>();
   return all.filter((p) => !seen.has(pullRef(p)) && !!seen.add(pullRef(p)));
 }
-

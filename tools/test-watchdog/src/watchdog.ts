@@ -22,11 +22,14 @@ function watch(file: string): void {
   });
   setInterval(() => {
     if (++quiet !== LIMIT_S) return;
-    const where = started === 0 ? "before its first test" : `in its test number ${started}, the one after the last test reported`;
+    const where =
+      started === 0 ? "before its first test" : `in its test number ${started}, the one after the last test reported`;
     // Not console.error: a worker's console goes through the main thread, the one that is stuck. Bun.write is this
     // thread's own, so the kill waits for it, and comes when the write fails too: under --parallel stderr is a socket
     // to the runner, and a runner that died takes it along (watchdog.test.ts).
-    void Bun.write(Bun.stderr, `\ntest watchdog: ${file} is stuck ${where}, no new test for ${LIMIT_S} s\n`).finally(() => process.kill(process.pid, "SIGKILL"));
+    void Bun.write(Bun.stderr, `\ntest watchdog: ${file} is stuck ${where}, no new test for ${LIMIT_S} s\n`).finally(
+      () => process.kill(process.pid, "SIGKILL"),
+    );
   }, 1000);
 }
 

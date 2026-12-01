@@ -9,16 +9,23 @@ import { copyName, notice } from "./notice.ts";
 import { errorText } from "@rsva/schema/util";
 
 /** A failed request's handler: `onReauth` when the server wants a recent sign-in first, its message as a notice otherwise. */
-export const reauthOr = (onReauth: () => void) => (e: unknown) => (e instanceof ApiError && e.code === "reauth_required" ? onReauth() : notice.show(errorText(e)));
+export const reauthOr = (onReauth: () => void) => (e: unknown) =>
+  e instanceof ApiError && e.code === "reauth_required" ? onReauth() : notice.show(errorText(e));
 
 /** Seconds left as m:ss. */
-export const left = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
+export const left = (ms: number) =>
+  `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
 
 /**
  * Asks for a code when `active` turns on, and again each time `round` moves on ("New link"). `reauth`: the server wants
  * a recent sign-in first (the personal chat, PLNR-223; a group, PLNR-246), and the next round asks again.
  */
-export function useLinkCode<T>(path: string, body: unknown, active: boolean, round: number): { link: T | null; error: string | null; reauth: boolean } {
+export function useLinkCode<T>(
+  path: string,
+  body: unknown,
+  active: boolean,
+  round: number,
+): { link: T | null; error: string | null; reauth: boolean } {
   const [link, setLink] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reauth, setReauth] = useState(false);
@@ -93,7 +100,9 @@ export function ReauthNote({ why, onConfirm }: { why: string; onConfirm: () => v
 export function Step({ n, children }: { n: ReactNode; children: ReactNode }) {
   return (
     <li className="grid grid-cols-[22px_minmax(0,1fr)] gap-2.5">
-      <span className="grid size-[22px] place-items-center rounded-full border border-rule-strong font-mono text-[11px] text-ink-2">{n}</span>
+      <span className="grid size-[22px] place-items-center rounded-full border border-rule-strong font-mono text-[11px] text-ink-2">
+        {n}
+      </span>
       <div className="flex min-w-0 flex-col items-start gap-2">{children}</div>
     </li>
   );

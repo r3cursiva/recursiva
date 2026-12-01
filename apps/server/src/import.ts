@@ -19,7 +19,17 @@ import { fromMarkdown, toMarkdown, type MentionResolver } from "@rsva/editor/mar
 import { capRole, isRole, PEOPLE_LABELS, PEOPLE_STATES, readsAs } from "@rsva/policy";
 import { uuidv7 } from "@rsva/protocol";
 import type { BundleFile, BundleHeader, BundleIssue, BundleLine, BundleUser } from "@rsva/schema/bundle";
-import { FILE_MAX, RESERVED_SLUGS, TITLE_MAX, WORKSPACE_SLUG, cleanName, cleanUrl, filePath, readLink, type DocJSON } from "@rsva/schema/models";
+import {
+  FILE_MAX,
+  RESERVED_SLUGS,
+  TITLE_MAX,
+  WORKSPACE_SLUG,
+  cleanName,
+  cleanUrl,
+  filePath,
+  readLink,
+  type DocJSON,
+} from "@rsva/schema/models";
 import { and, eq, inArray, sql as dsql, type SQL } from "drizzle-orm";
 import { toSnakeCase } from "drizzle-orm/casing";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -30,7 +40,22 @@ import type { BlobStore } from "./files/store.ts";
 import { narrowGrants } from "./sync/members.ts";
 import { groupBy } from "@rsva/schema/util";
 
-const { workspace, user, member, project, workflowState, label, issue, document, comment, reaction, attachment, blob, inboxMark, syncAction } = schema;
+const {
+  workspace,
+  user,
+  member,
+  project,
+  workflowState,
+  label,
+  issue,
+  document,
+  comment,
+  reaction,
+  attachment,
+  blob,
+  inboxMark,
+  syncAction,
+} = schema;
 
 /** Rows per insert statement: ~20 parameters per issue row stays far below Postgres' 65,535. */
 const CHUNK = 1000;
@@ -50,12 +75,16 @@ export interface ImportResult {
   ms: number;
 }
 
-export async function importBundle(lines: (BundleHeader | BundleLine)[], opts: ImportOptions = {}): Promise<ImportResult> {
+export async function importBundle(
+  lines: (BundleHeader | BundleLine)[],
+  opts: ImportOptions = {},
+): Promise<ImportResult> {
   const started = performance.now();
   const header = lines[0];
-  if (header?.m !== "Bundle") throw new Error("the first bundle line must be the header { m: \"Bundle\" }");
+  if (header?.m !== "Bundle") throw new Error('the first bundle line must be the header { m: "Bundle" }');
   const slug = header.workspace?.slug;
-  if (typeof slug !== "string" || !WORKSPACE_SLUG.test(slug)) throw new Error(`workspace slug ${JSON.stringify(slug)}: 3 to 32 lower-case letters, digits and hyphens`);
+  if (typeof slug !== "string" || !WORKSPACE_SLUG.test(slug))
+    throw new Error(`workspace slug ${JSON.stringify(slug)}: 3 to 32 lower-case letters, digits and hyphens`);
   if (RESERVED_SLUGS.has(slug)) throw new Error(`workspace slug "${slug}" is reserved`);
   const src = header.source;
   const of = <M extends BundleLine["m"]>(m: M) => lines.filter((l): l is Extract<BundleLine, { m: M }> => l.m === m);
@@ -68,7 +97,8 @@ export async function importBundle(lines: (BundleHeader | BundleLine)[], opts: I
       .returning({ id: workspace.id, lastSyncId: workspace.lastSyncId });
     const wsId = ws!.id;
     // The upsert above holds the row: every write to the workspace takes its log position from it, so none slips in now.
-    if (opts.expectSyncId !== undefined && ws!.lastSyncId !== opts.expectSyncId) throw new Error(`"${slug}" changed while importing: log at ${ws!.lastSyncId}, expected ${opts.expectSyncId}`);
+    if (opts.expectSyncId !== undefined && ws!.lastSyncId !== opts.expectSyncId)
+      throw new Error(`"${slug}" changed while importing: log at ${ws!.lastSyncId}, expected ${opts.expectSyncId}`);
 
     const bundleUsers = of("User");
     const { ids: users, kinds } = await upsertUsers(tx, src, bundleUsers);
@@ -78,13 +108,16 @@ export async function importBundle(lines: (BundleHeader | BundleLine)[], opts: I
       const id = users.get(ext);
       return id ? { id } : null;
     };
-    if (owner && kinds.get(owner) !== "human") throw new Error(`the owner ${header.owner.ext} is an agent: a workspace's owner is a person`);
+    if (owner && kinds.get(owner) !== "human")
+      throw new Error(`the owner ${header.owner.ext} is an agent: a workspace's owner is a person`);
     // Memberships. A new one gets the role the bundle states, else "member"; "owner" goes only to the header's owner and
     // only in a workspace this import creates (anyone else stated as owner becomes an admin), and an agent becomes at most
     // a member. An existing membership is left alone unless updateRoles asks for the stated roles, and even then an owner
     // stays the owner. role: null imports the user only.
     const existing = new Map(
-      (await tx.select({ userId: member.userId, role: member.role }).from(member).where(eq(member.workspaceId, wsId))).map((m) => [m.userId, m.role]),
+      (
+        await tx.select({ userId: member.userId, role: member.role }).from(member).where(eq(member.workspaceId, wsId))
+      ).map((m) => [m.userId, m.role]),
     );
     const rows: { workspaceId: string; userId: string; role: string }[] = [];
     for (const u of bundleUsers) {
@@ -92,59 +125,88 @@ export async function importBundle(lines: (BundleHeader | BundleLine)[], opts: I
       if (u.role === null && userId !== owner) continue;
       const before = existing.get(userId);
       if (before !== undefined && (!opts.updateRoles || u.role === undefined || before === "owner")) continue;
-      const wanted = userId === owner && existing.size === 0 ? "owner" : u.role === "owner" ? "admin" : (u.role ?? "member");
+      const wanted =
+        userId === owner && existing.size === 0 ? "owner" : u.role === "owner" ? "admin" : (u.role ?? "member");
       rows.push({ workspaceId: wsId, userId, role: capRole(wanted, kinds.get(userId)!) });
     }
-    if (rows.length) await tx.insert(member).values(rows).onConflictDoUpdate({ target: [member.workspaceId, member.userId], set: { role: dsql`excluded.role` } });
+    if (rows.length)
+      await tx
+        .insert(member)
+        .values(rows)
+        .onConflictDoUpdate({ target: [member.workspaceId, member.userId], set: { role: dsql`excluded.role` } });
     // A member whose role the bundle changes: their tokens' grants follow the role, as in the write pipeline.
-    for (const r of rows) if (existing.has(r.userId) && existing.get(r.userId) !== r.role && isRole(r.role)) await narrowGrants(tx, wsId, r.userId, r.role);
+    for (const r of rows)
+      if (existing.has(r.userId) && existing.get(r.userId) !== r.role && isRole(r.role))
+        await narrowGrants(tx, wsId, r.userId, r.role);
 
     const bundleProjects = of("Project");
     const projects = await idsFor(tx, project, eq(project.workspaceId, wsId), src, bundleProjects);
-    await upsert(tx, project, bundleProjects.map((p) => ({
-      id: projects.get(p.ext)!,
-      workspaceId: wsId,
-      externalSource: src,
-      externalId: p.ext,
-      key: p.key,
-      name: p.name,
-      archivedAt: p.archivedAt ?? null,
-      ...(p.createdAt ? { createdAt: p.createdAt } : {}),
-    })));
+    await upsert(
+      tx,
+      project,
+      bundleProjects.map((p) => ({
+        id: projects.get(p.ext)!,
+        workspaceId: wsId,
+        externalSource: src,
+        externalId: p.ext,
+        key: p.key,
+        name: p.name,
+        archivedAt: p.archivedAt ?? null,
+        ...(p.createdAt ? { createdAt: p.createdAt } : {}),
+      })),
+    );
 
     const bundleStates = of("State");
     // A state or label the import creates is guarded as the migration guarded them (packages/policy, PEOPLE_STATES); one
     // it updates keeps the switch an admin set.
     const newStates = new Set<string>();
-    const states = await idsFor(tx, workflowState, inArray(workflowState.projectId, tx.select({ id: project.id }).from(project).where(eq(project.workspaceId, wsId))), src, bundleStates, newStates);
-    await upsert(tx, workflowState, bundleStates.map((s) => ({
-      id: states.get(s.ext)!,
-      projectId: need(projects, s.project.ext, "project"),
-      externalSource: src,
-      externalId: s.ext,
-      name: s.name,
-      group: s.group,
-      color: s.color,
-      position: s.position,
-      isDefault: s.isDefault ?? false,
-      ...(newStates.has(s.ext) ? { onlyPeople: readsAs(s.name, PEOPLE_STATES) !== null } : {}),
-    })));
+    const states = await idsFor(
+      tx,
+      workflowState,
+      inArray(
+        workflowState.projectId,
+        tx.select({ id: project.id }).from(project).where(eq(project.workspaceId, wsId)),
+      ),
+      src,
+      bundleStates,
+      newStates,
+    );
+    await upsert(
+      tx,
+      workflowState,
+      bundleStates.map((s) => ({
+        id: states.get(s.ext)!,
+        projectId: need(projects, s.project.ext, "project"),
+        externalSource: src,
+        externalId: s.ext,
+        name: s.name,
+        group: s.group,
+        color: s.color,
+        position: s.position,
+        isDefault: s.isDefault ?? false,
+        ...(newStates.has(s.ext) ? { onlyPeople: readsAs(s.name, PEOPLE_STATES) !== null } : {}),
+      })),
+    );
 
     const bundleLabels = of("Label");
     const newLabels = new Set<string>();
     const labels = await idsFor(tx, label, eq(label.workspaceId, wsId), src, bundleLabels, newLabels);
-    await upsert(tx, label, bundleLabels.map((l) => ({
-      id: labels.get(l.ext)!,
-      workspaceId: wsId,
-      projectId: l.project ? need(projects, l.project.ext, "project") : null,
-      parentId: l.parent ? (labels.get(l.parent.ext) ?? null) : null,
-      externalSource: src,
-      externalId: l.ext,
-      name: l.name,
-      color: l.color,
-      position: l.position ?? 0,
-      ...(newLabels.has(l.ext) ? { onlyPeople: readsAs(l.name, PEOPLE_LABELS) !== null } : {}),
-    })));
+    await upsert(
+      tx,
+      label,
+      bundleLabels.map((l) => ({
+        id: labels.get(l.ext)!,
+        workspaceId: wsId,
+        projectId: l.project ? need(projects, l.project.ext, "project") : null,
+        parentId: l.parent ? (labels.get(l.parent.ext) ?? null) : null,
+        externalSource: src,
+        externalId: l.ext,
+        name: l.name,
+        color: l.color,
+        position: l.position ?? 0,
+        ...(newLabels.has(l.ext) ? { onlyPeople: readsAs(l.name, PEOPLE_LABELS) !== null } : {}),
+      })),
+    );
 
     const bundleIssues = of("Issue");
     const issues = await idsFor(tx, issue, eq(issue.workspaceId, wsId), src, bundleIssues);
@@ -155,35 +217,54 @@ export async function importBundle(lines: (BundleHeader | BundleLine)[], opts: I
       const keys = generateNKeysBetween(null, null, list.length);
       list.forEach((i, n) => sortKeys.set(i.ext, keys[n]!));
     }
-    await upsert(tx, issue, bundleIssues.map((i) => issueRow(i, wsId, src, {
-      id: issues.get(i.ext)!,
-      projectId: need(projects, i.project.ext, "project"),
-      stateId: need(states, i.state.ext, "state"),
-      assigneeIds: [...new Set((i.assignees ?? []).map((r) => users.get(r.ext)).filter(isString))],
-      labelIds: [...new Set((i.labels ?? []).map((r) => labels.get(r.ext)).filter(isString))],
-      parentId: i.parent ? (issues.get(i.parent.ext) ?? null) : null,
-      createdById: i.createdBy ? (users.get(i.createdBy.ext) ?? null) : null,
-      sortOrder: sortKeys.get(i.ext)!,
-      ...relationRefs(i, issues),
-    })));
-    await upsert(tx, document, bundleIssues.map((i) => ({ id: issues.get(i.ext)!, workspaceId: wsId, html: "", doc: descriptionOf(i, mention) as DocJSON | null })));
+    await upsert(
+      tx,
+      issue,
+      bundleIssues.map((i) =>
+        issueRow(i, wsId, src, {
+          id: issues.get(i.ext)!,
+          projectId: need(projects, i.project.ext, "project"),
+          stateId: need(states, i.state.ext, "state"),
+          assigneeIds: [...new Set((i.assignees ?? []).map((r) => users.get(r.ext)).filter(isString))],
+          labelIds: [...new Set((i.labels ?? []).map((r) => labels.get(r.ext)).filter(isString))],
+          parentId: i.parent ? (issues.get(i.parent.ext) ?? null) : null,
+          createdById: i.createdBy ? (users.get(i.createdBy.ext) ?? null) : null,
+          sortOrder: sortKeys.get(i.ext)!,
+          ...relationRefs(i, issues),
+        }),
+      ),
+    );
+    await upsert(
+      tx,
+      document,
+      bundleIssues.map((i) => ({
+        id: issues.get(i.ext)!,
+        workspaceId: wsId,
+        html: "",
+        doc: descriptionOf(i, mention) as DocJSON | null,
+      })),
+    );
 
     // Comments: issues and authors are resolved above, parents within the same set (ids are known up front).
     const bundleComments = of("Comment");
     const comments = await idsFor(tx, comment, eq(comment.workspaceId, wsId), src, bundleComments);
-    await upsert(tx, comment, bundleComments.map((c) => ({
-      id: comments.get(c.ext)!,
-      workspaceId: wsId,
-      issueId: need(issues, c.issue.ext, "issue"),
-      parentId: c.parent ? (comments.get(c.parent.ext) ?? null) : null,
-      authorId: c.author ? (users.get(c.author.ext) ?? null) : null,
-      externalSource: src,
-      externalId: c.ext,
-      body: bodyOf(c.body, mention),
-      editedAt: c.editedAt ?? null,
-      ...(c.createdAt ? { createdAt: c.createdAt } : {}),
-      ...(c.deletedAt !== undefined ? { deletedAt: c.deletedAt } : {}),
-    })));
+    await upsert(
+      tx,
+      comment,
+      bundleComments.map((c) => ({
+        id: comments.get(c.ext)!,
+        workspaceId: wsId,
+        issueId: need(issues, c.issue.ext, "issue"),
+        parentId: c.parent ? (comments.get(c.parent.ext) ?? null) : null,
+        authorId: c.author ? (users.get(c.author.ext) ?? null) : null,
+        externalSource: src,
+        externalId: c.ext,
+        body: bodyOf(c.body, mention),
+        editedAt: c.editedAt ?? null,
+        ...(c.createdAt ? { createdAt: c.createdAt } : {}),
+        ...(c.deletedAt !== undefined ? { deletedAt: c.deletedAt } : {}),
+      })),
+    );
 
     // Reactions have nothing to update; one the user already made here under another id is kept as it is.
     const bundleReactions = of("Reaction");
@@ -191,17 +272,19 @@ export async function importBundle(lines: (BundleHeader | BundleLine)[], opts: I
     for (const part of chunks(bundleReactions)) {
       await tx
         .insert(reaction)
-        .values(part.map((r) => ({
-          id: reactions.get(r.ext)!,
-          workspaceId: wsId,
-          issueId: need(issues, r.issue.ext, "issue"),
-          commentId: r.comment ? need(comments, r.comment.ext, "comment") : null,
-          userId: need(users, r.user.ext, "user"),
-          emoji: r.emoji,
-          externalSource: src,
-          externalId: r.ext,
-          ...(r.createdAt ? { createdAt: r.createdAt } : {}),
-        })))
+        .values(
+          part.map((r) => ({
+            id: reactions.get(r.ext)!,
+            workspaceId: wsId,
+            issueId: need(issues, r.issue.ext, "issue"),
+            commentId: r.comment ? need(comments, r.comment.ext, "comment") : null,
+            userId: need(users, r.user.ext, "user"),
+            emoji: r.emoji,
+            externalSource: src,
+            externalId: r.ext,
+            ...(r.createdAt ? { createdAt: r.createdAt } : {}),
+          })),
+        )
         .onConflictDoNothing();
     }
 
@@ -211,18 +294,20 @@ export async function importBundle(lines: (BundleHeader | BundleLine)[], opts: I
     const linkRows = bundleLinks.flatMap((l) => {
       const url = cleanUrl(l.url);
       if (!url) return [];
-      return [{
-        id: links.get(l.ext)!,
-        workspaceId: wsId,
-        issueId: need(issues, l.issue.ext, "issue"),
-        kind: readLink(url).kind,
-        url,
-        title: cleanName(cleanName(l.title ?? "").slice(0, TITLE_MAX)),
-        createdById: l.createdBy ? (users.get(l.createdBy.ext) ?? null) : null,
-        externalSource: src,
-        externalId: l.ext,
-        ...(l.createdAt ? { createdAt: l.createdAt } : {}),
-      }];
+      return [
+        {
+          id: links.get(l.ext)!,
+          workspaceId: wsId,
+          issueId: need(issues, l.issue.ext, "issue"),
+          kind: readLink(url).kind,
+          url,
+          title: cleanName(cleanName(l.title ?? "").slice(0, TITLE_MAX)),
+          createdById: l.createdBy ? (users.get(l.createdBy.ext) ?? null) : null,
+          externalSource: src,
+          externalId: l.ext,
+          ...(l.createdAt ? { createdAt: l.createdAt } : {}),
+        },
+      ];
     });
     await upsert(tx, attachment, linkRows);
 
@@ -231,20 +316,24 @@ export async function importBundle(lines: (BundleHeader | BundleLine)[], opts: I
     const blobs = await storeFiles(tx, wsId, bundleFiles, users, opts.files);
     const onIssues = bundleFiles.filter((f) => f.issue);
     const files = await idsFor(tx, attachment, eq(attachment.workspaceId, wsId), src, onIssues);
-    await upsert(tx, attachment, onIssues.map((f) => ({
-      id: files.get(f.ext)!,
-      workspaceId: wsId,
-      issueId: need(issues, f.issue!.ext, "issue"),
-      kind: "file",
-      url: filePath(slug, f.sha256),
-      title: cleanName(cleanName(f.name).slice(0, TITLE_MAX)) || "file",
-      sha256: f.sha256,
-      ...blobs.get(f.sha256)!,
-      createdById: f.createdBy ? (users.get(f.createdBy.ext) ?? null) : null,
-      externalSource: src,
-      externalId: f.ext,
-      ...(f.createdAt ? { createdAt: f.createdAt } : {}),
-    })));
+    await upsert(
+      tx,
+      attachment,
+      onIssues.map((f) => ({
+        id: files.get(f.ext)!,
+        workspaceId: wsId,
+        issueId: need(issues, f.issue!.ext, "issue"),
+        kind: "file",
+        url: filePath(slug, f.sha256),
+        title: cleanName(cleanName(f.name).slice(0, TITLE_MAX)) || "file",
+        sha256: f.sha256,
+        ...blobs.get(f.sha256)!,
+        createdById: f.createdBy ? (users.get(f.createdBy.ext) ?? null) : null,
+        externalSource: src,
+        externalId: f.ext,
+        ...(f.createdAt ? { createdAt: f.createdAt } : {}),
+      })),
+    );
 
     // Subscriptions are the person's Subscribe from the start of the log (PLNR-28); a choice they made here stays.
     const bundleSubscriptions = of("Subscription");
@@ -252,7 +341,12 @@ export async function importBundle(lines: (BundleHeader | BundleLine)[], opts: I
     const subscriptionRows = [
       ...new Map(
         bundleSubscriptions.map((x) => {
-          const row = { userId: need(users, x.user.ext, "user"), issueId: need(issues, x.issue.ext, "issue"), workspaceId: wsId, subscribed: true };
+          const row = {
+            userId: need(users, x.user.ext, "user"),
+            issueId: need(issues, x.issue.ext, "issue"),
+            workspaceId: wsId,
+            subscribed: true,
+          };
           return [`${row.userId} ${row.issueId}`, row] as const;
         }),
       ).values(),
@@ -275,8 +369,12 @@ export async function importBundle(lines: (BundleHeader | BundleLine)[], opts: I
 
     // One log action: open windows reload the snapshot instead of receiving hundreds of deltas.
     const [{ s }] = (await tx.execute(dsql`
-      update workspace set last_sync_id = last_sync_id + 1 where id = ${wsId} returning last_sync_id as s`)) as unknown as [{ s: number }];
-    await tx.insert(syncAction).values({ workspaceId: wsId, id: Number(s), model: "Workspace", modelId: wsId, action: "R" });
+      update workspace set last_sync_id = last_sync_id + 1 where id = ${wsId} returning last_sync_id as s`)) as unknown as [
+      { s: number },
+    ];
+    await tx
+      .insert(syncAction)
+      .values({ workspaceId: wsId, id: Number(s), model: "Workspace", modelId: wsId, action: "R" });
 
     return {
       workspaceId: wsId,
@@ -304,15 +402,35 @@ export async function importBundle(lines: (BundleHeader | BundleLine)[], opts: I
  * Users are global (unique by email); the bundle's external ID maps to whichever row holds the email. A new user takes
  * the bundle's name and kind; an existing one keeps theirs, here and in every other workspace.
  */
-async function upsertUsers(tx: Tx, src: string, list: BundleUser[]): Promise<{ ids: Map<string, string>; kinds: Map<string, string> }> {
+async function upsertUsers(
+  tx: Tx,
+  src: string,
+  list: BundleUser[],
+): Promise<{ ids: Map<string, string>; kinds: Map<string, string> }> {
   const byEmail = new Map(list.map((u) => [u.email, u]));
   const out = new Map<string, { id: string; kind: string }>();
   for (const part of chunks([...byEmail.values()])) {
     await tx
       .insert(user)
-      .values(part.map((u) => ({ email: u.email, name: u.name, kind: u.kind ?? "human", externalSource: src, externalId: u.ext })))
+      .values(
+        part.map((u) => ({
+          email: u.email,
+          name: u.name,
+          kind: u.kind ?? "human",
+          externalSource: src,
+          externalId: u.ext,
+        })),
+      )
       .onConflictDoNothing({ target: user.email });
-    const rows = await tx.select({ id: user.id, email: user.email, kind: user.kind }).from(user).where(inArray(user.email, part.map((u) => u.email)));
+    const rows = await tx
+      .select({ id: user.id, email: user.email, kind: user.kind })
+      .from(user)
+      .where(
+        inArray(
+          user.email,
+          part.map((u) => u.email),
+        ),
+      );
     for (const r of rows) out.set(r.email, r);
   }
   const ids = new Map(list.map((u) => [u.ext, out.get(u.email)!.id]));
@@ -323,15 +441,33 @@ async function upsertUsers(tx: Tx, src: string, list: BundleUser[]): Promise<{ i
  * The files of the bundle the workspace does not have yet go through the blob store, which checks each against its name.
  * A rollback leaves bytes in the store, nothing else: orphans in a workspace this import made, found by name in any other.
  */
-async function storeFiles(tx: Tx, workspaceId: string, list: BundleFile[], users: Map<string, string>, files: ImportOptions["files"]): Promise<Map<string, { size: number; mime: string }>> {
+async function storeFiles(
+  tx: Tx,
+  workspaceId: string,
+  list: BundleFile[],
+  users: Map<string, string>,
+  files: ImportOptions["files"],
+): Promise<Map<string, { size: number; mime: string }>> {
   if (list.length && !files) throw new Error("the bundle has files: pass where their bytes are (import --files <dir>)");
-  const have = await tx.select({ sha256: blob.sha256, size: blob.size, mime: blob.mime }).from(blob).where(eq(blob.workspaceId, workspaceId));
+  const have = await tx
+    .select({ sha256: blob.sha256, size: blob.size, mime: blob.mime })
+    .from(blob)
+    .where(eq(blob.workspaceId, workspaceId));
   const out = new Map(have.map((b) => [b.sha256, { size: b.size, mime: b.mime }]));
   for (const f of list) {
     if (out.has(f.sha256)) continue;
     const { size, head } = await files!.store.put(workspaceId, f.sha256, files!.read(f.sha256), FILE_MAX);
     const mime = fileType(head, f.mime);
-    await tx.insert(blob).values({ workspaceId, sha256: f.sha256, size, mime, createdById: f.createdBy ? (users.get(f.createdBy.ext) ?? null) : null }).onConflictDoNothing();
+    await tx
+      .insert(blob)
+      .values({
+        workspaceId,
+        sha256: f.sha256,
+        size,
+        mime,
+        createdById: f.createdBy ? (users.get(f.createdBy.ext) ?? null) : null,
+      })
+      .onConflictDoNothing();
     out.set(f.sha256, { size, mime });
   }
   const used = new Set(list.map((f) => f.sha256));
@@ -341,7 +477,14 @@ async function storeFiles(tx: Tx, workspaceId: string, list: BundleFile[], users
 /** ext → id for every bundle object: the id the workspace already has for it, or a new one. */
 async function idsFor(
   tx: Tx,
-  table: typeof project | typeof workflowState | typeof label | typeof issue | typeof comment | typeof reaction | typeof attachment,
+  table:
+    | typeof project
+    | typeof workflowState
+    | typeof label
+    | typeof issue
+    | typeof comment
+    | typeof reaction
+    | typeof attachment,
   scope: SQL | undefined,
   src: string,
   list: { ext: string }[],
@@ -361,7 +504,11 @@ async function idsFor(
  * Multi-row insert by id; a row that exists gets the columns it carries overwritten. Rows that omit a column (createdAt
  * without a source value) keep the stored value, so rows are grouped by their set of columns, one SET clause per group.
  */
-async function upsert<T extends PgTable & { id: PgColumn }>(tx: Tx, table: T, rows: Record<string, unknown>[]): Promise<void> {
+async function upsert<T extends PgTable & { id: PgColumn }>(
+  tx: Tx,
+  table: T,
+  rows: Record<string, unknown>[],
+): Promise<void> {
   for (const group of groupBy(rows, (r) => Object.keys(r).join()).values()) {
     const set = Object.fromEntries(
       Object.keys(group[0]!)
@@ -369,7 +516,10 @@ async function upsert<T extends PgTable & { id: PgColumn }>(tx: Tx, table: T, ro
         .map((k) => [k, dsql.raw(`excluded.${toSnakeCase(k)}`)]),
     );
     for (const part of chunks(group)) {
-      await tx.insert(table).values(part as never).onConflictDoUpdate({ target: table.id, set: set as never });
+      await tx
+        .insert(table)
+        .values(part as never)
+        .onConflictDoUpdate({ target: table.id, set: set as never });
     }
   }
 }
@@ -378,7 +528,16 @@ function issueRow(
   i: BundleIssue,
   workspaceId: string,
   src: string,
-  refs: { id: string; projectId: string; stateId: string; assigneeIds: string[]; labelIds: string[]; parentId: string | null; createdById: string | null; sortOrder: string },
+  refs: {
+    id: string;
+    projectId: string;
+    stateId: string;
+    assigneeIds: string[];
+    labelIds: string[];
+    parentId: string | null;
+    createdById: string | null;
+    sortOrder: string;
+  },
 ) {
   return {
     ...refs,
@@ -402,9 +561,14 @@ function issueRow(
  * second relation to the same issue on this end is dropped. The other end is the connector's to keep apart: a pair given
  * on both ends imports as given (connectors/plane-db keeps one per pair).
  */
-function relationRefs(i: BundleIssue, issues: Map<string, string>): { blockedByIds?: string[]; relatedIds?: string[]; duplicateOfId?: string | null } {
+function relationRefs(
+  i: BundleIssue,
+  issues: Map<string, string>,
+): { blockedByIds?: string[]; relatedIds?: string[]; duplicateOfId?: string | null } {
   const self = issues.get(i.ext);
-  const ids = (refs: { ext: string }[]) => [...new Set(refs.map((r) => issues.get(r.ext)).filter((x): x is string => !!x && x !== self))];
+  const ids = (refs: { ext: string }[]) => [
+    ...new Set(refs.map((r) => issues.get(r.ext)).filter((x): x is string => !!x && x !== self)),
+  ];
   const out: { blockedByIds?: string[]; relatedIds?: string[]; duplicateOfId?: string | null } = {};
   if (i.blockedBy) out.blockedByIds = ids(i.blockedBy);
   if (i.related) out.relatedIds = ids(i.related).filter((x) => !out.blockedByIds?.includes(x));
@@ -419,8 +583,16 @@ function relationRefs(i: BundleIssue, issues: Map<string, string>): { blockedByI
  * The bundle's description as a document: Markdown (preferred) or HTML, both through packages/editor, mentions mapped from
  * bundle users to ours. Empty is null.
  */
-function descriptionOf(i: Pick<BundleIssue, "description" | "descriptionHtml">, mention: MentionResolver): DocNode | null {
-  const doc = i.description !== undefined ? fromMarkdown(i.description, { mention }) : i.descriptionHtml ? fromHtml(i.descriptionHtml, { mention }) : null;
+function descriptionOf(
+  i: Pick<BundleIssue, "description" | "descriptionHtml">,
+  mention: MentionResolver,
+): DocNode | null {
+  const doc =
+    i.description !== undefined
+      ? fromMarkdown(i.description, { mention })
+      : i.descriptionHtml
+        ? fromHtml(i.descriptionHtml, { mention })
+        : null;
   return doc && !isEmptyDoc(doc) ? doc : null;
 }
 

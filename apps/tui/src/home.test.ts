@@ -48,7 +48,10 @@ function mockup(name: string): Run[][] {
 const textOf = (g: Grid, y: number) => Array.from({ length: g.w }, (_, x) => g.at(x, y).ch).join("");
 
 /** The artboard as cells: a run's text is one cell per character; U+E000 is the second cell of a wide one. */
-const cellsOf = (rows: Run[][]) => rows.map((runs) => runs.flatMap(([text, fg, bg, at]) => [...text].map((ch) => ({ ch: ch === "\ue000" ? "" : ch, fg, bg, at }))));
+const cellsOf = (rows: Run[][]) =>
+  rows.map((runs) =>
+    runs.flatMap(([text, fg, bg, at]) => [...text].map((ch) => ({ ch: ch === "\ue000" ? "" : ch, fg, bg, at }))),
+  );
 
 /**
  * Where the painted grid differs from the artboard. A space's colour is invisible: only its background and underline
@@ -67,18 +70,34 @@ function diff(g: Grid, rows: Run[][], skip: number[] = [], card = false): string
   const out: string[] = [];
   for (let y = 0; y < g.h; y++)
     if (!skip.includes(y))
-    for (let x = 0; x < g.w; x++) {
-      const a = g.at(x, y);
-      const b = want[y]?.[x] ?? { ch: "?", fg: "?", bg: "?", at: "" };
-      if (card && x >= CARD_TEXT.x && x < g.w - 2 && y >= CARD_TEXT.from && y <= CARD_TEXT.to && a.bg !== "panel" && b.bg !== "panel") continue;
-      const blank = a.ch === " " && b.ch === " ";
-      const same = a.ch === b.ch && a.bg === b.bg && (blank ? a.at.includes("U") === b.at.includes("U") : a.fg === b.fg && a.at === b.at);
-      if (!same) out.push(`${y}:${x} got ${JSON.stringify([a.ch, a.fg, a.bg, a.at])} want ${JSON.stringify([b.ch, b.fg, b.bg, b.at])}`);
-    }
+      for (let x = 0; x < g.w; x++) {
+        const a = g.at(x, y);
+        const b = want[y]?.[x] ?? { ch: "?", fg: "?", bg: "?", at: "" };
+        if (
+          card &&
+          x >= CARD_TEXT.x &&
+          x < g.w - 2 &&
+          y >= CARD_TEXT.from &&
+          y <= CARD_TEXT.to &&
+          a.bg !== "panel" &&
+          b.bg !== "panel"
+        )
+          continue;
+        const blank = a.ch === " " && b.ch === " ";
+        const same =
+          a.ch === b.ch &&
+          a.bg === b.bg &&
+          (blank ? a.at.includes("U") === b.at.includes("U") : a.fg === b.fg && a.at === b.at);
+        if (!same)
+          out.push(
+            `${y}:${x} got ${JSON.stringify([a.ch, a.fg, a.bg, a.at])} want ${JSON.stringify([b.ch, b.fg, b.bg, b.at])}`,
+          );
+      }
   return out;
 }
 
-const L = (name: string, swatch: string) => ({ name, swatch }) as HomeView["groups"][number]["rows"][number]["labels"][number];
+const L = (name: string, swatch: string) =>
+  ({ name, swatch }) as HomeView["groups"][number]["rows"][number]["labels"][number];
 
 /** The artboard's content: the owner's issues on 2026-11-05 and a card for PLNR-305. */
 const VIEW: HomeView = {
@@ -86,25 +105,78 @@ const VIEW: HomeView = {
   groups: [
     {
       state: { name: "In Progress", glyph: "◐", tone: "status-progress" },
-      rows: [{ key: "PLNR-306", priority: 2, cycle: "C7", title: "TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it", labels: [L("feature", "lb-indigo"), L("tooling", "lb-olive")], agent: { state: "running", text: "opus 4m", short: "4m" } }],
+      rows: [
+        {
+          key: "PLNR-306",
+          priority: 2,
+          cycle: "C7",
+          title: "TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it",
+          labels: [L("feature", "lb-indigo"), L("tooling", "lb-olive")],
+          agent: { state: "running", text: "opus 4m", short: "4m" },
+        },
+      ],
     },
     {
       state: { name: "In Review", glyph: "◐", tone: "status-review" },
       rows: [
-        { key: "PLNR-305", priority: 3, cycle: "C7", title: "View panel docks beside the list on wide screens", labels: [L("improvement", "lb-teal"), L("views", "lb-slate")], agent: null },
-        { key: "PLNR-304", priority: 3, cycle: "C7", title: "Keyboard navigation: Tab between areas and a shortcut sheet", labels: [L("feature", "lb-indigo"), L("ui-kit", "lb-plum")], agent: { state: "waits", text: "waits for you", short: "waits" } },
+        {
+          key: "PLNR-305",
+          priority: 3,
+          cycle: "C7",
+          title: "View panel docks beside the list on wide screens",
+          labels: [L("improvement", "lb-teal"), L("views", "lb-slate")],
+          agent: null,
+        },
+        {
+          key: "PLNR-304",
+          priority: 3,
+          cycle: "C7",
+          title: "Keyboard navigation: Tab between areas and a shortcut sheet",
+          labels: [L("feature", "lb-indigo"), L("ui-kit", "lb-plum")],
+          agent: { state: "waits", text: "waits for you", short: "waits" },
+        },
       ],
     },
     {
       state: { name: "Todo", glyph: "○", tone: "status-todo" },
-      rows: [{ key: "INFRA-247", priority: 1, cycle: "C7", title: "Session tokens outlive a password reset on other devices.", labels: [L("security", "lb-clay")], agent: { state: "failed", text: "failed 3m", short: "failed" } }],
+      rows: [
+        {
+          key: "INFRA-247",
+          priority: 1,
+          cycle: "C7",
+          title: "Session tokens outlive a password reset on other devices.",
+          labels: [L("security", "lb-clay")],
+          agent: { state: "failed", text: "failed 3m", short: "failed" },
+        },
+      ],
     },
     {
       state: { name: "Backlog", glyph: "◌", tone: "status-backlog" },
       rows: [
-        { key: "LAS-8", priority: 0, cycle: null, title: "Fix the open redirect in /app/checkout", labels: [L("claude", "lb-umber")], agent: null },
-        { key: "PLNR-289", priority: 4, cycle: null, title: "Test: reply to a Telegram notification", labels: [L("chore", "lb-steel"), L("notifications", "lb-moss")], agent: null },
-        { key: "PLNR-298", priority: 4, cycle: "C8", title: "Ответ на уведомление 通知への返信 не доходит 📵, если ответить из шторки", labels: [L("notifications", "lb-moss")], agent: null },
+        {
+          key: "LAS-8",
+          priority: 0,
+          cycle: null,
+          title: "Fix the open redirect in /app/checkout",
+          labels: [L("claude", "lb-umber")],
+          agent: null,
+        },
+        {
+          key: "PLNR-289",
+          priority: 4,
+          cycle: null,
+          title: "Test: reply to a Telegram notification",
+          labels: [L("chore", "lb-steel"), L("notifications", "lb-moss")],
+          agent: null,
+        },
+        {
+          key: "PLNR-298",
+          priority: 4,
+          cycle: "C8",
+          title: "Ответ на уведомление 通知への返信 не доходит 📵, если ответить из шторки",
+          labels: [L("notifications", "lb-moss")],
+          agent: null,
+        },
       ],
     },
   ],
@@ -131,21 +203,88 @@ const VIEW: HomeView = {
     cycle: { name: "C7", dates: "Nov 3 – 16" },
     updated: "updated 12m ago by bot@acme.dev",
     fields: [
-      { label: "labels", lines: [[["▪", { fg: "lb-teal" }], [" improvement  ", { fg: "ink-2" }], ["▪", { fg: "lb-slate" }], [" views", { fg: "ink-2" }]]] },
+      {
+        label: "labels",
+        lines: [
+          [
+            ["▪", { fg: "lb-teal" }],
+            [" improvement  ", { fg: "ink-2" }],
+            ["▪", { fg: "lb-slate" }],
+            [" views", { fg: "ink-2" }],
+          ],
+        ],
+      },
       { label: "assignees", lines: [[["a@acme.io", { fg: "ink" }]]] },
-      { label: "delegate", lines: [[["—", { fg: "faint" }], ["   d dispatches to an agent", { fg: "ink-3" }]]] },
-      { label: "parent", lines: [[["PLNR-290", { fg: "ink-3" }], ["  Views: saved, shared and docked", { fg: "ink" }]]] },
-      { label: "relations", lines: [[["blocks ", { fg: "ink-3" }], ["PLNR-307", { fg: "ink-2" }], ["  related ", { fg: "ink-3" }], ["PLNR-304", { fg: "ink-2" }]]] },
-      { label: "links", lines: [[["Figma", { fg: "ink", at: "U" }], ["  View panel, wide screens", { fg: "ink-3" }]]] },
+      {
+        label: "delegate",
+        lines: [
+          [
+            ["—", { fg: "faint" }],
+            ["   d dispatches to an agent", { fg: "ink-3" }],
+          ],
+        ],
+      },
+      {
+        label: "parent",
+        lines: [
+          [
+            ["PLNR-290", { fg: "ink-3" }],
+            ["  Views: saved, shared and docked", { fg: "ink" }],
+          ],
+        ],
+      },
+      {
+        label: "relations",
+        lines: [
+          [
+            ["blocks ", { fg: "ink-3" }],
+            ["PLNR-307", { fg: "ink-2" }],
+            ["  related ", { fg: "ink-3" }],
+            ["PLNR-304", { fg: "ink-2" }],
+          ],
+        ],
+      },
+      {
+        label: "links",
+        lines: [
+          [
+            ["Figma", { fg: "ink", at: "U" }],
+            ["  View panel, wide screens", { fg: "ink-3" }],
+          ],
+        ],
+      },
       {
         label: "pull requests",
         lines: [
-          [["#412", { fg: "ink-2" }], [" Dock the view panel", { fg: "ink" }], ["  draft", { fg: "ink-3" }]],
-          [["✓", { fg: "success" }], [" checks 14/14  +214 −38", { fg: "ink-3" }]],
+          [
+            ["#412", { fg: "ink-2" }],
+            [" Dock the view panel", { fg: "ink" }],
+            ["  draft", { fg: "ink-3" }],
+          ],
+          [
+            ["✓", { fg: "success" }],
+            [" checks 14/14  +214 −38", { fg: "ink-3" }],
+          ],
         ],
       },
-      { label: "project", lines: [[["PLNR", { fg: "ink-2" }], ["  recursiva", { fg: "ink-3" }]]] },
-      { label: "created", lines: [[["Oct 28", { fg: "ink-2" }], ["  by a@acme.io", { fg: "ink-3" }]]] },
+      {
+        label: "project",
+        lines: [
+          [
+            ["PLNR", { fg: "ink-2" }],
+            ["  recursiva", { fg: "ink-3" }],
+          ],
+        ],
+      },
+      {
+        label: "created",
+        lines: [
+          [
+            ["Oct 28", { fg: "ink-2" }],
+            ["  by a@acme.io", { fg: "ink-3" }],
+          ],
+        ],
+      },
     ],
     description: [
       "## Why",
@@ -163,9 +302,25 @@ const VIEW: HomeView = {
       "See [the docked layout in Figma](https://figma.com/x) and PLNR-304.",
       ...Array.from({ length: 9 }, (_, i) => `- line ${i + 1}`),
     ].join("\n"),
-    brief: { labels: [L("improvement", "lb-teal"), L("views", "lb-slate")], assignee: "a@acme.io", pr: { number: 412, state: "draft", checks: "pass" }, parent: "PLNR-290", relations: 2 },
+    brief: {
+      labels: [L("improvement", "lb-teal"), L("views", "lb-slate")],
+      assignee: "a@acme.io",
+      pr: { number: 412, state: "draft", checks: "pass" },
+      parent: "PLNR-290",
+      relations: 2,
+    },
   },
-  status: { connection: "online", message: [["PLNR-304", { fg: "ink-3" }], [" → In Review by bot@acme.dev", { fg: "ink-2" }], ["  2m ago", { fg: "ink-3" }]], brief: "PLNR-304 → In Review", session: "plnr", time: "14:32" },
+  status: {
+    connection: "online",
+    message: [
+      ["PLNR-304", { fg: "ink-3" }],
+      [" → In Review by bot@acme.dev", { fg: "ink-2" }],
+      ["  2m ago", { fg: "ink-3" }],
+    ],
+    brief: "PLNR-304 → In Review",
+    session: "plnr",
+    time: "14:32",
+  },
   keys: [
     ["j/k", "move"],
     ["/", "filter"],
@@ -194,7 +349,10 @@ test("the home screen is the artboard TuiHome, cell by cell", () => {
 
 test("the home card: the description on the left, whole, to the issue screen's measure; the issue screen's properties on the right (PLNR-397, PLNR-398)", () => {
   const { grid } = paintHome(VIEW, { columns: 120, rows: 36 });
-  const text = (y: number) => Array.from({ length: 116 }, (_, i) => grid.at(2 + i, y).ch).join("").trimEnd();
+  const text = (y: number) =>
+    Array.from({ length: 116 }, (_, i) => grid.at(2 + i, y).ch)
+      .join("")
+      .trimEnd();
   expect(Array.from({ length: 16 }, (_, i) => text(18 + i))).toStrictEqual([
     " View panel docks beside the list on wide screens                               │ PROPERTIES",
     " ◐ In Review  ·  ▂▄▆ Medium  ·  C7 Nov 3 – 16  ·  updated 12m ago by bot@acme…  │",
@@ -219,7 +377,10 @@ test("wider than 120 columns the title takes the room, the labels and the agent 
   const { grid } = paintHome(VIEW, { columns: 200, rows: 36 });
   const y = [...Array(grid.h).keys()].find((r) => textOf(grid, r).includes("PLNR-306"))!;
   const row = textOf(grid, y);
-  expect(row.includes("TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it"), "not cut at 50").toBeTruthy();
+  expect(
+    row.includes("TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it"),
+    "not cut at 50",
+  ).toBeTruthy();
   expect(row.indexOf("feature") - 2, "the labels moved by the 80 extra columns").toBe(74 + 80);
   expect(row.indexOf("opus 4m") >= 102 + 80).toBeTruthy();
   const header = [...Array(grid.h).keys()].find((r) => textOf(grid, r).includes("In Progress"))!;
@@ -282,7 +443,15 @@ test("typing a query is the artboard TuiQuery: the query line, its completions, 
     ...VIEW,
     groups: VIEW.groups.slice(0, 2),
     listFocus: false,
-    status: { ...VIEW.status, message: [["narrowing as you type · ", { fg: "ink-3" }], ['state:"In Progress"', { fg: "ink-2" }], [" or ", { fg: "ink-3" }], ['state:"In Review"', { fg: "ink-2" }]] },
+    status: {
+      ...VIEW.status,
+      message: [
+        ["narrowing as you type · ", { fg: "ink-3" }],
+        ['state:"In Progress"', { fg: "ink-2" }],
+        [" or ", { fg: "ink-3" }],
+        ['state:"In Review"', { fg: "ink-2" }],
+      ],
+    },
     keys: [
       ["Tab", "complete"],
       ["↑/↓", "suggestion"],
@@ -318,7 +487,12 @@ test("typing a query is the artboard TuiQuery: the query line, its completions, 
 });
 
 test("on a short screen the completions stop above the status line: the keys to try go first, then the values scroll (RSVA-458)", () => {
-  const values = ["updated", "created", "priority", "due", "start", "manual"].map((label) => ({ label, text: label, mark: null, count: null }));
+  const values = ["updated", "created", "priority", "due", "start", "manual"].map((label) => ({
+    label,
+    text: label,
+    mark: null,
+    count: null,
+  }));
   const also: [string, string[]][] = [
     ["label", ["bug"]],
     ["cycle", ["C7"]],
@@ -348,7 +522,16 @@ test("on a short screen the completions stop above the status line: the keys to 
 
 const QUEUE: QueueView = {
   source: "Backlog and proposed",
-  marks: ["dispatched", "skipped", "skipped", "dispatched", "skipped", "skipped", "now", ...Array.from({ length: 10 }, () => "next" as const)],
+  marks: [
+    "dispatched",
+    "skipped",
+    "skipped",
+    "dispatched",
+    "skipped",
+    "skipped",
+    "now",
+    ...Array.from({ length: 10 }, () => "next" as const),
+  ],
   next: ["PLNR-289", "PLNR-298", "INFRA-252", "OSYS-20"],
   card: {
     key: "LAS-8",
@@ -373,11 +556,26 @@ const QUEUE: QueueView = {
       "- [ ] Test with an absolute URL, `//example.org` and `/%2F%2Fexample.org`",
     ].join("\n"),
     fields: [
-      { label: "relations", lines: [[["related ", { fg: "ink-3" }], ["LAS-3  Sign-in keeps the ?to parameter", { fg: "ink-2" }]]] },
+      {
+        label: "relations",
+        lines: [
+          [
+            ["related ", { fg: "ink-3" }],
+            ["LAS-3  Sign-in keeps the ?to parameter", { fg: "ink-2" }],
+          ],
+        ],
+      },
       { label: "found in", lines: [[["security sweep · session plnr-280-audit-redirects", { fg: "ink-2" }]]] },
     ],
   },
-  status: { ...VIEW.status, message: [["✓", { fg: "success" }], [" PLNR-302 dispatched to Claude · opus", { fg: "ink-2" }], ["  1m ago", { fg: "ink-3" }]] },
+  status: {
+    ...VIEW.status,
+    message: [
+      ["✓", { fg: "success" }],
+      [" PLNR-302 dispatched to Claude · opus", { fg: "ink-2" }],
+      ["  1m ago", { fg: "ink-3" }],
+    ],
+  },
   // The artboard's keys: "↵ read" (the issue screen, owner's decision 2026-11-06) came after it.
   keys: QUEUE_HINTS.filter(([k]) => k !== "↵"),
 };
@@ -392,13 +590,28 @@ test("the queue is the artboard TuiQueue: one card at a time, the way out on eac
 });
 
 test("the queue's similar field (PLNR-295) joins the card's fields at the bottom: the rows above and under it stay the artboard's", () => {
-  const similar = { label: "similar", lines: [[["LAS-3", { fg: "ink-2" }], ["  Sign-in keeps the ?to parameter", { fg: "ink-3" }]] as Seg[], [["LAS-5", { fg: "ink-2" }], ["  Open redirect on the checkout page", { fg: "ink-3" }]] as Seg[]] };
+  const similar = {
+    label: "similar",
+    lines: [
+      [
+        ["LAS-3", { fg: "ink-2" }],
+        ["  Sign-in keeps the ?to parameter", { fg: "ink-3" }],
+      ] as Seg[],
+      [
+        ["LAS-5", { fg: "ink-2" }],
+        ["  Open redirect on the checkout page", { fg: "ink-3" }],
+      ] as Seg[],
+    ],
+  };
   const grid = new Grid(120, 36);
   paintQueue(grid, { ...QUEUE, card: { ...QUEUE.card!, fields: [...QUEUE.card!.fields, similar] } });
   // The fields grow upwards from the actions: two more lines move the soft rule up three rows (the label's line and its
   // second line, then the rule itself) and the description ends sooner; everything from the actions down is where it was.
   const changed = new Set(diff(grid, mockup("queue"), [9]).map((d) => Number(d.split(":")[0])));
-  expect([...changed].filter((y) => y < 20 || y > 29), "the card above its description's tail and the actions below are the artboard's").toStrictEqual([]);
+  expect(
+    [...changed].filter((y) => y < 20 || y > 29),
+    "the card above its description's tail and the actions below are the artboard's",
+  ).toStrictEqual([]);
   const rows = Array.from({ length: 36 }, (_, y) => textOf(grid, y));
   const at = rows.findIndex((r) => r.includes("similar") && r.includes("LAS-3"));
   expect(at > 20 && at < 30, `the field is at the bottom of the card, row ${at}`).toBeTruthy();
@@ -458,7 +671,8 @@ test("the dispatch step is the artboard TuiDispatch: model, effort, executor, wh
     repo: "~/code/project",
     branch: "plnr-305-view-panel-docks-beside-the-list",
     base: "origin/main",
-    context: "Dock only at 1600 px and wider; below that keep the floating panel as it is. Start from src/views/ViewPanel.tsx and layout.css. Don't touch the board layout.",
+    context:
+      "Dock only at 1600 px and wider; below that keep the floating panel as it is. Start from src/views/ViewPanel.tsx and layout.css. Don't touch the board layout.",
   });
   // Rows 11-13, Model, Effort and Executor: the artboard has Agent (Claude or site-dev), Model and Effort; dispatch starts
   // Claude only (PLNR-394) and may give it a cheaper executor (PLNR-388), so the choices move up a row.
@@ -469,8 +683,16 @@ test("the dispatch step is the artboard TuiDispatch: model, effort, executor, wh
 });
 
 const BRANCH = "plnr-305-view-panel-docks-beside-the-list";
-const STEP_TEXTS = ["fetch origin", `create worktree .claude/worktrees/${BRANCH}`, "install dependencies", `Rex session ${BRANCH}`, "Claude started · opus · high · auto mode", "PLNR-305 → In Progress, delegated to Claude"];
-const steps = (states: LaunchStep["state"][], ms: (number | undefined)[]): LaunchStep[] => STEP_TEXTS.map((text, i) => ({ text, state: states[i]!, ...(ms[i] !== undefined ? { ms: ms[i] } : {}) }));
+const STEP_TEXTS = [
+  "fetch origin",
+  `create worktree .claude/worktrees/${BRANCH}`,
+  "install dependencies",
+  `Rex session ${BRANCH}`,
+  "Claude started · opus · high · auto mode",
+  "PLNR-305 → In Progress, delegated to Claude",
+];
+const steps = (states: LaunchStep["state"][], ms: (number | undefined)[]): LaunchStep[] =>
+  STEP_TEXTS.map((text, i) => ({ text, state: states[i]!, ...(ms[i] !== undefined ? { ms: ms[i] } : {}) }));
 const LAUNCH: Omit<LaunchView, "steps"> = {
   key: "PLNR-305",
   title: "View panel docks beside the list on wide screens",
@@ -499,7 +721,10 @@ test("the launch log, running, is the artboard TuiLaunch", () => {
       ["l", "full log"],
     ],
   );
-  paintLaunch(grid, { ...LAUNCH, steps: steps(["done", "done", "done", "running", "pending", "pending"], [800, 300, 11600, 100]) });
+  paintLaunch(grid, {
+    ...LAUNCH,
+    steps: steps(["done", "done", "done", "running", "pending", "pending"], [800, 300, 11600, 100]),
+  });
   const wrong = diff(grid, mockup("launch"), [], true);
   expect(wrong.slice(0, 60), `${wrong.length} cells differ`).toStrictEqual([]);
 });
@@ -517,7 +742,11 @@ test("the launch log, failed and rolled back, is the artboard TuiLaunchFailed", 
   paintLaunch(grid, {
     ...LAUNCH,
     steps: steps(["done", "done", "failed", "skipped", "skipped", "skipped"], [800, 300, 24100]),
-    error: { title: "pnpm install exited with 1", detail: "ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/@rsva%2fui-kit: Not Found - 404", why: "The lockfile names @rsva/ui-kit 0.9.2, which is not published yet." },
+    error: {
+      title: "pnpm install exited with 1",
+      detail: "ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/@rsva%2fui-kit: Not Found - 404",
+      why: "The lockfile names @rsva/ui-kit 0.9.2, which is not published yet.",
+    },
     undone: [
       { text: `worktree removed  .claude/worktrees/${BRANCH}`, ms: 200 },
       { text: `branch ${BRANCH} deleted`, ms: 0 },
@@ -546,9 +775,26 @@ test("the palette is the artboard TuiPalette: commands, issues, views and places
       { section: "COMMANDS", label: "Dispatch queue: Backlog and proposed", shortcut: "g q", match: [0, 4] },
       { section: "COMMANDS", label: "Show agents and their sessions", shortcut: "g a" },
       { section: "COMMANDS", label: "Stop an agent… ", detail: "PLNR-306 opus 4m", shortcut: "x" },
-      { section: "ISSUES", label: "TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it", issue: { key: "PLNR-306", mark: STATES[2] }, shortcut: "↵", match: [15, 19] },
-      { section: "ISSUES", label: "Dispatch log: keep the last 50 launches", issue: { key: "PLNR-308", mark: STATES[1] }, shortcut: "↵" },
-      { section: "ISSUES", label: "Mail dispatcher retries with backoff", issue: { key: "INFRA-231", mark: STATES[5] }, shortcut: "↵", match: [5, 9] },
+      {
+        section: "ISSUES",
+        label: "TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it",
+        issue: { key: "PLNR-306", mark: STATES[2] },
+        shortcut: "↵",
+        match: [15, 19],
+      },
+      {
+        section: "ISSUES",
+        label: "Dispatch log: keep the last 50 launches",
+        issue: { key: "PLNR-308", mark: STATES[1] },
+        shortcut: "↵",
+      },
+      {
+        section: "ISSUES",
+        label: "Mail dispatcher retries with backoff",
+        issue: { key: "INFRA-231", mark: STATES[5] },
+        shortcut: "↵",
+        match: [5, 9],
+      },
       { section: "VIEWS", label: "Delegated to agents", detail: "delegate:any state:open", shortcut: "g v" },
       { section: "GO TO", label: "Rex session ", detail: "plnr-306-tui-with-agent-dispatch" },
       { section: "GO TO", label: "Settings › Agents and keys", shortcut: "g ," },
@@ -560,8 +806,15 @@ test("the palette is the artboard TuiPalette: commands, issues, views and places
 
 test("the palette's search: a label that starts with the query first, then a word that does, then the rest (PLNR-401)", () => {
   const e = (label: string) => ({ section: "COMMANDS" as const, label });
-  const found = search([e("Dispatch queue: project:PLNR order:due"), e("Reorder projects"), e("Order issues by…"), e("Quit")], "order");
-  expect(found.map((x) => x.label)).toStrictEqual(["Order issues by…", "Dispatch queue: project:PLNR order:due", "Reorder projects"]);
+  const found = search(
+    [e("Dispatch queue: project:PLNR order:due"), e("Reorder projects"), e("Order issues by…"), e("Quit")],
+    "order",
+  );
+  expect(found.map((x) => x.label)).toStrictEqual([
+    "Order issues by…",
+    "Dispatch queue: project:PLNR order:due",
+    "Reorder projects",
+  ]);
   expect(found[1]!.match, "where it matched, as before").toStrictEqual([29, 34]);
 });
 
@@ -582,8 +835,16 @@ test("the palette's search: a typed key in TOP HIT, out of its section, as in th
     { section: "GO TO" as const, label: "Project PLNR · recursiva", project: "PLNR" },
   ];
   const at = (q: string) => ordered(search(entries, q)).map((e) => `${e.section}: ${e.label}`);
-  expect(at("plnr")).toStrictEqual(["TOP HIT: Project PLNR · recursiva", "COMMANDS: PLNR cycles", "ISSUES: Toast on a phone", "ISSUES: Palette keys"]);
-  expect(at("pl").slice(0, 2)).toStrictEqual(["TOP HIT: Project PLANE · Plane fork", "TOP HIT: Project PLNR · recursiva"]);
+  expect(at("plnr")).toStrictEqual([
+    "TOP HIT: Project PLNR · recursiva",
+    "COMMANDS: PLNR cycles",
+    "ISSUES: Toast on a phone",
+    "ISSUES: Palette keys",
+  ]);
+  expect(at("pl").slice(0, 2)).toStrictEqual([
+    "TOP HIT: Project PLANE · Plane fork",
+    "TOP HIT: Project PLNR · recursiva",
+  ]);
   expect(at("p")[0], "one letter: no top hit").toStrictEqual("COMMANDS: PLNR cycles");
   expect(at("plnr-435")).toStrictEqual(["TOP HIT: Toast on a phone"]);
   expect(search(entries, "plnr")[0]!.match, "the key is still underlined").toStrictEqual([8, 12]);
@@ -615,16 +876,30 @@ test("a page of the palette (PLNR-380): the chip says whose and what, the value 
   expect(grid.at(rows[high]!.indexOf("✓"), high).fg).toBe("accent");
   expect(rows.some((r) => r.includes(" !  Urgent"))).toBeTruthy();
   expect(rows.some((r) => r.includes("···  No priority") || r.includes("··· No priority"))).toBeTruthy();
-  expect(rows.some((r) => r.includes("↵ pick") && r.includes("Esc all commands") && r.includes("3 results"))).toBeTruthy();
+  expect(
+    rows.some((r) => r.includes("↵ pick") && r.includes("Esc all commands") && r.includes("3 results")),
+  ).toBeTruthy();
 });
 
 test("the description: headings, a paragraph whole (PLNR-397: no longer two lines at most), tasks and code", () => {
-  const lines = layoutDescription("## Why\nOne two three four five six seven eight nine ten.\n\n- [x] Done\n```\ncode\n```", 20).map((l) => l.segs.map(([t]) => t).join(""));
-  expect(lines).toStrictEqual(["## Why", "One two three four", "five six seven eight", "nine ten.", "", "[✓] Done", " code"]);
+  const lines = layoutDescription(
+    "## Why\nOne two three four five six seven eight nine ten.\n\n- [x] Done\n```\ncode\n```",
+    20,
+  ).map((l) => l.segs.map(([t]) => t).join(""));
+  expect(lines).toStrictEqual([
+    "## Why",
+    "One two three four",
+    "five six seven eight",
+    "nine ten.",
+    "",
+    "[✓] Done",
+    " code",
+  ]);
 });
 
 test("the description: a table as columns, the header over a rule, the widest column narrowed to fit", () => {
-  const md = "| # | What | Risk |\n| --- | :--- | ---: |\n| 1 | Repo and app skeleton | 0 |\n| 2 | Voter list \\| import | 0 (code) |\n\nafter";
+  const md =
+    "| # | What | Risk |\n| --- | :--- | ---: |\n| 1 | Repo and app skeleton | 0 |\n| 2 | Voter list \\| import | 0 (code) |\n\nafter";
   const lines = (room: number) => layoutDescription(md, room).map((l) => l.segs.map(([t]) => t).join(""));
   expect(lines(60)).toStrictEqual([
     "# │ What                  │ Risk",
@@ -638,11 +913,18 @@ test("the description: a table as columns, the header over a rule, the widest co
 });
 
 test("the description: a | line without a delimiter row is text, a table at most 64 columns, laid out in linear time", () => {
-  expect(layoutDescription("| not a table |\nmore", 40).map((l) => l.segs.map(([t]) => t).join(""))).toStrictEqual(["| not a table | more"]);
+  expect(layoutDescription("| not a table |\nmore", 40).map((l) => l.segs.map(([t]) => t).join(""))).toStrictEqual([
+    "| not a table | more",
+  ]);
   const wide = layoutDescription(`|${"a|".repeat(500)}\n|${"-|".repeat(500)}`, 80);
   expect(wide[0]!.segs.filter(([t]) => t === " │ ").length).toBe(63);
   // Linear against itself (PLNR-190): the narrowing was a step per cell over every column.
-  assertLinear("table rows", (n) => `|${"a|".repeat(64)}\n|${"-|".repeat(64)}\n` + `|${"x".repeat(200)}|\n`.repeat(n / 200), (md: string) => layoutDescription(md, 80), 200_000);
+  assertLinear(
+    "table rows",
+    (n) => `|${"a|".repeat(64)}\n|${"-|".repeat(64)}\n` + `|${"x".repeat(200)}|\n`.repeat(n / 200),
+    (md: string) => layoutDescription(md, 80),
+    200_000,
+  );
 });
 
 test("a comment's text is laid out in linear time (RSVA-621): a failed link or autolink is not retried from every opener in it", () => {
@@ -673,7 +955,12 @@ test("a click is the keys of what it lands on (PLNR-383): a row, a key hint, the
   expect(grid.keysAt(2, find("In Review").y), "a group's header is not a row").toStrictEqual([]);
   const keys = grid.h - 1;
   const at = (text: string) => grid.keysAt(textOf(grid, keys).indexOf(text), keys);
-  expect([at("filter"), at("state"), at("move"), at("all")], "j/k says how to move: nothing to press").toStrictEqual([["/"], ["s"], [], ["?"]]);
+  expect([at("filter"), at("state"), at("move"), at("all")], "j/k says how to move: nothing to press").toStrictEqual([
+    ["/"],
+    ["s"],
+    [],
+    ["?"],
+  ]);
   const queue = textOf(grid, keys).indexOf("g q");
   expect(grid.keysAt(queue + 4, keys), "a chord: both keys, its words too").toStrictEqual(["g", "q"]);
   const edit = find("e edit");
@@ -681,7 +968,12 @@ test("a click is the keys of what it lands on (PLNR-383): a row, a key hint, the
 
   // The state picker over the screen: its rows pick, the dimmed list behind it takes nothing, the keys line stays.
   dimBehind(grid);
-  paintStatePicker(grid, { states: [...STATES], current: "r", filter: "", at: 3 }, "PLNR-305", cardAnchor({ columns: 120, rows: 36 }));
+  paintStatePicker(
+    grid,
+    { states: [...STATES], current: "r", filter: "", at: 3 },
+    "PLNR-305",
+    cardAnchor({ columns: 120, rows: 36 }),
+  );
   const done = find("● Done");
   expect(grid.keysAt(done.x, done.y)).toStrictEqual(["at:5", "enter"]);
   expect(grid.keysAt(row.x, row.y), "behind the panel").toStrictEqual([]);
@@ -691,7 +983,15 @@ test("a click is the keys of what it lands on (PLNR-383): a row, a key hint, the
 });
 
 test("a new issue is a panel over the screen it was opened on, faint behind it: the line, the rule, the card (RSVA-463)", () => {
-  const made = { card: { ...VIEW.card!, key: "New PLNR issue", title: "Fix the sign-in page", actions: [["↵", "create"]] as [string, string][] }, details: VIEW.details! };
+  const made = {
+    card: {
+      ...VIEW.card!,
+      key: "New PLNR issue",
+      title: "Fix the sign-in page",
+      actions: [["↵", "create"]] as [string, string][],
+    },
+    details: VIEW.details!,
+  };
   const line = { draft: "Fix the sign-in page !high", right: "new in PLNR", sign: "+", typing: null, also: [] };
   for (const size of [
     { columns: 120, rows: 36 },
@@ -706,9 +1006,13 @@ test("a new issue is a panel over the screen it was opened on, faint behind it: 
     expect(textOf(grid, 4), at).toMatch(/^ ├─+┤ $/);
     expect(textOf(grid, 5), at).toMatch(/^ │ Fix the sign-in page /);
     expect(grid.at(3, 3).bg, at).toBe("panel");
-    expect([2, 3, 4, 5].every((y) => grid.at(0, y).ch === " "), `${at}: nothing behind at its edge`).toBeTruthy();
+    expect(
+      [2, 3, 4, 5].every((y) => grid.at(0, y).ch === " "),
+      `${at}: nothing behind at its edge`,
+    ).toBeTruthy();
     // The list behind: faint, and a click on it does nothing.
-    if (textOf(grid, row).includes("PLNR-304")) expect(grid.at(textOf(grid, row).indexOf("PLNR-304"), row).fg, at).toBe("faint");
+    if (textOf(grid, row).includes("PLNR-304"))
+      expect(grid.at(textOf(grid, row).indexOf("PLNR-304"), row).fg, at).toBe("faint");
     expect(grid.keysAt(5, row), at).toStrictEqual([]);
   }
 });
@@ -736,11 +1040,20 @@ test("a card's line of state (stateLine): the state, then the priority's bars an
   const dot: Seg = [" · ", { fg: "faint" }];
   const text = (line: Seg[]) => line.map(([t]) => t).join("");
   expect(text(stateLine(todo, 3, dot))).toBe("○ Todo · ▂▄▆ Medium");
-  expect(stateLine(todo, 3, dot).slice(3, 5)).toStrictEqual([["▂▄", { fg: "ink-2", bg: undefined }], ["▆", { fg: "faint", bg: undefined }]]);
+  expect(stateLine(todo, 3, dot).slice(3, 5)).toStrictEqual([
+    ["▂▄", { fg: "ink-2", bg: undefined }],
+    ["▆", { fg: "faint", bg: undefined }],
+  ]);
   expect(text(stateLine(todo, 0, dot))).toBe("○ Todo");
   expect(text(stateLine(todo, 0, dot, "row-selected", true))).toBe("○ Todo · ··· No priority");
   const urgent = stateLine(todo, 1, dot, "row-selected");
   expect(text(urgent)).toBe("○ Todo ·  !  Urgent");
-  expect(urgent[3], "urgent is the signal tile, as in the list").toStrictEqual([" ! ", { fg: "accent-ink", bg: "accent", at: "B" }]);
-  expect(urgent.filter((x) => x !== urgent[3] && x !== dot).every(([, pen]) => pen.bg === "row-selected"), "the rest on the ground it is given").toBeTruthy();
+  expect(urgent[3], "urgent is the signal tile, as in the list").toStrictEqual([
+    " ! ",
+    { fg: "accent-ink", bg: "accent", at: "B" },
+  ]);
+  expect(
+    urgent.filter((x) => x !== urgent[3] && x !== dot).every(([, pen]) => pen.bg === "row-selected"),
+    "the rest on the ground it is given",
+  ).toBeTruthy();
 });

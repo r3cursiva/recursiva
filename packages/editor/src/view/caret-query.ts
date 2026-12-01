@@ -43,7 +43,8 @@ function queryAt(state: EditorState, triggers: readonly Trigger[]): CaretQuery |
   const { selection } = state;
   if (!selection.empty) return null;
   const $at = selection.$from;
-  if (!$at.parent.isTextblock || $at.parent.type.spec.code || $at.marks().some((m) => m.type === schema.marks.code)) return null;
+  if (!$at.parent.isTextblock || $at.parent.type.spec.code || $at.marks().some((m) => m.type === schema.marks.code))
+    return null;
   // Text before the caret in this block, a mention or a break read as a space so a trigger right after one still starts a query.
   const before = $at.parent.textBetween(Math.max(0, $at.parentOffset - 64), $at.parentOffset, undefined, " ");
   let found: CaretQuery | null = null;
@@ -56,7 +57,10 @@ function queryAt(state: EditorState, triggers: readonly Trigger[]): CaretQuery |
   return found;
 }
 
-export function caretQueryPlugin(triggers: readonly Trigger[], onKey: (e: KeyboardEvent) => boolean): Plugin<QueryState> {
+export function caretQueryPlugin(
+  triggers: readonly Trigger[],
+  onKey: (e: KeyboardEvent) => boolean,
+): Plugin<QueryState> {
   return new Plugin<QueryState>({
     key: queryKey,
     state: {
@@ -82,8 +86,15 @@ export const caretQuery = (state: EditorState): CaretQuery | null => queryKey.ge
 export function insertMention(view: EditorView, id: string, label: string): boolean {
   const q = caretQuery(view.state);
   if (q?.trigger !== "@") return false;
-  const marks = view.state.doc.resolve(q.from).marks().filter((m) => m.type !== schema.marks.link && m.type !== schema.marks.code);
-  const tr = view.state.tr.replaceWith(q.from, q.to, schema.nodes.mention!.create({ id, label: mentionLabelOf(label) }, null, marks));
+  const marks = view.state.doc
+    .resolve(q.from)
+    .marks()
+    .filter((m) => m.type !== schema.marks.link && m.type !== schema.marks.code);
+  const tr = view.state.tr.replaceWith(
+    q.from,
+    q.to,
+    schema.nodes.mention!.create({ id, label: mentionLabelOf(label) }, null, marks),
+  );
   view.dispatch(tr.insertText(" ", tr.mapping.map(q.to)).scrollIntoView());
   return true;
 }
@@ -92,7 +103,10 @@ export function insertMention(view: EditorView, id: string, label: string): bool
 export function insertIssueKey(view: EditorView, key: string): boolean {
   const q = caretQuery(view.state);
   if (q?.trigger !== "#") return false;
-  const marks = view.state.doc.resolve(q.from).marks().filter((m) => m.type !== schema.marks.link);
+  const marks = view.state.doc
+    .resolve(q.from)
+    .marks()
+    .filter((m) => m.type !== schema.marks.link);
   view.dispatch(view.state.tr.replaceWith(q.from, q.to, schema.text(`${key} `, marks)).scrollIntoView());
   return true;
 }

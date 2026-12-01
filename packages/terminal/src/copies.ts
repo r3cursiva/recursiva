@@ -13,8 +13,11 @@ export const cacheRoot = (env: Record<string, string | undefined> = process.env)
   join(env.XDG_CACHE_HOME || join(homedir(), process.platform === "darwin" ? "Library/Caches" : ".cache"), "rsva");
 
 /** The folder of a credential's copies: `<cacheRoot>/<16 hex of sha256(Authorization value)>`. */
-export const credentialFolder = (authorization: string, env: Record<string, string | undefined> = process.env): string =>
-  join(cacheRoot(env), new Bun.CryptoHasher("sha256").update(authorization).digest("hex").slice(0, 16));
+export const credentialFolder = (
+  authorization: string,
+  env: Record<string, string | undefined> = process.env,
+): string => join(cacheRoot(env), new Bun.CryptoHasher("sha256").update(authorization).digest("hex").slice(0, 16));
 
 /** Deletes a credential's copies; nothing to delete is fine. */
-export const removeCopies = (authorization: string): Promise<void> => rm(credentialFolder(authorization), { recursive: true, force: true });
+export const removeCopies = (authorization: string): Promise<void> =>
+  rm(credentialFolder(authorization), { recursive: true, force: true });

@@ -8,12 +8,33 @@ const [A] = ISSUE;
 const T0 = "2026-10-30T10:00:00.000Z";
 const CID = "00000000-0000-7000-8000-000000000f01";
 const LINK = "00000000-0000-7000-8000-000000000f02";
-const comment = (id: string, body: string): Comment => ({ id, issueId: A, parentId: null, authorId: ME, body, createdAt: T0, editedAt: null, deletedAt: null, via: null });
-const kept = (id: string, s: number, over: Partial<IssueHistory> = {}): KeptFeed => ({ id, s, history: [], comments: [], reactions: [], github: [], doc: null, ...over });
+const comment = (id: string, body: string): Comment => ({
+  id,
+  issueId: A,
+  parentId: null,
+  authorId: ME,
+  body,
+  createdAt: T0,
+  editedAt: null,
+  deletedAt: null,
+  via: null,
+});
+const kept = (id: string, s: number, over: Partial<IssueHistory> = {}): KeptFeed => ({
+  id,
+  s,
+  history: [],
+  comments: [],
+  reactions: [],
+  github: [],
+  doc: null,
+  ...over,
+});
 const said = (id: number, row: Comment): Action => ({ id, m: "Comment", mid: row.id, a: "I", d: { ...row }, by: ME });
 const historyRequests = (h: Harness) => h.requests.filter((u) => u.includes("/sync/history/")).length;
 
-const answer = (s: number, ...feeds: KeptFeed[]) => (): IssueFeeds => ({ s, feeds });
+const answer =
+  (s: number, ...feeds: KeptFeed[]) =>
+  (): IssueFeeds => ({ s, feeds });
 /** Time for an answer to reach IndexedDB. */
 const settle = () => new Promise((r) => setTimeout(r, 15));
 
@@ -66,18 +87,43 @@ test("the first fill asks for everything, the next ones only for what changed", 
 
 test("a copy brings the issue's GitHub links, and a change to a link makes it stale", async () => {
   const link: GithubLink = {
-    id: LINK, issueId: A, kind: "pull", repo: "acme/planner", number: 7, sha: null, title: "Open faster", state: "open", head: "plnr-80", base: "main", review: "required", checks: "run", failing: 0,
-    author: "robin", authorBot: false, at: T0, closing: true,
+    id: LINK,
+    issueId: A,
+    kind: "pull",
+    repo: "acme/planner",
+    number: 7,
+    sha: null,
+    title: "Open faster",
+    state: "open",
+    head: "plnr-80",
+    base: "main",
+    review: "required",
+    checks: "run",
+    failing: 0,
+    author: "robin",
+    authorBot: false,
+    at: T0,
+    closing: true,
   };
   const h = await filled(kept(A, 10, { github: [link] }));
   const feed = h.store.feed(A);
   await until(() => feed.status === "ready", "feed");
   expect(h.store.githubOf(A).map((l) => l.number)).toStrictEqual([7]);
   expect(historyRequests(h)).toBe(0);
-  h.socket().push({ t: "d", a: [{ id: 11, m: "GithubLink", mid: LINK, a: "U", d: { issueId: A, checks: "pass" }, by: ME }] });
+  h.socket().push({
+    t: "d",
+    a: [{ id: 11, m: "GithubLink", mid: LINK, a: "U", d: { issueId: A, checks: "pass" }, by: ME }],
+  });
   expect(h.store.githubOf(A)[0]!.checks).toBe("pass");
   const again = await reopened(h);
-  again.history.set(A, { s: 11, history: [], comments: [], reactions: [], github: [{ ...link, checks: "pass" }], doc: null });
+  again.history.set(A, {
+    s: 11,
+    history: [],
+    comments: [],
+    reactions: [],
+    github: [{ ...link, checks: "pass" }],
+    doc: null,
+  });
   const copy = again.store.feed(A);
   await until(() => historyRequests(again) === 1, "the stale copy is read again");
   await until(() => copy.status === "ready" && again.store.githubOf(A)[0]?.checks === "pass", "fresh link");
@@ -108,7 +154,19 @@ test("what the catch-up brought makes the copy stale, and it is read again befor
   again.history.set(A, { s: 11, history: [], comments: [], reactions: [], github: [], doc: null });
   again.socket().hello();
   await until(() => again.socket().frames("sub").length > 0, "sub");
-  again.socket().push({ t: "d", a: [{ id: 11, m: "Document", mid: A, a: "U", d: { issueId: A, doc: { type: "doc", content: [] }, updatedAt: T0 }, by: ME }] });
+  again.socket().push({
+    t: "d",
+    a: [
+      {
+        id: 11,
+        m: "Document",
+        mid: A,
+        a: "U",
+        d: { issueId: A, doc: { type: "doc", content: [] }, updatedAt: T0 },
+        by: ME,
+      },
+    ],
+  });
   again.socket().push({ t: "caught-up" });
   expect(feed.behind).toBe(true);
   await until(() => historyRequests(again) === 1, "the reload");
@@ -178,7 +236,17 @@ test("a lost connection does not take an open description away", async () => {
 });
 
 for (const [name, action] of [
-  ["a reaction", { id: 11, m: "Reaction", mid: CID, a: "I", d: { id: CID, issueId: A, commentId: null, emoji: "+1", userId: ME, createdAt: T0 }, by: ME }],
+  [
+    "a reaction",
+    {
+      id: 11,
+      m: "Reaction",
+      mid: CID,
+      a: "I",
+      d: { id: CID, issueId: A, commentId: null, emoji: "+1", userId: ME, createdAt: T0 },
+      by: ME,
+    },
+  ],
   ["a removed reaction", { id: 11, m: "Reaction", mid: CID, a: "D", d: { issueId: A }, by: ME }],
   ["an edited comment", { id: 11, m: "Comment", mid: CID, a: "U", d: { issueId: A, body: "edited" }, by: ME }],
   ["a description", { id: 11, m: "Document", mid: A, a: "U", d: { issueId: A, updatedAt: T0 }, by: ME }],
@@ -327,7 +395,9 @@ test("a first fill that lands late does not put an older copy over an opened iss
   again.store.dispose();
 });
 
-const down = { then: (_: unknown, no: (e: Error) => void) => no(new Error("down")) } as unknown as Promise<IssueHistory>;
+const down = {
+  then: (_: unknown, no: (e: Error) => void) => no(new Error("down")),
+} as unknown as Promise<IssueHistory>;
 
 test("a copy behind stays read-only and live when its reload fails, and is read again on the next connection", async () => {
   const h = await filled(kept(A, 10, { comments: [comment(CID, "old")] }));

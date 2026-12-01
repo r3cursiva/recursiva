@@ -26,14 +26,36 @@ const GONE = "You cannot see this issue any more";
 export function noticeButtons(link: string, issueId: string | null, snoozedUntil?: string): Buttons {
   const open = { text: "Open", url: link };
   if (!issueId) return [[open]];
-  return [[open, snoozedUntil ? { text: `Snoozed until ${snoozedUntil}`, data: `sn:${issueId}` } : { text: "Snooze 2h", data: `sn:${issueId}` }, { text: "⋯", data: `c:x:${issueId}` }]];
+  return [
+    [
+      open,
+      snoozedUntil
+        ? { text: `Snoozed until ${snoozedUntil}`, data: `sn:${issueId}` }
+        : { text: "Snooze 2h", data: `sn:${issueId}` },
+      { text: "⋯", data: `c:x:${issueId}` },
+    ],
+  ];
 }
 
 /** A pressed Snooze 2h of `userId`'s own chat: answers the press, and returns the buttons redrawn when it snoozed. */
-export async function pressSnooze(api: TelegramApi, callbackId: string, chatId: number, messageId: number, userId: string, issueId: string, now = new Date()) {
+export async function pressSnooze(
+  api: TelegramApi,
+  callbackId: string,
+  chatId: number,
+  messageId: number,
+  userId: string,
+  issueId: string,
+  now = new Date(),
+) {
   const [row] = UUID.test(issueId)
     ? await db
-        .select({ workspaceId: issue.workspaceId, deletedAt: issue.deletedAt, key: project.key, number: issue.number, slug: workspace.slug })
+        .select({
+          workspaceId: issue.workspaceId,
+          deletedAt: issue.deletedAt,
+          key: project.key,
+          number: issue.number,
+          slug: workspace.slug,
+        })
         .from(issue)
         .innerJoin(project, eq(project.id, issue.projectId))
         .innerJoin(workspace, eq(workspace.id, issue.workspaceId))
@@ -58,7 +80,9 @@ export async function pressSnooze(api: TelegramApi, callbackId: string, chatId: 
     return redrawButtons(chatId, messageId, noticeButtons(open, issueId, at(line.snoozedUntil)));
   }
   const until = new Date(now.getTime() + SNOOZE_MS).toISOString();
-  await writeLineMarks(row.workspaceId, userId, [{ ...(marks.get(issueId) ?? blankMark(issueId)), snoozedId: line.latest.id, snoozedUntil: until }]);
+  await writeLineMarks(row.workspaceId, userId, [
+    { ...(marks.get(issueId) ?? blankMark(issueId)), snoozedId: line.latest.id, snoozedUntil: until },
+  ]);
   await api.answerButton(callbackId, `Snoozed until ${at(until)}`).catch(() => {});
   return redrawButtons(chatId, messageId, noticeButtons(open, issueId, at(until)));
 }

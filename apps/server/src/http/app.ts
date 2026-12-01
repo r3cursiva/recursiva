@@ -3,7 +3,15 @@
 // (route.ts); a group of routes that shares them registers through `scope(spec)`; what ran on close is `onClose`.
 import type { Server } from "bun";
 import type { Log } from "./log.ts";
-import { compile, type ChainBase, type Handler, type Method, type RouteGeneric, type RouteSpec, type Step } from "./route.ts";
+import {
+  compile,
+  type ChainBase,
+  type Handler,
+  type Method,
+  type RouteGeneric,
+  type RouteSpec,
+  type Step,
+} from "./route.ts";
 
 type RouteFn = (req: Request, server: Server<unknown>) => Promise<Response>;
 export type RouteTable = Record<string, Partial<Record<Method, RouteFn>>>;

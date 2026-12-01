@@ -5,7 +5,13 @@
 import { ArrowsInSimpleIcon, FileIcon, LinkIcon, LinkSimpleIcon, PaperclipIcon, PlusIcon } from "@phosphor-icons/react";
 import type { Issue } from "@rsva/schema/models";
 import { Button } from "@rsva/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@rsva/ui/components/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@rsva/ui/components/dropdown-menu";
 import { Hint } from "@rsva/ui/components/tooltip";
 import { cn } from "@rsva/ui/lib/utils";
 import { useRef, useState, type ComponentProps } from "react";
@@ -32,9 +38,20 @@ export function IssueBlocks({ issue }: { issue: Issue }) {
   const github = !useIsPhone() && <GithubPanel issue={issue} />;
   if (issue.deletedAt) return github;
   return (
-    <div {...attach.drop} className={cn("flex flex-col gap-7 rounded-sm outline-offset-2 max-md:gap-6", attach.over && "outline-2 outline-dashed outline-signal")}>
+    <div
+      {...attach.drop}
+      className={cn(
+        "flex flex-col gap-7 rounded-sm outline-offset-2 max-md:gap-6",
+        attach.over && "outline-2 outline-signal outline-dashed",
+      )}
+    >
       {attach.field}
-      <div role="toolbar" aria-label="Add to the issue" data-roving="row" className="-ml-2 flex flex-wrap gap-1 max-md:hidden">
+      <div
+        role="toolbar"
+        aria-label="Add to the issue"
+        data-roving="row"
+        className="-ml-2 flex flex-wrap gap-1 max-md:hidden"
+      >
         <AddSubIssue
           issue={issue}
           align="start"
@@ -68,7 +85,7 @@ export function IssueBlocks({ issue }: { issue: Issue }) {
       </div>
       {github}
       <SubIssues issue={issue} />
-      <div className="max-md:flex max-md:flex-col md:contents">
+      <div className="md:contents max-md:flex max-md:flex-col">
         <PanelHeader
           label="Relations and links"
           className="md:hidden"

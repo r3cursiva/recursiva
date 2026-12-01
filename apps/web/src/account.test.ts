@@ -8,7 +8,10 @@ function server() {
     new Promise<Response>((resolve) => {
       held.push({
         body: init?.body ? JSON.parse(String(init.body)) : null,
-        release: (s) => resolve(s ? Response.json({ settings: s }) : Response.json({ error: "invalid", message: "no" }, { status: 400 })),
+        release: (s) =>
+          resolve(
+            s ? Response.json({ settings: s }) : Response.json({ error: "invalid", message: "no" }, { status: 400 }),
+          ),
       });
     })) as Fetch;
   return held;

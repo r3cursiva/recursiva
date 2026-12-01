@@ -18,7 +18,12 @@ export interface Mail {
 export type Mailer = (m: Mail) => Promise<void>;
 
 /** Sends a mail without making the request wait for it: a failure is logged ("<what> not sent"), never answered. */
-export function mailLater(mailer: Mailer, mail: Mail, log: { error(e: unknown, msg: string): void }, what: string): void {
+export function mailLater(
+  mailer: Mailer,
+  mail: Mail,
+  log: { error(e: unknown, msg: string): void },
+  what: string,
+): void {
   void mailer(mail).catch((e: unknown) => log.error(e, `${what} not sent`));
 }
 
@@ -27,7 +32,9 @@ export function mailLater(mailer: Mailer, mail: Mail, log: { error(e: unknown, m
  * (the guard lets loopback origins through, so a link could point at someone's localhost). A local run without one
  * uses the request's.
  */
-export const PUBLIC_ORIGIN = process.env.RSVA_ALLOWED_ORIGINS?.split(",").map((o) => o.trim()).find((o) => o.startsWith("https://"));
+export const PUBLIC_ORIGIN = process.env.RSVA_ALLOWED_ORIGINS?.split(",")
+  .map((o) => o.trim())
+  .find((o) => o.startsWith("https://"));
 export const linkOrigin = (requestOrigin: string | undefined): string => PUBLIC_ORIGIN ?? requestOrigin ?? "";
 
 /**
@@ -70,7 +77,9 @@ const SENDER_NAME = "recursiva";
 export function senderFromEnv(address: string | undefined): string {
   if (!address) throw new Error("RSVA_MAIL_FROM is required with RESEND_API_KEY, e.g. 'tracker@example.com'");
   if (!/^[^\s<>@"]+@[^\s<>@"]+$/.test(address))
-    throw new Error(`RSVA_MAIL_FROM is a bare address, e.g. 'tracker@example.com': the sender's name is ${SENDER_NAME} on every server`);
+    throw new Error(
+      `RSVA_MAIL_FROM is a bare address, e.g. 'tracker@example.com': the sender's name is ${SENDER_NAME} on every server`,
+    );
   return `${SENDER_NAME} <${address}>`;
 }
 
@@ -83,14 +92,25 @@ export function mailerFromEnv(env: NodeJS.ProcessEnv, log: (msg: string) => void
         method: "POST",
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
         // An empty html is a text-only mail (a person's choice on the Email page).
-        body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.headers ? { headers: m.headers } : {}), ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
+        body: JSON.stringify({
+          from,
+          to: [m.to],
+          subject: m.subject,
+          text: m.text,
+          ...(m.html ? { html: m.html } : {}),
+          ...(m.headers ? { headers: m.headers } : {}),
+          ...(m.replyTo ? { reply_to: m.replyTo } : {}),
+        }),
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) throw new Error(`Resend answered HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
     };
   }
-  if (env.RSVA_MAIL !== "log") throw new Error("no mailer: set RESEND_API_KEY and RSVA_MAIL_FROM, or RSVA_MAIL=log for a local run");
+  if (env.RSVA_MAIL !== "log")
+    throw new Error("no mailer: set RESEND_API_KEY and RSVA_MAIL_FROM, or RSVA_MAIL=log for a local run");
   if (!localOnly(env) && env.RSVA_ALLOW_LOG_MAIL !== "1")
-    throw new Error("RSVA_MAIL=log is only for a loopback-only server without a proxy: sign-in codes would reach the logs (RSVA_ALLOW_LOG_MAIL=1 if the logs are yours alone)");
+    throw new Error(
+      "RSVA_MAIL=log is only for a loopback-only server without a proxy: sign-in codes would reach the logs (RSVA_ALLOW_LOG_MAIL=1 if the logs are yours alone)",
+    );
   return async (m) => log(`mail to ${m.to}: ${m.subject}`);
 }

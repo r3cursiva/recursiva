@@ -10,12 +10,26 @@ test("an issue key parses in any case, to the project key in upper case", () => 
 
 test("an issue key's number goes up to what an int4 column holds", () => {
   expect(parseIssueKey("LAS-2147483647")).toStrictEqual({ projectKey: "LAS", number: 2147483647 });
-  for (const s of ["LAS-2147483648", "LAS-9999999999", "LAS-12345678901", "LAS-0", "LAS-027"]) expect(parseIssueKey(s), s).toBe(null);
+  for (const s of ["LAS-2147483648", "LAS-9999999999", "LAS-12345678901", "LAS-0", "LAS-027"])
+    expect(parseIssueKey(s), s).toBe(null);
 });
 
 test("only a whole key parses: a project key as PROJECT_KEY has it, one dash, a number", () => {
   expect(parseIssueKey("ABCDEFGHIJKL-1")).toStrictEqual({ projectKey: "ABCDEFGHIJKL", number: 1 });
-  for (const s of ["ABCDEFGHIJKLM-1", "2PLNR-1", "PLNR-1-2", "PLNR_X-1", "PLNR-", "-1", "PLNR 1", " PLNR-1", "PLNR-1 ", "a/PLNR-1", "PLNR-1x", ""])
+  for (const s of [
+    "ABCDEFGHIJKLM-1",
+    "2PLNR-1",
+    "PLNR-1-2",
+    "PLNR_X-1",
+    "PLNR-",
+    "-1",
+    "PLNR 1",
+    " PLNR-1",
+    "PLNR-1 ",
+    "a/PLNR-1",
+    "PLNR-1x",
+    "",
+  ])
     expect(parseIssueKey(s), JSON.stringify(s)).toBe(null);
   // The source is for larger patterns: a branch name builds on it.
   expect(new RegExp(`^${ISSUE_KEY}$`).test("PLNR-27")).toBe(true);
@@ -33,5 +47,10 @@ test("projects by key: a former key finds its project, a current key wins", () =
   expect(byKey.get("NEW")).toBe(a);
   expect(byKey.get("OLD")).toBe(a);
   expect(byKey.get("OLD2")).toBe(b);
-  expect(projectsByKey([{ key: "X", formerKeys: [] }, { key: "Y", formerKeys: ["X"] }]).get("X")?.key).toBe("X");
+  expect(
+    projectsByKey([
+      { key: "X", formerKeys: [] },
+      { key: "Y", formerKeys: ["X"] },
+    ]).get("X")?.key,
+  ).toBe("X");
 });

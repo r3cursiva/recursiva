@@ -17,7 +17,8 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
-  src: url("../../node_modules/@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2") format("woff2-variations");
+  src: url("../../node_modules/@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2")
+    format("woff2-variations");
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 @font-face {
@@ -25,9 +26,11 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
-  src: url("../../node_modules/@fontsource-variable/onest/files/onest-latin-ext-wght-normal.woff2") format("woff2-variations");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
-    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  src: url("../../node_modules/@fontsource-variable/onest/files/onest-latin-ext-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
   font-family: "Onest Variable";
@@ -37,9 +40,11 @@
      it from there (apps/web/build/shell.ts), which Chrome needs to use an optional font at all. */
   font-display: optional;
   font-weight: 100 900;
-  src: url("../../node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2") format("woff2-variations");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
-    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url("../../node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 /* Classes used by the component sources; the app adds its own sources automatically. */
@@ -73,175 +78,189 @@
 }
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: "Onest Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-heading: var(--font-sans);
+  --font-sans: "Onest Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-    /* Ledger colors, by their design-system names. The design system's `accent` is `signal` here: shadcn already
+  /* Ledger colors, by their design-system names. The design system's `accent` is `signal` here: shadcn already
        uses `accent` for hover fills. Its `input` (a field's fill) is `field`: shadcn's `input` is a border. */
-    --color-ground: var(--ql-ground);
-    --color-panel: var(--ql-panel);
-    --color-group: var(--ql-group);
-    --color-row-hover: var(--ql-row-hover);
-    --color-row-selected: var(--ql-row-selected);
-    --color-nav-current: var(--ql-nav-current);
-    --color-rule: var(--ql-rule);
-    --color-rule-soft: var(--ql-rule-soft);
-    --color-rule-strong: var(--ql-rule-strong);
-    /* The window's frame on a wide screen: the ground the blocks (.pane) lie on, darker than they are in every theme so
+  --color-ground: var(--ql-ground);
+  --color-panel: var(--ql-panel);
+  --color-group: var(--ql-group);
+  --color-row-hover: var(--ql-row-hover);
+  --color-row-selected: var(--ql-row-selected);
+  --color-nav-current: var(--ql-nav-current);
+  --color-rule: var(--ql-rule);
+  --color-rule-soft: var(--ql-rule-soft);
+  --color-rule-strong: var(--ql-rule-strong);
+  /* The window's frame on a wide screen: the ground the blocks (.pane) lie on, darker than they are in every theme so
        that they rise from it (the theme's rail), and their edge, the soft rule (the Framed* artboards). */
-    --color-frame: var(--ql-rail);
-    --color-frame-line: var(--ql-rule-soft);
-    /* The rail itself, for what sits sunk in a pane as the frame does: a quiet Segmented's group (the artboards' `ql-seg`). */
-    --color-rail: var(--ql-rail);
-    --color-control-border: var(--ql-control-border);
-    --color-ink: var(--ql-ink);
-    --color-ink-2: var(--ql-ink-2);
-    --color-ink-3: var(--ql-ink-3);
-    --color-faint: var(--ql-faint);
-    --color-inverse: var(--ql-inverse);
-    --color-inverse-ink: var(--ql-inverse-ink);
-    --color-kbd-on-inverse: var(--ql-kbd-on-inverse);
-    --color-kbd-ink-on-inverse: var(--ql-kbd-ink-on-inverse);
-    --color-inverse-ink-2: var(--ql-inverse-ink-2);
-    --color-inverse-line: var(--ql-inverse-line);
-    --color-field: var(--ql-field);
-    --color-code: var(--ql-code);
-    --color-signal: var(--ql-signal);
-    --color-signal-ink: var(--ql-signal-ink);
-    --color-signal-text: var(--ql-signal-text);
-    --color-avatar-sand: var(--ql-avatar-sand);
-    --color-avatar-sage: var(--ql-avatar-sage);
-    --color-avatar-mauve: var(--ql-avatar-mauve);
-    --color-avatar-slate: var(--ql-avatar-slate);
-    --color-avatar-clay: var(--ql-avatar-clay);
-    --color-avatar-moss: var(--ql-avatar-moss);
-    --color-avatar-teal: var(--ql-avatar-teal);
-    --color-avatar-iris: var(--ql-avatar-iris);
-    --color-ws-teal: var(--ql-ws-teal);
-    --color-ws-indigo: var(--ql-ws-indigo);
-    --color-ws-umber: var(--ql-ws-umber);
-    --color-ws-slate: var(--ql-ws-slate);
-    --color-ws-ochre: var(--ql-ws-ochre);
-    --color-ws-olive: var(--ql-ws-olive);
-    --color-ws-forest: var(--ql-ws-forest);
-    --color-ws-cobalt: var(--ql-ws-cobalt);
-    --color-ws-plum: var(--ql-ws-plum);
-    --color-ws-rose: var(--ql-ws-rose);
-    /* Status and priority glyphs (Quire Ledger, "Ink for content, color for state"): color lives in the glyph only. */
-    --color-status-backlog: var(--ql-status-backlog);
-    --color-status-todo: var(--ql-status-todo);
-    --color-status-progress: var(--ql-status-progress);
-    --color-status-review: var(--ql-status-review);
-    --color-status-approved: var(--ql-status-approved);
-    --color-status-done: var(--ql-status-done);
-    --color-status-canceled: var(--ql-status-canceled);
-    --color-priority-level: var(--ql-priority-level);
-    /* Feedback, for outcomes only (saved, connected, offline): never a status. */
-    --color-success: var(--ql-success);
-    --color-warning: var(--ql-warning);
-    --color-error: var(--ql-error);
-    --color-error-bg: var(--ql-error-bg);
-    --color-error-line: var(--ql-error-line);
-    --color-error-on-inverse: var(--ql-error-on-inverse);
-    /* A delete button's fill under white text. */
-    --color-danger: var(--ql-danger);
-    --animate-glyph-pop: glyph-pop 300ms var(--ease-spring);
-    --animate-chip-flash: chip-flash 800ms ease-out;
-    --animate-shake: shake 380ms ease;
-    /* The Subscribe bell (PLNR-28): it rings when turned on, hushes when turned off. */
-    --animate-bell-ring: bell-ring 550ms ease;
-    --animate-bell-hush: bell-hush 300ms ease;
+  --color-frame: var(--ql-rail);
+  --color-frame-line: var(--ql-rule-soft);
+  /* The rail itself, for what sits sunk in a pane as the frame does: a quiet Segmented's group (the artboards' `ql-seg`). */
+  --color-rail: var(--ql-rail);
+  --color-control-border: var(--ql-control-border);
+  --color-ink: var(--ql-ink);
+  --color-ink-2: var(--ql-ink-2);
+  --color-ink-3: var(--ql-ink-3);
+  --color-faint: var(--ql-faint);
+  --color-inverse: var(--ql-inverse);
+  --color-inverse-ink: var(--ql-inverse-ink);
+  --color-kbd-on-inverse: var(--ql-kbd-on-inverse);
+  --color-kbd-ink-on-inverse: var(--ql-kbd-ink-on-inverse);
+  --color-inverse-ink-2: var(--ql-inverse-ink-2);
+  --color-inverse-line: var(--ql-inverse-line);
+  --color-field: var(--ql-field);
+  --color-code: var(--ql-code);
+  --color-signal: var(--ql-signal);
+  --color-signal-ink: var(--ql-signal-ink);
+  --color-signal-text: var(--ql-signal-text);
+  --color-avatar-sand: var(--ql-avatar-sand);
+  --color-avatar-sage: var(--ql-avatar-sage);
+  --color-avatar-mauve: var(--ql-avatar-mauve);
+  --color-avatar-slate: var(--ql-avatar-slate);
+  --color-avatar-clay: var(--ql-avatar-clay);
+  --color-avatar-moss: var(--ql-avatar-moss);
+  --color-avatar-teal: var(--ql-avatar-teal);
+  --color-avatar-iris: var(--ql-avatar-iris);
+  --color-ws-teal: var(--ql-ws-teal);
+  --color-ws-indigo: var(--ql-ws-indigo);
+  --color-ws-umber: var(--ql-ws-umber);
+  --color-ws-slate: var(--ql-ws-slate);
+  --color-ws-ochre: var(--ql-ws-ochre);
+  --color-ws-olive: var(--ql-ws-olive);
+  --color-ws-forest: var(--ql-ws-forest);
+  --color-ws-cobalt: var(--ql-ws-cobalt);
+  --color-ws-plum: var(--ql-ws-plum);
+  --color-ws-rose: var(--ql-ws-rose);
+  /* Status and priority glyphs (Quire Ledger, "Ink for content, color for state"): color lives in the glyph only. */
+  --color-status-backlog: var(--ql-status-backlog);
+  --color-status-todo: var(--ql-status-todo);
+  --color-status-progress: var(--ql-status-progress);
+  --color-status-review: var(--ql-status-review);
+  --color-status-approved: var(--ql-status-approved);
+  --color-status-done: var(--ql-status-done);
+  --color-status-canceled: var(--ql-status-canceled);
+  --color-priority-level: var(--ql-priority-level);
+  /* Feedback, for outcomes only (saved, connected, offline): never a status. */
+  --color-success: var(--ql-success);
+  --color-warning: var(--ql-warning);
+  --color-error: var(--ql-error);
+  --color-error-bg: var(--ql-error-bg);
+  --color-error-line: var(--ql-error-line);
+  --color-error-on-inverse: var(--ql-error-on-inverse);
+  /* A delete button's fill under white text. */
+  --color-danger: var(--ql-danger);
+  --animate-glyph-pop: glyph-pop 300ms var(--ease-spring);
+  --animate-chip-flash: chip-flash 800ms ease-out;
+  --animate-shake: shake 380ms ease;
+  /* The Subscribe bell (PLNR-28): it rings when turned on, hushes when turned off. */
+  --animate-bell-ring: bell-ring 550ms ease;
+  --animate-bell-hush: bell-hush 300ms ease;
 
-    /* shadcn's names, as the components use them. */
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
+  /* shadcn's names, as the components use them. */
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
 
-    /* Radii 3 · 4 · 6 · 8: glyphs and hints, tokens and small buttons, controls and cards, popovers and toasts. */
-    --radius-xs: 3px;
-    --radius-sm: 4px;
-    --radius-md: 6px;
-    --radius-lg: 8px;
-    --radius-xl: 8px;
-    --radius-2xl: 10px;
-    --radius-3xl: 12px;
-    --radius-4xl: 14px;
+  /* Radii 3 · 4 · 6 · 8: glyphs and hints, tokens and small buttons, controls and cards, popovers and toasts. */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
+  --radius-3xl: 12px;
+  --radius-4xl: 14px;
 
-    /* Hairlines carry structure; only what floats has a shadow. */
-    --shadow-lift: var(--ql-shadow-lift);
-    --shadow-pop: var(--ql-shadow-pop);
-    --shadow-toast: var(--ql-shadow-toast);
-    --shadow-modal: var(--ql-shadow-modal);
+  /* Hairlines carry structure; only what floats has a shadow. */
+  --shadow-lift: var(--ql-shadow-lift);
+  --shadow-pop: var(--ql-shadow-pop);
+  --shadow-toast: var(--ql-shadow-toast);
+  --shadow-modal: var(--ql-shadow-modal);
 
-    /* Motion: hover tints, and the slightly springy press, lift and fill. */
-    --ease-spring: cubic-bezier(0.3, 0.7, 0.3, 1.3);
-    --ease-bounce: cubic-bezier(0.3, 0.7, 0.3, 1.6);
+  /* Motion: hover tints, and the slightly springy press, lift and fill. */
+  --ease-spring: cubic-bezier(0.3, 0.7, 0.3, 1.3);
+  --ease-bounce: cubic-bezier(0.3, 0.7, 0.3, 1.6);
 
-    @keyframes bell-ring {
-        0% { transform: rotate(0); }
-        20% { transform: rotate(16deg); }
-        40% { transform: rotate(-12deg); }
-        60% { transform: rotate(8deg); }
-        80% { transform: rotate(-4deg); }
-        100% { transform: rotate(0); }
+  @keyframes bell-ring {
+    0% {
+      transform: rotate(0);
     }
-    @keyframes bell-hush {
-        40% { transform: scale(0.8); }
+    20% {
+      transform: rotate(16deg);
     }
+    40% {
+      transform: rotate(-12deg);
+    }
+    60% {
+      transform: rotate(8deg);
+    }
+    80% {
+      transform: rotate(-4deg);
+    }
+    100% {
+      transform: rotate(0);
+    }
+  }
+  @keyframes bell-hush {
+    40% {
+      transform: scale(0.8);
+    }
+  }
 
-    /* A status glyph that changed pops in (StateIcon); never on first render. */
-    @keyframes chip-flash {
-      from {
-        background: var(--ql-row-selected);
-      }
-      to {
-        background: transparent;
-      }
+  /* A status glyph that changed pops in (StateIcon); never on first render. */
+  @keyframes chip-flash {
+    from {
+      background: var(--ql-row-selected);
     }
-    @keyframes shake {
-      20% {
-        transform: translateX(-6px);
-      }
-      40% {
-        transform: translateX(5px);
-      }
-      60% {
-        transform: translateX(-3px);
-      }
-      80% {
-        transform: translateX(2px);
-      }
+    to {
+      background: transparent;
     }
-    @keyframes glyph-pop {
-        from {
-            transform: scale(0.6);
-            opacity: 0.4;
-        }
+  }
+  @keyframes shake {
+    20% {
+      transform: translateX(-6px);
     }
+    40% {
+      transform: translateX(5px);
+    }
+    60% {
+      transform: translateX(-3px);
+    }
+    80% {
+      transform: translateX(2px);
+    }
+  }
+  @keyframes glyph-pop {
+    from {
+      transform: scale(0.6);
+      opacity: 0.4;
+    }
+  }
 }
 
 /* The type scale (the design system's `type` tokens): Onest for text, JetBrains Mono (font-mono) for IDs and numbers.
@@ -250,53 +269,53 @@
    On a phone (the artboards' scale) the text sizes step up: read at arm's length, tapped with a finger. The sizes are
    variables, so a step is set once here. Uppercase eyebrows add tracking-[0.08em]. */
 @theme inline {
-    --text-title-xl: 28px;
-    --text-title-xl--line-height: 1.2;
-    --text-title-xl--letter-spacing: -0.025em;
-    --text-title-lg: 24px;
-    --text-title-lg--line-height: 1.15;
-    --text-title-lg--letter-spacing: -0.02em;
-    --text-title-md: 18px;
-    --text-title-md--line-height: 1.3;
-    --text-title-md--letter-spacing: -0.01em;
-    --text-body-lg: var(--size-body-lg);
-    --text-body-lg--line-height: 1.6;
-    --text-body: var(--size-body);
-    --text-body--line-height: 1.4;
-    --text-label: var(--size-label);
-    --text-label--line-height: 1.4;
-    --text-caption: var(--size-caption);
-    --text-caption--line-height: 1.4;
-    --text-id: 11.5px;
-    --text-id--line-height: 1.4;
-    --text-meta: var(--size-meta);
-    --text-meta--line-height: 1.4;
-    --text-overline: var(--size-overline);
-    --text-overline--line-height: 1.4;
-    /* Roles of the shared components: a size and line height on a desktop and on a phone. A row of a menu, a select or
+  --text-title-xl: 28px;
+  --text-title-xl--line-height: 1.2;
+  --text-title-xl--letter-spacing: -0.025em;
+  --text-title-lg: 24px;
+  --text-title-lg--line-height: 1.15;
+  --text-title-lg--letter-spacing: -0.02em;
+  --text-title-md: 18px;
+  --text-title-md--line-height: 1.3;
+  --text-title-md--letter-spacing: -0.01em;
+  --text-body-lg: var(--size-body-lg);
+  --text-body-lg--line-height: 1.6;
+  --text-body: var(--size-body);
+  --text-body--line-height: 1.4;
+  --text-label: var(--size-label);
+  --text-label--line-height: 1.4;
+  --text-caption: var(--size-caption);
+  --text-caption--line-height: 1.4;
+  --text-id: 11.5px;
+  --text-id--line-height: 1.4;
+  --text-meta: var(--size-meta);
+  --text-meta--line-height: 1.4;
+  --text-overline: var(--size-overline);
+  --text-overline--line-height: 1.4;
+  /* Roles of the shared components: a size and line height on a desktop and on a phone. A row of a menu, a select or
        the editor's @ list; on a phone a row of a bottom sheet. */
-    --text-menu: var(--size-menu);
-    --text-menu--line-height: var(--leading-menu);
+  --text-menu: var(--size-menu);
+  --text-menu--line-height: var(--leading-menu);
 }
 :root {
-    --size-body-lg: 14.5px;
-    --size-body: 13px;
-    --size-label: 12.5px;
-    --size-caption: 12px;
-    --size-meta: 11px;
-    --size-overline: 10.5px;
-    --size-menu: 12px;
-    --leading-menu: calc(16px + var(--air));
-    @variant max-md {
-        --size-body-lg: 15px;
-        --size-body: 14px;
-        --size-label: 13.5px;
-        --size-caption: 13px;
-        --size-meta: 11.5px;
-        --size-overline: 11px;
-        --size-menu: 15px;
-        --leading-menu: 1.3;
-    }
+  --size-body-lg: 14.5px;
+  --size-body: 13px;
+  --size-label: 12.5px;
+  --size-caption: 12px;
+  --size-meta: 11px;
+  --size-overline: 10.5px;
+  --size-menu: 12px;
+  --leading-menu: calc(16px + var(--air));
+  @variant max-md {
+    --size-body-lg: 15px;
+    --size-body: 14px;
+    --size-label: 13.5px;
+    --size-caption: 13px;
+    --size-meta: 11.5px;
+    --size-overline: 11px;
+    --size-menu: 15px;
+    --leading-menu: 1.3;
+  }
 }
 /* Rich text: descriptions and comments, read and edited (packages/editor content.css reads --rich-*). A component names
    the role of its text; the numbers are here. The root holds an edited description and the composer: on a phone 16px,
@@ -304,45 +323,45 @@
    --rich-image is the tallest a picture is drawn in the text: a preview in a comment and the composer, more in a
    description, which is a document. */
 :root {
-    --rich-size: 13.5px;
-    --rich-leading: 1.55;
-    --rich-gap: 8px;
-    --rich-image: 320px;
-    @variant max-md {
-        --rich-size: 16px;
-        --rich-leading: 1.5;
-    }
+  --rich-size: 13.5px;
+  --rich-leading: 1.55;
+  --rich-gap: 8px;
+  --rich-image: 320px;
+  @variant max-md {
+    --rich-size: 16px;
+    --rich-leading: 1.5;
+  }
 }
 /* The description on the issue's page and panel. */
 @utility rich-description {
-    --rich-image: 480px;
-    @variant max-md {
-        --rich-size: 15px;
-    }
+  --rich-image: 480px;
+  @variant max-md {
+    --rich-size: 15px;
+  }
 }
 /* The description in the new-issue dialog. */
 @utility rich-new-description {
-    --rich-image: 480px;
-    @variant md {
-        --rich-size: 14px;
-        --rich-leading: 1.6;
-    }
+  --rich-image: 480px;
+  @variant md {
+    --rich-size: 14px;
+    --rich-leading: 1.6;
+  }
 }
 /* A comment, and a reply in its thread. */
 @utility rich-comment {
-    --rich-size: 13.5px;
-    --rich-leading: 1.6;
-    @variant max-md {
-        --rich-size: 14.5px;
-        --rich-leading: 1.55;
-    }
+  --rich-size: 13.5px;
+  --rich-leading: 1.6;
+  @variant max-md {
+    --rich-size: 14.5px;
+    --rich-leading: 1.55;
+  }
 }
 @utility rich-reply {
-    --rich-size: 13px;
-    --rich-leading: 1.6;
-    @variant max-md {
-        --rich-size: 14px;
-    }
+  --rich-size: 13px;
+  --rich-leading: 1.6;
+  @variant max-md {
+    --rich-size: 14px;
+  }
 }
 /* A small mono label in capitals over a group of rows or fields: a section of settings, a table's column heads. */
 @utility eyebrow {
@@ -352,7 +371,7 @@
 /* A link lights up with a row's hover background and keeps its text; nothing is underlined. `link-plate` is a link in a
    line of text: its margins cancel its padding, so the line doesn't move. */
 @utility link-plate {
-  @apply -mx-1 rounded-[5px] px-1 outline-none transition-colors duration-120 hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring;
+  @apply -mx-1 rounded-[5px] px-1 transition-colors duration-120 outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring;
 }
 
 /* A ruled row of a panel holding a link: the background is a layer of its own, rounded and wider than the row as a pull
@@ -400,13 +419,14 @@
   left: anchor(left);
   width: anchor-size(width);
   height: anchor-size(height);
-  transition: left 300ms var(--ease-spring), width 300ms var(--ease-spring);
+  transition:
+    left 300ms var(--ease-spring),
+    width 300ms var(--ease-spring);
 
   @supports not (anchor-scope: --a) {
     display: none;
   }
 }
-
 
 /* A block of the window on a wide screen: the sidebar, the screen beside it, each pane of a split. It lies on the frame
    (App.tsx) with a gap around it, its corners rounded and its edge drawn, as a browser frames a page. A block that holds
@@ -516,7 +536,8 @@
 /* While the focus is in the issue pane the keys act there (PLNR-304): the list's cursor steps back to a lighter tint, as
    the selection of a window that is not in front. A row marked for a bulk action keeps its tint. Unlayered, over the
    rows' own background utilities. */
-[data-slot="split-view"]:has(> [data-slot="split-detail"]:focus-within) > [data-slot="split-list"]
+[data-slot="split-view"]:has(> [data-slot="split-detail"]:focus-within)
+  > [data-slot="split-list"]
   .list-row:is([aria-current], :has(> [aria-selected="true"])):not(:has(input:checked)) {
   background-color: color-mix(in oklab, var(--color-row-selected) 40%, transparent);
 }
@@ -530,7 +551,9 @@
   body {
     @apply bg-background text-body text-foreground;
   }
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3 {
     text-wrap: balance;
   }
   /* A touch screen: no grey flash on tap, no double-tap zoom delay, no rubber band around the app's own scrollers. */
@@ -539,10 +562,15 @@
       -webkit-tap-highlight-color: transparent;
       text-size-adjust: 100%;
     }
-    html, body {
+    html,
+    body {
       overscroll-behavior: none;
     }
-    a, button, [role="button"], [role="option"], [role="menuitem"] {
+    a,
+    button,
+    [role="button"],
+    [role="option"],
+    [role="menuitem"] {
       touch-action: manipulation;
     }
     /* Shortcuts are for a keyboard. */
@@ -551,7 +579,9 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    *, ::before, ::after {
+    *,
+    ::before,
+    ::after {
       animation-duration: 1ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 1ms !important;

@@ -39,7 +39,9 @@ const server = createServer((req, res) => {
   const file = (req.url ?? "/").split("?")[0] === "/" ? "index.html" : (req.url ?? "").split("?")[0]!.slice(1);
   try {
     const body = readFileSync(join(dir, file));
-    res.writeHead(200, { "content-type": file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "text/html" });
+    res.writeHead(200, {
+      "content-type": file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "text/html",
+    });
     res.end(body);
   } catch {
     res.writeHead(404).end();
@@ -47,7 +49,6 @@ const server = createServer((req, res) => {
 });
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
 const url = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}/`;
-
 
 async function mount(browser: Browser, doc: string): Promise<number[]> {
   const out: number[] = [];
@@ -69,7 +70,9 @@ async function keys(browser: Browser, cpu: number, n: number): Promise<number[]>
   await profiledPage(ctx, { page, cpu });
   // The caret in a long paragraph near the middle of the document.
   await page.evaluate(() => {
-    const ps = [...document.querySelectorAll<HTMLElement>(".ProseMirror p")].filter((p) => (p.textContent ?? "").length > 40);
+    const ps = [...document.querySelectorAll<HTMLElement>(".ProseMirror p")].filter(
+      (p) => (p.textContent ?? "").length > 40,
+    );
     const p = ps[Math.floor(ps.length / 2)]!;
     p.scrollIntoView({ block: "center" });
     const r = document.createRange();
@@ -100,7 +103,9 @@ async function keys(browser: Browser, cpu: number, n: number): Promise<number[]>
   }
   await page.waitForTimeout(300);
   const lat = await page.evaluate(() => (window as unknown as { lat: number[] }).lat);
-  const landed = await page.evaluate(() => document.querySelector(".ProseMirror")!.textContent!.includes("lorem ipsum dolor"));
+  const landed = await page.evaluate(() =>
+    document.querySelector(".ProseMirror")!.textContent!.includes("lorem ipsum dolor"),
+  );
   if (!landed) throw new Error("the typed text did not reach the document");
   await ctx.close();
   return lat;
@@ -124,13 +129,45 @@ try {
   }
   await browser.close();
   const size = readFileSync(join(dir, "harness.js")).length;
-  console.log(`Harness bundle: ${(size / 1024).toFixed(0)} KiB minified (editor, toolbar, React). Median of ${RUNS} mounts; ` +
-      `${KEY_ROUNDS} rounds of 100 keystrokes on a device 4× slower than the reference Mac, median of the rounds.\n`);
+  console.log(
+    `Harness bundle: ${(size / 1024).toFixed(0)} KiB minified (editor, toolbar, React). Median of ${RUNS} mounts; ` +
+      `${KEY_ROUNDS} rounds of 100 keystrokes on a device 4× slower than the reference Mac, median of the rounds.\n`,
+  );
   const metrics: Metric[] = [
-    { key: "editor.mount.3k5", label: "mount, 3.5 KB description (norm.)", value: quantile(small, 0.5) / factor, unit: "ms", ratchet: false },
-    { key: "editor.mount.50k", label: "mount, 50 KB document (norm.)", value: quantile(large, 0.5) / factor, unit: "ms", ratchet: false },
-    { key: "editor.keys.p50.x4", label: "keystroke → frame p50, 4× slower than ref.", value: quantile(rounds.map((r) => quantile(r.x4, 0.5)), 0.5), unit: "ms", ratchet: false },
-    { key: "editor.keys.p95.x4", label: "keystroke → frame p95, 4× slower than ref.", value: quantile(rounds.map((r) => quantile(r.x4, 0.95)), 0.5), unit: "ms", ratchet: false },
+    {
+      key: "editor.mount.3k5",
+      label: "mount, 3.5 KB description (norm.)",
+      value: quantile(small, 0.5) / factor,
+      unit: "ms",
+      ratchet: false,
+    },
+    {
+      key: "editor.mount.50k",
+      label: "mount, 50 KB document (norm.)",
+      value: quantile(large, 0.5) / factor,
+      unit: "ms",
+      ratchet: false,
+    },
+    {
+      key: "editor.keys.p50.x4",
+      label: "keystroke → frame p50, 4× slower than ref.",
+      value: quantile(
+        rounds.map((r) => quantile(r.x4, 0.5)),
+        0.5,
+      ),
+      unit: "ms",
+      ratchet: false,
+    },
+    {
+      key: "editor.keys.p95.x4",
+      label: "keystroke → frame p95, 4× slower than ref.",
+      value: quantile(
+        rounds.map((r) => quantile(r.x4, 0.95)),
+        0.5,
+      ),
+      unit: "ms",
+      ratchet: false,
+    },
   ];
   console.log(
     `CPU benchmark ${cpuRef.ms.toFixed(0)} ms vs ${cpuRef.reference} ms on the reference Mac: mounts divided by ${factor.toFixed(2)}, ` +

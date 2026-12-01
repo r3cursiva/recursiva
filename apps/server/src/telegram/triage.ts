@@ -46,11 +46,21 @@ async function queue(userId: string, project: string | null): Promise<{ items: F
     const p = project ? n.byKey.get(project.toUpperCase()) : undefined;
     if (p) known = true;
     if (project && !p) continue;
-    const proposals = new Set([...n.labels.values()].filter((l) => isProposalLabel(l.name) && (!p || l.projectId === null || l.projectId === p.id)).map((l) => l.id));
+    const proposals = new Set(
+      [...n.labels.values()]
+        .filter((l) => isProposalLabel(l.name) && (!p || l.projectId === null || l.projectId === p.id))
+        .map((l) => l.id),
+    );
     if (proposals.size) labelled = true;
     for (const i of await loadIssues(w.workspaceId, p?.id)) {
       const live = n.projects.get(i.projectId);
-      if (live && !live.archivedAt && i.labelIds.some((l) => proposals.has(l)) && isOpenIssue(i, n.states.get(i.stateId)?.group)) items.push({ ...w, n, issue: i, key: keyOf(n, i) });
+      if (
+        live &&
+        !live.archivedAt &&
+        i.labelIds.some((l) => proposals.has(l)) &&
+        isOpenIssue(i, n.states.get(i.stateId)?.group)
+      )
+        items.push({ ...w, n, issue: i, key: keyOf(n, i) });
     }
   }
   if (!known) return { none: `No project ${project} that you can write in.` };
@@ -60,8 +70,16 @@ async function queue(userId: string, project: string | null): Promise<{ items: F
 
 /** The first lines of the issue's description. */
 async function excerpt(f: Found): Promise<string> {
-  const [row] = await db.select({ doc: schema.document.doc }).from(schema.document).where(eq(schema.document.id, f.issue.id));
-  const text = (row?.doc ? toMarkdown(row.doc as DocNode) : "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, LINES).join("\n");
+  const [row] = await db
+    .select({ doc: schema.document.doc })
+    .from(schema.document)
+    .where(eq(schema.document.id, f.issue.id));
+  const text = (row?.doc ? toMarkdown(row.doc as DocNode) : "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, LINES)
+    .join("\n");
   return text.length > EXCERPT ? `${text.slice(0, EXCERPT - 1)}…` : text;
 }
 
@@ -70,7 +88,11 @@ const SIMILAR = 3;
 
 /** "Similar: PLNR-12 Title, PLNR-9 Title", or nothing: what the proposal may duplicate, scored as the API and the panel score it. */
 async function similar(f: Found): Promise<string> {
-  const { similar: found } = similarTo(f.n, await loadIssues(f.workspaceId), f.issue.title, { limit: SIMILAR, exclude: f.issue.id, projectId: f.issue.projectId });
+  const { similar: found } = similarTo(f.n, await loadIssues(f.workspaceId), f.issue.title, {
+    limit: SIMILAR,
+    exclude: f.issue.id,
+    projectId: f.issue.projectId,
+  });
   return found.length ? html`Similar: ${found.flatMap((m, n) => [n ? ", " : "", m.key, " ", m.title])}`.value : "";
 }
 
@@ -117,12 +139,18 @@ export async function triagePage(userId: string, args: string): Promise<Page> {
 /** The first card after `issue` in the queue, or the end. */
 async function next(items: Found[], issue: Issue, project: string | null, note: string, undo?: string): Promise<Page> {
   const at = items.findIndex((x) => x.issue.id !== issue.id && order(x.issue, issue) > 0);
-  return at < 0 ? { text: undo ? `${DONE} ${note}` : DONE, buttons: undo ? [[{ text: "Undo", data: `u:${undo}` }]] : [] } : draw(items, at, project, undefined, undo);
+  return at < 0
+    ? { text: undo ? `${DONE} ${note}` : DONE, buttons: undo ? [[{ text: "Undo", data: `u:${undo}` }]] : [] }
+    : draw(items, at, project, undefined, undo);
 }
 
 /** A pressed `t:c:` or `t:s:` button: `text` is the message's, which names the project asked for. An Approve (`t:a:`)
  * from a card drawn before 2026-11-06 is refused. */
-export async function pressTriage(userId: string, data: string, text: string | undefined): Promise<{ page: Page; toast?: string }> {
+export async function pressTriage(
+  userId: string,
+  data: string,
+  text: string | undefined,
+): Promise<{ page: Page; toast?: string }> {
   const [, action, id] = data.split(":");
   if (action !== "c" && action !== "s") return { page: finished(APPROVE), toast: APPROVE };
   const project = projectOf(text);
@@ -136,9 +164,22 @@ export async function pressTriage(userId: string, data: string, text: string | u
   const states = [...f.n.states.values()].filter((s) => s.projectId === f.issue.projectId);
   const set = { stateId: states.find((s) => s.group === "cancelled" && offeredState(s))?.id };
   const at = q.items.findIndex((x) => x.issue.id === f.issue.id);
-  if (!set.stateId) return { page: await draw(q.items, at, project, "The project has no such state."), toast: "The project has no such state" };
+  if (!set.stateId)
+    return {
+      page: await draw(q.items, at, project, "The project has no such state."),
+      toast: "The project has no such state",
+    };
   const w = await writeChange(userId, f, set);
   if ("why" in w) return { page: await draw(q.items, at, project, w.why), toast: w.why };
   const said = `${f.key} cancelled`;
-  return { page: await next(q.items.filter((x) => x.issue.id !== f.issue.id), f.issue, project, `${said}.`, "token" in w ? w.token : undefined), toast: said };
+  return {
+    page: await next(
+      q.items.filter((x) => x.issue.id !== f.issue.id),
+      f.issue,
+      project,
+      `${said}.`,
+      "token" in w ? w.token : undefined,
+    ),
+    toast: said,
+  };
 }

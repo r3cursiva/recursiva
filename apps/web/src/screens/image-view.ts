@@ -39,7 +39,13 @@ export const opensImage = (editable: boolean, clicks: number): boolean => !edita
 export function gallery(images: Viewed["images"], clicked: string): Viewed {
   const seen = new Set<string>();
   const unique = images.filter((i) => !seen.has(i.src) && seen.add(i.src));
-  return { images: unique, index: Math.max(0, unique.findIndex((i) => i.src === clicked)) };
+  return {
+    images: unique,
+    index: Math.max(
+      0,
+      unique.findIndex((i) => i.src === clicked),
+    ),
+  };
 }
 
 const shown = (img: HTMLImageElement): ViewedImage => ({ src: img.getAttribute("src") ?? "", alt: img.alt });
@@ -49,7 +55,9 @@ function onClick(e: MouseEvent): void {
   const img = e.target instanceof HTMLImageElement && e.target.closest(".rich-text") ? e.target : null;
   if (!img || !opensImage(!!img.closest("[contenteditable=true]"), e.detail)) return;
   e.preventDefault();
-  imageView.show(gallery([...document.querySelectorAll<HTMLImageElement>(".rich-text img")].map(shown), shown(img).src));
+  imageView.show(
+    gallery([...document.querySelectorAll<HTMLImageElement>(".rich-text img")].map(shown), shown(img).src),
+  );
 }
 
 /** Installs the listener; returns its removal. */

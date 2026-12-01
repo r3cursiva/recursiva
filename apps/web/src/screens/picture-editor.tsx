@@ -37,7 +37,11 @@ export async function readPicture(file: Blob): Promise<ImageBitmap> {
   const k = WORK_SIDE / Math.max(bmp.width, bmp.height);
   if (k >= 1) return bmp;
   try {
-    const small = await createImageBitmap(bmp, { resizeWidth: Math.round(bmp.width * k), resizeHeight: Math.round(bmp.height * k), resizeQuality: "high" });
+    const small = await createImageBitmap(bmp, {
+      resizeWidth: Math.round(bmp.width * k),
+      resizeHeight: Math.round(bmp.height * k),
+      resizeQuality: "high",
+    });
     bmp.close();
     return small;
   } catch {
@@ -45,7 +49,8 @@ export async function readPicture(file: Blob): Promise<ImageBitmap> {
   }
 }
 
-const blobOf = (c: HTMLCanvasElement, type: string, quality: number) => new Promise<Blob | null>((done) => c.toBlob(done, type, quality));
+const blobOf = (c: HTMLCanvasElement, type: string, quality: number) =>
+  new Promise<Blob | null>((done) => c.toBlob(done, type, quality));
 
 /** The square `r` of the image as the picture to upload. */
 async function encodePicture(img: ImageBitmap, r: { x: number; y: number; side: number }): Promise<Blob> {
@@ -57,7 +62,11 @@ async function encodePicture(img: ImageBitmap, r: { x: number; y: number; side: 
   const y = Math.floor(r.y);
   const side = Math.max(1, Math.min(Math.round(r.side), img.width - x, img.height - y));
   // createImageBitmap's resize filters a many-times reduction better than one drawImage step does.
-  const cut = await createImageBitmap(img, x, y, side, side, { resizeWidth: PICTURE_SIDE, resizeHeight: PICTURE_SIDE, resizeQuality: "high" }).catch(() => null);
+  const cut = await createImageBitmap(img, x, y, side, side, {
+    resizeWidth: PICTURE_SIDE,
+    resizeHeight: PICTURE_SIDE,
+    resizeQuality: "high",
+  }).catch(() => null);
   if (cut) {
     ctx.drawImage(cut, 0, 0);
     cut.close();
@@ -88,7 +97,19 @@ const mid = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y)
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** `onClosed`: the dialog is gone, after its closing animation; the image may go then. */
-export function PictureEditor({ image, open, onClose, onClosed, onPickAnother }: { image: ImageBitmap; open: boolean; onClose: () => void; onClosed: () => void; onPickAnother: () => void }) {
+export function PictureEditor({
+  image,
+  open,
+  onClose,
+  onClosed,
+  onPickAnother,
+}: {
+  image: ImageBitmap;
+  open: boolean;
+  onClose: () => void;
+  onClosed: () => void;
+  onPickAnother: () => void;
+}) {
   const frame: Frame = useMemo(() => ({ w: image.width, h: image.height, d: 1 }), [image]);
   const [view, setView] = useState<View>(CENTRED);
   const [stage, setStage] = useState(0);
@@ -113,7 +134,13 @@ export function PictureEditor({ image, open, onClose, onClosed, onPickAnother }:
     const d = stage - 2 * INSET;
     const k = scaleOf(frame, view.zoom) * d;
     const ctx = sized(canvas, stage);
-    ctx.drawImage(image, stage / 2 + view.x * d - (image.width * k) / 2, stage / 2 + view.y * d - (image.height * k) / 2, image.width * k, image.height * k);
+    ctx.drawImage(
+      image,
+      stage / 2 + view.x * d - (image.width * k) / 2,
+      stage / 2 + view.y * d - (image.height * k) / 2,
+      image.width * k,
+      image.height * k,
+    );
     const r = cropRect(frame, view);
     PREVIEWS.forEach((size, i) => {
       const c = previewRefs.current[i];
@@ -167,7 +194,12 @@ export function PictureEditor({ image, open, onClose, onClosed, onPickAnother }:
   const zoomBy = (f: number) => setView((v) => zoomAt(frame, v, v.zoom * f));
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.shiftKey ? 0.1 : 0.02;
-    const arrows: Record<string, Point> = { ArrowLeft: { x: -step, y: 0 }, ArrowRight: { x: step, y: 0 }, ArrowUp: { x: 0, y: -step }, ArrowDown: { x: 0, y: step } };
+    const arrows: Record<string, Point> = {
+      ArrowLeft: { x: -step, y: 0 },
+      ArrowRight: { x: step, y: 0 },
+      ArrowUp: { x: 0, y: -step },
+      ArrowDown: { x: 0, y: step },
+    };
     const a = arrows[e.key];
     if (a) setView((v) => clampView(frame, { ...v, x: v.x + a.x, y: v.y + a.y }));
     else if (e.key === "+" || e.key === "=") zoomBy(ZOOM_STEP);
@@ -210,21 +242,52 @@ export function PictureEditor({ image, open, onClose, onClosed, onPickAnother }:
           className="relative aspect-square w-full cursor-grab touch-none overflow-hidden rounded-lg bg-sidebar outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
         >
           <canvas ref={canvasRef} className="absolute inset-0 size-full" />
-          <div aria-hidden className="pointer-events-none absolute rounded-full shadow-[0_0_0_9999px_rgb(0_0_0/0.52)] ring-[1.5px] ring-white/75" style={{ inset: INSET }} />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute rounded-full shadow-[0_0_0_9999px_rgb(0_0_0/0.52)] ring-[1.5px] ring-white/75"
+            style={{ inset: INSET }}
+          />
         </div>
         <div className="flex items-center gap-1">
-          <Button type="button" variant="ghost" size="icon" aria-label="Zoom out" disabled={view.zoom <= 1} onClick={() => zoomBy(1 / ZOOM_STEP)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Zoom out"
+            disabled={view.zoom <= 1}
+            onClick={() => zoomBy(1 / ZOOM_STEP)}
+          >
             <MagnifyingGlassMinusIcon />
           </Button>
-          <Slider aria-label="Zoom" min={1} max={ZOOM_MAX} step={0.01} value={view.zoom} onValueChange={(z) => setView((v) => zoomAt(frame, v, z))} className="flex-1" />
-          <Button type="button" variant="ghost" size="icon" aria-label="Zoom in" disabled={view.zoom >= ZOOM_MAX} onClick={() => zoomBy(ZOOM_STEP)}>
+          <Slider
+            aria-label="Zoom"
+            min={1}
+            max={ZOOM_MAX}
+            step={0.01}
+            value={view.zoom}
+            onValueChange={(z) => setView((v) => zoomAt(frame, v, z))}
+            className="flex-1"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Zoom in"
+            disabled={view.zoom >= ZOOM_MAX}
+            onClick={() => zoomBy(ZOOM_STEP)}
+          >
             <MagnifyingGlassPlusIcon />
           </Button>
         </div>
         <div className="flex items-center gap-3">
           <div aria-hidden className="flex items-center gap-2.5">
             {PREVIEWS.map((size, i) => (
-              <canvas key={size} ref={(c) => void (previewRefs.current[i] = c)} className="rounded-full bg-sidebar ring-1 ring-rule" style={{ width: size, height: size }} />
+              <canvas
+                key={size}
+                ref={(c) => void (previewRefs.current[i] = c)}
+                className="rounded-full bg-sidebar ring-1 ring-rule"
+                style={{ width: size, height: size }}
+              />
             ))}
           </div>
           <Button type="button" variant="link" size="lg" className="ml-auto" disabled={busy} onClick={onPickAnother}>

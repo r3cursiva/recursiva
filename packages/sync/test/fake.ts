@@ -1,42 +1,126 @@
 // An in-memory stand-in for the server: snapshot over a fake fetch, frames over a fake socket the test drives by hand.
 import { expect } from "bun:test";
-import { PROTOCOL_VERSION, VIEWER_HEADERS, settingsHeaders, type AccountSettings, type ClientFrame, type IssueFeeds, type IssueHistory, type ProjectHistory, type ServerFrame, type SnapshotLine } from "@rsva/protocol";
+import {
+  PROTOCOL_VERSION,
+  VIEWER_HEADERS,
+  settingsHeaders,
+  type AccountSettings,
+  type ClientFrame,
+  type IssueFeeds,
+  type IssueHistory,
+  type ProjectHistory,
+  type ServerFrame,
+  type SnapshotLine,
+} from "@rsva/protocol";
 import { until as waitFor } from "@rsva/test-kit";
 import { IDBFactory } from "fake-indexeddb";
 import { createSyncStore, type SocketLike, type SyncEngine, type SyncStoreOptions } from "../src/index.ts";
 
-export const WS = { id: "00000000-0000-7000-8000-00000000000a", slug: "atlas", name: "Atlas", color: null, memberRights: ["labels.write"], triagers: [] };
+export const WS = {
+  id: "00000000-0000-7000-8000-00000000000a",
+  slug: "atlas",
+  name: "Atlas",
+  color: null,
+  memberRights: ["labels.write"],
+  triagers: [],
+};
 export const ME = "00000000-0000-7000-8000-0000000000a1";
 export const PROJECT = "00000000-0000-7000-8000-0000000000b1";
 export const TODO = "00000000-0000-7000-8000-0000000000c1";
 export const DONE = "00000000-0000-7000-8000-0000000000c2";
-export const ISSUE = ["00000000-0000-7000-8000-0000000000d1", "00000000-0000-7000-8000-0000000000d2", "00000000-0000-7000-8000-0000000000d3"] as const;
+export const ISSUE = [
+  "00000000-0000-7000-8000-0000000000d1",
+  "00000000-0000-7000-8000-0000000000d2",
+  "00000000-0000-7000-8000-0000000000d3",
+] as const;
 
-const ISSUE_COLS = ["id", "projectId", "number", "title", "stateId", "priority", "assigneeIds", "delegateId", "labelIds", "parentId", "blockedByIds", "relatedIds", "duplicateOfId", "startDate", "dueDate", "sortOrder", "createdById", "createdAt", "updatedAt", "completedAt", "archivedAt", "deletedAt"];
+const ISSUE_COLS = [
+  "id",
+  "projectId",
+  "number",
+  "title",
+  "stateId",
+  "priority",
+  "assigneeIds",
+  "delegateId",
+  "labelIds",
+  "parentId",
+  "blockedByIds",
+  "relatedIds",
+  "duplicateOfId",
+  "startDate",
+  "dueDate",
+  "sortOrder",
+  "createdById",
+  "createdAt",
+  "updatedAt",
+  "completedAt",
+  "archivedAt",
+  "deletedAt",
+];
 
 export function issueRow(id: string, number: number, title: string, sortOrder: string): unknown[] {
-  return [id, PROJECT, number, title, TODO, 0, [], null, [], null, [], [], null, null, null, sortOrder, ME, "2026-10-27T00:00:00Z", "2026-10-27T00:00:00Z", null, null, null];
+  return [
+    id,
+    PROJECT,
+    number,
+    title,
+    TODO,
+    0,
+    [],
+    null,
+    [],
+    null,
+    [],
+    [],
+    null,
+    null,
+    null,
+    sortOrder,
+    ME,
+    "2026-10-27T00:00:00Z",
+    "2026-10-27T00:00:00Z",
+    null,
+    null,
+    null,
+  ];
 }
 
 export function snapshot(s: number, titles: readonly string[] = ["First", "Second", "Third"]): SnapshotLine[] {
   return [
     { t: "meta", v: PROTOCOL_VERSION, s, ws: WS },
     { t: "b", m: "User", c: ["id", "email", "name", "kind", "role"], r: [[ME, "a@x.dev", "Robin", "human", "owner"]] },
-    { t: "b", m: "Project", c: ["id", "key", "name", "color", "formerKeys", "issueCounter", "createdAt", "archivedAt"], r: [[PROJECT, "PLANE", "Plane", null, ["PLN"], 3, "2026-10-27T00:00:00Z", null]] },
+    {
+      t: "b",
+      m: "Project",
+      c: ["id", "key", "name", "color", "formerKeys", "issueCounter", "createdAt", "archivedAt"],
+      r: [[PROJECT, "PLANE", "Plane", null, ["PLN"], 3, "2026-10-27T00:00:00Z", null]],
+    },
     {
       t: "b",
       m: "WorkflowState",
       c: ["id", "projectId", "name", "group", "color", "position", "isDefault"],
-      r: [[DONE, PROJECT, "Done", "completed", "#0f0", 2, false], [TODO, PROJECT, "Todo", "unstarted", "#999", 1, true]],
+      r: [
+        [DONE, PROJECT, "Done", "completed", "#0f0", 2, false],
+        [TODO, PROJECT, "Todo", "unstarted", "#999", 1, true],
+      ],
     },
     {
       t: "b",
       m: "Label",
       c: ["id", "projectId", "parentId", "name", "color", "position"],
-      r: [["00000000-0000-7000-8000-0000000000e1", PROJECT, null, "bug", "#f00", 2], ["00000000-0000-7000-8000-0000000000e2", null, null, "ws", "#00f", 1]],
+      r: [
+        ["00000000-0000-7000-8000-0000000000e1", PROJECT, null, "bug", "#f00", 2],
+        ["00000000-0000-7000-8000-0000000000e2", null, null, "ws", "#00f", 1],
+      ],
     },
     // Out of sortOrder on purpose: issuesOf must sort.
-    { t: "b", m: "Issue", c: ISSUE_COLS, r: [issueRow(ISSUE[1], 2, titles[1]!, "a2"), issueRow(ISSUE[0], 1, titles[0]!, "a1")] },
+    {
+      t: "b",
+      m: "Issue",
+      c: ISSUE_COLS,
+      r: [issueRow(ISSUE[1], 2, titles[1]!, "a2"), issueRow(ISSUE[0], 1, titles[0]!, "a1")],
+    },
     { t: "ready" },
     { t: "b", m: "Issue", c: ISSUE_COLS, r: [issueRow(ISSUE[2], 3, titles[2]!, "a3")] },
     { t: "end" },
@@ -128,7 +212,12 @@ export function harness(opts: Partial<SyncStoreOptions> & { idb?: IDBFactory; se
     idb: opts.idb ?? new IDBFactory(),
     serve: opts.serve ?? snapshot(10),
     refuse: null,
-    settings: { timeZone: "Europe/Sofia", weekStart: 0, theme: { mode: "dark", light: "latte", dark: "mocha" }, ui: { panes: "flat", density: "comfortable", start: "inbox", project: "issues", quiet: 7 } },
+    settings: {
+      timeZone: "Europe/Sofia",
+      weekStart: 0,
+      theme: { mode: "dark", light: "latte", dark: "mocha" },
+      ui: { panes: "flat", density: "comfortable", start: "inbox", project: "issues", quiet: 7 },
+    },
     me: ME,
     history: new Map(),
     projectHistory: new Map(),
@@ -144,8 +233,14 @@ export function harness(opts: Partial<SyncStoreOptions> & { idb?: IDBFactory; se
       return h.feeds ? Response.json(structuredClone(await h.feeds(ids))) : new Response(null, { status: 404 });
     }
     if (url.includes("/sync/bootstrap"))
-      return h.refuse ? new Response(null, { status: h.refuse }) : new Response(ndjson(h.serve), {
-            headers: { [VIEWER_HEADERS.me]: h.me, [VIEWER_HEADERS.role]: "owner", ...(h.settings ? settingsHeaders(h.settings) : {}) },
+      return h.refuse
+        ? new Response(null, { status: h.refuse })
+        : new Response(ndjson(h.serve), {
+            headers: {
+              [VIEWER_HEADERS.me]: h.me,
+              [VIEWER_HEADERS.role]: "owner",
+              ...(h.settings ? settingsHeaders(h.settings) : {}),
+            },
           });
     const project = /\/sync\/project-history\?(.+)$/.exec(url);
     const hist = /\/sync\/history\/(.+)$/.exec(url);

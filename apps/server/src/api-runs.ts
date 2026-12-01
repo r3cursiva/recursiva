@@ -25,7 +25,14 @@ import { toMarkdown } from "@rsva/editor/markdown";
 import { can, refusal } from "@rsva/policy";
 import { decisionOpen } from "@rsva/protocol/my-work";
 import { uuidv7 } from "@rsva/protocol";
-import { COMMENT_MAX, RUN_STAGES, startedStage, type RunOutcome, type RunStage, type WorkflowState } from "@rsva/schema/models";
+import {
+  COMMENT_MAX,
+  RUN_STAGES,
+  startedStage,
+  type RunOutcome,
+  type RunStage,
+  type WorkflowState,
+} from "@rsva/schema/models";
 import { and, asc, desc, eq, gt, isNull, ne, or, sql as dsql } from "drizzle-orm";
 import { loadNames } from "./api-names.ts";
 import { inTrash, issueByKey, writeTx, type IssueParams } from "./api-tx.ts";
@@ -34,7 +41,20 @@ import { RateLimited } from "./auth/limits.ts";
 import { db, schema, type Tx } from "./db.ts";
 import { CRITERIA_MAX, doneWhen, proofOf, type Proof } from "./done-when.ts";
 import { HttpError } from "./http.ts";
-import { ERROR_MAX, NOTE_MAX, attemptsOf, doneComment, doneCommentMax, fingerprint, leaseSeconds, LEASE_MAX, LEASE_MIN, stopComment, stopReason, type StopMove } from "./runs.ts";
+import {
+  ERROR_MAX,
+  NOTE_MAX,
+  attemptsOf,
+  doneComment,
+  doneCommentMax,
+  fingerprint,
+  leaseSeconds,
+  LEASE_MAX,
+  LEASE_MIN,
+  stopComment,
+  stopReason,
+  type StopMove,
+} from "./runs.ts";
 import { metered } from "./sync/history.ts";
 import { takeWrite, writeRetryAfter } from "./sync/limits.ts";
 import { retrying, uniqueViolation } from "./sync/retry.ts";
@@ -77,7 +97,8 @@ const view = async (r: Row, found: Found) => runView(r, found.issue.key, await e
 
 /** The caller may change issues (a run is work on one), and has write budget left; the run's write is one op. */
 function mayRun(req: Ctx, w: Access, body: unknown): void {
-  if (!can(w.viewer, "issues.write")) throw new HttpError(403, "forbidden", refusal(w.viewer, "issues.write", "claim work on an issue"));
+  if (!can(w.viewer, "issues.write"))
+    throw new HttpError(403, "forbidden", refusal(w.viewer, "issues.write", "claim work on an issue"));
   const me = req.actor!.userId;
   const bytes = JSON.stringify(body ?? {}).length;
   if (!takeWrite(me, 1, bytes)) throw new RateLimited(writeRetryAfter(me, 1, bytes), "too many changes");
@@ -101,13 +122,24 @@ const until = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOSt
 
 /** The issue's open row, locked: its lease may have passed (a claim closes it then; its holder may still end it). */
 async function liveRow(tx: Tx, issueId: string): Promise<Row | undefined> {
-  return (await tx.select().from(run).where(and(eq(run.issueId, issueId), isNull(run.outcome))).for("update"))[0];
+  return (
+    await tx
+      .select()
+      .from(run)
+      .where(and(eq(run.issueId, issueId), isNull(run.outcome)))
+      .for("update")
+  )[0];
 }
 
 const leaseHolds = (r: Row) => Date.parse(r.leaseUntil) > Date.now();
 
 /** The runs of an issue's stage, oldest first. */
-const stageRuns = (tx: Tx, issueId: string, stage: RunStage) => tx.select().from(run).where(and(eq(run.issueId, issueId), eq(run.stage, stage))).orderBy(asc(run.createdAt), asc(run.id));
+const stageRuns = (tx: Tx, issueId: string, stage: RunStage) =>
+  tx
+    .select()
+    .from(run)
+    .where(and(eq(run.issueId, issueId), eq(run.stage, stage)))
+    .orderBy(asc(run.createdAt), asc(run.id));
 
 /** A run that ended the loop: what the stop then writes on the issue (writeStop). */
 interface Stop {
@@ -122,16 +154,39 @@ interface Stop {
  * with the log's number now (`stopSyncId`) and the id its move to review will be written under (`stopTxId`). In the
  * caller's transaction, so the stop and what tells it from a reset are one write.
  */
-async function endRun(tx: Tx, r: Row, outcome: RunOutcome, fields: Partial<Row> = {}): Promise<{ row: Row; stop: Stop | null }> {
+async function endRun(
+  tx: Tx,
+  r: Row,
+  outcome: RunOutcome,
+  fields: Partial<Row> = {},
+): Promise<{ row: Row; stop: Stop | null }> {
   const endedAt = new Date().toISOString();
-  const [ended] = await tx.update(run).set({ ...fields, outcome, endedAt }).where(eq(run.id, r.id)).returning();
+  const [ended] = await tx
+    .update(run)
+    .set({ ...fields, outcome, endedAt })
+    .where(eq(run.id, r.id))
+    .returning();
   if (outcome === "done") return { row: ended!, stop: null };
   const attempts = attemptsOf(await stageRuns(tx, r.issueId, r.stage));
   const reason = stopReason(attempts);
   if (!reason) return { row: ended!, stop: null };
-  const [{ s }] = (await tx.select({ s: workspace.lastSyncId }).from(workspace).where(eq(workspace.id, r.workspaceId))) as [{ s: number }];
-  const [stopped] = await tx.update(run).set({ outcome: "stopped", stopSyncId: s, stopTxId: uuidv7() }).where(eq(run.id, r.id)).returning();
-  return { row: stopped!, stop: { run: stopped!, reason, tried: attempts.map((a) => ({ outcome: a.outcome!, note: a.note, error: a.error })) } };
+  const [{ s }] = (await tx
+    .select({ s: workspace.lastSyncId })
+    .from(workspace)
+    .where(eq(workspace.id, r.workspaceId))) as [{ s: number }];
+  const [stopped] = await tx
+    .update(run)
+    .set({ outcome: "stopped", stopSyncId: s, stopTxId: uuidv7() })
+    .where(eq(run.id, r.id))
+    .returning();
+  return {
+    row: stopped!,
+    stop: {
+      run: stopped!,
+      reason,
+      tried: attempts.map((a) => ({ outcome: a.outcome!, note: a.note, error: a.error })),
+    },
+  };
 }
 
 /** The issue's "Done when" criteria now, from its description as the API gives it: all of them, past CRITERIA_MAX too. */
@@ -155,7 +210,12 @@ async function writeAfter(req: Ctx, w: Access, ops: Op[], txId?: string): Promis
   }
 }
 
-const commentOp = (issueId: string, body: string): Op => ({ op: "create", m: "Comment", id: uuidv7(), set: { issueId, body } });
+const commentOp = (issueId: string, body: string): Op => ({
+  op: "create",
+  m: "Comment",
+  id: uuidv7(),
+  set: { issueId, body },
+});
 
 /**
  * What a move to review with its comment did on the issue, for the answer: the review state (null: none to move to),
@@ -188,13 +248,19 @@ async function writeReview(
   const n = await loadNames(w.workspaceId);
   const states = [...n.states.values()].filter((s) => s.projectId === found.issue.projectId);
   const [now] = await db.select({ stateId: issue.stateId }).from(issue).where(eq(issue.id, found.issue.id));
-  const target = now && moves(n.states.get(now.stateId), states) ? states.find((s) => startedStage(states, s.id) === "review") : undefined;
+  const target =
+    now && moves(n.states.get(now.stateId), states)
+      ? states.find((s) => startedStage(states, s.id) === "review")
+      : undefined;
   const comments = (move: StopMove) => {
     const body = comment(move);
     return body === null ? [] : [commentOp(found.issue.id, body)];
   };
   const out = { movedTo: target?.name ?? null };
-  const move: Op[] = target && now?.stateId !== target.id ? [{ op: "update", m: "Issue", id: found.issue.id, set: { stateId: target.id } }] : [];
+  const move: Op[] =
+    target && now?.stateId !== target.id
+      ? [{ op: "update", m: "Issue", id: found.issue.id, set: { stateId: target.id } }]
+      : [];
   const first = comments(target ? { moved: true } : { moved: false });
   const ops = [...move, ...first];
   if (!ops.length) return { ...out, moved: !!target, written: false };
@@ -213,7 +279,13 @@ async function writeReview(
  */
 const writeStop = async (req: Ctx, found: Found, stop: Stop) => ({
   reason: stop.reason,
-  ...(await writeReview(req, found, (move) => stopComment(stop.run.stage, stop.reason, stop.tried, move), () => true, stop.run.stopTxId ?? undefined)),
+  ...(await writeReview(
+    req,
+    found,
+    (move) => stopComment(stop.run.stage, stop.reason, stop.tried, move),
+    () => true,
+    stop.run.stopTxId ?? undefined,
+  )),
 });
 
 /** A person changed the issue's state after the stop, in a transaction other than the stop's own: the reset of a stopped loop. */
@@ -223,7 +295,17 @@ async function resetSince(workspaceId: string, issueId: string, stopped: Row): P
     .select({ id: syncAction.id })
     .from(syncAction)
     .innerJoin(user, eq(user.id, syncAction.actorId))
-    .where(and(eq(syncAction.modelId, issueId), eq(syncAction.workspaceId, workspaceId), eq(syncAction.model, "Issue"), gt(syncAction.id, stopped.stopSyncId ?? 0), own, dsql`${syncAction.data} ? 'stateId'`, eq(user.kind, "human")))
+    .where(
+      and(
+        eq(syncAction.modelId, issueId),
+        eq(syncAction.workspaceId, workspaceId),
+        eq(syncAction.model, "Issue"),
+        gt(syncAction.id, stopped.stopSyncId ?? 0),
+        own,
+        dsql`${syncAction.data} ? 'stateId'`,
+        eq(user.kind, "human"),
+      ),
+    )
     .limit(1);
   return !!hit;
 }
@@ -231,7 +313,12 @@ async function resetSince(workspaceId: string, issueId: string, stopped: Row): P
 /** An issue agents may not work on: in the trash, archived, or in an archived project. */
 function workable(found: Found): void {
   if (found.issue.deletedAt) throw inTrash(found.issue.key);
-  if (found.issue.archived) throw new HttpError(400, "archived", `${found.issue.key} is archived, or its project is; agents claim and renew runs only on open work`);
+  if (found.issue.archived)
+    throw new HttpError(
+      400,
+      "archived",
+      `${found.issue.key} is archived, or its project is; agents claim and renew runs only on open work`,
+    );
 }
 
 /** The answer to a claim's transaction: the new run, or why there is none; a stop it caused on the way either way. */
@@ -249,14 +336,26 @@ async function claim(req: Req): Promise<{ status: number; body: unknown }> {
   // A question to a person waits on the issue (RSVA-644): the work goes on after the answer, not on a guess.
   // Only a question blocks (a close proposal or a hand-off is the owner's triage, not the work's), and only while it waits.
   const [asked] = await db
-    .select({ question: decision.question, status: decision.status, archivedAt: issue.archivedAt, deletedAt: issue.deletedAt, group: workflowState.group, projectArchivedAt: project.archivedAt })
+    .select({
+      question: decision.question,
+      status: decision.status,
+      archivedAt: issue.archivedAt,
+      deletedAt: issue.deletedAt,
+      group: workflowState.group,
+      projectArchivedAt: project.archivedAt,
+    })
     .from(decision)
     .innerJoin(issue, eq(issue.id, decision.issueId))
     .innerJoin(workflowState, eq(workflowState.id, issue.stateId))
     .innerJoin(project, eq(project.id, issue.projectId))
     .where(and(eq(decision.issueId, found.issue.id), eq(decision.status, "open"), eq(decision.kind, "question")))
     .limit(1);
-  if (asked && decisionOpen(asked, asked, asked.group, !!asked.projectArchivedAt)) throw new HttpError(409, "waiting", `${found.issue.key} waits for a person's answer to “${asked.question}”; claim it again once it is answered (rsva decisions)`);
+  if (asked && decisionOpen(asked, asked, asked.group, !!asked.projectArchivedAt))
+    throw new HttpError(
+      409,
+      "waiting",
+      `${found.issue.key} waits for a person's answer to “${asked.question}”; claim it again once it is answered (rsva decisions)`,
+    );
   let got: Claimed;
   try {
     got = await retrying(() =>
@@ -269,10 +368,18 @@ async function claim(req: Req): Promise<{ status: number; body: unknown }> {
         const last = runs.at(-1);
         // Only the newest run can hold the stage stopped: a claim after a stop is refused until a reset, so a run after
         // one means it was reset.
-        if (last?.outcome === "stopped" && !(await resetSince(found.w.workspaceId, found.issue.id, last))) return { stopped: last, stop };
+        if (last?.outcome === "stopped" && !(await resetSince(found.w.workspaceId, found.issue.id, last)))
+          return { stopped: last, stop };
         const [row] = await tx
           .insert(run)
-          .values({ workspaceId: found.w.workspaceId, issueId: found.issue.id, agentId: me, stage, attempt: attemptsOf(runs).length + 1, leaseUntil: until(lease) })
+          .values({
+            workspaceId: found.w.workspaceId,
+            issueId: found.issue.id,
+            agentId: me,
+            stage,
+            attempt: attemptsOf(runs).length + 1,
+            leaseUntil: until(lease),
+          })
           .returning();
         return { row: row!, stop };
       }),
@@ -280,7 +387,10 @@ async function claim(req: Req): Promise<{ status: number; body: unknown }> {
   } catch (e) {
     // Another claim took the issue between this one's read and its insert: the index refused the second live run.
     if (!uniqueViolation(e)) throw e;
-    const [held] = await db.select().from(run).where(and(eq(run.issueId, found.issue.id), isNull(run.outcome)));
+    const [held] = await db
+      .select()
+      .from(run)
+      .where(and(eq(run.issueId, found.issue.id), isNull(run.outcome)));
     if (!held) throw e;
     got = { held, stop: null };
   }
@@ -288,7 +398,11 @@ async function claim(req: Req): Promise<{ status: number; body: unknown }> {
   const extra = stopped ? { stop: stopped } : {};
   if ("held" in got) {
     const h = got.held;
-    throw new HttpError(409, "conflict", `${found.issue.key} is claimed by ${(await emailOf(h.agentId)) ?? "someone"} until ${h.leaseUntil} (${h.stage}, attempt ${h.attempt})`);
+    throw new HttpError(
+      409,
+      "conflict",
+      `${found.issue.key} is claimed by ${(await emailOf(h.agentId)) ?? "someone"} until ${h.leaseUntil} (${h.stage}, attempt ${h.attempt})`,
+    );
   }
   if ("stopped" in got)
     return {
@@ -303,7 +417,10 @@ async function claim(req: Req): Promise<{ status: number; body: unknown }> {
   return { status: 201, body: { run: await view(got.row, found), ...extra } };
 }
 
-type Ending = { kind: "renew"; lease: number } | { kind: "done"; note: string | null; evidence: unknown } | { kind: "failed"; note: string | null; error: string; env: boolean };
+type Ending =
+  | { kind: "renew"; lease: number }
+  | { kind: "done"; note: string | null; evidence: unknown }
+  | { kind: "failed"; note: string | null; error: string; env: boolean };
 
 /** The newest runs a list answers with, and what such an answer is reserved as against the read budget: each run's evidence fits a comment. */
 const RUNS_PAGE = 50;
@@ -331,24 +448,58 @@ async function endOwn(req: Req, ending: (b: Record<string, unknown>) => Ending) 
       const live = await liveRow(tx, found.issue.id);
       if (!live) return { none: true as const };
       if (live.agentId !== me) return { other: live };
-      if (what.kind === "renew") return { row: (await tx.update(run).set({ leaseUntil: until(what.lease) }).where(eq(run.id, live.id)).returning())[0]!, stop: null };
+      if (what.kind === "renew")
+        return {
+          row: (
+            await tx
+              .update(run)
+              .set({ leaseUntil: until(what.lease) })
+              .where(eq(run.id, live.id))
+              .returning()
+          )[0]!,
+          stop: null,
+        };
       if (what.kind === "done") {
         const checked = PROVING.includes(live.stage) ? proofOf(criteria, what.evidence) : { proof: [] };
-        if ("refused" in checked) return { refused: `${found.issue.key}: ${checked.refused}; \`rsva run criteria ${found.issue.key}\` lists them` };
+        if ("refused" in checked)
+          return {
+            refused: `${found.issue.key}: ${checked.refused}; \`rsva run criteria ${found.issue.key}\` lists them`,
+          };
         // The longest the comment can come out, a refused move to review included.
         const length = doneCommentMax(live.stage, checked.proof, what.note);
-        if (length > COMMENT_MAX) return { refused: `${found.issue.key}: the evidence makes a comment of ${length} characters, over ${COMMENT_MAX}; shorten it` };
+        if (length > COMMENT_MAX)
+          return {
+            refused: `${found.issue.key}: the evidence makes a comment of ${length} characters, over ${COMMENT_MAX}; shorten it`,
+          };
         proof = checked.proof;
         return endRun(tx, live, "done", { note: what.note, evidence: proof.length ? proof : null });
       }
-      return endRun(tx, live, what.env ? "blocked" : "failed", { note: what.note, error: what.error, errorFingerprint: fingerprint(what.error) });
+      return endRun(tx, live, what.env ? "blocked" : "failed", {
+        note: what.note,
+        error: what.error,
+        errorFingerprint: fingerprint(what.error),
+      });
     }),
   );
-  if ("none" in got) throw new HttpError(409, "conflict", `no open run on ${found.issue.key}: it ended, or another claim found its lease lapsed and closed it; claim it again`);
+  if ("none" in got)
+    throw new HttpError(
+      409,
+      "conflict",
+      `no open run on ${found.issue.key}: it ended, or another claim found its lease lapsed and closed it; claim it again`,
+    );
   if ("refused" in got) throw new HttpError(400, "invalid", got.refused);
-  if ("other" in got) throw new HttpError(403, "forbidden", `the run on ${found.issue.key} is held by ${(await emailOf(got.other.agentId)) ?? "someone else"}`);
+  if ("other" in got)
+    throw new HttpError(
+      403,
+      "forbidden",
+      `the run on ${found.issue.key} is held by ${(await emailOf(got.other.agentId)) ?? "someone else"}`,
+    );
   const stop = got.stop ? await writeStop(req, found, got.stop) : undefined;
-  return { run: await view(got.row, found), ...(stop ? { stop } : {}), ...(what.kind === "done" ? await writeDone(req, found, got.row, proof) : {}) };
+  return {
+    run: await view(got.row, found),
+    ...(stop ? { stop } : {}),
+    ...(what.kind === "done" ? await writeDone(req, found, got.row, proof) : {}),
+  };
 }
 
 /**
@@ -357,7 +508,10 @@ async function endOwn(req: Req, ending: (b: Record<string, unknown>) => Ending) 
  * finished stage of the agent does not take a person's approval back.
  */
 const beforeReview = (state: WorkflowState | undefined, states: WorkflowState[]) =>
-  !!state && (state.group === "backlog" || state.group === "unstarted" || (state.group === "started" && startedStage(states, state.id) !== "approved"));
+  !!state &&
+  (state.group === "backlog" ||
+    state.group === "unstarted" ||
+    (state.group === "started" && startedStage(states, state.id) !== "approved"));
 
 /**
  * What a done run writes on the issue, as the caller: a work run moves it to review (beforeReview), with the evidence
@@ -367,11 +521,18 @@ const beforeReview = (state: WorkflowState | undefined, states: WorkflowState[])
 async function writeDone(req: Ctx, found: Found, row: Row, proof: Proof[]) {
   const work = row.stage === "work";
   if (!work && !proof.length) return {};
-  const r = await writeReview(req, found, (move) => doneComment(row.stage, proof, row.note, move), (state, states) => work && beforeReview(state, states));
+  const r = await writeReview(
+    req,
+    found,
+    (move) => doneComment(row.stage, proof, row.note, move),
+    (state, states) => work && beforeReview(state, states),
+  );
   // A comment was due: the evidence, or the reason a move to review was refused.
   const due = proof.length > 0 || (r.movedTo !== null && !r.moved);
   const comment = due ? { comment: r.written ? { written: true } : { written: false, refused: r.refused } } : {};
-  const review = r.movedTo ? { review: { movedTo: r.movedTo, moved: r.moved, ...(r.moved ? {} : { refused: r.refused }) } } : {};
+  const review = r.movedTo
+    ? { review: { movedTo: r.movedTo, moved: r.moved, ...(r.moved ? {} : { refused: r.refused }) } }
+    : {};
   return { ...comment, ...review };
 }
 
@@ -384,14 +545,19 @@ export function runRoutes(app: Registrar): void {
     return answer(r.status, r.body);
   });
 
-  app.post<{ Params: IssueParams; Body: Record<string, unknown> | null }>(`${path}/renew`, (req) => endOwn(req, (b) => ({ kind: "renew", lease: leaseOf(b) })));
-  app.post<{ Params: IssueParams; Body: Record<string, unknown> | null }>(`${path}/complete`, (req) => endOwn(req, (b) => ({ kind: "done", note: textOf(b, "note", NOTE_MAX), evidence: b.evidence })));
+  app.post<{ Params: IssueParams; Body: Record<string, unknown> | null }>(`${path}/renew`, (req) =>
+    endOwn(req, (b) => ({ kind: "renew", lease: leaseOf(b) })),
+  );
+  app.post<{ Params: IssueParams; Body: Record<string, unknown> | null }>(`${path}/complete`, (req) =>
+    endOwn(req, (b) => ({ kind: "done", note: textOf(b, "note", NOTE_MAX), evidence: b.evidence })),
+  );
   // {"error": "…", "note": "…", "env": true}: failed, or with `env` blocked, the environment's failure (runs.ts, stopReason).
   app.post<{ Params: IssueParams; Body: Record<string, unknown> | null }>(`${path}/fail`, (req) =>
     endOwn(req, (b) => {
       const error = textOf(b, "error", ERROR_MAX);
       if (!error) throw new HttpError(400, "invalid", "error: what failed, as text");
-      if (b.env !== undefined && typeof b.env !== "boolean") throw new HttpError(400, "invalid", "env: true when the environment failed, not the work");
+      if (b.env !== undefined && typeof b.env !== "boolean")
+        throw new HttpError(400, "invalid", "env: true when the environment failed, not the work");
       return { kind: "failed", note: textOf(b, "note", NOTE_MAX), error, env: b.env === true };
     }),
   );
@@ -403,7 +569,13 @@ export function runRoutes(app: Registrar): void {
     const found = await issueByKey(req);
     const page = await metered(req.actor!.userId, RUNS_READ_BYTES, async () => {
       const [rows, criteria] = await Promise.all([
-        db.select({ r: run, email: user.email }).from(run).innerJoin(user, eq(user.id, run.agentId)).where(eq(run.issueId, found.issue.id)).orderBy(desc(run.createdAt), desc(run.id)).limit(RUNS_PAGE + 1),
+        db
+          .select({ r: run, email: user.email })
+          .from(run)
+          .innerJoin(user, eq(user.id, run.agentId))
+          .where(eq(run.issueId, found.issue.id))
+          .orderBy(desc(run.createdAt), desc(run.id))
+          .limit(RUNS_PAGE + 1),
         criteriaOf(found.issue.id),
       ]);
       return {

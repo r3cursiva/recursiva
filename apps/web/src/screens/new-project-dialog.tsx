@@ -94,12 +94,19 @@ const Form = observer(function Form() {
                 setKey(v);
                 setKeyTyped(v !== "");
               }}
-              className={cn(inputFieldClass, "w-[132px] font-mono text-[13px] tracking-[0.04em] uppercase md:text-[13px]")}
+              className={cn(
+                inputFieldClass,
+                "w-[132px] font-mono text-[13px] tracking-[0.04em] uppercase md:text-[13px]",
+              )}
             />
-            <p id="new-project-key-note" className={cn("m-0 text-caption", keyNote ? "text-signal-text" : "text-ink-3")}>
+            <p
+              id="new-project-key-note"
+              className={cn("m-0 text-caption", keyNote ? "text-signal-text" : "text-ink-3")}
+            >
               {keyNote ?? (
                 <>
-                  Issues read <span className="font-mono text-ink-2">{`${shownKey || "KEY"}-1`}</span>. It can change later; old links keep working.
+                  Issues read <span className="font-mono text-ink-2">{`${shownKey || "KEY"}-1`}</span>. It can change
+                  later; old links keep working.
                 </>
               )}
             </p>
@@ -109,17 +116,27 @@ const Form = observer(function Form() {
           <span aria-hidden className="text-caption text-ink-2">
             Color
           </span>
-          <TileColorPicker name={shownKey || clean || "?"} value={color} autoTone={tileTone(shownKey)} label="Project color" onChange={setColor} />
+          <TileColorPicker
+            name={shownKey || clean || "?"}
+            value={color}
+            autoTone={tileTone(shownKey)}
+            label="Project color"
+            onChange={setColor}
+          />
         </div>
       </div>
       <div className="mx-5 mt-4 flex items-start gap-2 rounded-md border bg-ground p-3 text-caption text-ink-2">
         <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-ink-3" />
         <span>
-          Starts with the states {DEFAULT_WORKFLOW.map((s) => s.name).join(", ")}; {DEFAULT_WORKFLOW[0]!.name} is where new issues go. Change them in
-          the project’s settings.
+          Starts with the states {DEFAULT_WORKFLOW.map((s) => s.name).join(", ")}; {DEFAULT_WORKFLOW[0]!.name} is where
+          new issues go. Change them in the project’s settings.
         </span>
       </div>
-      <CreateFooter note={tried && !clean ? "Name the project to continue." : "It opens once created."} onCancel={() => newProject.close()} disabled={tried && !ok}>
+      <CreateFooter
+        note={tried && !clean ? "Name the project to continue." : "It opens once created."}
+        onCancel={() => newProject.close()}
+        disabled={tried && !ok}
+      >
         Create project
       </CreateFooter>
     </form>

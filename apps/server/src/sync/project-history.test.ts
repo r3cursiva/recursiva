@@ -11,7 +11,12 @@ beforeAll(async () => ({ server, ws, refs, owner } = await serverWithIssue()));
 afterAll(() => server.close());
 
 const as = (actor: string, ops: Op[]) => applyTx(ws.workspaceId, actor, randomUUID(), ops);
-const say = (issueId: string, body: string): Op => ({ op: "create", m: "Comment", id: randomUUID(), set: { issueId, body } });
+const say = (issueId: string, body: string): Op => ({
+  op: "create",
+  m: "Comment",
+  id: randomUUID(),
+  set: { issueId, body },
+});
 const url = (projectId: string, level: string, until?: string) =>
   `${server.url}/sync/project-history?project=${projectId}&level=${level}${until ? `&until=${encodeURIComponent(until)}` : ""}`;
 const read = async (level: HistoryLevel, until?: string) => {
@@ -27,12 +32,18 @@ test("GET /sync/project-history: the level decides which changes and whether com
   // An agent may move an issue into work, not into Todo (packages/policy).
   const first = otherStates[0];
   const second = otherStates.find((s) => s.group === "started");
-  await as(ws.ownerId, [{ op: "create", m: "Issue", id, projectId: refs.other.id, set: { title: "history", stateId: first!.id } }]);
+  await as(ws.ownerId, [
+    { op: "create", m: "Issue", id, projectId: refs.other.id, set: { title: "history", stateId: first!.id } },
+  ]);
   await as(ws.ownerId, [{ op: "update", m: "Issue", id, set: { assigneeIds: [ws.agentId] } }]);
-  await as(ws.agentId, [{ op: "update", m: "Issue", id, set: { stateId: second!.id, labelIds: [otherLabels[0]!.id] } }]);
+  await as(ws.agentId, [
+    { op: "update", m: "Issue", id, set: { stateId: second!.id, labelIds: [otherLabels[0]!.id] } },
+  ]);
   await as(ws.agentId, [{ op: "update", m: "Issue", id, set: { priority: 2 } }]);
   await as(ws.agentId, [say(id, "x".repeat(COMMENT_EXCERPT + 50))]);
-  const last = await as(ws.agentId, [{ op: "update", m: "Document", id, set: { doc: fromMarkdown("The plan") as DocJSON } }]);
+  const last = await as(ws.agentId, [
+    { op: "update", m: "Document", id, set: { doc: fromMarkdown("The plan") as DocJSON } },
+  ]);
 
   const outcomes = await read("outcomes");
   expect(outcomes.s).toBe(last.s);
@@ -46,7 +57,10 @@ test("GET /sync/project-history: the level decides which changes and whether com
     [id, ws.ownerId, "assigneeIds"],
     [id, ws.agentId, "stateId"],
   ]);
-  expect(steps.comments.map((c) => [c.i, c.by, c.x.length, c.r]), "a comment comes as its first characters").toStrictEqual([[id, ws.agentId, COMMENT_EXCERPT, null]]);
+  expect(
+    steps.comments.map((c) => [c.i, c.by, c.x.length, c.r]),
+    "a comment comes as its first characters",
+  ).toStrictEqual([[id, ws.agentId, COMMENT_EXCERPT, null]]);
 
   const everything = await read("everything");
   expect(fields(everything)).toStrictEqual([
@@ -60,12 +74,33 @@ test("GET /sync/project-history: the level decides which changes and whether com
 
 test("GET /sync/project-history: what GitHub did comes at the level it belongs to, also when the state stayed", async () => {
   const id = randomUUID();
-  await as(ws.ownerId, [{ op: "create", m: "Issue", id, projectId: refs.other.id, set: { title: "pull", stateId: refs.otherStates[0]!.id } }]);
-  const event = (verb: GithubEvent["verb"]) => ({ verb, repo: "x/y", number: 4, sha: null, title: "t", state: "open" as const, by: "login", closing: false, at: new Date().toISOString() });
+  await as(ws.ownerId, [
+    {
+      op: "create",
+      m: "Issue",
+      id,
+      projectId: refs.other.id,
+      set: { title: "pull", stateId: refs.otherStates[0]!.id },
+    },
+  ]);
+  const event = (verb: GithubEvent["verb"]) => ({
+    verb,
+    repo: "x/y",
+    number: 4,
+    sha: null,
+    title: "t",
+    state: "open" as const,
+    by: "login",
+    closing: false,
+    at: new Date().toISOString(),
+  });
   for (const verb of ["pushed", "merged"] as const) {
-    await applyServerChange(ws.workspaceId, ws.agentId, async () => [{ m: "Issue", mid: id, a: "U", d: { gh: event(verb) } }]);
+    await applyServerChange(ws.workspaceId, ws.agentId, async () => [
+      { m: "Issue", mid: id, a: "U", d: { gh: event(verb) } },
+    ]);
   }
-  const verbs = async (level: HistoryLevel) => (await read(level)).history.filter((e) => e.i === id && e.gh).map((e) => e.gh!.verb);
+  const verbs = async (level: HistoryLevel) =>
+    (await read(level)).history.filter((e) => e.i === id && e.gh).map((e) => e.gh!.verb);
   expect(await verbs("outcomes")).toStrictEqual(["merged"]);
   expect(await verbs("steps")).toStrictEqual(["merged"]);
   expect(await verbs("everything")).toStrictEqual(["pushed", "merged"]);
@@ -84,8 +119,24 @@ test("GET /sync/project-history: 400 for a level or until it does not know, 404 
 test("GET /sync/project-history without a project: the whole workspace's, every project's issues and comments (RSVA-643)", async () => {
   const here = randomUUID();
   const there = randomUUID();
-  await as(ws.ownerId, [{ op: "create", m: "Issue", id: here, projectId: refs.project.id, set: { title: "here", stateId: refs.states[0]!.id } }]);
-  await as(ws.ownerId, [{ op: "create", m: "Issue", id: there, projectId: refs.other.id, set: { title: "there", stateId: refs.otherStates[0]!.id } }]);
+  await as(ws.ownerId, [
+    {
+      op: "create",
+      m: "Issue",
+      id: here,
+      projectId: refs.project.id,
+      set: { title: "here", stateId: refs.states[0]!.id },
+    },
+  ]);
+  await as(ws.ownerId, [
+    {
+      op: "create",
+      m: "Issue",
+      id: there,
+      projectId: refs.other.id,
+      set: { title: "there", stateId: refs.otherStates[0]!.id },
+    },
+  ]);
   await as(ws.ownerId, [{ op: "update", m: "Issue", id: here, set: { priority: 1 } }]);
   await as(ws.agentId, [say(there, "seen")]);
   const r = await owner(`${server.url}/sync/project-history?ws=${ws.slug}&level=steps`);
@@ -96,14 +147,28 @@ test("GET /sync/project-history without a project: the whole workspace's, every 
   expect(h.comments.filter((c) => c.i === there).map((c) => c.x)).toStrictEqual(["seen"]);
   const one = await read("steps");
   expect(!one.history.some((e) => e.i === here), "a project's history keeps to the project").toBeTruthy();
-  expect((await owner(`${server.url}/sync/project-history?level=steps`)).status, "neither a project nor a workspace").toBe(404);
+  expect(
+    (await owner(`${server.url}/sync/project-history?level=steps`)).status,
+    "neither a project nor a workspace",
+  ).toBe(404);
   const foreign = await importFixture("sample", undefined, 4);
-  expect((await owner(`${server.url}/sync/project-history?ws=${foreign.slug}&level=steps`)).status, "a workspace the viewer is not in").toBe(404);
+  expect(
+    (await owner(`${server.url}/sync/project-history?ws=${foreign.slug}&level=steps`)).status,
+    "a workspace the viewer is not in",
+  ).toBe(404);
 });
 
 test("GET /sync/project-history comes in pages: newest first, `until` gives the one before, nothing lost or doubled", async () => {
   const id = randomUUID();
-  await as(ws.ownerId, [{ op: "create", m: "Issue", id, projectId: refs.other.id, set: { title: "busy", stateId: refs.otherStates[0]!.id } }]);
+  await as(ws.ownerId, [
+    {
+      op: "create",
+      m: "Issue",
+      id,
+      projectId: refs.other.id,
+      set: { title: "busy", stateId: refs.otherStates[0]!.id },
+    },
+  ]);
   const made: string[] = [];
   // 300 comments of a kilobyte, ten to a transaction: over a page of 256 KB.
   for (let t = 0; t < 30; t++) {
@@ -130,25 +195,54 @@ test("GET /sync/project-history: a creation says what the issue started with; th
   const projectId = refs.other.id;
   const id = randomUUID();
   const [stateId, labelId] = [otherStates[0]!.id, otherLabels[0]!.id];
-  await as(ws.agentId, [{ op: "create", m: "Issue", id, projectId, set: { title: "started with", stateId, labelIds: [labelId], assigneeIds: [ws.ownerId], priority: 2 } }]);
+  await as(ws.agentId, [
+    {
+      op: "create",
+      m: "Issue",
+      id,
+      projectId,
+      set: { title: "started with", stateId, labelIds: [labelId], assigneeIds: [ws.ownerId], priority: 2 },
+    },
+  ]);
   const [state, tag, gone] = [randomUUID(), randomUUID(), randomUUID()];
-  await as(ws.ownerId, [{ op: "create", m: "WorkflowState", id: state, set: { projectId, name: "Checked", group: "started", position: 50 } }]);
+  await as(ws.ownerId, [
+    {
+      op: "create",
+      m: "WorkflowState",
+      id: state,
+      set: { projectId, name: "Checked", group: "started", position: 50 },
+    },
+  ]);
   await as(ws.ownerId, [{ op: "update", m: "WorkflowState", id: state, set: { name: "Approved here" } }]);
-  await as(ws.ownerId, [{ op: "create", m: "Label", id: tag, set: { projectId, name: "area", color: "#12A594", position: 50 } }]);
+  await as(ws.ownerId, [
+    { op: "create", m: "Label", id: tag, set: { projectId, name: "area", color: "#12A594", position: 50 } },
+  ]);
   await as(ws.ownerId, [{ op: "update", m: "Label", id: tag, set: { color: "#0090FF" } }]);
-  await as(ws.ownerId, [{ op: "create", m: "Label", id: gone, set: { projectId, name: "temporary", color: "#12A594", position: 51 } }]);
+  await as(ws.ownerId, [
+    { op: "create", m: "Label", id: gone, set: { projectId, name: "temporary", color: "#12A594", position: 51 } },
+  ]);
   await as(ws.ownerId, [{ op: "update", m: "Label", id: gone, set: { name: "short-lived" } }]);
   await as(ws.ownerId, [{ op: "delete", m: "Label", id: gone }]);
   await as(ws.ownerId, [{ op: "delete", m: "WorkflowState", id: state }]);
 
-  const created = async (level: HistoryLevel) => (await read(level)).history.filter((e) => e.i === id).map((e) => [e.a, e.by, e.d]);
+  const created = async (level: HistoryLevel) =>
+    (await read(level)).history.filter((e) => e.i === id).map((e) => [e.a, e.by, e.d]);
   expect(await created("outcomes"), "outcomes draw the creation from the issue alone").toStrictEqual([]);
-  expect(await created("steps"), "steps: the fields steps show").toStrictEqual([["I", ws.agentId, { stateId, assigneeIds: [ws.ownerId] }]]);
-  expect(await created("everything"), "no empty fields, no title").toStrictEqual([["I", ws.agentId, { stateId, labelIds: [labelId], assigneeIds: [ws.ownerId], priority: 2 }]]);
+  expect(await created("steps"), "steps: the fields steps show").toStrictEqual([
+    ["I", ws.agentId, { stateId, assigneeIds: [ws.ownerId] }],
+  ]);
+  expect(await created("everything"), "no empty fields, no title").toStrictEqual([
+    ["I", ws.agentId, { stateId, labelIds: [labelId], assigneeIds: [ws.ownerId], priority: 2 }],
+  ]);
 
   expect((await read("steps")).settings, "states and labels only at everything").toBe(undefined);
   const everything = await read("everything");
-  expect(everything.settings!.filter((e) => new Set<string>([state, tag, gone]).has(e.mid)).map((e) => [e.m, e.a, e.mid, e.by, e.d, e.p]), "a color change says nothing; deleted ones keep their lines").toStrictEqual([
+  expect(
+    everything
+      .settings!.filter((e) => new Set<string>([state, tag, gone]).has(e.mid))
+      .map((e) => [e.m, e.a, e.mid, e.by, e.d, e.p]),
+    "a color change says nothing; deleted ones keep their lines",
+  ).toStrictEqual([
     ["WorkflowState", "I", state, ws.ownerId, { name: "Checked", group: "started", isDefault: false }, {}],
     ["WorkflowState", "U", state, ws.ownerId, { name: "Approved here" }, { name: "Checked" }],
     ["Label", "I", tag, ws.ownerId, { name: "area", parentId: null }, {}],

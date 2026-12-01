@@ -23,7 +23,15 @@ function linkText(a: Pick<Attachment, "url" | "title">): string {
 }
 
 /** `adding` is held by the block around it: the row under the description and a phone's Add start a link too (issue-blocks.tsx). */
-export const Links = observer(function Links({ issue, adding, setAdding }: { issue: Issue; adding: boolean; setAdding: (adding: boolean) => void }) {
+export const Links = observer(function Links({
+  issue,
+  adding,
+  setAdding,
+}: {
+  issue: Issue;
+  adding: boolean;
+  setAdding: (adding: boolean) => void;
+}) {
   const links = store.attachmentsOf(issue.id).filter((a) => a.kind !== "file");
   return (
     <PanelSection
@@ -86,28 +94,44 @@ const LinkRow = observer(function LinkRow({ link }: { link: Attachment }) {
   return (
     <li className="max-md:mt-2">
       <div className="group/sub flex items-center gap-3 rounded-lg border border-rule bg-panel px-3 py-2.5 transition-colors duration-120 hover:border-rule-strong has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
-      <Icon className={cn("size-4 shrink-0 text-ink-3 max-md:size-[18px]", pr && "max-md:text-status-done")} />
-      <a href={link.url} target="_blank" rel="noopener noreferrer" title={link.url} className="flex min-w-0 flex-1 flex-col gap-[3px] outline-none">
-        <span className="truncate text-[13px] font-medium max-md:text-[13.5px]">{linkText(link)}</span>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-3">
-          {link.title && (ref ?? host) && <span className="min-w-0 truncate font-mono text-[11px]">{ref ?? host}</span>}
-          <span title={exactTime(link.createdAt)}>
-            {author ? `added by ${author} · ` : ""}
-            {shortTime(link.createdAt, now)}
+        <Icon className={cn("size-4 shrink-0 text-ink-3 max-md:size-[18px]", pr && "max-md:text-status-done")} />
+        <a
+          href={link.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={link.url}
+          className="flex min-w-0 flex-1 flex-col gap-[3px] outline-none"
+        >
+          <span className="truncate text-[13px] font-medium max-md:text-[13.5px]">{linkText(link)}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-3">
+            {link.title && (ref ?? host) && (
+              <span className="min-w-0 truncate font-mono text-[11px]">{ref ?? host}</span>
+            )}
+            <span title={exactTime(link.createdAt)}>
+              {author ? `added by ${author} · ` : ""}
+              {shortTime(link.createdAt, now)}
+            </span>
           </span>
-        </span>
-      </a>
-      <RowButton label="Edit link" onClick={() => setEditing(true)}>
-        <PencilSimpleIcon />
-      </RowButton>
-      <RemoveButton label="Remove link" onClick={() => removeLink(link)} />
+        </a>
+        <RowButton label="Edit link" onClick={() => setEditing(true)}>
+          <PencilSimpleIcon />
+        </RowButton>
+        <RemoveButton label="Remove link" onClick={() => removeLink(link)} />
       </div>
     </li>
   );
 });
 
 /** Address and title; Enter saves, Esc cancels. An address that is not http or https says so instead of saving. */
-function LinkForm({ initial, onSave, onCancel }: { initial?: Pick<Attachment, "url" | "title">; onSave: (url: string, title: string) => void; onCancel: () => void }) {
+function LinkForm({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial?: Pick<Attachment, "url" | "title">;
+  onSave: (url: string, title: string) => void;
+  onCancel: () => void;
+}) {
   const [url, setUrl] = useState(initial?.url ?? "");
   const [title, setTitle] = useState(initial?.title ?? "");
   const [bad, setBad] = useState(false);
@@ -117,7 +141,11 @@ function LinkForm({ initial, onSave, onCancel }: { initial?: Pick<Attachment, "u
     onSave(url, title);
   };
   return (
-    <form onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onCancel())} className="flex flex-col gap-1.5 py-2">
+    <form
+      onSubmit={submit}
+      onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onCancel())}
+      className="flex flex-col gap-1.5 py-2"
+    >
       <Input
         autoFocus
         aria-label="Link address"
@@ -127,7 +155,13 @@ function LinkForm({ initial, onSave, onCancel }: { initial?: Pick<Attachment, "u
         onChange={(e) => (setUrl(e.target.value), setBad(false))}
         className="h-7 text-[13px] max-md:h-11 max-md:text-base"
       />
-      <Input aria-label="Link title" placeholder="Title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} className="h-7 text-[13px] max-md:h-11 max-md:text-base" />
+      <Input
+        aria-label="Link title"
+        placeholder="Title (optional)"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        className="h-7 text-[13px] max-md:h-11 max-md:text-base"
+      />
       {bad && <p className="m-0 text-caption text-signal-text">Not an http or https address</p>}
       <span className="flex justify-end gap-1.5">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>

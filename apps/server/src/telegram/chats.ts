@@ -11,15 +11,23 @@ const where = (which: string | SQL) => (typeof which === "string" ? eq(telegramC
 
 /** The first refusal sets the time: the banner says since when, and the email count starts there. */
 export const chatFailed = (which: string | SQL, reason: string) =>
-  db.update(telegramChat).set({ error: reason.slice(0, 300), errorAt: dsql`now()` }).where(and(where(which), isNull(telegramChat.error)));
-export const chatWorks = (which: string | SQL) => db.update(telegramChat).set({ error: null, errorAt: null }).where(where(which));
+  db
+    .update(telegramChat)
+    .set({ error: reason.slice(0, 300), errorAt: dsql`now()` })
+    .where(and(where(which), isNull(telegramChat.error)));
+export const chatWorks = (which: string | SQL) =>
+  db.update(telegramChat).set({ error: null, errorAt: null }).where(where(which));
 
 /**
  * Whose chat it is: one account, none, or "shared". A chat can be linked to two accounts (two accounts of one person, or
  * a Start link someone else sent): notifications and replies tell them apart by the message, a command cannot.
  */
 export async function userOf(chatId: number): Promise<string | null | "shared"> {
-  const rows = await db.select({ userId: telegramChat.userId }).from(telegramChat).where(eq(telegramChat.chatId, chatId)).limit(2);
+  const rows = await db
+    .select({ userId: telegramChat.userId })
+    .from(telegramChat)
+    .where(eq(telegramChat.chatId, chatId))
+    .limit(2);
   return rows.length > 1 ? "shared" : (rows[0]?.userId ?? null);
 }
 
@@ -28,12 +36,17 @@ export async function userOf(chatId: number): Promise<string | null | "shared"> 
  * to two accounts counts as one when either of them turned actions off. False for a chat nobody linked.
  */
 export async function notificationsOnly(chatId: number): Promise<boolean> {
-  const [row] = await db.select({ userId: telegramChat.userId }).from(telegramChat).where(and(eq(telegramChat.chatId, chatId), eq(telegramChat.actions, false))).limit(1);
+  const [row] = await db
+    .select({ userId: telegramChat.userId })
+    .from(telegramChat)
+    .where(and(eq(telegramChat.chatId, chatId), eq(telegramChat.actions, false)))
+    .limit(1);
   return !!row;
 }
 
 /** What the bot answers a command, a press or a message that would act, in a chat with notifications only. */
-export const ACTIONS_OFF = "This chat gets notifications only: buttons, commands and replies are off. To use them, turn on Actions in Settings › Notifications › Telegram in recursiva.";
+export const ACTIONS_OFF =
+  "This chat gets notifications only: buttons, commands and replies are off. To use them, turn on Actions in Settings › Notifications › Telegram in recursiva.";
 
 /**
  * Unlinks the person's chat and voids a link not used yet: Disconnect. With `since`, taking back an email change
@@ -43,11 +56,17 @@ export const ACTIONS_OFF = "This chat gets notifications only: buttons, commands
  * Returns how many chats and groups went.
  */
 export async function unlinkChat(tx: Tx, userId: string, since?: string, onlyChat?: number): Promise<number> {
-  const chats = await tx.delete(telegramChat).where(and(eq(telegramChat.userId, userId), onlyChat === undefined ? undefined : eq(telegramChat.chatId, onlyChat))).returning({ id: telegramChat.userId });
+  const chats = await tx
+    .delete(telegramChat)
+    .where(and(eq(telegramChat.userId, userId), onlyChat === undefined ? undefined : eq(telegramChat.chatId, onlyChat)))
+    .returning({ id: telegramChat.userId });
   if (onlyChat !== undefined && !chats.length) return 0;
   await tx.delete(telegramCode).where(eq(telegramCode.userId, userId));
   if (!since) return chats.length;
   await tx.delete(telegramGroupCode).where(eq(telegramGroupCode.userId, userId));
-  const groups = await tx.delete(telegramGroup).where(and(eq(telegramGroup.linkedBy, userId), gte(telegramGroup.linkedAt, since))).returning({ id: telegramGroup.id });
+  const groups = await tx
+    .delete(telegramGroup)
+    .where(and(eq(telegramGroup.linkedBy, userId), gte(telegramGroup.linkedAt, since)))
+    .returning({ id: telegramGroup.id });
   return chats.length + groups.length;
 }

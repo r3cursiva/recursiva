@@ -5,7 +5,14 @@ import { groupOfRow, hasParents, rowTotal, sortRows, structure, type StructureFa
 const NOW = Date.parse("2026-11-10T12:00:00Z");
 let n = 0;
 const issue = (group: StateGroup | "review", over: Partial<Issue> = {}): Issue =>
-  ({ id: `i${++n}`, stateId: group, parentId: null, labelIds: [], updatedAt: "2026-11-09T00:00:00Z", ...over }) as Issue;
+  ({
+    id: `i${++n}`,
+    stateId: group,
+    parentId: null,
+    labelIds: [],
+    updatedAt: "2026-11-09T00:00:00Z",
+    ...over,
+  }) as Issue;
 const facts = (over: Partial<StructureFacts> = {}): StructureFacts => ({
   groupOf: (i) => (i.stateId === "review" ? "started" : (i.stateId as StateGroup)),
   stageOf: (i) => (i.stateId === "review" ? "review" : i.stateId === "started" ? "progress" : undefined),
@@ -33,7 +40,19 @@ test("a parent's row counts everything under it at any depth, not the parent; wh
   const f = facts({ wait: new Set([waits.id]), doing: new Set([mine.id]), blocked: new Set([blocked.id]) });
   const rows = structure("parent", all, f);
   expect(rows.map((r) => r.id).sort()).toStrictEqual(["rest", "top"]);
-  expect(pick(rows, "top")).toStrictEqual({ id: "top", kind: "parent", wait: 1, doing: 1, agents: 0, review: 1, blocked: 1, done: 1, open: 4, backlog: 1, changed: "2026-11-10T00:00:00Z" });
+  expect(pick(rows, "top")).toStrictEqual({
+    id: "top",
+    kind: "parent",
+    wait: 1,
+    doing: 1,
+    agents: 0,
+    review: 1,
+    blocked: 1,
+    done: 1,
+    open: 4,
+    backlog: 1,
+    changed: "2026-11-10T00:00:00Z",
+  });
   expect(rowTotal(pick(rows, "top"))).toBe(6);
   expect(pick(rows, "rest").open).toBe(1);
   expect(hasParents(all, f)).toBe(true);
@@ -47,7 +66,16 @@ test("a parent loop ends where it began", () => {
 });
 
 test("by label an issue is in each of its labels' rows; one without a label is the rest", () => {
-  const rows = structure("label", [issue("unstarted", { labelIds: ["x", "y"] }), issue("backlog", { labelIds: ["x"] }), issue("started"), issue("completed", { labelIds: ["z"] })], facts());
+  const rows = structure(
+    "label",
+    [
+      issue("unstarted", { labelIds: ["x", "y"] }),
+      issue("backlog", { labelIds: ["x"] }),
+      issue("started"),
+      issue("completed", { labelIds: ["z"] }),
+    ],
+    facts(),
+  );
   expect(rows.map((r) => [r.id, r.kind, r.open, r.backlog]).sort()).toStrictEqual([
     ["rest", "rest", 1, 0],
     ["x", "label", 1, 1],
@@ -56,8 +84,27 @@ test("by label an issue is in each of its labels' rows; one without a label is t
 });
 
 test("rows that need the viewer come first, stalled ones last, the rest row last in its group", () => {
-  const row = (id: string, over: object) => ({ id, kind: "parent" as const, wait: 0, doing: 0, agents: 0, review: 0, blocked: 0, done: 0, open: 1, backlog: 0, changed: "2026-11-10T00:00:00Z", ...over });
-  const rows = [row("stalled", { changed: "2026-10-20T00:00:00Z" }), row("rest", { kind: "rest", open: 9 }), row("small", {}), row("big", { open: 5 }), row("need", { wait: 1 })];
+  const row = (id: string, over: object) => ({
+    id,
+    kind: "parent" as const,
+    wait: 0,
+    doing: 0,
+    agents: 0,
+    review: 0,
+    blocked: 0,
+    done: 0,
+    open: 1,
+    backlog: 0,
+    changed: "2026-11-10T00:00:00Z",
+    ...over,
+  });
+  const rows = [
+    row("stalled", { changed: "2026-10-20T00:00:00Z" }),
+    row("rest", { kind: "rest", open: 9 }),
+    row("small", {}),
+    row("big", { open: 5 }),
+    row("need", { wait: 1 }),
+  ];
   expect(sortRows(rows, NOW).map((r) => r.id)).toStrictEqual(["need", "big", "small", "rest", "stalled"]);
   expect(groupOfRow(rows.at(-1)!, NOW)).toBe("stalled");
 });

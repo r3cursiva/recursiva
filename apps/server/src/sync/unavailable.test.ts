@@ -14,7 +14,8 @@ beforeAll(async () => {
 afterAll(() => s.server.close());
 
 /** How drizzle reports a deadlock: its own error, the driver's in `cause`. */
-const deadlock = () => Object.assign(new Error("Failed query"), { cause: Object.assign(new Error("deadlock detected"), { code: "40P01" }) });
+const deadlock = () =>
+  Object.assign(new Error("Failed query"), { cause: Object.assign(new Error("deadlock detected"), { code: "40P01" }) });
 
 const subscribed = async () => {
   const c = await Client.open(s.server.url, await asUser(s.ws.ownerId));
@@ -30,7 +31,11 @@ const closing = (c: Client) =>
 test("the agent API answers 503 with retry-after, not 500", async () => {
   mockMethod(db, "transaction", () => Promise.reject(deadlock()));
   const key = `${s.refs.project.key}-${s.refs.issue.number}`;
-  const r = await s.agent(`${s.server.url}/api/v1/workspaces/${s.ws.slug}/issues/${key}`, { method: "PATCH", body: JSON.stringify({ priority: "high" }), headers: { "content-type": "application/json", origin: ORIGIN } });
+  const r = await s.agent(`${s.server.url}/api/v1/workspaces/${s.ws.slug}/issues/${key}`, {
+    method: "PATCH",
+    body: JSON.stringify({ priority: "high" }),
+    headers: { "content-type": "application/json", origin: ORIGIN },
+  });
   expect(r.status).toBe(503);
   expect(r.headers.get("retry-after")).toBe("1");
   expect(((await r.json()) as { error: string }).error).toBe("unavailable");
@@ -49,7 +54,9 @@ test("a frame queued behind that close is not applied: the client sends both aga
   const c = await subscribed();
   const real = db.transaction.bind(db);
   let runs = 0;
-  mockMethod(db, "transaction", (...args: Parameters<typeof db.transaction>) => (++runs <= 3 ? Promise.reject(deadlock()) : real(...args)));
+  mockMethod(db, "transaction", (...args: Parameters<typeof db.transaction>) =>
+    ++runs <= 3 ? Promise.reject(deadlock()) : real(...args),
+  );
   const closed = closing(c);
   const newer = randomUUID();
   c.send({ t: "tx", id: randomUUID(), ops: [priority(1)] });

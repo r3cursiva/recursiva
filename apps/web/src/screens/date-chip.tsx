@@ -39,7 +39,13 @@ export function DateChip({
   startOpen = false,
   onClosed,
   presets,
-}: { name: string; value: string | null; onChange: (day: string | null) => void; overdue?: boolean; presets?: PresetsOf | undefined } & DateChipForm) {
+}: {
+  name: string;
+  value: string | null;
+  onChange: (day: string | null) => void;
+  overdue?: boolean;
+  presets?: PresetsOf | undefined;
+} & DateChipForm) {
   const phone = useIsPhone();
   const [open, setOpen] = useState(startOpen);
   const { chosen, draft, month, setMonth, reset, typed } = useDateDraft(value);
@@ -67,11 +73,22 @@ export function DateChip({
       aria-label={shown ? `${name}: ${formatDate(shown)}` : name}
       // With presets the menu opens on a click and says whether it is open.
       {...(presets ? {} : { "aria-expanded": open, onClick: show })}
-      className={cn("flex h-full min-w-0 items-center gap-2 rounded-[inherit] px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:gap-[7px] max-md:px-[11px] [&_svg]:size-3.5 [&_svg]:shrink-0", compact && "px-0.5 max-md:px-0.5")}
+      className={cn(
+        "flex h-full min-w-0 items-center gap-2 rounded-[inherit] px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:gap-[7px] max-md:px-[11px] [&_svg]:size-3.5 [&_svg]:shrink-0",
+        compact && "px-0.5 max-md:px-0.5",
+      )}
     >
       {!compact && <CalendarBlankIcon className="text-ink-3" />}
       {shown ? (
-        <span className={cn("truncate font-mono text-[12.5px] text-ink", compact && "text-[11.5px]", overdue && "text-signal-text")}>{formatDate(shown)}</span>
+        <span
+          className={cn(
+            "truncate font-mono text-[12.5px] text-ink",
+            compact && "text-[11.5px]",
+            overdue && "text-signal-text",
+          )}
+        >
+          {formatDate(shown)}
+        </span>
       ) : (
         <span className="truncate text-ink-3">
           <span className="max-md:hidden">No date</span>

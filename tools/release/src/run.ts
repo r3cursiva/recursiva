@@ -30,11 +30,13 @@ export async function attempt(command: string, args: string[], cwd?: string, inp
 }
 
 /** Like `run`, with `input` on the command's stdin. */
-export const runWithInput = (command: string, args: string[], input: string): Promise<string> => run(command, args, undefined, input);
+export const runWithInput = (command: string, args: string[], input: string): Promise<string> =>
+  run(command, args, undefined, input);
 
 export async function run(command: string, args: string[], cwd?: string, input?: string): Promise<string> {
   const r = await attempt(command, args, cwd, input);
-  if (r.code !== 0) throw new Error(`${command} ${args[0] ?? ""} failed (${r.code}):\n${(r.stderr || r.stdout).trim().slice(-2000)}`);
+  if (r.code !== 0)
+    throw new Error(`${command} ${args[0] ?? ""} failed (${r.code}):\n${(r.stderr || r.stdout).trim().slice(-2000)}`);
   return r.stdout;
 }
 

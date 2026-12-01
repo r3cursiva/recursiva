@@ -77,7 +77,8 @@ export class Grid {
   /** A background over a rectangle, its characters blanked. */
   fill(x: number, y: number, w: number, h: number, bg: Colour): void {
     for (let r = y; r < Math.min(this.h, y + h); r++)
-      for (let c = Math.max(0, x); c < Math.min(this.w, x + w); c++) Object.assign(this.at(c, r), { ch: " ", fg: "ink", bg, at: "" });
+      for (let c = Math.max(0, x); c < Math.min(this.w, x + w); c++)
+        Object.assign(this.at(c, r), { ch: " ", fg: "ink", bg, at: "" });
   }
 
   /**
@@ -136,7 +137,8 @@ export class Grid {
 }
 
 const colour = (c: Colour, theme: Theme) => (c.startsWith("#") ? c : theme[c as Token]);
-const rgb = (hex: string) => `${parseInt(hex.slice(1, 3), 16)};${parseInt(hex.slice(3, 5), 16)};${parseInt(hex.slice(5, 7), 16)}`;
+const rgb = (hex: string) =>
+  `${parseInt(hex.slice(1, 3), 16)};${parseInt(hex.slice(3, 5), 16)};${parseInt(hex.slice(5, 7), 16)}`;
 const ATTR: Record<string, string> = { B: "1", D: "2", I: "3", U: "4", S: "9" };
 
 /** A row as runs of one style: SGR with 24-bit colour, reset at the end. */

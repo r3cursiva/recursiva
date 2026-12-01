@@ -96,8 +96,14 @@ export async function issueLinks(tx: Pick<Tx, "select">, issueIds: string[]): Pr
 export async function projectPulls(tx: Pick<Tx, "select">, projectId: string): Promise<GithubLink[]> {
   const rows = await linkedPulls(tx)
     .innerJoin(issue, eq(issue.id, githubLink.issueId))
-    .where(and(eq(issue.projectId, projectId), isNull(issue.deletedAt), isNull(issue.archivedAt), inArray(githubPull.state, ["open", "draft"])))
+    .where(
+      and(
+        eq(issue.projectId, projectId),
+        isNull(issue.deletedAt),
+        isNull(issue.archivedAt),
+        inArray(githubPull.state, ["open", "draft"]),
+      ),
+    )
     .orderBy(desc(githubPull.updatedAt));
   return rows.map((r) => pullLink(r.link, r.pull, r.repo));
 }
-

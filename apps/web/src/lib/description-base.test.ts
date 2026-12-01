@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import type { DocNode } from "@rsva/editor/doc";
 import { takeText } from "./description-base.ts";
 
-const doc = (...paragraphs: string[]): DocNode => ({ type: "doc", content: paragraphs.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })) });
+const doc = (...paragraphs: string[]): DocNode => ({
+  type: "doc",
+  content: paragraphs.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })),
+});
 const texts = (d: DocNode | null) => d?.content?.map((p) => p.content?.[0]?.text ?? "") ?? null;
 
 test("our own save coming back changes nothing", () => {

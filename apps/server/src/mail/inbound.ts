@@ -89,9 +89,13 @@ export function inboundFromEnv(env: NodeJS.ProcessEnv = process.env): InboundCon
     secret,
     fetchEmail: async (id) => {
       const url = `https://api.resend.com/emails/receiving/${encodeURIComponent(id)}?html_format=cid`;
-      const res = await fetch(url, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10_000) });
+      const res = await fetch(url, {
+        headers: { authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(10_000),
+      });
       // A 429 or 5xx passes: Resend delivers the event again. Another refusal will not change by asking again.
-      if (res.status === 429 || res.status >= 500) throw new Error(`Resend answered HTTP ${res.status} for a received email`);
+      if (res.status === 429 || res.status >= 500)
+        throw new Error(`Resend answered HTTP ${res.status} for a received email`);
       if (!res.ok) return { dropped: `Resend answered HTTP ${res.status}` };
       const text = await readCapped(res, MAIL_MAX);
       return text === null ? { dropped: `the mail is over ${MAIL_MAX} bytes` } : (JSON.parse(text) as ReceivedEmail);
@@ -115,7 +119,10 @@ function token(): string {
 /** A new reply address for the row's email; its token replaces any earlier one of the row (a resend after a failure). */
 export async function replyAddress(row: Outbox, issueKey: string, domain: string): Promise<string> {
   const t = token();
-  await db.update(notifyOutbox).set({ replyHash: sha256(t) }).where(eq(notifyOutbox.id, row.id));
+  await db
+    .update(notifyOutbox)
+    .set({ replyHash: sha256(t) })
+    .where(eq(notifyOutbox.id, row.id));
   return `${issueKey.toLowerCase()}.${t}@${domain}`;
 }
 
@@ -170,7 +177,12 @@ export function tokenOf(recipients: string[], domain: string): string | null {
  * A Resend webhook signature (Svix, Standard Webhooks): HMAC-SHA256 over `<id>.<timestamp>.<raw body>` with the base64
  * key after `whsec_`, sent as `v1,<base64>`, several space-separated while a secret rotates. Five minutes either way.
  */
-export function validWebhook(body: Buffer, headers: Record<string, string | string[] | undefined>, secret: string, nowMs = Date.now()): boolean {
+export function validWebhook(
+  body: Buffer,
+  headers: Record<string, string | string[] | undefined>,
+  secret: string,
+  nowMs = Date.now(),
+): boolean {
   const one = (name: string) => {
     const v = headers[`svix-${name}`] ?? headers[`webhook-${name}`];
     return typeof v === "string" ? v : undefined;
@@ -221,7 +233,8 @@ function quoteStarts(lines: string[], i: number): boolean {
 }
 
 /** The attribution a client writes over the quote: "On … wrote:", "…, Ann <a@b>:". Bounded and `@`-free so that no hostile line is tried in every split: `\S*` after "написал" ran to the end from each of 100 KB of "написал"s, and `<a@a@a@…` was split at every `@`; "написал(а)" and "написали" are 3 and 1 characters past the verb, 8 is room. */
-const attribution = (s: string) => /(wrote|написал\S{0,8}|пишет)\s*:$/i.test(s) || /<[^<>\s@]+@[^<>\s]+>[^<>]*:$/.test(s);
+const attribution = (s: string) =>
+  /(wrote|написал\S{0,8}|пишет)\s*:$/i.test(s) || /<[^<>\s@]+@[^<>\s]+>[^<>]*:$/.test(s);
 
 /**
  * What the person wrote: the text above the quoted email and above their signature. The quote starts at our own first
@@ -247,7 +260,11 @@ export function replyText(raw: string): string {
     if (/^<?[^\s<>@]+@[^\s<>]+>/.test(last) && kept.length && /(<|^On\s.*\d.*)$/.test(kept.at(-1)!.trim())) kept.pop();
   }
   trimEnd();
-  if (kept.length && /^(Sent from my |Sent with \[?Proton Mail|Get Outlook for |Отправлено (с|из) )/i.test(kept.at(-1)!.trim())) kept.pop();
+  if (
+    kept.length &&
+    /^(Sent from my |Sent with \[?Proton Mail|Get Outlook for |Отправлено (с|из) )/i.test(kept.at(-1)!.trim())
+  )
+    kept.pop();
   return kept
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
@@ -266,7 +283,8 @@ const WHY: Record<Exclude<ReplyOutcome, { posted: string }>["refused"], string> 
   access: "You no longer have access to this issue.",
   trash: "The issue is in the trash.",
   // The write path's refusal is worded for Telegram's HTML; by email, the gist.
-  write: "recursiva could not post it as your comment: you may not comment there now, or too many changes came at once. Try again in the app.",
+  write:
+    "recursiva could not post it as your comment: you may not comment there now, or too many changes came at once. Try again in the app.",
 };
 
 type Addressed = { outbox: Outbox; email: string; slug: string };
@@ -275,8 +293,12 @@ type Addressed = { outbox: Outbox; email: string; slug: string };
  * The notification a received mail answers, from the signed event alone: a reply address we gave among its recipients,
  * and the person's address as its sender. Only then is the mail worth reading.
  */
-async function addressed(data: { from?: unknown; to?: unknown; cc?: unknown }, domain: string): Promise<Addressed | { dropped: string }> {
-  const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+async function addressed(
+  data: { from?: unknown; to?: unknown; cc?: unknown },
+  domain: string,
+): Promise<Addressed | { dropped: string }> {
+  const strings = (v: unknown): string[] =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
   const t = tokenOf([...strings(data.to), ...strings(data.cc)], domain);
   if (!t) return { dropped: "no reply address" };
   const [row] = await db
@@ -286,7 +308,8 @@ async function addressed(data: { from?: unknown; to?: unknown; cc?: unknown }, d
     .innerJoin(workspace, eq(workspace.id, notifyOutbox.workspaceId))
     .where(and(eq(notifyOutbox.replyHash, sha256(t)), eq(notifyOutbox.channel, "email")));
   if (!row) return { dropped: "an unknown reply address" };
-  if (typeof data.from !== "string" || comparable(data.from.trim()) !== row.email.toLowerCase()) return { dropped: "From is not the person the address was made for" };
+  if (typeof data.from !== "string" || comparable(data.from.trim()) !== row.email.toLowerCase())
+    return { dropped: "From is not the person the address was made for" };
   return row;
 }
 
@@ -297,29 +320,60 @@ async function addressed(data: { from?: unknown; to?: unknown; cc?: unknown }, d
  * mails, PLNR-269). A policy only tells a receiver what to do with mail
  * that fails; a fail is dropped here whatever it says. SPF alone is not enough: it checks the envelope's domain, not From.
  */
-const authentic = (a: ReceivedEmail["authentication"]): boolean => a?.dmarc === "pass" || (a?.dmarc === "gray" && a.dkim === "pass");
+const authentic = (a: ReceivedEmail["authentication"]): boolean =>
+  a?.dmarc === "pass" || (a?.dmarc === "gray" && a.dkim === "pass");
 
-async function handleInbound(mail: ReceivedEmail, row: Addressed, origin: string, now = new Date()): Promise<InboundOutcome> {
+async function handleInbound(
+  mail: ReceivedEmail,
+  row: Addressed,
+  origin: string,
+  now = new Date(),
+): Promise<InboundOutcome> {
   if (automatic(mail)) return { dropped: "an automatic reply" };
-  if (/^fail$/i.test(header(mail, "x-ses-spam-verdict") ?? "") || /^fail$/i.test(header(mail, "x-ses-virus-verdict") ?? "")) return { dropped: "spam or a virus" };
+  if (
+    /^fail$/i.test(header(mail, "x-ses-spam-verdict") ?? "") ||
+    /^fail$/i.test(header(mail, "x-ses-virus-verdict") ?? "")
+  )
+    return { dropped: "spam or a virus" };
   // Resend's `from` is an address it took out of the header; the header must hold that one address and nothing else.
   const email = row.email.toLowerCase();
-  if (typeof mail.from !== "string" || comparable(mail.from.trim()) !== email || senderOf(header(mail, "from") ?? "") !== email) return { dropped: "From is not the person the address was made for" };
+  if (
+    typeof mail.from !== "string" ||
+    comparable(mail.from.trim()) !== email ||
+    senderOf(header(mail, "from") ?? "") !== email
+  )
+    return { dropped: "From is not the person the address was made for" };
   if (!authentic(mail.authentication)) {
     const v = (x: unknown) => String(x ?? "none").slice(0, 20);
-    return { dropped: `not proven to come from the sender's domain (dmarc ${v(mail.authentication?.dmarc)}, dkim ${v(mail.authentication?.dkim)})` };
+    return {
+      dropped: `not proven to come from the sender's domain (dmarc ${v(mail.authentication?.dmarc)}, dkim ${v(mail.authentication?.dkim)})`,
+    };
   }
 
   // The person, proven: from here on they hear why a reply did not post.
   const refuse = (why: string, more: { key?: string; stale?: boolean } = {}): InboundOutcome => ({
-    answer: replyRefusedMail({ to: row.email, why, origin, ...(more.stale ? { stale: true } : {}), ...(more.key ? { issueKey: more.key, link: `${origin}${issuePath(row.slug, more.key)}` } : {}) }, now),
+    answer: replyRefusedMail(
+      {
+        to: row.email,
+        why,
+        origin,
+        ...(more.stale ? { stale: true } : {}),
+        ...(more.key ? { issueKey: more.key, link: `${origin}${issuePath(row.slug, more.key)}` } : {}),
+      },
+      now,
+    ),
   });
   // Days from when the email went: in quiet hours that is later than the row was made.
   const sent = Date.parse(row.outbox.doneAt ?? row.outbox.createdAt);
-  if (now.getTime() - sent > REPLY_DAYS * 86_400_000) return refuse(`This email is more than ${REPLY_DAYS} days old, so replies to it are no longer taken.`, { stale: true });
-  if (!(await prefsOf([row.outbox.userId])).get(row.outbox.userId)!.prefs.email.reply) return refuse("Replying by email is off in Settings › Notifications › Email.");
+  if (now.getTime() - sent > REPLY_DAYS * 86_400_000)
+    return refuse(`This email is more than ${REPLY_DAYS} days old, so replies to it are no longer taken.`, {
+      stale: true,
+    });
+  if (!(await prefsOf([row.outbox.userId])).get(row.outbox.userId)!.prefs.email.reply)
+    return refuse("Replying by email is off in Settings › Notifications › Email.");
   const body = replyText(mail.text ?? htmlText(mail.html ?? ""));
-  if (!body) return refuse(`There was no text above the quoted email. Write your reply above the line “${REPLY_LINE}”.`);
+  if (!body)
+    return refuse(`There was no text above the quoted email. Write your reply above the line “${REPLY_LINE}”.`);
   if (body.length > COMMENT_MAX) return refuse("The reply is longer than a comment may be.");
   const r = await postReply(row.outbox, body, "email", txIdOf(mail.id));
   if ("posted" in r) return r;
@@ -339,7 +393,8 @@ export function registerInbound(app: Registrar, cfg: InboundConfig | null, maile
   {
     app.post("/api/mail/inbound", rawWebhook(BODY_MAX), async (req) => {
       const body = req.body;
-      if (!Buffer.isBuffer(body) || !validWebhook(body, req.headers, cfg.secret)) return answer(401, { error: "unauthorized", message: "signature does not match" });
+      if (!Buffer.isBuffer(body) || !validWebhook(body, req.headers, cfg.secret))
+        return answer(401, { error: "unauthorized", message: "signature does not match" });
       let event: { type?: unknown; data?: { email_id?: unknown; from?: unknown; to?: unknown; cc?: unknown } };
       try {
         event = JSON.parse(body.toString("utf8")) as typeof event;
@@ -347,14 +402,16 @@ export function registerInbound(app: Registrar, cfg: InboundConfig | null, maile
         return answer(400, { error: "invalid", message: "the body is not JSON" });
       }
       const id = event.data?.email_id;
-      if (event.type !== "email.received" || typeof id !== "string" || !/^[\w-]{1,100}$/.test(id)) return { ignored: true };
+      if (event.type !== "email.received" || typeof id !== "string" || !/^[\w-]{1,100}$/.test(id))
+        return { ignored: true };
       const drop = (why: string) => {
         req.log.info({ email: id }, `reply by email dropped: ${why}`);
         return { ok: true };
       };
       const row = await addressed(event.data!, cfg.domain);
       if ("dropped" in row) return drop(row.dropped);
-      if (fetching >= FETCH_MAX) return answer(503, { error: "busy", message: "too many mails at once" }, { "retry-after": "10" });
+      if (fetching >= FETCH_MAX)
+        return answer(503, { error: "busy", message: "too many mails at once" }, { "retry-after": "10" });
       fetching++;
       let mail: ReceivedEmail | { dropped: string };
       try {
@@ -366,7 +423,8 @@ export function registerInbound(app: Registrar, cfg: InboundConfig | null, maile
       if ("dropped" in mail) return drop(mail.dropped);
       const outcome = await handleInbound(mail, row, origin);
       if ("dropped" in outcome) return drop(outcome.dropped);
-      if ("answer" in outcome) await mailer(outcome.answer).catch((e: unknown) => req.log.error(e, "reply by email: the answer was not sent"));
+      if ("answer" in outcome)
+        await mailer(outcome.answer).catch((e: unknown) => req.log.error(e, "reply by email: the answer was not sent"));
       return { ok: true };
     });
   }

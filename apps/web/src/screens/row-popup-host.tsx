@@ -26,17 +26,48 @@ const Popup = observer(function Popup({ p, issue }: { p: RowPopupState; issue: I
   const id = issue.id;
   switch (p.kind) {
     case "state":
-      return <StatePicker {...shell} projectId={issue.projectId} value={issue.stateId} onChange={(stateId) => store.updateIssue(id, { stateId })} />;
+      return (
+        <StatePicker
+          {...shell}
+          projectId={issue.projectId}
+          value={issue.stateId}
+          onChange={(stateId) => store.updateIssue(id, { stateId })}
+        />
+      );
     case "priority":
-      return <PriorityPicker {...shell} value={issue.priority} onChange={(priority) => store.updateIssue(id, { priority })} />;
+      return (
+        <PriorityPicker
+          {...shell}
+          value={issue.priority}
+          onChange={(priority) => store.updateIssue(id, { priority })}
+        />
+      );
     case "assignees":
-      return <AssigneesPicker {...shell} value={issue.assigneeIds} onChange={(assigneeIds) => store.updateIssue(id, { assigneeIds })} />;
+      return (
+        <AssigneesPicker
+          {...shell}
+          value={issue.assigneeIds}
+          onChange={(assigneeIds) => store.updateIssue(id, { assigneeIds })}
+        />
+      );
     case "labels":
       return (
-        <LabelsPicker {...shell} projectId={issue.projectId} value={issue.labelIds} onChange={(labelIds) => store.updateIssue(id, { labelIds })} />
+        <LabelsPicker
+          {...shell}
+          projectId={issue.projectId}
+          value={issue.labelIds}
+          onChange={(labelIds) => store.updateIssue(id, { labelIds })}
+        />
       );
     case "cycle":
-      return <CyclePicker {...shell} projectId={issue.projectId} value={issue.cycleId} onChange={(cycleId) => store.updateIssue(id, { cycleId })} />;
+      return (
+        <CyclePicker
+          {...shell}
+          projectId={issue.projectId}
+          value={issue.cycleId}
+          onChange={(cycleId) => store.updateIssue(id, { cycleId })}
+        />
+      );
     case "startDate":
     case "dueDate":
       return <DateCellPopup issue={issue} field={p.kind} anchor={p.anchor} />;
@@ -49,12 +80,38 @@ const Popup = observer(function Popup({ p, issue }: { p: RowPopupState; issue: I
  * A date cell's popup: the calendar, or for a due date the quick dates of the issue panel's chip first (PLNR-340), whose
  * Pick a date turns the popup into the calendar at the same cell.
  */
-const DateCellPopup = observer(function DateCellPopup({ issue, field, anchor }: { issue: Issue; field: "startDate" | "dueDate"; anchor: RowPopupState["anchor"] }) {
+const DateCellPopup = observer(function DateCellPopup({
+  issue,
+  field,
+  anchor,
+}: {
+  issue: Issue;
+  field: "startDate" | "dueDate";
+  anchor: RowPopupState["anchor"];
+}) {
   const [calendar, setCalendar] = useState(field === "startDate");
   const close = () => rowPopup.close();
   const write = (day: string | null) => store.updateIssue(issue.id, { [field]: day });
-  if (calendar) return <DatePopup name={field === "startDate" ? "Start date" : "Due date"} anchor={anchor} value={issue[field]} onChange={write} onClose={close} />;
-  return <DatePresetMenu projectId={issue.projectId} cycleId={issue.cycleId} anchor={anchor} onClose={close} onPick={(day) => finishDate(issue[field], day, close, write)} onCalendar={() => setCalendar(true)} />;
+  if (calendar)
+    return (
+      <DatePopup
+        name={field === "startDate" ? "Start date" : "Due date"}
+        anchor={anchor}
+        value={issue[field]}
+        onChange={write}
+        onClose={close}
+      />
+    );
+  return (
+    <DatePresetMenu
+      projectId={issue.projectId}
+      cycleId={issue.cycleId}
+      anchor={anchor}
+      onClose={close}
+      onPick={(day) => finishDate(issue[field], day, close, write)}
+      onCalendar={() => setCalendar(true)}
+    />
+  );
 });
 
 /** Plane's row menu: open, copy, archive, delete (issue-menu.tsx). */

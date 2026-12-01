@@ -10,13 +10,28 @@ const quadratic = (xs: number[]) => {
 const list = (n: number) => Array.from({ length: n }, (_, i) => (i * 7919) % n);
 
 test("growth tells linear from quadratic work", () => {
-  expect(growth(() => linear(list(20_000 / K)), () => linear(list(20_000)), K) < 3).toBeTruthy();
-  expect(growth(() => quadratic(list(4_000 / K)), () => quadratic(list(4_000)), K) > K / 2).toBeTruthy();
+  expect(
+    growth(
+      () => linear(list(20_000 / K)),
+      () => linear(list(20_000)),
+      K,
+    ) < 3,
+  ).toBeTruthy();
+  expect(
+    growth(
+      () => quadratic(list(4_000 / K)),
+      () => quadratic(list(4_000)),
+      K,
+    ) >
+      K / 2,
+  ).toBeTruthy();
 });
 
 test("assertLinear passes linear code and names the case when it fails", () => {
   assertLinear("sum", list, linear, 200_000);
-  expect(() => assertLinear("pairs", list, quadratic, 4_000)).toThrow(/pairs: \d+\.\d× per unit of input from 250 to 4000/);
+  expect(() => assertLinear("pairs", list, quadratic, 4_000)).toThrow(
+    /pairs: \d+\.\d× per unit of input from 250 to 4000/,
+  );
 });
 
 test("quantile takes the value at floor(n * q) of the sorted copy", () => {

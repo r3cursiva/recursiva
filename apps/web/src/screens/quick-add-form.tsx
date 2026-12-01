@@ -15,7 +15,13 @@ export interface QuickAddProps {
   variant?: "row" | "card";
 }
 
-export function QuickAddForm({ projectId, targets, last, variant = "row", onClose }: QuickAddProps & { onClose: () => void }) {
+export function QuickAddForm({
+  projectId,
+  targets,
+  last,
+  variant = "row",
+  onClose,
+}: QuickAddProps & { onClose: () => void }) {
   const [title, setTitle] = useState("");
 
   const submit = () => {
@@ -40,7 +46,9 @@ export function QuickAddForm({ projectId, targets, last, variant = "row", onClos
       }}
       className={cn(
         "flex items-center gap-2",
-        variant === "row" ? "list-row h-(--row) bg-row-selected pr-6 pl-[30px]" : "rounded-md border border-rule-strong bg-panel p-2.5",
+        variant === "row"
+          ? "h-(--row) list-row bg-row-selected pr-6 pl-[30px]"
+          : "rounded-md border border-rule-strong bg-panel p-2.5",
       )}
     >
       <input

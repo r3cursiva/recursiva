@@ -9,7 +9,12 @@ const POPUPS = "[role=dialog], [role=menu], [role=listbox]";
  * the focus but no letters, so it does not count unless `pageList` says so (RSVA-258).
  */
 export function typing(t: EventTarget | null, pageList = false): boolean {
-  return t instanceof Element && !!t.closest(pageList ? `${FIELDS}, ${POPUPS}` : `${FIELDS}, [role=dialog], [role=menu], [role=listbox]:not([data-page-list])`);
+  return (
+    t instanceof Element &&
+    !!t.closest(
+      pageList ? `${FIELDS}, ${POPUPS}` : `${FIELDS}, [role=dialog], [role=menu], [role=listbox]:not([data-page-list])`,
+    )
+  );
 }
 
 /**
@@ -19,6 +24,7 @@ export function typing(t: EventTarget | null, pageList = false): boolean {
  */
 export function typedInto(e: KeyboardEvent): boolean {
   const t = e.target;
-  if (t instanceof Element && !t.closest(POPUPS) && t.matches("input[type=radio], input[type=checkbox]")) return /^Arrow/.test(e.key) || e.key === " ";
+  if (t instanceof Element && !t.closest(POPUPS) && t.matches("input[type=radio], input[type=checkbox]"))
+    return /^Arrow/.test(e.key) || e.key === " ";
   return typing(t, true);
 }

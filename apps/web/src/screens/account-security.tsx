@@ -54,7 +54,12 @@ function Passkeys({ passkeys, reload }: { passkeys: PasskeyView[]; reload: () =>
         <>
           <Count n={passkeys.length} />
           {passkeysSupported() && (
-            <Button variant="outline" size="sm" className="ml-auto self-center" onClick={() => addPasskey(() => setConfirming(true), reload)}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-auto self-center"
+              onClick={() => addPasskey(() => setConfirming(true), reload)}
+            >
               <FingerprintIcon />
               Add a passkey
             </Button>
@@ -63,7 +68,9 @@ function Passkeys({ passkeys, reload }: { passkeys: PasskeyView[]; reload: () =>
       }
     >
       {passkeys.length === 0 ? (
-        <ListNote>No passkeys yet. Touch ID, Face ID or your phone can sign you in without a code from your mail.</ListNote>
+        <ListNote>
+          No passkeys yet. Touch ID, Face ID or your phone can sign you in without a code from your mail.
+        </ListNote>
       ) : (
         <div className={listBox}>
           {passkeys.map((k) => (
@@ -75,7 +82,8 @@ function Passkeys({ passkeys, reload }: { passkeys: PasskeyView[]; reload: () =>
               action="Remove"
               question={
                 <>
-                  <span className="font-semibold text-ink">Remove {k.name}?</span> It stops signing you in here. Your device keeps a copy until you delete it there.
+                  <span className="font-semibold text-ink">Remove {k.name}?</span> It stops signing you in here. Your
+                  device keeps a copy until you delete it there.
                 </>
               }
               onConfirm={() => void reported(peopleApi.removePasskey(k.id).then(reload), `Passkey removed: ${k.name}`)}
@@ -135,7 +143,13 @@ function Sessions({ sessions, reload }: { sessions: SessionView[]; reload: () =>
             Sign in a terminal
           </Button>
           {others > 0 && (
-            <Button variant="outline" size="sm" className="self-center" aria-expanded={endingOthers} onClick={() => setEndingOthers(!endingOthers)}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="self-center"
+              aria-expanded={endingOthers}
+              onClick={() => setEndingOthers(!endingOthers)}
+            >
               Sign out other devices
             </Button>
           )}
@@ -148,10 +162,17 @@ function Sessions({ sessions, reload }: { sessions: SessionView[]; reload: () =>
           onCancel={() => setEndingOthers(false)}
           onConfirm={() => {
             setEndingOthers(false);
-            end(() => peopleApi.endOtherSessions().then((r) => (r.ended === 1 ? "1 device signed out" : `${r.ended} devices signed out`)));
+            end(() =>
+              peopleApi
+                .endOtherSessions()
+                .then((r) => (r.ended === 1 ? "1 device signed out" : `${r.ended} devices signed out`)),
+            );
           }}
         >
-          <span className="font-semibold text-ink">Sign out {others === 1 ? "1 other device" : `${others} other devices`}?</span> Their open tabs stop at once. This one stays signed in.
+          <span className="font-semibold text-ink">
+            Sign out {others === 1 ? "1 other device" : `${others} other devices`}?
+          </span>{" "}
+          Their open tabs stop at once. This one stays signed in.
         </ConfirmBar>
       )}
       <div className={listBox}>
@@ -172,7 +193,8 @@ function Sessions({ sessions, reload }: { sessions: SessionView[]; reload: () =>
             question={
               s.current ? (
                 <>
-                  <span className="font-semibold text-ink">Sign out here?</span> Local copies on this device are deleted.
+                  <span className="font-semibold text-ink">Sign out here?</span> Local copies on this device are
+                  deleted.
                 </>
               ) : (
                 <>
@@ -180,11 +202,15 @@ function Sessions({ sessions, reload }: { sessions: SessionView[]; reload: () =>
                 </>
               )
             }
-            onConfirm={() => (s.current ? void leave() : end(() => peopleApi.endSession(s.id).then(() => `${s.device} signed out`)))}
+            onConfirm={() =>
+              s.current ? void leave() : end(() => peopleApi.endSession(s.id).then(() => `${s.device} signed out`))
+            }
           />
         ))}
       </div>
-      {retry && email && <ConfirmSignIn email={email} purpose={retry.purpose} onClose={() => setRetry(null)} onDone={retry.run} />}
+      {retry && email && (
+        <ConfirmSignIn email={email} purpose={retry.purpose} onClose={() => setRetry(null)} onDone={retry.run} />
+      )}
       {code !== null && (
         // Only Done closes it: a stray click outside must not lose the code.
         <Dialog open>
@@ -193,7 +219,8 @@ function Sessions({ sessions, reload }: { sessions: SessionView[]; reload: () =>
               title="Sign in a terminal"
               description={
                 <>
-                  Run <code className="font-mono">rsva login</code> and paste this code. It works once, for 5 minutes. The terminal then works as you, in every workspace you are in, and shows up here as a session.
+                  Run <code className="font-mono">rsva login</code> and paste this code. It works once, for 5 minutes.
+                  The terminal then works as you, in every workspace you are in, and shows up here as a session.
                 </>
               }
               what="code"

@@ -27,7 +27,13 @@ const WIDTH = Number(process.env.PHONE_WIDTH ?? 390);
 const HEIGHT = Number(process.env.PHONE_HEIGHT ?? 844);
 const SCHEME = process.env.PHONE_SCHEME === "dark" ? "dark" : "light";
 /** The phone every context here emulates; the signed-in one also says it is Safari on iOS. */
-const PHONE = { viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: SCHEME } as const;
+const PHONE = {
+  viewport: { width: WIDTH, height: HEIGHT },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+  colorScheme: SCHEME,
+} as const;
 const MIN_TARGET = 32;
 
 interface Scene {
@@ -93,11 +99,30 @@ export const SCENES: Scene[] = [
     },
   },
   { name: "date", path: `${issues}/${ISSUE}`, act: (p) => tap(p, 'button[aria-label^="Start date"]') },
-  { name: "cycle-details", path: `/${WS}/projects/${KEY}/cycles/2`, act: (p) => tap(p, 'button[aria-label="Details"]') },
-  { name: "view", path: `/${WS}/views`, act: async (p) => { await tap(p, `a:has-text("${SEED_VIEW}"):visible`); await p.waitForTimeout(500); } },
+  {
+    name: "cycle-details",
+    path: `/${WS}/projects/${KEY}/cycles/2`,
+    act: (p) => tap(p, 'button[aria-label="Details"]'),
+  },
+  {
+    name: "view",
+    path: `/${WS}/views`,
+    act: async (p) => {
+      await tap(p, `a:has-text("${SEED_VIEW}"):visible`);
+      await p.waitForTimeout(500);
+    },
+  },
   { name: "new-cycle", path: `/${WS}/projects/${KEY}/cycles`, act: (p) => tap(p, 'button[aria-label="New cycle"]') },
-  { name: "complete-cycle", path: `/${WS}/projects/${KEY}/cycles/2`, act: (p) => tap(p, 'button:has-text("Complete")') },
-  { name: "edit-cycle", path: `/${WS}/projects/${KEY}/cycles/2`, act: (p) => tap(p, 'button[aria-label="Edit cycle"]') },
+  {
+    name: "complete-cycle",
+    path: `/${WS}/projects/${KEY}/cycles/2`,
+    act: (p) => tap(p, 'button:has-text("Complete")'),
+  },
+  {
+    name: "edit-cycle",
+    path: `/${WS}/projects/${KEY}/cycles/2`,
+    act: (p) => tap(p, 'button[aria-label="Edit cycle"]'),
+  },
   { name: "invite", path: `/${WS}/settings/members`, act: (p) => tap(p, 'button:has-text("Invite people")') },
   { name: "new-token", path: `/${WS}/settings/tokens`, act: (p) => tap(p, 'button:has-text("New token")') },
   {
@@ -131,9 +156,25 @@ export const SCENES: Scene[] = [
   { name: "inbox-filter", path: `/${WS}/inbox`, act: (p) => tap(p, 'button[aria-label^="Filter"]') },
   { name: "inbox-display", path: `/${WS}/inbox`, act: (p) => tap(p, 'button[aria-label="Display options"]') },
   { name: "inbox-bulk", path: `/${WS}/inbox`, act: (p) => tap(p, 'button[aria-label="Inbox actions"]') },
-  { name: "view-menu", path: `/${WS}/views`, act: async (p) => { await tap(p, `a:has-text("${SEED_VIEW}"):visible`); await p.waitForTimeout(500); await tap(p, 'button[aria-label="View options"]'); } },
-  { name: "assignee-picker", path: `/${WS}/browse/${ISSUE}`, act: (p) => tap(p, 'aside[aria-label="Properties"] button:has-text("Owner")') },
-  { name: "parent-picker", path: `/${WS}/browse/${ISSUE}`, act: (p) => tap(p, 'aside[aria-label="Properties"] button:has-text("No parent")') },
+  {
+    name: "view-menu",
+    path: `/${WS}/views`,
+    act: async (p) => {
+      await tap(p, `a:has-text("${SEED_VIEW}"):visible`);
+      await p.waitForTimeout(500);
+      await tap(p, 'button[aria-label="View options"]');
+    },
+  },
+  {
+    name: "assignee-picker",
+    path: `/${WS}/browse/${ISSUE}`,
+    act: (p) => tap(p, 'aside[aria-label="Properties"] button:has-text("Owner")'),
+  },
+  {
+    name: "parent-picker",
+    path: `/${WS}/browse/${ISSUE}`,
+    act: (p) => tap(p, 'aside[aria-label="Properties"] button:has-text("No parent")'),
+  },
   {
     name: "add-link",
     path: `/${WS}/browse/${ISSUE}`,
@@ -166,7 +207,11 @@ export const SCENES: Scene[] = [
     },
   },
   { name: "state-picker", path: `/${WS}/browse/${ISSUE}`, act: (p) => tap(p, 'aside[aria-label="Properties"] button') },
-  { name: "issue-menu", path: `/${WS}/browse/${ISSUE}`, act: (p) => tap(p, 'article header button[aria-label="More actions"]') },
+  {
+    name: "issue-menu",
+    path: `/${WS}/browse/${ISSUE}`,
+    act: (p) => tap(p, 'article header button[aria-label="More actions"]'),
+  },
   { name: "project-menu", path: issues, act: (p) => tap(p, 'header button[aria-label$=" options"]') },
   { name: "filter-panel", path: issues, act: (p) => tap(p, 'button[aria-label="View"]') },
   { name: "display", path: issues, act: (p) => tap(p, 'button[aria-label="Display"]') },
@@ -204,7 +249,11 @@ async function audit(p: Page) {
       const name = el.getAttribute("aria-label") ?? (el.textContent ?? "").trim().slice(0, 28);
       return `${el.tagName.toLowerCase()} "${name}" ${Math.round(r.width)}×${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)}`;
     };
-    const controls = [...document.querySelectorAll("a[href],button,input,select,textarea,[role=button],[role=menuitem],[role=option],[role=tab],label:has(> input[type=radio])")]
+    const controls = [
+      ...document.querySelectorAll(
+        "a[href],button,input,select,textarea,[role=button],[role=menuitem],[role=option],[role=tab],label:has(> input[type=radio])",
+      ),
+    ]
       .filter(visible)
       // Base UI's hidden form inputs, and what a sheet covers.
       .filter((el) => el.getBoundingClientRect().width > 1)
@@ -223,9 +272,18 @@ async function audit(p: Page) {
     // A strip that scrolls sideways and, by a few pixels, up and down too: overflow-x alone makes overflow-y auto.
     const wobbly = [...document.querySelectorAll("*")].filter((el) => {
       const s = getComputedStyle(el);
-      return (s.overflowX === "auto" || s.overflowX === "scroll") && s.overflowY !== "hidden" && el.clientHeight > 0 && el.clientHeight <= 64 && el.scrollHeight > el.clientHeight;
+      return (
+        (s.overflowX === "auto" || s.overflowX === "scroll") &&
+        s.overflowY !== "hidden" &&
+        el.clientHeight > 0 &&
+        el.clientHeight <= 64 &&
+        el.scrollHeight > el.clientHeight
+      );
     });
-    const tiny = [...document.querySelectorAll("input,textarea,select,[contenteditable=true]")].filter(visible).filter((el) => el.getBoundingClientRect().width > 1).filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16);
+    const tiny = [...document.querySelectorAll("input,textarea,select,[contenteditable=true]")]
+      .filter(visible)
+      .filter((el) => el.getBoundingClientRect().width > 1)
+      .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16);
     return {
       overflow: root.scrollWidth > vw ? root.scrollWidth - vw : 0,
       small: small.length,
@@ -242,7 +300,8 @@ const only = process.argv.slice(2).filter((a) => a !== "--flow");
 const browser = await (process.env.PHONE_ENGINE === "webkit" ? webkit : chromium).launch();
 const context = await browser.newContext({
   ...PHONE,
-  userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+  userAgent:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
 });
 // The cookies a sign-in on this page leaves: __Host-rsva_sid on https, rsva_sid on plain http.
 const cookies = signInCookies(URL_, SID);
@@ -255,14 +314,23 @@ const page = await context.newPage();
 if (!only.length || only.some((n) => n !== "sign-in")) {
   const status = (await page.goto(`${URL_}/auth/me`))?.status();
   if (status !== 200) {
-    console.error(`perf:phone: ${URL_}/auth/me answers ${status} to ${SESSION_COOKIE}=PHONE_SID, so every screen would be the sign-in screen.`);
-    console.error(`  PHONE_SID takes a session of the database that server uses: bun apps/server/src/cli/auth.ts session --ws ${WS}`);
+    console.error(
+      `perf:phone: ${URL_}/auth/me answers ${status} to ${SESSION_COOKIE}=PHONE_SID, so every screen would be the sign-in screen.`,
+    );
+    console.error(
+      `  PHONE_SID takes a session of the database that server uses: bun apps/server/src/cli/auth.ts session --ws ${WS}`,
+    );
     await browser.close();
     process.exit(1);
   }
 }
 if (!only.length || only.some((n) => n !== "sign-in")) {
-  const { made, missing } = await seed(page, URL_, { ws: WS, project: KEY, issue: ISSUE, token: process.env.PHONE_TOKEN });
+  const { made, missing } = await seed(page, URL_, {
+    ws: WS,
+    project: KEY,
+    issue: ISSUE,
+    token: process.env.PHONE_TOKEN,
+  });
   if (made.length) console.log(`made for the screens: ${made.join("; ")}`);
   // The flow walks the Inbox and My work's Reply; the pictures of an empty Inbox are still worth taking.
   if (missing.length && process.argv.includes("--flow")) {
@@ -286,7 +354,9 @@ async function watchCsp(ctx: BrowserContext): Promise<void> {
   await ctx.addInitScript(() =>
     document.addEventListener("securitypolicyviolation", (e) => {
       if (!e.sourceFile && e.effectiveDirective === "style-src-elem" && e.blockedURI === "inline") return;
-      (window as unknown as { __cspViolation(v: string): void }).__cspViolation(`${e.effectiveDirective} ${e.blockedURI} from ${e.sourceFile}:${e.lineNumber}`);
+      (window as unknown as { __cspViolation(v: string): void }).__cspViolation(
+        `${e.effectiveDirective} ${e.blockedURI} from ${e.sourceFile}:${e.lineNumber}`,
+      );
     }),
   );
 }
@@ -300,7 +370,8 @@ page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 async function flow(p: Page, ctx: BrowserContext): Promise<number> {
   let failed = 0;
   const cdp = await ctx.newCDPSession(p);
-  const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number, y?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y: y! }] });
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number, y?: number) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y: y! }] });
   const swipe = async (x0: number, y0: number, x1: number, y1 = y0) => {
     await touch("touchStart", x0, y0);
     for (let i = 1; i <= 8; i++) {
@@ -353,15 +424,15 @@ async function flow(p: Page, ctx: BrowserContext): Promise<number> {
   // On a row's title: a press that starts on a button (a property chip) is the button's, not the row's (row-menu.tsx).
   const title = (await p.locator("[data-slot=issue-list] [data-issue]").nth(2).locator("a").boundingBox())!;
   await hold(title.x + 120, title.y + 14);
-  ok("long press menu", await p.locator('[data-slot=dropdown-menu-content]').isVisible());
+  ok("long press menu", await p.locator("[data-slot=dropdown-menu-content]").isVisible());
   await shot("long-press");
   await p.mouse.click(195, 60);
   await p.waitForTimeout(400);
-  ok("sheet closed by the backdrop", !(await p.locator('[data-slot=dropdown-menu-content]').isVisible()));
+  ok("sheet closed by the backdrop", !(await p.locator("[data-slot=dropdown-menu-content]").isVisible()));
   ok("still on the list", /issues$/.test(p.url()));
 
   // 3. state glyph in a row → picker sheet
-  await p.locator('[data-slot=issue-list] [data-chip=state]').nth(2).tap();
+  await p.locator("[data-slot=issue-list] [data-chip=state]").nth(2).tap();
   await p.waitForTimeout(450);
   await shot("row-state");
   ok("state sheet", await p.locator("[data-slot=combobox-content]").isVisible());
@@ -392,8 +463,14 @@ async function flow(p: Page, ctx: BrowserContext): Promise<number> {
   await p.waitForTimeout(500);
   await projectMenu();
   await shot("project-menu-archived");
-  ok("archived project: Restore, no Archive", (await item("Restore project")) === 1 && (await item("Archive project")) === 0);
-  ok("archived project: nothing about the sidebar", (await item("Hide from sidebar")) + (await item("Move to group")) === 0);
+  ok(
+    "archived project: Restore, no Archive",
+    (await item("Restore project")) === 1 && (await item("Archive project")) === 0,
+  );
+  ok(
+    "archived project: nothing about the sidebar",
+    (await item("Hide from sidebar")) + (await item("Move to group")) === 0,
+  );
   await tap(p, '[role=menuitem]:has-text("Restore project")');
   await p.waitForTimeout(500);
   await projectMenu();
@@ -447,7 +524,7 @@ async function flow(p: Page, ctx: BrowserContext): Promise<number> {
   await p.waitForTimeout(400);
   await shot("mywork-reply");
   await p.locator('button:has-text("Cancel")').first().tap();
-  await p.locator('[role=option]').first().tap();
+  await p.locator("[role=option]").first().tap();
   await p.waitForTimeout(600);
   ok("my work opens the issue", /browse\//.test(p.url()));
 
@@ -478,13 +555,13 @@ async function flow(p: Page, ctx: BrowserContext): Promise<number> {
   await p.keyboard.type("Created from a phone");
   await p.waitForTimeout(200);
   await shot("new-typed");
-  await p.locator('button[type=submit]').tap();
+  await p.locator("button[type=submit]").tap();
   await p.waitForTimeout(600);
   await shot("new-created");
 
   // 8. comment
   await go(`/${WS}/browse/${ISSUE}`);
-  await p.locator('[data-composer] .ProseMirror').tap();
+  await p.locator("[data-composer] .ProseMirror").tap();
   await p.keyboard.type("A comment from the phone");
   await p.waitForTimeout(200);
   await keyboard(336);
@@ -553,12 +630,27 @@ for (const s of SCENES) {
 await Bun.write(`${OUT}/report.json`, JSON.stringify(report, null, 1));
 const failedScreens: string[] = [];
 for (const [name, r] of Object.entries(report)) {
-  const a = r as { overflow?: number; small?: number; cut?: string[]; zoomOnFocus?: string[]; wobbly?: string[]; failed?: string; skipped?: string };
+  const a = r as {
+    overflow?: number;
+    small?: number;
+    cut?: string[];
+    zoomOnFocus?: string[];
+    wobbly?: string[];
+    failed?: string;
+    skipped?: string;
+  };
   if (a.failed) failedScreens.push(name);
-  console.log(a.failed ? `${name}: FAILED ${a.failed}` : a.skipped ? `${name}: skipped, ${a.skipped}` : `${name}: overflow ${a.overflow}, small ${a.small}, cut ${a.cut?.length}, zoom ${a.zoomOnFocus?.length}, wobbly ${a.wobbly?.length}`);
+  console.log(
+    a.failed
+      ? `${name}: FAILED ${a.failed}`
+      : a.skipped
+        ? `${name}: skipped, ${a.skipped}`
+        : `${name}: overflow ${a.overflow}, small ${a.small}, cut ${a.cut?.length}, zoom ${a.zoomOnFocus?.length}, wobbly ${a.wobbly?.length}`,
+  );
 }
 if (errors.length) console.log("page errors:", [...new Set(errors)].slice(0, 5));
-if (failedScreens.length) console.log(`${failedScreens.length} of ${Object.keys(report).length} screens failed: ${failedScreens.join(", ")}`);
+if (failedScreens.length)
+  console.log(`${failedScreens.length} of ${Object.keys(report).length} screens failed: ${failedScreens.join(", ")}`);
 await browser.close();
 if (crashes.length) console.log(`${crashes.length} uncaught exception(s) on the page`);
 if (blocked.length) console.log("blocked by the CSP:", blocked);

@@ -22,7 +22,16 @@ export type Scope = (typeof SCOPES)[number];
  * (PLNR-19). Managing members and tokens is never a grant: people manage people, and a token that could make tokens
  * could widen itself.
  */
-export const GRANTS = ["issues.write", "comments.write", "cycles.write", "views.write", "labels.write", "states.write", "projects.write", "workspace.write"] as const;
+export const GRANTS = [
+  "issues.write",
+  "comments.write",
+  "cycles.write",
+  "views.write",
+  "labels.write",
+  "states.write",
+  "projects.write",
+  "workspace.write",
+] as const;
 export type Grant = (typeof GRANTS)[number];
 
 /** A grant as screens, the CLI and refusals name it. */
@@ -86,7 +95,8 @@ const rank = (r: Role) => ROLES.indexOf(r);
 export const isRole = (v: unknown): v is Role => typeof v === "string" && (ROLES as readonly string[]).includes(v);
 export const isScope = (v: unknown): v is Scope => typeof v === "string" && (SCOPES as readonly string[]).includes(v);
 export const isGrant = (v: unknown): v is Grant => typeof v === "string" && (GRANTS as readonly string[]).includes(v);
-const isMemberRight = (v: unknown): v is MemberRight => typeof v === "string" && (MEMBER_RIGHTS as readonly string[]).includes(v);
+const isMemberRight = (v: unknown): v is MemberRight =>
+  typeof v === "string" && (MEMBER_RIGHTS as readonly string[]).includes(v);
 
 /** The lowest role that may do this in a workspace with these member rights. */
 function minRole(cap: Capability, rights: readonly string[]): Role {
@@ -96,15 +106,20 @@ function minRole(cap: Capability, rights: readonly string[]): Role {
 export function can(viewer: Viewer, cap: Capability): boolean {
   if (cap === "read") return rank(viewer.role) >= rank(MIN_ROLE.read);
   if (viewer.scope === "read") return false;
-  if (viewer.scope === "custom") return rank(viewer.role) >= rank(MIN_ROLE.read) && (viewer.grants?.has(cap as Grant) ?? false);
+  if (viewer.scope === "custom")
+    return rank(viewer.role) >= rank(MIN_ROLE.read) && (viewer.grants?.has(cap as Grant) ?? false);
   return rank(viewer.role) >= rank(minRole(cap, viewer.rights ?? []));
 }
 
 /** Why the viewer may not do this: the token's limit, or the role's. `what` finishes "a member cannot …". */
 export function refusal(viewer: Viewer, cap: Capability, what: string): string {
   if (viewer.scope === "read") return "the token is read-only";
-  if (viewer.scope === "custom" && isGrant(cap) && can({ role: viewer.role, rights: viewer.rights ?? [] }, cap)) return `the token lacks ${GRANT_NAMES[cap]}`;
-  const open = isMemberRight(cap) && rank(viewer.role) >= rank("member") ? `; an admin can open ${GRANT_NAMES[cap].split(":")[0]} to members in Settings › Members` : "";
+  if (viewer.scope === "custom" && isGrant(cap) && can({ role: viewer.role, rights: viewer.rights ?? [] }, cap))
+    return `the token lacks ${GRANT_NAMES[cap]}`;
+  const open =
+    isMemberRight(cap) && rank(viewer.role) >= rank("member")
+      ? `; an admin can open ${GRANT_NAMES[cap].split(":")[0]} to members in Settings › Members`
+      : "";
   return `a ${viewer.role} cannot ${what}${open}`;
 }
 
@@ -132,7 +147,10 @@ export function tokenReach(scope: Scope, grants: readonly string[], role: Role, 
  * Otherwise read holds nothing and custom its stored grants: a grant it did not hold widens. Narrowing, and a change
  * that adds nothing, is not.
  */
-export function widens(was: { scope: Scope; grants: readonly string[] }, to: { scope: Scope; grants: readonly string[] }): boolean {
+export function widens(
+  was: { scope: Scope; grants: readonly string[] },
+  to: { scope: Scope; grants: readonly string[] },
+): boolean {
   if (to.scope === "write") return was.scope !== "write";
   if (to.scope === "read" || was.scope === "write") return false;
   const held = new Set(was.scope === "custom" ? was.grants : []);
@@ -179,7 +197,11 @@ function rulesChange(op: { m?: unknown; op?: unknown; set?: unknown }): string |
   const set = (op.set ?? {}) as Record<string, unknown>;
   if (op.m === "Workspace" && set.memberRights !== undefined) return "member rights are set by a signed-in admin";
   if (op.m === "Workspace" && set.triagers !== undefined) return "who triages is set by a signed-in admin";
-  if ((op.m === "WorkflowState" || op.m === "Label") && set.onlyPeople !== undefined && !(op.op === "create" && set.onlyPeople === true))
+  if (
+    (op.m === "WorkflowState" || op.m === "Label") &&
+    set.onlyPeople !== undefined &&
+    !(op.op === "create" && set.onlyPeople === true)
+  )
     return "Only people is switched by a signed-in admin";
   return null;
 }
@@ -188,7 +210,8 @@ function rulesChange(op: { m?: unknown; op?: unknown; set?: unknown }): string |
 function newProjects(ops: unknown[]): Set<unknown> {
   return new Set(ops.flatMap((op) => (isOp(op) && op.m === "Project" && op.op === "create" ? [op.id] : [])));
 }
-const isOp = (op: unknown): op is { m?: unknown; op?: unknown; id?: unknown; set?: { projectId?: unknown } } => typeof op === "object" && op !== null;
+const isOp = (op: unknown): op is { m?: unknown; op?: unknown; id?: unknown; set?: { projectId?: unknown } } =>
+  typeof op === "object" && op !== null;
 
 /**
  * Why the viewer may not apply these ops, or null if every op is allowed. Ops are checked before validation. A project
@@ -206,7 +229,8 @@ export function deniedOps(viewer: Viewer, ops: unknown): string | null {
     // People are managed by people: a token, even an admin's, neither changes roles nor removes members.
     if (cap === "members.manage" && viewer.scope) return "members are managed by a signed-in person, not a token";
     // Nothing brings back an issue deleted for good (RSVA-457): that is a person's step in the app, not a token's.
-    if (isOp(op) && op.m === "Issue" && op.op === "delete" && viewer.scope) return "an issue is deleted permanently by a signed-in person, not a token";
+    if (isOp(op) && op.m === "Issue" && op.op === "delete" && viewer.scope)
+      return "an issue is deleted permanently by a signed-in person, not a token";
     if (!can(viewer, cap)) return refusal(viewer, cap, `change ${String(m)}`);
     const rules = rulesChange(op as object);
     if (rules && (viewer.scope || !mayManage(viewer.role))) return rules;
@@ -259,7 +283,20 @@ export const PEOPLE_LABELS: readonly string[] = ["proposed", "security", "owner"
 export const isProposalLabel = (labelName: string): boolean => labelName.toLowerCase() === "proposed";
 
 /** Letters of other scripts that look like the Latin ones of these names, and digits that pass for letters. */
-const LOOKALIKES: Record<string, string> = { а: "a", е: "e", о: "o", р: "p", т: "t", в: "b", α: "a", ο: "o", ρ: "p", τ: "t", ν: "v", "0": "o" };
+const LOOKALIKES: Record<string, string> = {
+  а: "a",
+  е: "e",
+  о: "o",
+  р: "p",
+  т: "t",
+  в: "b",
+  α: "a",
+  ο: "o",
+  ρ: "p",
+  τ: "t",
+  ν: "v",
+  "0": "o",
+};
 
 /**
  * What a name looks like, for comparing with the guarded names: compatibility forms folded (NFKC: fullwidth letters),
@@ -267,7 +304,11 @@ const LOOKALIKES: Record<string, string> = { а: "a", е: "e", о: "o", р: "p",
  * so "Аpproved" with a Cyrillic А, "Todo\u200b" or "T o d o" is still Todo. Only agents are held to it.
  */
 function skeleton(name: string): string {
-  const folded = name.normalize("NFKC").normalize("NFKD").replace(/[\p{M}\p{Cf}\s]/gu, "").toLowerCase();
+  const folded = name
+    .normalize("NFKC")
+    .normalize("NFKD")
+    .replace(/[\p{M}\p{Cf}\s]/gu, "")
+    .toLowerCase();
   return [...folded].map((c) => LOOKALIKES[c] ?? c).join("");
 }
 
@@ -280,7 +321,9 @@ export function readsAs(name: string, names: Iterable<string>): string | null {
 
 /** Why an agent may not move an issue into this state, or null if it may. */
 export function deniedState(kind: string, state: Guarded): string | null {
-  return kind === "agent" && state.onlyPeople ? `agents cannot move issues to "${state.name}": people set this state` : null;
+  return kind === "agent" && state.onlyPeople
+    ? `agents cannot move issues to "${state.name}": people set this state`
+    : null;
 }
 
 /**
@@ -289,7 +332,9 @@ export function deniedState(kind: string, state: Guarded): string | null {
  * another group, it would complete or reopen the issues in it.
  */
 export function deniedStateUpdate(kind: string, state: Guarded): string | null {
-  return kind === "agent" && state.onlyPeople ? `agents cannot make "${state.name}" the default state or move it to another group: people set it` : null;
+  return kind === "agent" && state.onlyPeople
+    ? `agents cannot make "${state.name}" the default state or move it to another group: people set it`
+    : null;
 }
 
 /**
@@ -308,14 +353,24 @@ export type GuardActor = "agent" | "person" | "admin";
  * a new Approved" would drop it. A new row made guarded may take such a name: it only takes away. Agents also name rows
  * from the agents' alphabet (an "Аpproved" with a Cyrillic А would look like the one people set).
  */
-export function deniedGuardedChange(actor: GuardActor, what: "state" | "label", before: Guarded | undefined, after: Guarded | undefined, guarded: Iterable<string>): string | null {
+export function deniedGuardedChange(
+  actor: GuardActor,
+  what: "state" | "label",
+  before: Guarded | undefined,
+  after: Guarded | undefined,
+  guarded: Iterable<string>,
+): string | null {
   if (actor === "admin") return null;
   const subject = actor === "agent" ? "agents cannot" : "only a signed-in admin can";
-  if (before?.onlyPeople && (!after || after.name !== before.name)) return `${subject} rename or delete the ${what} "${before.name}": only people change it`;
+  if (before?.onlyPeople && (!after || after.name !== before.name))
+    return `${subject} rename or delete the ${what} "${before.name}": only people change it`;
   if (!after || after.name === before?.name) return null;
-  if (actor === "agent" && disguised(after.name)) return `agents name ${what}s with ASCII or Russian letters, digits and common punctuation, not mixed: "${after.name}"`;
+  if (actor === "agent" && disguised(after.name))
+    return `agents name ${what}s with ASCII or Russian letters, digits and common punctuation, not mixed: "${after.name}"`;
   const like = after.onlyPeople ? null : readsAs(after.name, guarded);
-  return like === null ? null : `${subject} name a ${what} "${after.name}" without Only people: it reads as "${like}", which only people set`;
+  return like === null
+    ? null
+    : `${subject} name a ${what} "${after.name}" without Only people: it reads as "${like}", which only people set`;
 }
 
 /**

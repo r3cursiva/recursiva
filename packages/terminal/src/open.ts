@@ -6,7 +6,11 @@
  */
 export async function open(url: string): Promise<boolean> {
   try {
-    return (await Bun.spawn([process.platform === "darwin" ? "open" : "xdg-open", url], { stdio: ["ignore", "ignore", "ignore"] }).exited) === 0;
+    return (
+      (await Bun.spawn([process.platform === "darwin" ? "open" : "xdg-open", url], {
+        stdio: ["ignore", "ignore", "ignore"],
+      }).exited) === 0
+    );
   } catch {
     // Bun.spawn throws when the program is not there.
     return false;

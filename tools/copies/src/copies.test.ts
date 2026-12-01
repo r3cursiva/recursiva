@@ -30,11 +30,11 @@ test("issue key: the shared pattern and other dashes are not", () => {
 });
 
 test("plural: an s or a word chosen by hand is a copy", () => {
-  expect(broken("`${n} issue${n === 1 ? \"\" : \"s\"}`")).toStrictEqual(["plural"]);
+  expect(broken('`${n} issue${n === 1 ? "" : "s"}`')).toStrictEqual(["plural"]);
   expect(broken("`${n} issue${n !== 1 ? 's' : ''}`")).toStrictEqual(["plural"]);
-  expect(broken("`${done} ${done === 1 ? \"issue\" : \"issues\"} done`")).toStrictEqual(["plural"]);
-  expect(broken("{w.members} {w.members === 1 ? \"member\" : \"members\"}")).toStrictEqual(["plural"]);
-  expect(broken("`Move its ${count} work ${count === 1 ? \"item\" : \"items\"} to`")).toStrictEqual(["plural"]);
+  expect(broken('`${done} ${done === 1 ? "issue" : "issues"} done`')).toStrictEqual(["plural"]);
+  expect(broken('{w.members} {w.members === 1 ? "member" : "members"}')).toStrictEqual(["plural"]);
+  expect(broken('`Move its ${count} work ${count === 1 ? "item" : "items"} to`')).toStrictEqual(["plural"]);
 });
 
 test("plural: other choices on one are not", () => {
@@ -55,13 +55,22 @@ test("popup classes: a line holding every class of a constant is a copy, in any 
 
 test("popup classes: the constants themselves and a part of them are not", () => {
   expect(broken("className={cn('sheet z-50', POPUP_SURFACE, POPUP_MOTION, POPUP_SIDES)}")).toStrictEqual([]);
-  expect(broken('"rounded-(--float-radius) bg-popover text-popover-foreground ring-1 ring-foreground/10"')).toStrictEqual([]);
+  expect(
+    broken('"rounded-(--float-radius) bg-popover text-popover-foreground ring-1 ring-foreground/10"'),
+  ).toStrictEqual([]);
   expect(broken('"data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2"')).toStrictEqual([]);
   expect(broken(`const POPUP_SURFACE = "${SURFACE}";`, MENU)).toStrictEqual([]);
 });
 
 test("a rule's scope limits the files it reads (the shape RSVA-124's raw <select> would take)", () => {
-  const select = { id: "raw-select", what: "a raw <select>", use: "Select from @rsva/ui", home: [], scope: ["apps/web/src/"], matches: (l: string) => /<select\b/.test(l) };
+  const select = {
+    id: "raw-select",
+    what: "a raw <select>",
+    use: "Select from @rsva/ui",
+    home: [],
+    scope: ["apps/web/src/"],
+    matches: (l: string) => /<select\b/.test(l),
+  };
   const at = (path: string) => findCopies([{ path, text: "<select>" }], [select], []).copies.length;
   expect(at("apps/web/src/screens/x.tsx")).toBe(1);
   expect(at("packages/ui/src/components/select.tsx")).toBe(0);
@@ -75,7 +84,9 @@ test("an allowance takes exactly its count: one more fails, one fewer is out of 
   expect(run(two, 2)).toStrictEqual({ copies: [], stale: [] });
   const over = run(two, 1);
   expect(over.copies.map((c) => c.line)).toStrictEqual([1, 2]);
-  expect(report(over.copies, over.stale, allow(1))[0]!).toMatch(/^apps\/web\/src\/a\.ts:1: an issue key pattern \(allowed 1 here\); use ISSUE_KEY/);
+  expect(report(over.copies, over.stale, allow(1))[0]!).toMatch(
+    /^apps\/web\/src\/a\.ts:1: an issue key pattern \(allowed 1 here\); use ISSUE_KEY/,
+  );
   const under = run(two, 3);
   expect(under.stale.map((s) => s.found)).toStrictEqual([2]);
   expect(report(under.copies, under.stale, allow(3))[0]!).toMatch(/lower the count to 2/);

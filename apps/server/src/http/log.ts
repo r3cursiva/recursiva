@@ -57,7 +57,16 @@ export function createLog(opts: LogOptions = {}, bindings: Record<string, unknow
     (n: number): LogFn =>
     (objOrMsg, msg) => {
       if (n < min) return;
-      write(JSON.stringify({ level: n, time: Date.now(), pid: process.pid, hostname: HOST, ...bindings, ...fields(objOrMsg, msg) }) + "\n");
+      write(
+        JSON.stringify({
+          level: n,
+          time: Date.now(),
+          pid: process.pid,
+          hostname: HOST,
+          ...bindings,
+          ...fields(objOrMsg, msg),
+        }) + "\n",
+      );
     };
   return {
     level,

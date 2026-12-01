@@ -21,14 +21,20 @@ test("a Done when heading: its first list, checkboxes off, nested items ignored,
     "",
     "- not a criterion",
   ].join("\n");
-  expect(doneWhen(md)).toStrictEqual(["`pnpm check` passes", "a test fails without the change", "the third, wrapped onto a second line"]);
+  expect(doneWhen(md)).toStrictEqual([
+    "`pnpm check` passes",
+    "a test fails without the change",
+    "the third, wrapped onto a second line",
+  ]);
 });
 
 test("a Done when: paragraph followed by a list, bold or not, any case; ordered items too", () => {
   expect(doneWhen("Text.\n\nDone when:\n\n1. first\n2. second\n\nAfter.")).toStrictEqual(["first", "second"]);
   expect(doneWhen("**DONE WHEN:**\n* alpha\n* beta")).toStrictEqual(["alpha", "beta"]);
   expect(doneWhen("### done when\n- one")).toStrictEqual(["one"]);
-  expect(doneWhen("Done when:\n\nnot a list\n\n- later list"), "after a paragraph the list comes next").toStrictEqual([]);
+  expect(doneWhen("Done when:\n\nnot a list\n\n- later list"), "after a paragraph the list comes next").toStrictEqual(
+    [],
+  );
 });
 
 test("no section, a section without a list, or one only in a code block: no criteria", () => {
@@ -37,7 +43,10 @@ test("no section, a section without a list, or one only in a code block: no crit
   expect(doneWhen("## Done when\n\nWhen it feels right.\n\n## Next\n\n- x")).toStrictEqual([]);
   expect(doneWhen("Done when: the build is green"), "a sentence is not the section").toStrictEqual([]);
   expect(doneWhen("```md\n## Done when\n- example\n```\n\n- outside")).toStrictEqual([]);
-  expect(doneWhen("````\n```\n## Done when\n````\n## Done when\n- real"), "a fence closes on its own length").toStrictEqual(["real"]);
+  expect(
+    doneWhen("````\n```\n## Done when\n````\n## Done when\n- real"),
+    "a fence closes on its own length",
+  ).toStrictEqual(["real"]);
 });
 
 test("the description as the server holds it: a mixed list the editor splits in two reads as one", () => {
@@ -57,7 +66,12 @@ test("a marker followed by a long run of spaces is rejected at once: user text c
 
 test("evidence: one non-blank text per criterion, in order; the first missing one named by number and text", () => {
   const criteria = ["tests pass", "docs updated"];
-  expect(proofOf(criteria, [" CI run 12 ", "docs/x.md"])).toStrictEqual({ proof: [{ criterion: "tests pass", evidence: "CI run 12" }, { criterion: "docs updated", evidence: "docs/x.md" }] });
+  expect(proofOf(criteria, [" CI run 12 ", "docs/x.md"])).toStrictEqual({
+    proof: [
+      { criterion: "tests pass", evidence: "CI run 12" },
+      { criterion: "docs updated", evidence: "docs/x.md" },
+    ],
+  });
   expect(proofOf(criteria, ["CI"])).toStrictEqual({ refused: "no evidence for criterion 2 of 2: docs updated" });
   expect(proofOf(criteria, ["", "x"])).toStrictEqual({ refused: "no evidence for criterion 1 of 2: tests pass" });
   expect(proofOf(criteria, undefined)).toStrictEqual({ refused: "no evidence for criterion 1 of 2: tests pass" });

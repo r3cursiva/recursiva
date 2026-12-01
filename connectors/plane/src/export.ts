@@ -30,7 +30,12 @@ const base = process.env.PLANE_BASE_URL?.replace(/\/$/, "");
 const slug = process.env.PLANE_WORKSPACE;
 if (!base || !slug) throw new Error("PLANE_BASE_URL and PLANE_WORKSPACE are required");
 const ownerEmail = process.env.PLANE_OWNER_EMAIL;
-const only = new Set((process.env.PLANE_PROJECTS ?? "").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean));
+const only = new Set(
+  (process.env.PLANE_PROJECTS ?? "")
+    .split(",")
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean),
+);
 const api = `${base}/api/v1/workspaces/${slug}`;
 
 interface Page<T> {
@@ -86,19 +91,65 @@ async function all<T>(path: string): Promise<T[]> {
   }
 }
 
-interface PlaneMember { id: string; email: string; display_name: string; first_name: string; last_name: string; role: number }
-interface PlaneProject { id: string; identifier: string; name: string; created_at: string; archived_at: string | null }
-interface PlaneState { id: string; name: string; group: string; color: string; sequence: number; default: boolean }
-interface PlaneLabel { id: string; name: string; color: string; parent: string | null; sort_order: number }
+interface PlaneMember {
+  id: string;
+  email: string;
+  display_name: string;
+  first_name: string;
+  last_name: string;
+  role: number;
+}
+interface PlaneProject {
+  id: string;
+  identifier: string;
+  name: string;
+  created_at: string;
+  archived_at: string | null;
+}
+interface PlaneState {
+  id: string;
+  name: string;
+  group: string;
+  color: string;
+  sequence: number;
+  default: boolean;
+}
+interface PlaneLabel {
+  id: string;
+  name: string;
+  color: string;
+  parent: string | null;
+  sort_order: number;
+}
 interface PlaneIssue {
-  id: string; sequence_id: number; name: string; state: string; priority: string;
-  assignees: string[]; labels: string[]; parent: string | null; start_date: string | null; target_date: string | null;
-  created_by: string | null; created_at: string; updated_at: string; completed_at: string | null; archived_at: string | null;
-  sort_order: number; description_html: string | null;
+  id: string;
+  sequence_id: number;
+  name: string;
+  state: string;
+  priority: string;
+  assignees: string[];
+  labels: string[];
+  parent: string | null;
+  start_date: string | null;
+  target_date: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  archived_at: string | null;
+  sort_order: number;
+  description_html: string | null;
 }
 interface PlaneComment {
-  id: string; issue: string; parent: string | null; actor: string | null; created_by: string | null;
-  comment_html: string; created_at: string; edited_at: string | null; deleted_at: string | null;
+  id: string;
+  issue: string;
+  parent: string | null;
+  actor: string | null;
+  created_by: string | null;
+  comment_html: string;
+  created_at: string;
+  edited_at: string | null;
+  deleted_at: string | null;
 }
 
 const ref = (id: string | null | undefined) => (id ? { ext: id } : null);
@@ -108,15 +159,25 @@ const started = performance.now();
 const members = await all<PlaneMember>("/members/");
 const names = new Map<string, string>();
 for (const m of members) {
-  const name = displayName({ email: m.email, displayName: m.display_name, firstName: m.first_name, lastName: m.last_name });
+  const name = displayName({
+    email: m.email,
+    displayName: m.display_name,
+    firstName: m.first_name,
+    lastName: m.last_name,
+  });
   names.set(m.id, name);
   out.push({ m: "User", ext: m.id, email: m.email, name, kind: userKind(m.email) } satisfies BundleUser);
 }
 const markdown = (html: string | null | undefined) => planeMarkdown(html, { userName: (id) => names.get(id) });
-const owner = members.find((m) => (ownerEmail ? m.email === ownerEmail : m.role === 20 && !m.email.startsWith("bot@"))) ?? members[0]!;
+const owner =
+  members.find((m) => (ownerEmail ? m.email === ownerEmail : m.role === 20 && !m.email.startsWith("bot@"))) ??
+  members[0]!;
 
 const projects = (await all<PlaneProject>("/projects/")).filter((p) => !only.size || only.has(p.identifier));
-if (only.size && projects.length !== only.size) throw new Error(`no project ${[...only].filter((k) => !projects.some((p) => p.identifier === k)).join(", ")} in ${slug}`);
+if (only.size && projects.length !== only.size)
+  throw new Error(
+    `no project ${[...only].filter((k) => !projects.some((p) => p.identifier === k)).join(", ")} in ${slug}`,
+  );
 const perProject = await Promise.all(
   projects.map(async (p) => {
     const [states, labels, issues] = await Promise.all([
@@ -132,7 +193,9 @@ const perProject = await Promise.all(
 const commentsOf = new Map<string, PlaneComment[]>();
 await Promise.all(
   perProject.flatMap(({ p, issues }) =>
-    issues.map(async (i) => commentsOf.set(i.id, await all<PlaneComment>(`/projects/${p.id}/work-items/${i.id}/comments/`))),
+    issues.map(async (i) =>
+      commentsOf.set(i.id, await all<PlaneComment>(`/projects/${p.id}/work-items/${i.id}/comments/`)),
+    ),
   ),
 );
 
@@ -140,25 +203,59 @@ let issueCount = 0;
 let commentCount = 0;
 let replyCount = 0;
 for (const { p, states, labels, issues } of perProject) {
-  out.push({ m: "Project", ext: p.id, key: p.identifier, name: p.name, createdAt: p.created_at, archivedAt: p.archived_at } satisfies BundleProject);
+  out.push({
+    m: "Project",
+    ext: p.id,
+    key: p.identifier,
+    name: p.name,
+    createdAt: p.created_at,
+    archivedAt: p.archived_at,
+  } satisfies BundleProject);
   for (const s of states) {
     if (!STATE_GROUPS.has(s.group)) continue; // triage is Plane's internal intake state
     out.push({
-      m: "State", ext: s.id, project: { ext: p.id }, name: s.name, group: s.group as BundleState["group"],
-      color: s.color, position: s.sequence, isDefault: s.default,
+      m: "State",
+      ext: s.id,
+      project: { ext: p.id },
+      name: s.name,
+      group: s.group as BundleState["group"],
+      color: s.color,
+      position: s.sequence,
+      isDefault: s.default,
     } satisfies BundleState);
   }
   for (const l of labels) {
-    out.push({ m: "Label", ext: l.id, project: { ext: p.id }, parent: ref(l.parent), name: l.name, color: l.color, position: l.sort_order } satisfies BundleLabel);
+    out.push({
+      m: "Label",
+      ext: l.id,
+      project: { ext: p.id },
+      parent: ref(l.parent),
+      name: l.name,
+      color: l.color,
+      position: l.sort_order,
+    } satisfies BundleLabel);
   }
   for (const i of issues) {
     issueCount++;
     out.push({
-      m: "Issue", ext: i.id, project: { ext: p.id }, number: i.sequence_id, title: i.name, position: i.sort_order,
-      state: { ext: i.state }, priority: PRIORITY[i.priority] ?? 0,
-      assignees: i.assignees.map((ext) => ({ ext })), labels: i.labels.map((ext) => ({ ext })), parent: ref(i.parent),
-      startDate: i.start_date, dueDate: i.target_date, createdBy: ref(i.created_by),
-      createdAt: i.created_at, updatedAt: i.updated_at, completedAt: i.completed_at, archivedAt: i.archived_at,
+      m: "Issue",
+      ext: i.id,
+      project: { ext: p.id },
+      number: i.sequence_id,
+      title: i.name,
+      position: i.sort_order,
+      state: { ext: i.state },
+      priority: PRIORITY[i.priority] ?? 0,
+      assignees: i.assignees.map((ext) => ({ ext })),
+      labels: i.labels.map((ext) => ({ ext })),
+      parent: ref(i.parent),
+      startDate: i.start_date,
+      dueDate: i.target_date,
+      createdBy: ref(i.created_by),
+      createdAt: i.created_at,
+      updatedAt: i.updated_at,
+      completedAt: i.completed_at,
+      archivedAt: i.archived_at,
       description: markdown(i.description_html),
     } satisfies BundleIssue);
   }
@@ -175,14 +272,25 @@ for (const [issueId, comments] of commentsOf) {
     commentCount++;
     if (parent) replyCount++;
     out.push({
-      m: "Comment", ext: c.id, issue: { ext: issueId }, parent: ref(parent),
+      m: "Comment",
+      ext: c.id,
+      issue: { ext: issueId },
+      parent: ref(parent),
       author: author && memberIds.has(author) ? { ext: author } : null,
-      body: markdown(c.comment_html), createdAt: c.created_at, editedAt: c.edited_at,
+      body: markdown(c.comment_html),
+      createdAt: c.created_at,
+      editedAt: c.edited_at,
     } satisfies BundleComment);
   }
 }
 
-const header: BundleHeader = { m: "Bundle", version: 1, source: "plane", workspace: { slug, name: slug }, owner: { ext: owner.id } };
+const header: BundleHeader = {
+  m: "Bundle",
+  version: 1,
+  source: "plane",
+  workspace: { slug, name: slug },
+  owner: { ext: owner.id },
+};
 process.stdout.write(toNdjson([header, ...out]));
 console.error(
   `Plane → bundle: ${members.length} members, ${projects.length} projects, ${issueCount} issues, ${commentCount} comments (${replyCount} replies) in ${((performance.now() - started) / 1000).toFixed(1)} s`,

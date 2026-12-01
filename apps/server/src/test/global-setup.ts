@@ -12,7 +12,8 @@ let admin: SQL | null = null;
 export async function globalSetup(): Promise<void> {
   const url = new URL(process.env.DATABASE_URL ?? DEFAULT_URL);
   const name = url.pathname.slice(1);
-  if (!/^[a-z0-9_]+_test$/.test(name)) throw new Error(`refusing to recreate database "${name}": test databases must end in _test`);
+  if (!/^[a-z0-9_]+_test$/.test(name))
+    throw new Error(`refusing to recreate database "${name}": test databases must end in _test`);
   // The workers of `bun test` (one process per test file) inherit the environment.
   process.env.DATABASE_URL = url.href;
 

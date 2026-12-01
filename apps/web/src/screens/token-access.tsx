@@ -53,14 +53,27 @@ export function stoppedSummary(t: Pick<ApiTokenView, "scope" | "grants" | "held"
   return stopped.length ? `${stopped.join(", ")} held back: its member may not change them here` : null;
 }
 
-export function AccessPicker({ value, onChange, holder }: { value: TokenAccess; onChange: (a: TokenAccess) => void; holder: Holder }) {
+export function AccessPicker({
+  value,
+  onChange,
+  holder,
+}: {
+  value: TokenAccess;
+  onChange: (a: TokenAccess) => void;
+  holder: Holder;
+}) {
   const may = grantable(holder.role, holder.rights);
   const grants = value.grants ?? [];
   const rows = RESOURCES.filter((r) => may.includes(r.write));
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented label="Access" options={SCOPES} value={value.scope} onChange={(scope) => onChange(changeScope(value, scope, holder))} />
+        <Segmented
+          label="Access"
+          options={SCOPES}
+          value={value.scope}
+          onChange={(scope) => onChange(changeScope(value, scope, holder))}
+        />
         <span className="text-xs text-ink-3">{SCOPE_HINT[value.scope]}</span>
       </div>
       {value.scope === "custom" && (
@@ -72,7 +85,12 @@ export function AccessPicker({ value, onChange, holder }: { value: TokenAccess; 
                 label={r.name}
                 options={LEVELS}
                 value={grants.includes(r.write) ? "write" : "read"}
-                onChange={(level) => onChange({ scope: "custom", grants: [...grants.filter((g) => g !== r.write), ...(level === "write" ? [r.write] : [])] })}
+                onChange={(level) =>
+                  onChange({
+                    scope: "custom",
+                    grants: [...grants.filter((g) => g !== r.write), ...(level === "write" ? [r.write] : [])],
+                  })
+                }
               />
             </ChoiceRow>
           ))}
@@ -80,8 +98,8 @@ export function AccessPicker({ value, onChange, holder }: { value: TokenAccess; 
       )}
       {value.scope === "custom" && rows.length < RESOURCES.length && (
         <p className="m-0 text-xs text-ink-3">
-          {named(RESOURCES.filter((r) => !rows.includes(r)).map((r) => r.write)).join(", ")}: beyond what its member may change. An admin opens labels, states and
-          projects to members in Settings › Members.
+          {named(RESOURCES.filter((r) => !rows.includes(r)).map((r) => r.write)).join(", ")}: beyond what its member may
+          change. An admin opens labels, states and projects to members in Settings › Members.
         </p>
       )}
     </div>

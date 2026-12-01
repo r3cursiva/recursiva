@@ -1,7 +1,21 @@
 // Model rows as the client sees them: types and small constants. drizzle is imported for types only,
 // so the browser gets a handful of bytes from this module.
 import type { Role } from "@rsva/policy";
-import type { attachment, comment, cycle, decision, document, issue, label, member, project, reaction, user, workflowState, workspace } from "./db.ts";
+import type {
+  attachment,
+  comment,
+  cycle,
+  decision,
+  document,
+  issue,
+  label,
+  member,
+  project,
+  reaction,
+  user,
+  workflowState,
+  workspace,
+} from "./db.ts";
 
 export type { CycleSummary, DocJSON } from "./db.ts";
 
@@ -12,7 +26,10 @@ export type { CycleSummary, DocJSON } from "./db.ts";
 export type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
 /** Server-only fields never reach the browser: external IDs are for import, and the workspace is known anyway. */
-type Row<T extends { $inferSelect: unknown }> = Omit<T["$inferSelect"], "externalSource" | "externalId" | "workspaceId">;
+type Row<T extends { $inferSelect: unknown }> = Omit<
+  T["$inferSelect"],
+  "externalSource" | "externalId" | "workspaceId"
+>;
 
 export type Workspace = Row<typeof workspace>;
 /**
@@ -87,7 +104,12 @@ const ISSUE_FIELDS = [
  * Issue fields the history shows. Moves in a column (sortOrder) and server-set times are not history. `projectId`: a move
  * to another project (PLNR-448); its entry also says the key it left (movedFrom in packages/protocol).
  */
-export const HISTORY_FIELDS = [...ISSUE_FIELDS, "archivedAt", "deletedAt", "projectId"] as const satisfies readonly (keyof Issue)[];
+export const HISTORY_FIELDS = [
+  ...ISSUE_FIELDS,
+  "archivedAt",
+  "deletedAt",
+  "projectId",
+] as const satisfies readonly (keyof Issue)[];
 
 /** A description change in the history: its entry says only that the description changed, never the text. */
 export const DESCRIPTION_FIELD = "description";
@@ -109,7 +131,10 @@ export type IssuePatch = Partial<Pick<Issue, (typeof ISSUE_EDITABLE)[number]>>;
  * The fields of a new issue nobody set: what the server's defaults give, for a row the client builds before its echo.
  * Every field a client may set but the title, the state and the order in a column, which a new issue always gets.
  */
-export const blankIssueFields = (): Pick<Issue, Exclude<(typeof ISSUE_EDITABLE)[number], "title" | "stateId" | "sortOrder">> => ({
+export const blankIssueFields = (): Pick<
+  Issue,
+  Exclude<(typeof ISSUE_EDITABLE)[number], "title" | "stateId" | "sortOrder">
+> => ({
   priority: 0,
   assigneeIds: [],
   delegateId: null,
@@ -131,7 +156,8 @@ export const blankIssueFields = (): Pick<Issue, Exclude<(typeof ISSUE_EDITABLE)[
 export type IssueLifecycle = Partial<Pick<Issue, "archivedAt" | "deletedAt">>;
 
 /** The people an issue can be assigned to, by name: everyone but bots. */
-export const assignable = <U extends Pick<User, "kind" | "name">>(users: Iterable<U>): U[] => [...users].filter((u) => u.kind !== "bot").sort((a, b) => a.name.localeCompare(b.name));
+export const assignable = <U extends Pick<User, "kind" | "name">>(users: Iterable<U>): U[] =>
+  [...users].filter((u) => u.kind !== "bot").sort((a, b) => a.name.localeCompare(b.name));
 
 /** In the lists: neither archived nor deleted. */
 export const isLiveIssue = (i: IssueLifecycle): boolean => !i.archivedAt && !i.deletedAt;
@@ -166,7 +192,8 @@ const NO_PRIORITY = PRIORITIES.find((p) => p.code === 0)!;
 export const priorityName = (code: number): string => (PRIORITIES.find((p) => p.code === code) ?? NO_PRIORITY).name;
 
 /** A priority's tooltip: "Priority: High", and "No priority" alone rather than "Priority: No priority". */
-export const priorityTitle = (code: number): string => (code === NO_PRIORITY.code ? NO_PRIORITY.name : `Priority: ${priorityName(code)}`);
+export const priorityTitle = (code: number): string =>
+  code === NO_PRIORITY.code ? NO_PRIORITY.name : `Priority: ${priorityName(code)}`;
 
 /** Plane's state groups, in the order lists show them. Every project has at least one state and exactly one default. */
 export const STATE_GROUPS = ["backlog", "unstarted", "started", "completed", "cancelled"] as const;
@@ -199,7 +226,11 @@ type StateLike = Pick<WorkflowState, "id" | "name" | "group" | "position" | "isD
 export function moveState(from: Pick<WorkflowState, "name" | "group"> | undefined, to: readonly StateLike[]): string {
   const ordered = [...to].sort((a, b) => a.position - b.position);
   const pick =
-    (from && (ordered.find((s) => s.name === from.name) ?? ordered.find((s) => sameName(s.name, from.name)) ?? ordered.find((s) => s.group === from.group && s.isDefault) ?? ordered.find((s) => s.group === from.group))) ??
+    (from &&
+      (ordered.find((s) => s.name === from.name) ??
+        ordered.find((s) => sameName(s.name, from.name)) ??
+        ordered.find((s) => s.group === from.group && s.isDefault) ??
+        ordered.find((s) => s.group === from.group))) ??
     ordered.find((s) => s.isDefault) ??
     ordered[0];
   if (!pick) throw new Error("a project without states");
@@ -213,12 +244,21 @@ type LabelLike = Pick<Label, "id" | "name" | "projectId">;
  * project becomes the target's label of the same name, else it is dropped (`dropped`, for the move's line in the
  * history). `labels` are the issue's labels as rows, in its order; an id with no row is dropped too. Each label once.
  */
-export function moveLabels(labelIds: readonly string[], labels: ReadonlyMap<string, LabelLike>, toProjectId: string, to: readonly LabelLike[]): { labelIds: string[]; dropped: string[] } {
+export function moveLabels(
+  labelIds: readonly string[],
+  labels: ReadonlyMap<string, LabelLike>,
+  toProjectId: string,
+  to: readonly LabelLike[],
+): { labelIds: string[]; dropped: string[] } {
   const out: string[] = [];
   const dropped: string[] = [];
   for (const id of labelIds) {
     const l = labels.get(id);
-    const mapped = !l ? undefined : l.projectId === null || l.projectId === toProjectId ? l.id : to.find((t) => t.projectId === toProjectId && sameName(t.name, l.name))?.id;
+    const mapped = !l
+      ? undefined
+      : l.projectId === null || l.projectId === toProjectId
+        ? l.id
+        : to.find((t) => t.projectId === toProjectId && sameName(t.name, l.name))?.id;
     if (mapped === undefined) dropped.push(id);
     else if (!out.includes(mapped)) out.push(mapped);
   }
@@ -233,7 +273,11 @@ type RelationFields = Pick<Issue, "id" | "blockedByIds" | "relatedIds" | "duplic
  * The end that only loses a relation comes first, so the server sees the old relation gone before the new one is
  * checked. The browser and the agent API both build their ops from this.
  */
-export function relationPatches(a: RelationFields, b: RelationFields, type: RelationType | null): { id: string; set: IssuePatch }[] {
+export function relationPatches(
+  a: RelationFields,
+  b: RelationFields,
+  type: RelationType | null,
+): { id: string; set: IssuePatch }[] {
   if (a.id === b.id) return [];
   const next = (row: RelationFields, other: string): RelationFields => ({
     ...row,
@@ -291,7 +335,13 @@ export const FILES_PER_ISSUE_MAX = 100;
  * Raster image types: the only files served inline and drawn as images. The server sets one only when the bytes start
  * like that type (apps/server/src/files/sniff.ts); SVG is not here, it can carry script.
  */
-export const IMAGE_TYPES: ReadonlySet<string> = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
+export const IMAGE_TYPES: ReadonlySet<string> = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+]);
 
 /** Where a workspace's file is served: same origin, behind the workspace's access check, cached forever (content-addressed). */
 export const filePath = (slug: string, sha256: string): string => `/files/${slug}/${sha256}`;
@@ -332,7 +382,9 @@ export function readLink(url: string): { kind: AttachmentKind; ref: string | nul
   if (!m) return { kind: "link", ref: null };
   const pr = m[2]!.toLowerCase() === "pull";
   if (pr && !/^\d+$/.test(m[3]!)) return { kind: "link", ref: null };
-  return pr ? { kind: "github_pr", ref: `${m[1]}#${m[3]}` } : { kind: "github_commit", ref: `${m[1]}@${m[3]!.slice(0, SHA_SHOWN).toLowerCase()}` };
+  return pr
+    ? { kind: "github_pr", ref: `${m[1]}#${m[3]}` }
+    : { kind: "github_commit", ref: `${m[1]}@${m[3]!.slice(0, SHA_SHOWN).toLowerCase()}` };
 }
 
 /**
@@ -411,8 +463,10 @@ export interface GithubEvent {
   at: string;
 }
 
-export const pullUrl = (l: Pick<GithubLink, "repo" | "number">): string => `https://github.com/${l.repo}/pull/${l.number}`;
-export const commitUrl = (l: Pick<GithubLink, "repo" | "sha">): string => `https://github.com/${l.repo}/commit/${l.sha}`;
+export const pullUrl = (l: Pick<GithubLink, "repo" | "number">): string =>
+  `https://github.com/${l.repo}/pull/${l.number}`;
+export const commitUrl = (l: Pick<GithubLink, "repo" | "sha">): string =>
+  `https://github.com/${l.repo}/commit/${l.sha}`;
 
 /** Who GitHub's changes are by: a user with this address, in no workspace's members, sent in the snapshot of a workspace with a bound repository. */
 export const GITHUB_BOT = { email: "github-bot@rsva.invalid", name: "GitHub" } as const;
@@ -453,10 +507,12 @@ export function branchName(key: string, title: string): string {
 }
 
 /** Completed or cancelled: the issue is closed (it has a completion time) and may be archived. */
-export const isClosedGroup = (group: string | null | undefined): boolean => group === "completed" || group === "cancelled";
+export const isClosedGroup = (group: string | null | undefined): boolean =>
+  group === "completed" || group === "cancelled";
 
 /** Work still waiting to be done: live, and in a state that is neither completed nor cancelled. */
-export const isOpenIssue = (i: IssueLifecycle, group: string | null | undefined): boolean => isLiveIssue(i) && !isClosedGroup(group);
+export const isOpenIssue = (i: IssueLifecycle, group: string | null | undefined): boolean =>
+  isLiveIssue(i) && !isClosedGroup(group);
 
 /** The state a new issue gets when nothing chooses one: the project's default state, else its first. */
 export function defaultState<S extends Pick<WorkflowState, "isDefault">>(projectStates: readonly S[]): S | undefined {
@@ -470,7 +526,10 @@ export function defaultState<S extends Pick<WorkflowState, "isDefault">>(project
 export type StartedStage = "progress" | "review" | "approved";
 
 /** The stage of a started state among its project's states (in position order); undefined for any other group. */
-export function startedStage(projectStates: readonly Pick<WorkflowState, "id" | "group">[], stateId: string): StartedStage | undefined {
+export function startedStage(
+  projectStates: readonly Pick<WorkflowState, "id" | "group">[],
+  stateId: string,
+): StartedStage | undefined {
   const started = projectStates.filter((s) => s.group === "started");
   const at = started.findIndex((s) => s.id === stateId);
   if (at < 0) return undefined;
@@ -510,7 +569,10 @@ export const DECISION_TEXT_MAX = 500;
 /** How long an answer can be taken back on the server (the screen holds its own answers this long before sending). */
 export const DECISION_UNDO_MS = 8000;
 /** What an agent sends to ask; the server sets who asked, the status and the time. */
-export type DecisionCreate = Pick<Decision, "issueId" | "kind" | "question" | "options" | "recommended" | "evidence" | "topic" | "criteria" | "closeAs">;
+export type DecisionCreate = Pick<
+  Decision,
+  "issueId" | "kind" | "question" | "options" | "recommended" | "evidence" | "topic" | "criteria" | "closeAs"
+>;
 /** Where a close proposal takes the issue: the project's state of the completed group, or of the cancelled one. */
 export const CLOSE_AS = ["done", "canceled"] as const;
 export type CloseAs = (typeof CLOSE_AS)[number];
@@ -523,7 +585,8 @@ export const DECISION_CRITERIA_MAX = 20;
  * A person's answer: an option by index, or their own words (`text`); `rule` saves it for the topic. `status: "open"`
  * takes the answer back, within DECISION_UNDO_MS and by the person who gave it.
  */
-export type DecisionAnswer = { status: "answered"; option: number | null; text?: string; rule?: boolean } | { status: "open" };
+export type DecisionAnswer =
+  { status: "answered"; option: number | null; text?: string; rule?: boolean } | { status: "open" };
 
 /** A UUID (any version) as Postgres writes it, lower case, for a larger pattern: a mention, a pin, a Telegram button. */
 export const UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -571,19 +634,26 @@ export const cyclePath = (slug: string, projectKey: string, n: number) => `/${sl
  * A person's own settings page with a workspace open beside it: /:workspace/settings/…, the link an email or a chat sends.
  * The notification tabs are sub-pages.
  */
-export const settingsPath = (slug: string, page: "notifications" | "notifications/email" | "notifications/telegram") => `/${slug}/settings/${page}`;
+export const settingsPath = (slug: string, page: "notifications" | "notifications/email" | "notifications/telegram") =>
+  `/${slug}/settings/${page}`;
 
 /**
  * The keys an issue moved out of project `p` under number `number` may have kept (PLNR-448): a move keeps the key the
  * project had then, so a link with any key of the project, now or before, looks for each. Without a project (the key is no
  * project's any more), the typed key only.
  */
-export function movedKeysOf(projectKey: string, number: number, p: { key: string; formerKeys: readonly string[] } | undefined): string[] {
+export function movedKeysOf(
+  projectKey: string,
+  number: number,
+  p: { key: string; formerKeys: readonly string[] } | undefined,
+): string[] {
   return [...new Set([projectKey, ...(p ? [p.key, ...p.formerKeys] : [])])].map((k) => issueKey(k, number));
 }
 
 /** Projects by key, a former key too: a link or a reference made before a rename still finds its project. */
-export function projectsByKey<P extends { key: string; formerKeys: readonly string[] }>(projects: readonly P[]): Map<string, P> {
+export function projectsByKey<P extends { key: string; formerKeys: readonly string[] }>(
+  projects: readonly P[],
+): Map<string, P> {
   const out = new Map<string, P>();
   for (const p of projects) for (const k of p.formerKeys) out.set(k, p);
   for (const p of projects) out.set(p.key, p);
@@ -612,7 +682,20 @@ export function cleanName(raw: string): string {
 }
 
 /** Tile tones of projects and workspaces (packages/ui letter-tile); without one a tile gets a tone from its key or name. */
-export const TILE_COLORS = ["ink", "slate", "signal", "umber", "ochre", "olive", "forest", "teal", "cobalt", "indigo", "plum", "rose"] as const;
+export const TILE_COLORS = [
+  "ink",
+  "slate",
+  "signal",
+  "umber",
+  "ochre",
+  "olive",
+  "forest",
+  "teal",
+  "cobalt",
+  "indigo",
+  "plum",
+  "rose",
+] as const;
 export type TileColor = (typeof TILE_COLORS)[number];
 
 /** The workspace as the client sees it: the snapshot's first line and the switcher's mark. */
@@ -638,8 +721,25 @@ export const PRECOMPRESSED = [
 ] as const;
 /** First path segments the app and the server use: a workspace may not take them (new workspaces and imports alike). */
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
-  ...SERVER_PATHS, "join", "new", "settings", "assets", "admin", "app", "help", "invite", "invites", "login",
-  "logout", "me", "signin", "sign-in", "signup", "sign-up", "static", "www",
+  ...SERVER_PATHS,
+  "join",
+  "new",
+  "settings",
+  "assets",
+  "admin",
+  "app",
+  "help",
+  "invite",
+  "invites",
+  "login",
+  "logout",
+  "me",
+  "signin",
+  "sign-in",
+  "signup",
+  "sign-up",
+  "static",
+  "www",
 ]);
 /** Project fields a client may change. `archivedAt`: the server sets the time, the client sends any time or null. */
 export type ProjectPatch = Partial<Pick<Project, "name" | "key" | "color" | "archivedAt" | "cycleRollover">>;
@@ -647,7 +747,10 @@ export type ProjectPatch = Partial<Pick<Project, "name" | "key" | "color" | "arc
 export type ProjectCreate = Pick<Project, "name" | "key"> & { color?: TileColor | null };
 export type StatePatch = Partial<Pick<WorkflowState, "name" | "group" | "position" | "isDefault" | "onlyPeople">>;
 /** `isDefault` only for a new project's first state: later the default moves by updates (StatePatch). */
-export type StateCreate = Pick<WorkflowState, "projectId" | "name" | "group" | "position"> & { isDefault?: boolean; onlyPeople?: boolean };
+export type StateCreate = Pick<WorkflowState, "projectId" | "name" | "group" | "position"> & {
+  isDefault?: boolean;
+  onlyPeople?: boolean;
+};
 
 /** A new project's workflow, Plane's defaults; the first is the default state. The wizard and New project both use it. */
 export const DEFAULT_WORKFLOW: readonly { name: string; group: StateGroup; onlyPeople?: true }[] = [
@@ -660,13 +763,20 @@ export const DEFAULT_WORKFLOW: readonly { name: string; group: StateGroup; onlyP
 ];
 export type LabelPatch = Partial<Pick<Label, "name" | "color" | "parentId" | "position" | "onlyPeople">>;
 /** New labels belong to a project; workspace labels come only from imports for now. */
-export type LabelCreate = Pick<Label, "name" | "color" | "position"> & { projectId: string; parentId?: string | null; onlyPeople?: boolean };
+export type LabelCreate = Pick<Label, "name" | "color" | "position"> & {
+  projectId: string;
+  parentId?: string | null;
+  onlyPeople?: boolean;
+};
 
 // ── Cycles (PLNR-63) ────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Cycle fields a client may change. `completedAt`: the server sets the time (and freezes the summary), the client sends any time. */
-export type CyclePatch = Partial<Pick<Cycle, "name" | "description" | "startDate" | "endDate" | "leadId">> & { completedAt?: string };
-export type CycleCreate = Pick<Cycle, "projectId" | "name"> & Partial<Pick<Cycle, "description" | "startDate" | "endDate" | "leadId">>;
+export type CyclePatch = Partial<Pick<Cycle, "name" | "description" | "startDate" | "endDate" | "leadId">> & {
+  completedAt?: string;
+};
+export type CycleCreate = Pick<Cycle, "projectId" | "name"> &
+  Partial<Pick<Cycle, "description" | "startDate" | "endDate" | "leadId">>;
 
 /** Longest cycle description, characters: a line or two under the name, not a document. */
 export const CYCLE_DESCRIPTION_MAX = 2000;
@@ -685,6 +795,11 @@ export function cycleStatus(c: Pick<Cycle, "startDate" | "endDate" | "completedA
 }
 
 /** Two cycles' days meet (both days included); drafts meet nothing. */
-export function cyclesOverlap(a: Pick<Cycle, "startDate" | "endDate">, b: Pick<Cycle, "startDate" | "endDate">): boolean {
-  return !!(a.startDate && a.endDate && b.startDate && b.endDate) && a.startDate <= b.endDate! && b.startDate <= a.endDate!;
+export function cyclesOverlap(
+  a: Pick<Cycle, "startDate" | "endDate">,
+  b: Pick<Cycle, "startDate" | "endDate">,
+): boolean {
+  return (
+    !!(a.startDate && a.endDate && b.startDate && b.endDate) && a.startDate <= b.endDate! && b.startDate <= a.endDate!
+  );
 }

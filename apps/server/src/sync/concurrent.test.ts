@@ -6,20 +6,42 @@ import type { Op } from "@rsva/protocol";
 import type { DocJSON } from "@rsva/schema/models";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
-import { addMember, asToken, asUser, Client, delay, fetchAs, fileFixture, lastSyncId, rawUpgrade, rejects, startServer } from "../test/helpers.ts";
+import {
+  addMember,
+  asToken,
+  asUser,
+  Client,
+  delay,
+  fetchAs,
+  fileFixture,
+  lastSyncId,
+  rawUpgrade,
+  rejects,
+  startServer,
+} from "../test/helpers.ts";
 import { applyTx } from "./write.ts";
 
 const f = fileFixture();
 const tx = (ops: Op[], id: string = randomUUID()) => applyTx(f.ws.workspaceId, f.ws.ownerId, id, ops);
-const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] }) as DocJSON;
+const doc = (text: string) =>
+  ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] }) as DocJSON;
 
 async function newIssue(): Promise<string> {
   const id = randomUUID();
-  await tx([{ op: "create", m: "Issue", id, projectId: f.refs.project.id, set: { title: "concurrent", stateId: f.refs.states[0]!.id } }]);
+  await tx([
+    {
+      op: "create",
+      m: "Issue",
+      id,
+      projectId: f.refs.project.id,
+      set: { title: "concurrent", stateId: f.refs.states[0]!.id },
+    },
+  ]);
   return id;
 }
 const row = async (id: string) => (await db.select().from(schema.issue).where(eq(schema.issue.id, id)))[0]!;
-const labels = (id: string, labelIds: string[], base: string[]) => tx([{ op: "update", m: "Issue", id, set: { labelIds }, base: { labelIds: base } }]);
+const labels = (id: string, labelIds: string[], base: string[]) =>
+  tx([{ op: "update", m: "Issue", id, set: { labelIds }, base: { labelIds: base } }]);
 
 test("two people add a label each from the same list: both stay", async () => {
   const id = await newIssue();
@@ -66,7 +88,19 @@ test("a list merged past its size is refused", async () => {
   const id = await newIssue();
   const many = Array.from({ length: 30 }, () => randomUUID());
   await db.update(schema.issue).set({ labelIds: many }).where(eq(schema.issue.id, id));
-  await rejects(tx([{ op: "update", m: "Issue", id, set: { labelIds: Array.from({ length: 30 }, () => randomUUID()) }, base: { labelIds: [] } }]), "invalid", /more than 50/);
+  await rejects(
+    tx([
+      {
+        op: "update",
+        m: "Issue",
+        id,
+        set: { labelIds: Array.from({ length: 30 }, () => randomUUID()) },
+        base: { labelIds: [] },
+      },
+    ]),
+    "invalid",
+    /more than 50/,
+  );
 });
 
 test("a change without a base replaces the list, as the API says", async () => {
@@ -77,7 +111,8 @@ test("a change without a base replaces the list, as the API says", async () => {
   expect<unknown>((await row(id)).labelIds).toStrictEqual([two]);
 });
 
-const save = (id: string, text: string, base: string | null | undefined, txId: string = randomUUID()) => tx([{ op: "update", m: "Document", id, set: { doc: doc(text) }, ...(base === undefined ? {} : { base }) }], txId);
+const save = (id: string, text: string, base: string | null | undefined, txId: string = randomUUID()) =>
+  tx([{ op: "update", m: "Document", id, set: { doc: doc(text) }, ...(base === undefined ? {} : { base }) }], txId);
 
 test("a save from the text as it stands goes through, and the next names it", async () => {
   const id = await newIssue();
@@ -90,10 +125,17 @@ test("a save from the text as it stands goes through, and the next names it", as
 /** The stored description's paragraphs as text. */
 async function texts(id: string): Promise<string[]> {
   const [d] = await db.select().from(schema.document).where(eq(schema.document.id, id));
-  return ((d!.doc as { content: { content?: { text: string }[] }[] }).content).map((p) => (p.content ?? []).map((t) => t.text).join(""));
+  return (d!.doc as { content: { content?: { text: string }[] }[] }).content.map((p) =>
+    (p.content ?? []).map((t) => t.text).join(""),
+  );
 }
-const docOf = (...paragraphs: string[]) => ({ type: "doc", content: paragraphs.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })) }) as DocJSON;
-const saveDoc = (id: string, d: DocJSON, base: string | null, txId: string = randomUUID()) => tx([{ op: "update", m: "Document", id, set: { doc: d }, base }], txId);
+const docOf = (...paragraphs: string[]) =>
+  ({
+    type: "doc",
+    content: paragraphs.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })),
+  }) as DocJSON;
+const saveDoc = (id: string, d: DocJSON, base: string | null, txId: string = randomUUID()) =>
+  tx([{ op: "update", m: "Document", id, set: { doc: d }, base }], txId);
 
 test("a save from an older text merges with the one that got in first: both people's words stay", async () => {
   const id = await newIssue();
@@ -222,7 +264,10 @@ const asPerson = async () => asToken(f.ws.workspaceId, (await addMember(f.ws.wor
 async function overBudget(c: Client): Promise<{ id: string; wait: number }> {
   const big = [{ op: "update", m: "Issue", id: f.refs.issue.id, set: { title: "x".repeat(900_000) } }];
   for (let i = 0; i < 20; i++) c.send({ t: "tx", id: randomUUID(), ops: big });
-  return (await c.next((x) => x.t === "rej" && x.code === "rate_limited", 8000, true)) as unknown as { id: string; wait: number };
+  return (await c.next((x) => x.t === "rej" && x.code === "rate_limited", 8000, true)) as unknown as {
+    id: string;
+    wait: number;
+  };
 }
 
 test("past the budget nothing overtakes the refused transaction, and when it comes again the rest go on", async () => {

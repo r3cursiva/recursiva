@@ -45,7 +45,9 @@ test("keychain on macOS: the secret on stdin, read back by service alone; every 
     { args: ["find-generic-password", "-s", "rsva-session", "-w"] },
   ]);
   // `security -i` exits 0 whatever it did: a secret not read back is not kept.
-  await expect(keychainOf("darwin", fakeSecurity("", "other").run, untouched)!.write("rsva-session", "a@b.co", "sess_1")).rejects.toThrow(/could not keep/);
+  await expect(
+    keychainOf("darwin", fakeSecurity("", "other").run, untouched)!.write("rsva-session", "a@b.co", "sess_1"),
+  ).rejects.toThrow(/could not keep/);
   const remove = fakeSecurity("", "");
   expect(await keychainOf("darwin", remove.run, untouched)!.remove("rsva-session")).toBe(true);
   expect(remove.calls.length, "two items deleted, the third call finds none").toBe(3);
@@ -65,6 +67,16 @@ test("keychain on Linux: one item a service under one name, the account not need
   expect(items.size).toBe(0);
   // No daemon: libsecret's reason, said as the secret service's.
   const down = new Error("Cannot autolaunch D-Bus without X11 $DISPLAY");
-  const none = keychainOf("linux", untouched, () => ({ get: () => Promise.reject(down), set: () => Promise.reject(down), delete: () => Promise.reject(down) }))!;
-  for (const call of [none.read("rsva-bot"), none.write("rsva-bot", "x", "tok"), none.remove("rsva-bot")]) expect(await call.then(() => expect.unreachable("it resolved"), (e: unknown) => e)).toSatisfy((e) => /^Error: keychain: the secret service: Cannot autolaunch/.test(String(e)));
+  const none = keychainOf("linux", untouched, () => ({
+    get: () => Promise.reject(down),
+    set: () => Promise.reject(down),
+    delete: () => Promise.reject(down),
+  }))!;
+  for (const call of [none.read("rsva-bot"), none.write("rsva-bot", "x", "tok"), none.remove("rsva-bot")])
+    expect(
+      await call.then(
+        () => expect.unreachable("it resolved"),
+        (e: unknown) => e,
+      ),
+    ).toSatisfy((e) => /^Error: keychain: the secret service: Cannot autolaunch/.test(String(e)));
 });

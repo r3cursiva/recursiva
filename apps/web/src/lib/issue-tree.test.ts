@@ -18,6 +18,9 @@ test("subtree: the issue and every sub-issue below it", () => {
 
 test("lineage: the issue and its parents; a loop in stale data ends the walk", () => {
   expect([...lineage("c", get)]).toStrictEqual(["c", "b", "a"]);
-  const loop = [{ id: "x", parentId: "y" }, { id: "y", parentId: "x" }];
+  const loop = [
+    { id: "x", parentId: "y" },
+    { id: "y", parentId: "x" },
+  ];
   expect([...lineage("x", (id) => loop.find((r) => r.id === id))]).toStrictEqual(["x", "y"]);
 });

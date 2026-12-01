@@ -27,11 +27,20 @@ export class TelegramError extends Error {
     const migrateTo = parameters.migrate_to_chat_id;
     this.code = code;
     this.migrateTo = migrateTo;
-    this.retryAfter = typeof parameters.retry_after === "number" && parameters.retry_after >= 0 ? parameters.retry_after : undefined;
+    this.retryAfter =
+      typeof parameters.retry_after === "number" && parameters.retry_after >= 0 ? parameters.retry_after : undefined;
     // 403: the person blocked the bot or deleted the account, or the bot was removed from the group; 400 "chat not
     // found": the chat is gone. None heals by retrying.
-    this.permanent = !migrateTo && (code === 403 || (code === 400 && /chat not found|user is deactivated|not a member/i.test(description)));
-    this.reason = /blocked/i.test(description) ? "Bot blocked" : /kicked|not a member/i.test(description) ? "Bot removed" : /deactivated/i.test(description) ? "Account deleted" : "Chat not found";
+    this.permanent =
+      !migrateTo &&
+      (code === 403 || (code === 400 && /chat not found|user is deactivated|not a member/i.test(description)));
+    this.reason = /blocked/i.test(description)
+      ? "Bot blocked"
+      : /kicked|not a member/i.test(description)
+        ? "Bot removed"
+        : /deactivated/i.test(description)
+          ? "Account deleted"
+          : "Chat not found";
   }
 }
 
@@ -46,7 +55,15 @@ export const replyMarkup = (buttons: Buttons = []) => ({
   // Telegram refuses the whole message for a link it does not take (a server without PUBLIC_ORIGIN, a dev host): such a
   // button is left out instead.
   inline_keyboard: buttons
-    .map((row) => row.flatMap((b): ({ text: string; url: string } | { text: string; callback_data: string })[] => ("url" in b ? (/^https:\/\/[^/]+\.[^/]+/.test(b.url) ? [{ text: b.text, url: b.url }] : []) : [{ text: b.text, callback_data: b.data }])))
+    .map((row) =>
+      row.flatMap((b): ({ text: string; url: string } | { text: string; callback_data: string })[] =>
+        "url" in b
+          ? /^https:\/\/[^/]+\.[^/]+/.test(b.url)
+            ? [{ text: b.text, url: b.url }]
+            : []
+          : [{ text: b.text, callback_data: b.data }],
+      ),
+    )
     .filter((row) => row.length),
 });
 
@@ -107,7 +124,8 @@ const FAILED_MS = 60_000;
  * The secret Telegram sends back in X-Telegram-Bot-Api-Secret-Token with every update: derived from the token, so there
  * is no second variable to keep. 43 characters of base64url, within Telegram's alphabet (A-Z, a-z, 0-9, _ and -).
  */
-export const webhookSecret = (token: string): string => new Bun.CryptoHasher("sha256", token).update("rsva telegram webhook").digest("base64url");
+export const webhookSecret = (token: string): string =>
+  new Bun.CryptoHasher("sha256", token).update("rsva telegram webhook").digest("base64url");
 
 export function telegramApi(token: string, fetchFn: Fetch = fetch): TelegramApi {
   /** A form is an upload (multipart/form-data, which fetch writes itself) and gets the time a download does. */
@@ -118,8 +136,15 @@ export function telegramApi(token: string, fetchFn: Fetch = fetch): TelegramApi 
       ...(upload ? { body } : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(upload ? TIMEOUT_MS * 6 : TIMEOUT_MS),
     });
-    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: T; error_code?: number; description?: string; parameters?: ResponseParameters };
-    if (!data.ok) throw new TelegramError(data.error_code ?? res.status, data.description ?? `HTTP ${res.status}`, data.parameters);
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      result?: T;
+      error_code?: number;
+      description?: string;
+      parameters?: ResponseParameters;
+    };
+    if (!data.ok)
+      throw new TelegramError(data.error_code ?? res.status, data.description ?? `HTTP ${res.status}`, data.parameters);
     return data.result as T;
   }
   let me: Promise<string> | null = null;
@@ -136,7 +161,15 @@ export function telegramApi(token: string, fetchFn: Fetch = fetch): TelegramApi 
       return me;
     },
     async send(chatId, html, opts = {}) {
-      const sent = await method<{ message_id: number }>("sendMessage", { chat_id: chatId, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true }, disable_notification: !!opts.silent, ...(opts.protect ? { protect_content: true } : {}), ...(opts.buttons?.length ? { reply_markup: replyMarkup(opts.buttons) } : {}) });
+      const sent = await method<{ message_id: number }>("sendMessage", {
+        chat_id: chatId,
+        text: html,
+        parse_mode: "HTML",
+        link_preview_options: { is_disabled: true },
+        disable_notification: !!opts.silent,
+        ...(opts.protect ? { protect_content: true } : {}),
+        ...(opts.buttons?.length ? { reply_markup: replyMarkup(opts.buttons) } : {}),
+      });
       return sent.message_id;
     },
     async sendPictures(chatId, pictures, replyTo) {
@@ -159,15 +192,21 @@ export function telegramApi(token: string, fetchFn: Fetch = fetch): TelegramApi 
     },
     async download(fileId) {
       const f = await method<{ file_path?: string; file_size?: number }>("getFile", { file_id: fileId });
-      if (!f.file_path || (f.file_size ?? 0) > DOWNLOAD_MAX) throw new TelegramError(400, "Bad Request: file is too big");
-      const res = await fetchFn(`${API}/file/bot${token}/${f.file_path}`, { signal: AbortSignal.timeout(TIMEOUT_MS * 6) });
+      if (!f.file_path || (f.file_size ?? 0) > DOWNLOAD_MAX)
+        throw new TelegramError(400, "Bad Request: file is too big");
+      const res = await fetchFn(`${API}/file/bot${token}/${f.file_path}`, {
+        signal: AbortSignal.timeout(TIMEOUT_MS * 6),
+      });
       if (!res.ok) throw new TelegramError(res.status, `file download: HTTP ${res.status}`);
       const bytes = Buffer.from(await res.arrayBuffer());
       if (bytes.length > DOWNLOAD_MAX) throw new TelegramError(400, "Bad Request: file is too big");
       return bytes;
     },
     async setCommands(commands) {
-      await method("setMyCommands", { commands: commands.map(({ command, description }) => ({ command, description })), scope: { type: "all_private_chats" } });
+      await method("setMyCommands", {
+        commands: commands.map(({ command, description }) => ({ command, description })),
+        scope: { type: "all_private_chats" },
+      });
     },
     async deleteMessage(chatId, messageId) {
       await method("deleteMessage", { chat_id: chatId, message_id: messageId });
@@ -181,7 +220,12 @@ export function telegramApi(token: string, fetchFn: Fetch = fetch): TelegramApi 
     async setWebhook(url, secret) {
       // Only what the server handles: messages, pressed buttons, and the bot's own membership (blocked, removed from a group). Updates
       // already queued for an older address are dropped.
-      await method("setWebhook", { url, secret_token: secret, allowed_updates: ["message", "callback_query", "my_chat_member"], drop_pending_updates: true });
+      await method("setWebhook", {
+        url,
+        secret_token: secret,
+        allowed_updates: ["message", "callback_query", "my_chat_member"],
+        drop_pending_updates: true,
+      });
     },
   };
 }

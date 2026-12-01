@@ -11,12 +11,15 @@ export function toggleSubscription(issue: Issue): void {
   const on = !store.inbox.subscription(issue).following;
   store.inbox.subscribe(issue.id, on);
   const key = store.issueKey(issue);
-  notice.show(on ? `Subscribed to ${key}` : `Unsubscribed from ${key}. Anything addressed to you still arrives.`, () => store.inbox.subscribe(issue.id, !on));
+  notice.show(on ? `Subscribed to ${key}` : `Unsubscribed from ${key}. Anything addressed to you still arrives.`, () =>
+    store.inbox.subscribe(issue.id, !on),
+  );
 }
 
 /** ⇧S on an open or selected issue; true when it was the key. */
 export function subscribeKey(e: KeyboardEvent | ReactKeyboardEvent, issue: Issue | undefined): boolean {
-  if (!issue || issue.deletedAt || !e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== "s") return false;
+  if (!issue || issue.deletedAt || !e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== "s")
+    return false;
   toggleSubscription(issue);
   return true;
 }

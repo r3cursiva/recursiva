@@ -57,7 +57,12 @@ function page({ controller = true, registered = false } = {}) {
     reg,
     doc,
     reloads: 0,
-    updater: watch({ sw: sw as never, document: doc as never, window: win as never, reload: () => void (p.reloads++, log.push("reload")) }),
+    updater: watch({
+      sw: sw as never,
+      document: doc as never,
+      window: win as never,
+      reload: () => void (p.reloads++, log.push("reload")),
+    }),
     /** A new worker takes over. */
     takeover: () => settle(() => sw.dispatchEvent(new Event("controllerchange"))),
     input: () => win.dispatchEvent(new Event("pointerdown")),

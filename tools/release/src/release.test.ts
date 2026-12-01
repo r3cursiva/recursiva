@@ -57,7 +57,8 @@ function world(w: World = {}): Ports {
       calls.push("dump");
       return "/d.dump";
     },
-    counts: async () => (change?.migrations.length && calls.includes("switch") ? { ...counts, migrations: 19 } : counts),
+    counts: async () =>
+      change?.migrations.length && calls.includes("switch") ? { ...counts, migrations: 19 } : counts,
     now: async () => "1000",
     switchTo: async (tag) => {
       calls.push("switch");
@@ -73,7 +74,12 @@ function world(w: World = {}): Ports {
     errorsSince: async () => [],
     ...w.host,
   };
-  const site: Site = { healthy: async () => true, bundle: async () => "index-a.js", brokenNeighbours: async () => [], ...w.site };
+  const site: Site = {
+    healthy: async () => true,
+    bundle: async () => "index-a.js",
+    brokenNeighbours: async () => [],
+    ...w.site,
+  };
   return {
     repo,
     host,
@@ -131,7 +137,9 @@ function composeChanged(host = COMPOSE, w: World = {}): Ports {
       file: async (path) => files.get(path) ?? host,
       putFile: async (path, content, expected, backup) => {
         calls.push(`put ${path} ${backup}`);
-        expect(expected, "replaced only while it is what the plan saw").toBe(createHash("sha256").update(host).digest("hex"));
+        expect(expected, "replaced only while it is what the plan saw").toBe(
+          createHash("sha256").update(host).digest("hex"),
+        );
         files.set(path, content);
       },
       ...w.host,
@@ -141,9 +149,18 @@ function composeChanged(host = COMPOSE, w: World = {}): Ports {
 
 test("a host file changed on main since the live tag is put after the build and the dump, before the switch", async () => {
   expect(await release(composeChanged(COMPOSE, { change: withMigration }), defaults)).toBe(0);
-  expect(calls).toStrictEqual(["lock", "build", "dump", "put /opt/rsva/compose.yaml /opt/rsva/compose.yaml.bak-20261101-ccccccccc", "switch", "unlock"]);
+  expect(calls).toStrictEqual([
+    "lock",
+    "build",
+    "dump",
+    "put /opt/rsva/compose.yaml /opt/rsva/compose.yaml.bak-20261101-ccccccccc",
+    "switch",
+    "unlock",
+  ]);
   expect(output()).toMatch(/Note: deploy\/stand\/compose\.yaml changed since the live tag/);
-  expect(journal[0] as string).toMatch(/`\/opt\/rsva\/compose\.yaml` заменён на версию из репозитория, копия `\/opt\/rsva\/compose\.yaml\.bak-20261101-ccccccccc`/);
+  expect(journal[0] as string).toMatch(
+    /`\/opt\/rsva\/compose\.yaml` заменён на версию из репозитория, копия `\/opt\/rsva\/compose\.yaml\.bak-20261101-ccccccccc`/,
+  );
 });
 
 test("a dry run shows the file it would put and puts nothing", async () => {
@@ -159,7 +176,13 @@ test("a host file edited there by hand blocks: the release does not overwrite it
 });
 
 test("a host file that changed after the plan stops the release before the switch", async () => {
-  const p = composeChanged(COMPOSE, { host: { putFile: async () => { throw new Error("changed on the host since the plan"); } } });
+  const p = composeChanged(COMPOSE, {
+    host: {
+      putFile: async () => {
+        throw new Error("changed on the host since the plan");
+      },
+    },
+  });
   await expect(release(p, defaults)).rejects.toThrow(/since the plan/);
   expect(calls).toStrictEqual(["lock", "build", "unlock"]);
   expect(journal).toStrictEqual([]);
@@ -194,7 +217,13 @@ test("an image already on the host is not built again", async () => {
 });
 
 test("a failed build leaves the live server alone and frees the lock", async () => {
-  const failing = world({ repo: { build: async () => { throw new Error("no"); } } });
+  const failing = world({
+    repo: {
+      build: async () => {
+        throw new Error("no");
+      },
+    },
+  });
   await expect(release(failing, defaults)).rejects.toThrow(/no/);
   expect(calls).toStrictEqual(["lock", "unlock"]);
   expect(journal).toStrictEqual([]);
@@ -248,7 +277,10 @@ test("a broken neighbour warns and does not roll back", async () => {
 });
 
 test("--rollback goes to the previous tag and warns about the schema", async () => {
-  const ports = world({ change: withMigration, host: { runningImage: async () => "rsva:bbbbbbbbb", counts: async () => counts } });
+  const ports = world({
+    change: withMigration,
+    host: { runningImage: async () => "rsva:bbbbbbbbb", counts: async () => counts },
+  });
   expect(await rollback(ports, { dryRun: false })).toBe(0);
   expect(calls).toStrictEqual(["lock", "rollback", "unlock"]);
   expect(output()).toMatch(/schema stays/);

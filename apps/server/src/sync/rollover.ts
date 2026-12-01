@@ -32,7 +32,14 @@ export async function sweepCycles(onError: (e: unknown, cycleId: string) => void
     .select({ id: cycle.id, workspaceId: cycle.workspaceId })
     .from(cycle)
     .innerJoin(project, eq(project.id, cycle.projectId))
-    .where(and(eq(project.cycleRollover, true), isNull(project.archivedAt), isNull(cycle.completedAt), lt(cycle.endDate, today)))
+    .where(
+      and(
+        eq(project.cycleRollover, true),
+        isNull(project.archivedAt),
+        isNull(cycle.completedAt),
+        lt(cycle.endDate, today),
+      ),
+    )
     .orderBy(asc(cycle.endDate), asc(cycle.id));
   let completed = 0;
   for (const c of due) {
@@ -50,9 +57,14 @@ async function rollOver(tx: Tx, workspaceId: string, bot: string, id: string, to
   // Read again under the lock: another sweep or a person may have completed it, or the switch went off, since the list.
   const [c] = await tx.select().from(cycle).where(eq(cycle.id, id)).for("update");
   if (!c || c.completedAt || !c.endDate || c.endDate >= today) return [];
-  const [p] = await tx.select({ on: project.cycleRollover, archivedAt: project.archivedAt }).from(project).where(eq(project.id, c.projectId));
+  const [p] = await tx
+    .select({ on: project.cycleRollover, archivedAt: project.archivedAt })
+    .from(project)
+    .where(eq(project.id, c.projectId));
   if (!p?.on || p.archivedAt) return [];
-  const next = cyclesAhead(await tx.select().from(cycle).where(eq(cycle.projectId, c.projectId)), c.id, today).find((x) => x.startDate);
+  const next = cyclesAhead(await tx.select().from(cycle).where(eq(cycle.projectId, c.projectId)), c.id, today).find(
+    (x) => x.startDate,
+  );
   if (!next && (await hasOpen(tx, c.id))) return [];
   const done = await updateCycle(tx, workspaceId, bot, id, { completedAt: new Date().toISOString() });
   if (!done) return [];
@@ -73,7 +85,13 @@ async function hasOpen(tx: Tx, cycleId: string): Promise<boolean> {
     .select({ x: dsql`1` })
     .from(issue)
     .innerJoin(workflowState, eq(workflowState.id, issue.stateId))
-    .where(and(eq(issue.cycleId, cycleId), isNull(issue.deletedAt), notInArray(workflowState.group, ["completed", "cancelled"])))
+    .where(
+      and(
+        eq(issue.cycleId, cycleId),
+        isNull(issue.deletedAt),
+        notInArray(workflowState.group, ["completed", "cancelled"]),
+      ),
+    )
     .limit(1);
   return !!row;
 }

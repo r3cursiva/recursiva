@@ -26,14 +26,27 @@ test("a demo instance seeds Lumen once: cycles under way, finished issues, deleg
   expect(await seedDemo(server.url)).toBe(true);
   expect(await seedDemo(server.url), "a second start finds it").toBe(false);
   const ws = await lumen();
-  expect(await count(sql`select count(*)::int as n from cycle c join project p on p.id = c.project_id where p.workspace_id = ${ws}`)).toBe(4);
-  expect(await count(sql`select count(*)::int as n from issue where workspace_id = ${ws} and delegate_id is not null`)).toBe(7);
+  expect(
+    await count(
+      sql`select count(*)::int as n from cycle c join project p on p.id = c.project_id where p.workspace_id = ${ws}`,
+    ),
+  ).toBe(4);
+  expect(
+    await count(sql`select count(*)::int as n from issue where workspace_id = ${ws} and delegate_id is not null`),
+  ).toBe(7);
   // The burn-up has a past: the finished issues are dated over the last days, not all today.
-  const days = await count(sql`select count(distinct completed_at::date)::int as n from issue where workspace_id = ${ws} and completed_at > now() - interval '6 days'`);
+  const days = await count(
+    sql`select count(distinct completed_at::date)::int as n from issue where workspace_id = ${ws} and completed_at > now() - interval '6 days'`,
+  );
   expect(days >= 4, `finished on ${days} days`).toBeTruthy();
-  const asks = await count(sql`select count(*)::int as n from comment c join "user" u on u.id = c.author_id where c.workspace_id = ${ws} and u.email = 'atlas@example.com' and c.body like '%mention:%'`);
+  const asks = await count(
+    sql`select count(*)::int as n from comment c join "user" u on u.id = c.author_id where c.workspace_id = ${ws} and u.email = 'atlas@example.com' and c.body like '%mention:%'`,
+  );
   expect(asks).toBe(2);
-  expect(await count(sql`select count(*)::int as n from api_token where workspace_id = ${ws} and revoked_at is null`), "the seed's tokens are revoked").toBe(0);
+  expect(
+    await count(sql`select count(*)::int as n from api_token where workspace_id = ${ws} and revoked_at is null`),
+    "the seed's tokens are revoked",
+  ).toBe(0);
 });
 
 test("a visitor walks in with no sign-up, as a member of their own, and may upload nothing", async () => {
@@ -45,14 +58,26 @@ test("a visitor walks in with no sign-up, as a member of their own, and may uplo
   expect(me.user.email.endsWith(`@${DEMO.emailDomain}`)).toBeTruthy();
   expect(me.user.name).toMatch(/^Visitor \d{4}$/);
   expect(me.mayCreateWorkspaces).toBe(false);
-  const [m] = await sql<{ role: string }[]>`select role from member where user_id = ${me.user.id} and workspace_id = ${await lumen()}`;
+  const [m] = await sql<
+    { role: string }[]
+  >`select role from member where user_id = ${me.user.id} and workspace_id = ${await lumen()}`;
   expect(m?.role).toBe("member");
   const cookie = r.cookies.map((c) => c.split(";")[0]).join("; ");
   const bytes = Buffer.from("hello");
   const sha = createHash("sha256").update(bytes).digest("hex");
-  const up = await inject({ method: "PUT", url: `/files/${DEMO.slug}/${sha}`, headers: { cookie, origin: "http://localhost", "content-type": "text/plain" }, payload: bytes });
+  const up = await inject({
+    method: "PUT",
+    url: `/files/${DEMO.slug}/${sha}`,
+    headers: { cookie, origin: "http://localhost", "content-type": "text/plain" },
+    payload: bytes,
+  });
   expect(up.json<{ message: string }>().message, up.body).toMatch(/in the demo/);
-  const pic = await inject({ method: "PUT", url: "/auth/me/picture", headers: { cookie, origin: "http://localhost", "content-type": "image/png" }, payload: bytes });
+  const pic = await inject({
+    method: "PUT",
+    url: "/auth/me/picture",
+    headers: { cookie, origin: "http://localhost", "content-type": "image/png" },
+    payload: bytes,
+  });
   expect(pic.json<{ message: string }>().message, pic.body).toMatch(/in the demo/);
 });
 
@@ -64,12 +89,22 @@ test("the day is kept before the reset: who walked in, how many changed somethin
   };
   const busy = await enter();
   await enter(); // walks in and does nothing
-  const change = await inject({ method: "PATCH", url: `/api/v1/workspaces/${DEMO.slug}/issues/WEB-4`, headers: { cookie: busy, origin: "http://localhost" }, payload: { title: "Changed by a visitor" } });
+  const change = await inject({
+    method: "PATCH",
+    url: `/api/v1/workspaces/${DEMO.slug}/issues/WEB-4`,
+    headers: { cookie: busy, origin: "http://localhost" },
+    payload: { title: "Changed by a visitor" },
+  });
   expect(change.statusCode, change.body).toBe(200);
   const dir = mkdtempSync(join(tmpdir(), "rsva-demo-"));
   const logged: object[] = [];
   await keepDemoDay(dir, { info: (o) => logged.push(o) });
-  const day = JSON.parse(readFileSync(join(dir, "demo-days.jsonl"), "utf8").trim()) as { visitors: number; active: number; changes: number; since: string };
+  const day = JSON.parse(readFileSync(join(dir, "demo-days.jsonl"), "utf8").trim()) as {
+    visitors: number;
+    active: number;
+    changes: number;
+    since: string;
+  };
   expect(day.visitors >= 2, `${day.visitors} visitors`).toBeTruthy();
   expect(day.active, "only the one who changed something").toBe(1);
   expect(day.changes).toBe(1);
@@ -86,7 +121,11 @@ test("the demo refuses a database with anything else in it, and mail or Telegram
 
 test("in the demo email sign-in is off: its codes would be in the log", async () => {
   for (const url of ["/auth/code", "/auth/verify", "/auth/link"]) {
-    const r = await inject({ method: "POST", url, payload: { email: "maya@example.com", code: "123456", secret: "x".repeat(43) } });
+    const r = await inject({
+      method: "POST",
+      url,
+      payload: { email: "maya@example.com", code: "123456", secret: "x".repeat(43) },
+    });
     expect(r.statusCode, `${url}: ${r.body}`).toBe(404);
   }
 });

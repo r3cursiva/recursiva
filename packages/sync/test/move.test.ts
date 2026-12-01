@@ -20,9 +20,20 @@ function twoProjects(): SnapshotLine[] {
   const lines = snapshot(10);
   return lines.flatMap((l): SnapshotLine[] => {
     if (l.t !== "b") return [l];
-    if (l.m === "Project") return [{ ...l, r: [...l.r, [SITE, "SITE", "Site", null, [], 7, "2026-10-27T00:00:00Z", null]] }];
+    if (l.m === "Project")
+      return [{ ...l, r: [...l.r, [SITE, "SITE", "Site", null, [], 7, "2026-10-27T00:00:00Z", null]] }];
     if (l.m === "WorkflowState")
-      return [{ ...l, r: [...l.r, [SITE_BACKLOG, SITE, "Backlog", "backlog", "#999", 0, true], [SITE_TODO, SITE, "todo", "unstarted", "#999", 1, false], [SITE_DONE, SITE, "Shipped", "completed", "#0f0", 2, false]] }];
+      return [
+        {
+          ...l,
+          r: [
+            ...l.r,
+            [SITE_BACKLOG, SITE, "Backlog", "backlog", "#999", 0, true],
+            [SITE_TODO, SITE, "todo", "unstarted", "#999", 1, false],
+            [SITE_DONE, SITE, "Shipped", "completed", "#0f0", 2, false],
+          ],
+        },
+      ];
     if (l.m === "Label") return [{ ...l, r: [...l.r, [SITE_BUG, SITE, null, "Bug", "#f00", 1]] }];
     if (l.m === "Issue" && l.r.some((r) => r[0] === A)) {
       const labels = l.c.indexOf("labelIds");
@@ -32,14 +43,22 @@ function twoProjects(): SnapshotLine[] {
   });
 }
 
-const moveOps = (ops: Op[]) => ops.filter((o): o is Extract<Op, { m: "Issue"; op: "update" }> => o.m === "Issue" && o.op === "update" && o.set.projectId !== undefined);
+const moveOps = (ops: Op[]) =>
+  ops.filter(
+    (o): o is Extract<Op, { m: "Issue"; op: "update" }> =>
+      o.m === "Issue" && o.op === "update" && o.set.projectId !== undefined,
+  );
 
 test("a move shows at once: mapped state and labels, no number yet, the old key still opens it; the echo gives the number", async () => {
   const { store, socket } = await online({ serve: twoProjects() });
   expect(store.moveIssues([A, A], SITE), "each issue once").toBe(1);
   const [tx] = socket().frames("tx");
   const [op] = moveOps(tx!.ops);
-  expect(op!.set, "Todo → todo by name, bug → Bug, the workspace label stays").toStrictEqual({ projectId: SITE, stateId: SITE_TODO, labelIds: [SITE_BUG, WS_LABEL] });
+  expect(op!.set, "Todo → todo by name, bug → Bug, the workspace label stays").toStrictEqual({
+    projectId: SITE,
+    stateId: SITE_TODO,
+    labelIds: [SITE_BUG, WS_LABEL],
+  });
   expect(op!.base, "the list it saw, for the server to merge").toStrictEqual({ labelIds: [BUG, WS_LABEL] });
 
   const a = store.issues.get(A)!;
@@ -51,7 +70,25 @@ test("a move shows at once: mapped state and labels, no number yet, the old key 
   expect(store.issuesOf(SITE).includes(a)).toBeTruthy();
   expect(!store.issuesOf(PROJECT).includes(a)).toBeTruthy();
 
-  socket().push({ t: "d", a: [{ id: 11, m: "Issue", mid: A, a: "U", d: { projectId: SITE, number: 8, formerKeys: ["PLANE-1"], stateId: SITE_TODO, labelIds: [SITE_BUG, WS_LABEL], updatedAt: "2026-11-07T00:00:00Z" } }] });
+  socket().push({
+    t: "d",
+    a: [
+      {
+        id: 11,
+        m: "Issue",
+        mid: A,
+        a: "U",
+        d: {
+          projectId: SITE,
+          number: 8,
+          formerKeys: ["PLANE-1"],
+          stateId: SITE_TODO,
+          labelIds: [SITE_BUG, WS_LABEL],
+          updatedAt: "2026-11-07T00:00:00Z",
+        },
+      },
+    ],
+  });
   socket().push({ t: "ack", id: tx!.id, s: 11 });
   await until(() => store.issueKey(store.issues.get(A)!) === "SITE-8", "the number");
   expect(store.issueByKey("SITE-8")).toBe(store.issues.get(A));
@@ -96,10 +133,27 @@ test("a move made elsewhere arrives as a delta: both Timelines take it, the hist
   await until(() => from.status === "ready" && to.status === "ready" && outcomes.status === "ready", "ready");
   h.socket().push({
     t: "d",
-    a: [{ id: 11, m: "Issue", mid: B, a: "U", by: OTHER, d: { projectId: SITE, number: 8, formerKeys: ["PLANE-2"], stateId: SITE_DONE, updatedAt: "2026-11-07T00:00:00Z" } }],
+    a: [
+      {
+        id: 11,
+        m: "Issue",
+        mid: B,
+        a: "U",
+        by: OTHER,
+        d: {
+          projectId: SITE,
+          number: 8,
+          formerKeys: ["PLANE-2"],
+          stateId: SITE_DONE,
+          updatedAt: "2026-11-07T00:00:00Z",
+        },
+      },
+    ],
   });
   for (const f of [from, to]) {
-    expect(f.entries.map((e) => [e.id, e.i, e.d, e.p, e.was])).toStrictEqual([[11, B, { projectId: SITE, stateId: SITE_DONE }, { projectId: PROJECT, stateId: TODO }, "PLANE-2"]]);
+    expect(f.entries.map((e) => [e.id, e.i, e.d, e.p, e.was])).toStrictEqual([
+      [11, B, { projectId: SITE, stateId: SITE_DONE }, { projectId: PROJECT, stateId: TODO }, "PLANE-2"],
+    ]);
   }
   expect(outcomes.entries.length, "outcomes show no moves").toBe(0);
   const b = h.store.issues.get(B)!;
@@ -117,9 +171,32 @@ test("a move made by someone else is no state change in the Inbox: the state it 
   socket().push({ t: "inbox", s: 10, e: [], m: [], c: [], th: [], at: null });
   await until(() => store.inbox.status === "ready", "inbox");
   // A was created by the viewer: a state change by someone else would reach them.
-  socket().push({ t: "d", a: [{ id: 11, m: "Issue", mid: A, a: "U", by: OTHER, d: { projectId: SITE, number: 8, formerKeys: ["PLANE-1"], stateId: SITE_DONE, updatedAt: "2026-11-07T00:00:00Z" } }] });
+  socket().push({
+    t: "d",
+    a: [
+      {
+        id: 11,
+        m: "Issue",
+        mid: A,
+        a: "U",
+        by: OTHER,
+        d: {
+          projectId: SITE,
+          number: 8,
+          formerKeys: ["PLANE-1"],
+          stateId: SITE_DONE,
+          updatedAt: "2026-11-07T00:00:00Z",
+        },
+      },
+    ],
+  });
   expect(store.inbox.rows.length).toBe(0);
-  socket().push({ t: "d", a: [{ id: 12, m: "Issue", mid: A, a: "U", by: OTHER, d: { stateId: SITE_TODO, updatedAt: "2026-11-07T00:00:01Z" } }] });
+  socket().push({
+    t: "d",
+    a: [
+      { id: 12, m: "Issue", mid: A, a: "U", by: OTHER, d: { stateId: SITE_TODO, updatedAt: "2026-11-07T00:00:01Z" } },
+    ],
+  });
   expect(store.inbox.rows.map((r) => r.latest.kind)).toStrictEqual(["state"]);
   store.dispose();
 });

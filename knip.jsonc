@@ -6,31 +6,31 @@
     // Installed globally: gives `bun run dev` a stable https://rsva.localhost.
     "portless",
     // Bun's own command (`bun fmt` in check:fmt), which knip reads as a binary named fmt.
-    "fmt"
+    "fmt",
   ],
   "workspaces": {
     // Its tests run through src/test/run.ts (`bun test` with a database of their own), which knip does not read; the
     // workers' preload is named by path there. The CLIs are bundled by directory (build.ts).
     "apps/server": {
-      "entry": ["src/**/*.test.ts", "src/test/preload.ts", "src/cli/*.ts"]
+      "entry": ["src/**/*.test.ts", "src/test/preload.ts", "src/cli/*.ts"],
     },
     "apps/web": {
-      "entry": ["src/lib/search.bench.ts"]
+      "entry": ["src/lib/search.bench.ts"],
     },
     "connectors/plane-db": {
-      "entry": ["src/verify.ts"]
+      "entry": ["src/verify.ts"],
     },
     // The packages the apps import from: their `exports` make every file an entry, whose exports knip takes as used
     // unless told to check them against the importers in the other workspaces (RSVA-427).
     "packages/editor": {
       "entry": ["perf/*.{ts,tsx}"],
-      "includeEntryExports": true
+      "includeEntryExports": true,
     },
     "packages/ui": {
-      "includeEntryExports": true
+      "includeEntryExports": true,
     },
     "tools/sync-lab": {
-      "entry": ["src/replica-measure.ts"]
-    }
-  }
+      "entry": ["src/replica-measure.ts"],
+    },
+  },
 }

@@ -11,27 +11,45 @@ import { migrateDb, sql } from "../db.ts";
 import { rehost } from "../rehost.ts";
 
 const { values } = parseArgs({
-  options: { from: { type: "string", multiple: true, default: [] }, to: { type: "string" }, ws: { type: "string" }, as: { type: "string" } },
+  options: {
+    from: { type: "string", multiple: true, default: [] },
+    to: { type: "string" },
+    ws: { type: "string" },
+    as: { type: "string" },
+  },
 });
 const to = values.to ?? PUBLIC_ORIGIN;
 if (!to) {
-  console.error("usage: rehost.ts --from <old host>... [--to <https origin>] [--ws <slug>] [--as <email>]: no --to and no RSVA_ALLOWED_ORIGINS");
+  console.error(
+    "usage: rehost.ts --from <old host>... [--to <https origin>] [--ws <slug>] [--as <email>]: no --to and no RSVA_ALLOWED_ORIGINS",
+  );
   process.exit(2);
 }
 
 await migrateDb();
 try {
-  const found = await rehost({ from: values.from, to, ...(values.ws ? { ws: values.ws } : {}), ...(values.as ? { as: values.as } : {}) });
+  const found = await rehost({
+    from: values.from,
+    to,
+    ...(values.ws ? { ws: values.ws } : {}),
+    ...(values.as ? { as: values.as } : {}),
+  });
   let moved = 0;
   let kept = 0;
   for (const f of found)
     for (const h of f.hits) {
       if (h.to) moved++;
       else kept++;
-      console.log([h.to ? "rewrite" : "keep", f.ws, f.key, f.where, f.id.slice(0, 8), h.to ? `${h.url} → ${h.to}` : h.url].join("\t"));
+      console.log(
+        [h.to ? "rewrite" : "keep", f.ws, f.key, f.where, f.id.slice(0, 8), h.to ? `${h.url} → ${h.to}` : h.url].join(
+          "\t",
+        ),
+      );
     }
   const rows = found.filter((f) => f.hits.some((h) => h.to)).length;
-  console.log(`${values.as ? "written" : "dry run"}: ${moved} links in ${rows} rows ${values.as ? "rewritten" : "to rewrite"}, ${kept} kept`);
+  console.log(
+    `${values.as ? "written" : "dry run"}: ${moved} links in ${rows} rows ${values.as ? "rewritten" : "to rewrite"}, ${kept} kept`,
+  );
 } catch (e) {
   console.error(e instanceof Error ? e.message : e);
   process.exitCode = 2;

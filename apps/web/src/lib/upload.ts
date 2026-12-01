@@ -59,10 +59,22 @@ async function upload(slug: string, picked: File, opts: { original?: boolean }):
   if (file.size > FILE_MAX) throw new UploadError(`${picked.name} is over ${FILE_MAX / 2 ** 20} MB`);
   const hash = await sha256(file);
   const url = filePath(slug, hash);
-  const done = (size: number, mime: string): Uploaded => ({ sha256: hash, size, mime, name: file.name || "file", src: url });
+  const done = (size: number, mime: string): Uploaded => ({
+    sha256: hash,
+    size,
+    mime,
+    name: file.name || "file",
+    src: url,
+  });
   const head = await fetch(url, { method: "HEAD", credentials: "same-origin" });
-  if (head.ok) return done(Number(head.headers.get("content-length")) || file.size, head.headers.get("content-type") ?? file.type);
-  const put = await fetch(url, { method: "PUT", body: file, credentials: "same-origin", headers: { "content-type": file.type || "application/octet-stream" } });
+  if (head.ok)
+    return done(Number(head.headers.get("content-length")) || file.size, head.headers.get("content-type") ?? file.type);
+  const put = await fetch(url, {
+    method: "PUT",
+    body: file,
+    credentials: "same-origin",
+    headers: { "content-type": file.type || "application/octet-stream" },
+  });
   const body = (await put.json().catch(() => ({}))) as { size?: number; mime?: string; message?: string };
   if (!put.ok) throw new UploadError(body.message ?? `${picked.name} did not upload (${put.status})`);
   return done(body.size ?? file.size, body.mime ?? "application/octet-stream");
@@ -82,6 +94,7 @@ export function formatSize(bytes: number | null | undefined): string {
 /** Whether Alt is held: drops and pastes with it upload originals. Read from the last key or pointer event. */
 let alt = false;
 if (typeof window !== "undefined") {
-  for (const t of ["keydown", "keyup", "pointerdown", "dragover"] as const) window.addEventListener(t, (e) => (alt = (e as KeyboardEvent).altKey), { capture: true, passive: true });
+  for (const t of ["keydown", "keyup", "pointerdown", "dragover"] as const)
+    window.addEventListener(t, (e) => (alt = (e as KeyboardEvent).altKey), { capture: true, passive: true });
 }
 export const altHeld = (): boolean => alt;

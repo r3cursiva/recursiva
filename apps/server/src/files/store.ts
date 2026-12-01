@@ -33,7 +33,12 @@ export interface BlobStore {
    * Streams `body` in as the file `sha256` of `space`. Resolves once the bytes are stored and their hash matched; throws
    * BlobError past `maxBytes` or on a mismatch, keeping nothing. `head` is the first bytes, for telling the file's type.
    */
-  put(space: string, sha256: string, body: ReadableStream<Uint8Array>, maxBytes: number): Promise<{ size: number; head: Buffer }>;
+  put(
+    space: string,
+    sha256: string,
+    body: ReadableStream<Uint8Array>,
+    maxBytes: number,
+  ): Promise<{ size: number; head: Buffer }>;
   /** The file's bytes, or a range of them, as a Blob: nothing is read until it is sent or read. */
   get(space: string, sha256: string, range?: ByteRange): Blob;
   has(space: string, sha256: string): Promise<boolean>;
@@ -62,7 +67,12 @@ export class DiskBlobStore implements BlobStore {
     return join(this.root, space, sha256.slice(0, 2), sha256);
   }
 
-  async put(space: string, sha256: string, body: ReadableStream<Uint8Array>, maxBytes: number): Promise<{ size: number; head: Buffer }> {
+  async put(
+    space: string,
+    sha256: string,
+    body: ReadableStream<Uint8Array>,
+    maxBytes: number,
+  ): Promise<{ size: number; head: Buffer }> {
     const tmpDir = join(this.root, ".tmp");
     await mkdir(tmpDir, { recursive: true });
     const tmp = join(tmpDir, randomUUID());

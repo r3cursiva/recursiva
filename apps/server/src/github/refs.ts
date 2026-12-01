@@ -22,7 +22,10 @@ const CLOSING = "close[sd]?|closing|fix(?:e[sd])?|fixing|resolve[sd]?|resolving|
 const LINKING = String.raw`refs?|references|part\s+of|relate[sd]\s+to|contributes\s+to|towards`;
 const SEP = String.raw`(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*|\s+)`;
 /** A word, then `:` or Markdown emphasis, then a list of keys; the words in any case, the keys in upper. */
-const MAGIC = new RegExp(String.raw`(?<![A-Za-z0-9])(${LINKING}|${CLOSING})(?![A-Za-z0-9])[\s:*_]*((?-i:${KEY}(?:${SEP}${KEY})*))`, "gi");
+const MAGIC = new RegExp(
+  String.raw`(?<![A-Za-z0-9])(${LINKING}|${CLOSING})(?![A-Za-z0-9])[\s:*_]*((?-i:${KEY}(?:${SEP}${KEY})*))`,
+  "gi",
+);
 const IS_LINKING = new RegExp(`^(?:${LINKING})$`, "i");
 
 const IS_REVERT = /^Revert "/;
@@ -69,7 +72,12 @@ export function commitsKeys(messages: readonly string[]): Record<string, boolean
  * a linking word in the title or body links; the key in the branch or the title closes; a closing word in the body or a
  * commit closes; anything else (a bare key in the body or a commit) links.
  */
-export function pullKeys(pr: { head: string; title: string; body: string; commits: Record<string, boolean> }): Map<string, boolean> {
+export function pullKeys(pr: {
+  head: string;
+  title: string;
+  body: string;
+  commits: Record<string, boolean>;
+}): Map<string, boolean> {
   const branch = branchKeys(pr.head.replace(REVERT_BRANCH, ""));
   const title = textKeys(pr.title);
   const body = textKeys(pr.body);
@@ -78,7 +86,12 @@ export function pullKeys(pr: { head: string; title: string; body: string; commit
   for (const key of new Set([...branch, ...title.keys(), ...body.keys(), ...Object.keys(pr.commits)])) {
     if (out.size === REFS_MAX) break;
     const linking = title.get(key) === "linking" || body.get(key) === "linking";
-    out.set(key, !revert && !linking && (branch.includes(key) || title.has(key) || body.get(key) === "closing" || pr.commits[key] === true));
+    out.set(
+      key,
+      !revert &&
+        !linking &&
+        (branch.includes(key) || title.has(key) || body.get(key) === "closing" || pr.commits[key] === true),
+    );
   }
   return out;
 }

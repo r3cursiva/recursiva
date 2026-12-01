@@ -41,5 +41,7 @@ console.log("to a ProseMirror document, all descriptions, ms:");
 console.table({
   "JSON.parse + Node.fromJSON": time(() => json.forEach((j) => Node.fromJSON(schema, JSON.parse(j)))),
   "Markdown parse + Node.fromJSON": time(() => md.forEach((m) => Node.fromJSON(schema, fromMarkdown(m)))),
-  "HTML (DOM-free) + Node.fromJSON": html.length ? time(() => html.forEach((h) => Node.fromJSON(schema, fromHtml(h)))) : null,
+  "HTML (DOM-free) + Node.fromJSON": html.length
+    ? time(() => html.forEach((h) => Node.fromJSON(schema, fromHtml(h))))
+    : null,
 });

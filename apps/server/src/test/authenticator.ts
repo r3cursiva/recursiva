@@ -51,7 +51,9 @@ export class SoftAuthenticator {
     this.userHandle = options.user.id;
     return {
       id: b64u(this.id),
-      clientDataJSON: b64u(this.clientData(t.type ?? "webauthn.create", t.challenge ?? options.challenge, t.origin ?? origin)),
+      clientDataJSON: b64u(
+        this.clientData(t.type ?? "webauthn.create", t.challenge ?? options.challenge, t.origin ?? origin),
+      ),
       authenticatorData: b64u(this.authData(t.rpId ?? options.rp.id, t.flags ?? 0x45, 0, true)),
       publicKey: b64u(this.spki),
       publicKeyAlgorithm: this.alg,
@@ -66,6 +68,12 @@ export class SoftAuthenticator {
     const authData = this.authData(t.rpId ?? options.rpId, t.flags ?? 0x05, t.signCount ?? this.count, false);
     const signed = Buffer.concat([authData, sha256(clientData)]);
     const signature = this.alg === -8 ? sign(null, signed, this.key) : sign("sha256", signed, this.key);
-    return { id: b64u(this.id), clientDataJSON: b64u(clientData), authenticatorData: b64u(authData), signature: b64u(signature), userHandle: this.userHandle };
+    return {
+      id: b64u(this.id),
+      clientDataJSON: b64u(clientData),
+      authenticatorData: b64u(authData),
+      signature: b64u(signature),
+      userHandle: this.userHandle,
+    };
   }
 }

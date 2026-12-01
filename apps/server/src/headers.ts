@@ -34,7 +34,11 @@ export function inlineScriptHashes(html: string): string[] {
 }
 
 export function contentSecurityPolicy(files: Map<string, StaticFile>, guard: GuardConfig): string {
-  const page = files.get("/index.html")?.variants.find((v) => v.encoding === null)?.body.toString("utf8") ?? "";
+  const page =
+    files
+      .get("/index.html")
+      ?.variants.find((v) => v.encoding === null)
+      ?.body.toString("utf8") ?? "";
   const sockets = [...guard.origins].filter((o) => /^https?:\/\//.test(o)).map((o) => o.replace(/^http/, "ws"));
   const directives: [string, ...string[]][] = [
     ["default-src", "'self'"],

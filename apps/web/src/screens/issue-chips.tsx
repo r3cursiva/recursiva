@@ -2,7 +2,13 @@
 // property in place. A cell with no value shows only while the row is hovered or the cell focused. The cells only
 // record what was clicked (row-popup.ts); the picker itself is rendered once, lazily, by row-popup-host.tsx. Dates open
 // the calendar of the issue panel (date-calendar.tsx) the same way, a due date its quick dates first.
-import { ArrowElbowDownRightIcon, ArrowsClockwiseIcon, CircleDashedIcon, ProhibitIcon, TagIcon } from "@phosphor-icons/react";
+import {
+  ArrowElbowDownRightIcon,
+  ArrowsClockwiseIcon,
+  CircleDashedIcon,
+  ProhibitIcon,
+  TagIcon,
+} from "@phosphor-icons/react";
 import type { DisplayProperty } from "@rsva/query";
 import { cycleStatus, priorityTitle, type Issue, type Label } from "@rsva/schema/models";
 import { LabelTags } from "@rsva/ui/components/color-chip";
@@ -40,9 +46,26 @@ function onCell(e: MouseEvent<HTMLButtonElement>): void {
   if (issueId) rowPopup.open(b.dataset.chip as RowPopupKind, issueId, b);
 }
 
-function Cell({ kind, title, className, children }: { kind: string; title: string; className?: string; children: ReactNode }) {
+function Cell({
+  kind,
+  title,
+  className,
+  children,
+}: {
+  kind: string;
+  title: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <button type="button" data-chip={kind} title={title} aria-label={title} onClick={onCell} className={cn(cell, className)}>
+    <button
+      type="button"
+      data-chip={kind}
+      title={title}
+      aria-label={title}
+      onClick={onCell}
+      className={cn(cell, className)}
+    >
       {children}
     </button>
   );
@@ -55,12 +78,24 @@ function LabelsCell({ labels }: { labels: readonly Label[] }) {
     <Cell
       kind="labels"
       title={labels.length ? `Labels: ${labels.map((l) => l.name).join(", ")}` : "Add labels"}
-      className={cn("gap-2 max-md:min-w-0 max-md:shrink max-md:overflow-hidden", room === null && "max-w-56", labels.length === 0 && unset)}
+      className={cn(
+        "gap-2 max-md:min-w-0 max-md:shrink max-md:overflow-hidden",
+        room === null && "max-w-56",
+        labels.length === 0 && unset,
+      )}
     >
       {labels.length === 0 ? (
         <TagIcon />
       ) : (
-        <LabelTags labels={labels} {...(room !== null && { max: fitLabels(labels.map((l) => tagWidth(l.name)), room) })} />
+        <LabelTags
+          labels={labels}
+          {...(room !== null && {
+            max: fitLabels(
+              labels.map((l) => tagWidth(l.name)),
+              room,
+            ),
+          })}
+        />
       )}
     </Cell>
   );
@@ -68,12 +103,18 @@ function LabelsCell({ labels }: { labels: readonly Label[] }) {
 
 /** The issue has local changes the server has not confirmed yet. */
 export function PendingDot() {
-  return <span title="Saving…" aria-label="Saving" className="size-1.5 shrink-0 animate-pulse rounded-full bg-rule-strong" />;
+  return (
+    <span title="Saving…" aria-label="Saving" className="size-1.5 shrink-0 animate-pulse rounded-full bg-rule-strong" />
+  );
 }
 
 export function PriorityCell({ issue, className }: { issue: Issue; className?: string }) {
   return (
-    <Cell kind="priority" title={priorityTitle(issue.priority)} className={cn("w-6", issue.priority === 0 && "max-md:hidden", className)}>
+    <Cell
+      kind="priority"
+      title={priorityTitle(issue.priority)}
+      className={cn("w-6", issue.priority === 0 && "max-md:hidden", className)}
+    >
       <PriorityIcon priority={issue.priority} />
     </Cell>
   );
@@ -84,7 +125,11 @@ export const StateCell = observer(function StateCell({ issue }: { issue: Issue }
   if (!state) return null;
   return (
     // On a phone the state is the row's one live control, with a finger-sized target around the glyph.
-    <Cell kind="state" title={`State: ${state.name}`} className="w-[22px] max-md:order-0 max-md:mt-px max-md:self-start max-md:before:absolute max-md:before:-inset-2.5">
+    <Cell
+      kind="state"
+      title={`State: ${state.name}`}
+      className="w-[22px] max-md:order-0 max-md:mt-px max-md:self-start max-md:before:absolute max-md:before:-inset-2.5"
+    >
       <StateGlyph state={state} />
     </Cell>
   );
@@ -104,8 +149,16 @@ const DateCell = observer(function DateCell({ issue, field }: { issue: Issue; fi
   return (
     <Cell
       kind={field}
-      title={day ? `${name}: ${day}${field === "dueDate" && day < localToday() && !issue.completedAt ? " (overdue)" : ""}` : name}
-      className={cn("min-w-[60px] justify-end text-ink-2 max-md:order-first max-md:min-w-0", !day && cn(unset, "text-ink-3"), field === "dueDate" && dueSoon(issue) && "text-signal-text")}
+      title={
+        day
+          ? `${name}: ${day}${field === "dueDate" && day < localToday() && !issue.completedAt ? " (overdue)" : ""}`
+          : name
+      }
+      className={cn(
+        "min-w-[60px] justify-end text-ink-2 max-md:order-first max-md:min-w-0",
+        !day && cn(unset, "text-ink-3"),
+        field === "dueDate" && dueSoon(issue) && "text-signal-text",
+      )}
     >
       {/* A word, not a calendar icon: it says which date, and two date columns stay apart. */}
       {day ? formatDate(day) : field === "startDate" ? "Start" : "Due"}
@@ -143,19 +196,30 @@ export const IssueCells = observer(function IssueCells({
         </span>
       )}
       {store.isBlocked(issue) && (
-        <span className={cn(cell, "text-signal-text hover:bg-transparent hover:text-signal-text")} title="Blocked by an open issue">
+        <span
+          className={cn(cell, "text-signal-text hover:bg-transparent hover:text-signal-text")}
+          title="Blocked by an open issue"
+        >
           <ProhibitIcon />
         </span>
       )}
       {show("startDate") && <DateCell issue={issue} field="startDate" />}
       {show("assignees") && (
-        <Cell kind="assignees" title={assignees.length ? `Assignees: ${assignees.map((a) => a.name).join(", ")}` : "Assign"} className={cn("max-md:order-last max-md:ml-auto", assignees.length === 0 && unset)}>
+        <Cell
+          kind="assignees"
+          title={assignees.length ? `Assignees: ${assignees.map((a) => a.name).join(", ")}` : "Assign"}
+          className={cn("max-md:order-last max-md:ml-auto", assignees.length === 0 && unset)}
+        >
           {assignees.length > 0 ? <UserAvatarStack people={assignees} /> : <NoAvatar />}
         </Cell>
       )}
       {withDue && show("dueDate") && <DateCell issue={issue} field="dueDate" />}
-      {show("createdAt") && <span className="shrink-0 font-mono text-meta text-ink-3">{formatDate(issue.createdAt.slice(0, 10))}</span>}
-      {show("updatedAt") && <span className="shrink-0 font-mono text-meta text-ink-3">{formatDate(issue.updatedAt.slice(0, 10))}</span>}
+      {show("createdAt") && (
+        <span className="shrink-0 font-mono text-meta text-ink-3">{formatDate(issue.createdAt.slice(0, 10))}</span>
+      )}
+      {show("updatedAt") && (
+        <span className="shrink-0 font-mono text-meta text-ink-3">{formatDate(issue.updatedAt.slice(0, 10))}</span>
+      )}
     </>
   );
 });
@@ -168,7 +232,8 @@ export const IssueCells = observer(function IssueCells({
 const CycleCell = observer(function CycleCell({ issue }: { issue: Issue }) {
   const c = issue.cycleId ? store.cycles.get(issue.cycleId) : undefined;
   const r = router.route;
-  if (r.name === "cycle" && (!c || (c.number === r.cycle && store.projectByKey(r.projectKey)?.id === c.projectId))) return null;
+  if (r.name === "cycle" && (!c || (c.number === r.cycle && store.projectByKey(r.projectKey)?.id === c.projectId)))
+    return null;
   if (!c) {
     if (!store.cyclesOf(issue.projectId).some((x) => !x.completedAt)) return null;
     return (
@@ -181,7 +246,11 @@ const CycleCell = observer(function CycleCell({ issue }: { issue: Issue }) {
   const status = cycleStatus(c, localToday());
   return (
     <Cell kind="cycle" title={`Cycle: ${c.name}`} className="max-w-36 max-md:hidden">
-      {status === "draft" ? <CircleDashedIcon /> : <ArrowsClockwiseIcon className={status === "active" ? "text-ink" : undefined} />}
+      {status === "draft" ? (
+        <CircleDashedIcon />
+      ) : (
+        <ArrowsClockwiseIcon className={status === "active" ? "text-ink" : undefined} />
+      )}
       <span className="truncate">{c.name}</span>
     </Cell>
   );

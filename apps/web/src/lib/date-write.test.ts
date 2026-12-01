@@ -3,7 +3,13 @@ import { finishDate } from "./date-write.ts";
 
 function run(value: string | null, day: string | null | undefined) {
   const calls: string[] = [];
-  finishDate(value, day, () => calls.push("close"), (d) => calls.push(`write ${d}`), () => calls.push("after"));
+  finishDate(
+    value,
+    day,
+    () => calls.push("close"),
+    (d) => calls.push(`write ${d}`),
+    () => calls.push("after"),
+  );
   return calls;
 }
 

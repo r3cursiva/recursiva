@@ -7,7 +7,18 @@ const at = (day: string) => new Date(`${day}T12:00:00`).toISOString();
 const NOW = Date.parse(at("2026-11-10"));
 let n = 0;
 const issue = (over: Partial<Issue> = {}): Issue =>
-  ({ id: `i${++n}`, projectId: "a", stateId: "done", delegateId: null, dueDate: null, completedAt: null, updatedAt: at("2026-11-01"), archivedAt: null, deletedAt: null, ...over }) as Issue;
+  ({
+    id: `i${++n}`,
+    projectId: "a",
+    stateId: "done",
+    delegateId: null,
+    dueDate: null,
+    completedAt: null,
+    updatedAt: at("2026-11-01"),
+    archivedAt: null,
+    deletedAt: null,
+    ...over,
+  }) as Issue;
 const states = new Map(
   (["todo:unstarted", "done:completed"] as const).map((s) => {
     const [id, group] = s.split(":");

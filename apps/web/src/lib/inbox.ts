@@ -41,7 +41,12 @@ export interface InboxDisplay {
 }
 
 /** Days marked from the start (RSVA-571): Today, Yesterday, Earlier. */
-export const DEFAULT_INBOX_DISPLAY: InboxDisplay = { groupBy: "day", orderBy: "newest", showSnoozed: false, unreadFirst: false };
+export const DEFAULT_INBOX_DISPLAY: InboxDisplay = {
+  groupBy: "day",
+  orderBy: "newest",
+  showSnoozed: false,
+  unreadFirst: false,
+};
 
 export const INBOX_GROUP_OPTIONS: readonly { value: InboxGroupBy; label: string }[] = [
   { value: "none", label: "No grouping" },
@@ -72,14 +77,16 @@ export function matches(row: WsRow, f: InboxFilter, stateGroup: (stateId: string
   );
 }
 
-export const filterCount = (f: InboxFilter): number => Object.values(f).reduce((n, v: unknown[] | undefined) => n + (v?.length ?? 0), 0);
+export const filterCount = (f: InboxFilter): number =>
+  Object.values(f).reduce((n, v: unknown[] | undefined) => n + (v?.length ?? 0), 0);
 
 /**
  * "requested your review", "moved it to Done": after the actor's name. A comment says how it starts (RSVA-571): that it
  * was written says nothing. One read off the log before events carried their line says the kind.
  */
 export function reason(e: InboxEvent, stateName: (id: string) => string | undefined): string {
-  if (e.text) return e.kind === "comment" ? `· ${e.text}` : `${e.kind === "reply" ? "replied" : "mentioned you"} · ${e.text}`;
+  if (e.text)
+    return e.kind === "comment" ? `· ${e.text}` : `${e.kind === "reply" ? "replied" : "mentioned you"} · ${e.text}`;
   switch (e.kind) {
     case "assigned":
       return "assigned you";
@@ -150,7 +157,12 @@ const priorityRank = (p: number) => (p === 0 ? 5 : p);
  * The rows in display order and groups. Groups keep the order of their first row; with no grouping there is one group
  * with an empty name.
  */
-export function arrange<R extends InboxRow>(rows: readonly R[], d: InboxDisplay, now: number, projectName: (id: string) => string): { name: string; rows: R[] }[] {
+export function arrange<R extends InboxRow>(
+  rows: readonly R[],
+  d: InboxDisplay,
+  now: number,
+  projectName: (id: string) => string,
+): { name: string; rows: R[] }[] {
   const at = (r: R) => Date.parse(r.latest.at);
   const sorted = [...rows].sort(
     (a, b) =>
@@ -158,7 +170,8 @@ export function arrange<R extends InboxRow>(rows: readonly R[], d: InboxDisplay,
       (d.orderBy === "priority" ? priorityRank(a.issue.priority) - priorityRank(b.issue.priority) : 0) ||
       (d.orderBy === "oldest" ? at(a) - at(b) : at(b) - at(a)),
   );
-  const name = (r: R) => (d.groupBy === "day" ? dayGroup(r.latest.at, now) : d.groupBy === "project" ? projectName(r.issue.projectId) : "");
+  const name = (r: R) =>
+    d.groupBy === "day" ? dayGroup(r.latest.at, now) : d.groupBy === "project" ? projectName(r.issue.projectId) : "";
   const groups = new Map<string, R[]>();
   for (const r of sorted) {
     const n = name(r);

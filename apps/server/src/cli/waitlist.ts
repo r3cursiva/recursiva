@@ -11,7 +11,10 @@ import { mailerFromEnv, PUBLIC_ORIGIN } from "../auth/mail.ts";
 import { migrateDb, sql } from "../db.ts";
 import { admit, listWaitlist } from "../waitlist.ts";
 
-const { positionals, values } = parseArgs({ allowPositionals: true, options: { all: { type: "boolean", default: false }, next: { type: "string" } } });
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { all: { type: "boolean", default: false }, next: { type: "string" } },
+});
 const [command, ...emails] = positionals;
 const usage = "usage: waitlist.ts list [--all] | admit <email>… | admit --next <n>";
 
@@ -26,11 +29,15 @@ await migrateDb();
 if (command === "list") {
   const rows = await listWaitlist(values.all);
   const state = (r: (typeof rows)[number]) => (r.usedAt ? "workspace made" : r.admittedAt ? "let in" : "waiting");
-  for (const r of rows) console.log([r.createdAt.slice(0, 10), values.all ? state(r) : null, r.email, r.note].filter((x) => x !== null).join("\t"));
+  for (const r of rows)
+    console.log(
+      [r.createdAt.slice(0, 10), values.all ? state(r) : null, r.email, r.note].filter((x) => x !== null).join("\t"),
+    );
   console.error(`${rows.length} ${values.all ? "on the list" : "waiting"}`);
 } else if (command === "admit" && admitArgs()) {
   const next = values.next === undefined ? null : Number(values.next);
-  if (!PUBLIC_ORIGIN) throw new Error("RSVA_ALLOWED_ORIGINS has no https origin: the mail would have no link to sign in at");
+  if (!PUBLIC_ORIGIN)
+    throw new Error("RSVA_ALLOWED_ORIGINS has no https origin: the mail would have no link to sign in at");
   const mailer = mailerFromEnv(process.env, (m) => console.error(m));
   const done = await admit(next === null ? { emails } : { next }, mailer, PUBLIC_ORIGIN);
   for (const e of done) console.log(e);

@@ -202,7 +202,13 @@ export function CaretMenus({
   if (!open || !menu) return null;
   if (chipsIn) {
     return createPortal(
-      <div role="listbox" aria-label={menu.label} data-caret-menu={q!.trigger} className="no-scrollbar flex gap-1.5 overflow-x-auto px-0.5 pb-2" onMouseDown={(e) => e.preventDefault()}>
+      <div
+        role="listbox"
+        aria-label={menu.label}
+        data-caret-menu={q!.trigger}
+        className="no-scrollbar flex gap-1.5 overflow-x-auto px-0.5 pb-2"
+        onMouseDown={(e) => e.preventDefault()}
+      >
         {items.map((it, i) => (
           <button
             key={it.id}

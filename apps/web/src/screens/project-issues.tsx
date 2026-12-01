@@ -8,7 +8,15 @@ import { useIsPhone } from "../lib/phone.ts";
 import { afterPaint } from "../perf.ts";
 import { paths, routeIssue, router } from "../router.ts";
 import { store } from "../store.ts";
-import { focusIssue, IssueList, markKey, openIssue, scrollToIssue, stepSelection, visibleIssues } from "./issue-list.tsx";
+import {
+  focusIssue,
+  IssueList,
+  markKey,
+  openIssue,
+  scrollToIssue,
+  stepSelection,
+  visibleIssues,
+} from "./issue-list.tsx";
 import { AddIssueButton, Board, BoardColumn, SettingsLink } from "./layout-switch.tsx";
 import { ignoredKey, listView } from "./list-view.ts";
 import { normKey } from "../lib/step-keys.ts";
@@ -32,7 +40,15 @@ function openIssueOf(): Issue | undefined {
   return key ? store.issueByKey(key) : undefined;
 }
 
-export const ProjectIssues = observer(function ProjectIssues({ ws, project, open }: { ws: string; project: Project; open: Issue | null }) {
+export const ProjectIssues = observer(function ProjectIssues({
+  ws,
+  project,
+  open,
+}: {
+  ws: string;
+  project: Project;
+  open: Issue | null;
+}) {
   const openId = open?.id ?? null;
   const pane = useSteadyIssue(open);
   useWalkAhead(project, openId);
@@ -139,7 +155,16 @@ export const ProjectIssues = observer(function ProjectIssues({ ws, project, open
       detail={
         pane.issue && (
           <Suspense>
-            <IssueDetail key={pane.issue.id} ws={ws} project={project} issue={pane.issue} inList walked={pane.walked} onStep={step} onClose={close} />
+            <IssueDetail
+              key={pane.issue.id}
+              ws={ws}
+              project={project}
+              issue={pane.issue}
+              inList
+              walked={pane.walked}
+              onStep={step}
+              onClose={close}
+            />
           </Suspense>
         )
       }

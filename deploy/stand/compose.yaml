@@ -4,8 +4,7 @@
 # interpolation only: the app gets just the variables listed under `environment`, not DB_PASSWORD or RSVA_TAG.
 # Caddy on the same host serves https://app.rsva.dev and proxies to 127.0.0.1:3820. Docker's published ports bypass ufw,
 # so the port stays on loopback; on the host only root and caddy may reach it (/etc/rsva-port-guard.nft).
-x-logs: &logs
-  # rsva has no daemon.json: the default json-file driver would grow without a limit.
+x-logs: &logs # rsva has no daemon.json: the default json-file driver would grow without a limit.
   driver: json-file
   options:
     max-size: 10m
@@ -85,7 +84,13 @@ services:
     healthcheck:
       # `node`: Node in the images before the move to Bun, Bun's own node fallback (a link to bun) after it, so a rollback
       # across the move keeps its health check.
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3800/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3800/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
       interval: 10s
       timeout: 3s
       retries: 3

@@ -6,7 +6,15 @@ test("a refused description keeps its mention and hard break", () => {
   const doc = {
     type: "doc",
     content: [
-      { type: "paragraph", content: [{ type: "text", text: "Ask " }, { type: "mention", attrs: { id: "u1", label: "Ann" } }, { type: "hard_break" }, { type: "text", text: "today" }] },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Ask " },
+          { type: "mention", attrs: { id: "u1", label: "Ann" } },
+          { type: "hard_break" },
+          { type: "text", text: "today" },
+        ],
+      },
       { type: "paragraph", content: [{ type: "text", text: "Second" }] },
     ],
   };

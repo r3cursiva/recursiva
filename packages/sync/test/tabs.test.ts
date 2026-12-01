@@ -14,7 +14,11 @@ class Locks implements LocksLike {
   private readonly queue = new Map<string, Array<() => void>>();
   /** How to break each holder's request: a steal rejects it. */
   private readonly breakers = new Map<object, () => void>();
-  request(name: string, options: { steal?: boolean; signal?: AbortSignal }, callback: () => Promise<void>): Promise<unknown> {
+  request(
+    name: string,
+    options: { steal?: boolean; signal?: AbortSignal },
+    callback: () => Promise<void>,
+  ): Promise<unknown> {
     return new Promise((resolve, reject) => {
       const grant = () => {
         const token = {};
@@ -68,7 +72,8 @@ class Browser {
       onmessage: null,
       postMessage(m: unknown) {
         if (muted.has(ch)) return;
-        for (const other of all) if (other !== ch) setTimeout(() => muted.has(other) || other.onmessage?.({ data: structuredClone(m) }), 0);
+        for (const other of all)
+          if (other !== ch) setTimeout(() => muted.has(other) || other.onmessage?.({ data: structuredClone(m) }), 0);
       },
       close: () => all.delete(ch),
     };

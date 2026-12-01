@@ -10,11 +10,20 @@ const fakeHistory = {
     pushed.push(path);
   },
 };
-Object.assign(globalThis, { location: { pathname: "/", search: "" }, history: fakeHistory, addEventListener: () => {} });
+Object.assign(globalThis, {
+  location: { pathname: "/", search: "" },
+  history: fakeHistory,
+  addEventListener: () => {},
+});
 const { parseRoute, routePath, router } = await import("./router.ts");
 
 test("routes: segments are decoded, a malformed escape matches no route instead of throwing", () => {
-  expect(parseRoute("/atlas/browse/plnr-7")).toStrictEqual({ name: "browse", ws: "atlas", projectKey: "PLNR", issueKey: "PLNR-7" });
+  expect(parseRoute("/atlas/browse/plnr-7")).toStrictEqual({
+    name: "browse",
+    ws: "atlas",
+    projectKey: "PLNR",
+    issueKey: "PLNR-7",
+  });
   expect(parseRoute("/join/a%2Fb")).toStrictEqual({ name: "join", ws: null, secret: "a/b" });
   // The workspace "%E0" does not exist: the app shows its "not found" screen.
   expect(parseRoute("/%E0")).toStrictEqual({ name: "home", ws: "%E0" });
@@ -23,7 +32,11 @@ test("routes: segments are decoded, a malformed escape matches no route instead 
 
 test("routes: a query or a hash does not change the route", () => {
   expect(parseRoute("/atlas/settings/members?invite")).toStrictEqual({ name: "workspaceMembers", ws: "atlas" });
-  expect(parseRoute("/atlas/projects/plnr/issues#top")).toStrictEqual({ name: "issues", ws: "atlas", projectKey: "PLNR" });
+  expect(parseRoute("/atlas/projects/plnr/issues#top")).toStrictEqual({
+    name: "issues",
+    ws: "atlas",
+    projectKey: "PLNR",
+  });
 });
 
 test("routes: the settings' pages for tokens and for the person's own security", () => {
@@ -56,11 +69,22 @@ test("routes: the person's own pages name no workspace; with one in front they o
 
 test("routes: a project's cycles and one cycle by number (PLNR-63); a number that is no number matches no route", () => {
   expect(parseRoute("/atlas/projects/plnr/cycles")).toStrictEqual({ name: "cycles", ws: "atlas", projectKey: "PLNR" });
-  expect(parseRoute("/atlas/projects/plnr/cycles/12")).toStrictEqual({ name: "cycle", ws: "atlas", projectKey: "PLNR", cycle: 12 });
+  expect(parseRoute("/atlas/projects/plnr/cycles/12")).toStrictEqual({
+    name: "cycle",
+    ws: "atlas",
+    projectKey: "PLNR",
+    cycle: 12,
+  });
   expect(parseRoute("/atlas/projects/plnr/cycles/0")).toStrictEqual({ name: "home", ws: "atlas" });
-  expect(routePath({ name: "cycle", ws: "atlas", projectKey: "PLNR", cycle: 12 })).toBe("/atlas/projects/PLNR/cycles/12");
+  expect(routePath({ name: "cycle", ws: "atlas", projectKey: "PLNR", cycle: 12 })).toBe(
+    "/atlas/projects/PLNR/cycles/12",
+  );
   // The project's history is at /history again (RSVA-498); /timeline, its address from 2026-10-30, opens nothing of it.
-  expect(parseRoute("/atlas/projects/plnr/history")).toStrictEqual({ name: "history", ws: "atlas", projectKey: "PLNR" });
+  expect(parseRoute("/atlas/projects/plnr/history")).toStrictEqual({
+    name: "history",
+    ws: "atlas",
+    projectKey: "PLNR",
+  });
   expect(parseRoute("/atlas/projects/plnr/timeline").name).not.toBe("history");
   expect(routePath({ name: "history", ws: "atlas", projectKey: "PLNR" })).toBe("/atlas/projects/PLNR/history");
 });
@@ -68,19 +92,52 @@ test("routes: a project's cycles and one cycle by number (PLNR-63); a number tha
 test("routes: all projects and the archived ones; a project named ARCHIVED still opens with a page after its key", () => {
   expect(parseRoute("/atlas/projects")).toStrictEqual({ name: "projects", ws: "atlas", archived: false });
   expect(parseRoute("/atlas/projects/archived")).toStrictEqual({ name: "projects", ws: "atlas", archived: true });
-  expect(parseRoute("/atlas/projects/archived/issues")).toStrictEqual({ name: "issues", ws: "atlas", projectKey: "ARCHIVED" });
+  expect(parseRoute("/atlas/projects/archived/issues")).toStrictEqual({
+    name: "issues",
+    ws: "atlas",
+    projectKey: "ARCHIVED",
+  });
 });
 
 test("routes: a project's key alone opens its home (RSVA-508)", () => {
   expect(parseRoute("/atlas/projects/plnr")).toStrictEqual({ name: "projectHome", ws: "atlas", projectKey: "PLNR" });
-  expect(parseRoute("/atlas/projects/ARCHIVED")).toStrictEqual({ name: "projectHome", ws: "atlas", projectKey: "ARCHIVED" });
+  expect(parseRoute("/atlas/projects/ARCHIVED")).toStrictEqual({
+    name: "projectHome",
+    ws: "atlas",
+    projectKey: "ARCHIVED",
+  });
   expect(routePath({ name: "projectHome", ws: "atlas", projectKey: "PLNR" })).toBe("/atlas/projects/PLNR");
 });
 
 test("a route's path is built from its parts and never leaves the site", () => {
-  for (const path of ["/atlas/projects/INFRA", "/atlas/projects/INFRA/issues", "/atlas/projects/INFRA/archive", "/atlas/projects/INFRA/history", "/atlas/projects", "/atlas/projects/archived", "/atlas/projects/INFRA/issues/INFRA-12", "/atlas/browse/INFRA-12", "/atlas/settings/members", "/atlas/inbox", "/atlas/my-work", "/atlas/decisions", "/new", "/join/abc", "/atlas/", "/"])
+  for (const path of [
+    "/atlas/projects/INFRA",
+    "/atlas/projects/INFRA/issues",
+    "/atlas/projects/INFRA/archive",
+    "/atlas/projects/INFRA/history",
+    "/atlas/projects",
+    "/atlas/projects/archived",
+    "/atlas/projects/INFRA/issues/INFRA-12",
+    "/atlas/browse/INFRA-12",
+    "/atlas/settings/members",
+    "/atlas/inbox",
+    "/atlas/my-work",
+    "/atlas/decisions",
+    "/new",
+    "/join/abc",
+    "/atlas/",
+    "/",
+  ])
     expect(routePath(parseRoute(path))).toBe(path);
-  for (const path of ["//3405803781/x", "//0x7f000001/", "///evil.example/projects/A/issues", "/%2F%2Fevil.example/", "/%5C%5Cevil.example/inbox", "/\\evil.example/", "/%E0"]) {
+  for (const path of [
+    "//3405803781/x",
+    "//0x7f000001/",
+    "///evil.example/projects/A/issues",
+    "/%2F%2Fevil.example/",
+    "/%5C%5Cevil.example/inbox",
+    "/\\evil.example/",
+    "/%E0",
+  ]) {
     const built = routePath(parseRoute(path));
     expect(new URL(built, "https://plan.example").host, `${path} → ${built}`).toBe("plan.example");
   }

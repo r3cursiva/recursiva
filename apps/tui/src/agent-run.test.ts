@@ -2,7 +2,16 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "bun:test";
-import { RENEW_MS, SESSION_ENDED, sessionCalls, sessionsSeen, tend, tendedText, Tending, type Claim } from "./agent-run.ts";
+import {
+  RENEW_MS,
+  SESSION_ENDED,
+  sessionCalls,
+  sessionsSeen,
+  tend,
+  tendedText,
+  Tending,
+  type Claim,
+} from "./agent-run.ts";
 import { fakeServer } from "./fake-runs.ts";
 
 const KEY = "PLNR-305";
@@ -38,7 +47,10 @@ test("a live session renews its run, a lapsed lease too: it is still the holder'
   expect((await tend(KEY, claim, true, server.calls)).did).toBe("renewed");
   server.runs[0]!.live = false;
   expect((await tend(KEY, claim, true, server.calls)).did).toBe("renewed");
-  expect(server.log.filter((l) => !l.startsWith("latest")), "no claim again").toStrictEqual([`renew ${KEY}`, `renew ${KEY}`]);
+  expect(
+    server.log.filter((l) => !l.startsWith("latest")),
+    "no claim again",
+  ).toStrictEqual([`renew ${KEY}`, `renew ${KEY}`]);
 });
 
 test("tending: a live session's run every RENEW_MS from its start, an ended one's once; a failed call waits before the next", async () => {
@@ -59,7 +71,10 @@ test("tending: a live session's run every RENEW_MS from its start, an ended one'
   clock += 60_000;
   expect((await look(false))?.did).toBe("failed");
   expect(await look(false), "an ended session's run is looked at once").toBe(null);
-  expect(server.log.filter((l) => !l.startsWith("latest"))).toStrictEqual([`renew ${KEY}`, `fail ${KEY}: ${SESSION_ENDED}`]);
+  expect(server.log.filter((l) => !l.startsWith("latest"))).toStrictEqual([
+    `renew ${KEY}`,
+    `fail ${KEY}: ${SESSION_ENDED}`,
+  ]);
 });
 
 test("a session Rex misses for one look is not ended: only two looks in a row fail its run", async () => {
@@ -73,7 +88,9 @@ test("a session Rex misses for one look is not ended: only two looks in a row fa
   expect(!server.log.some((l) => l.startsWith("fail")), server.log.join("\n")).toBeTruthy();
   expect(await look(false)).toBe(null);
   expect((await look(false))?.did, "gone for two looks: ended, at once though a renewal was not due").toBe("failed");
-  expect(tendedText(KEY, { did: "failed", run: { ...server.runs[0]!, outcome: "stopped" } })?.includes("the loop stopped")).toBe(true);
+  expect(
+    tendedText(KEY, { did: "failed", run: { ...server.runs[0]!, outcome: "stopped" } })?.includes("the loop stopped"),
+  ).toBe(true);
   expect(tendedText(KEY, { did: "renewed", run: server.runs[0]! })).toBe(null);
 });
 
@@ -95,7 +112,14 @@ test("the session's calls: the server, workspace and token of its settings file;
   const of = (env: Record<string, string>) => (envs.push(env), fakeServer().calls);
   const file = join(root, "s.json");
   expect(await sessionCalls(file, of)).toBe(null);
-  await writeFile(file, JSON.stringify({ env: { RSVA_URL: "https://tracker.example.com", RSVA_TOKEN: "rsva_agent", GH_TOKEN: "github_pat" } }));
+  await writeFile(
+    file,
+    JSON.stringify({
+      env: { RSVA_URL: "https://tracker.example.com", RSVA_TOKEN: "rsva_agent", GH_TOKEN: "github_pat" },
+    }),
+  );
   expect(await sessionCalls(file, of)).toBeTruthy();
-  expect(envs, "the GitHub token stays out").toStrictEqual([{ RSVA_URL: "https://tracker.example.com", RSVA_TOKEN: "rsva_agent" }]);
+  expect(envs, "the GitHub token stays out").toStrictEqual([
+    { RSVA_URL: "https://tracker.example.com", RSVA_TOKEN: "rsva_agent" },
+  ]);
 });

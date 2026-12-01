@@ -49,7 +49,8 @@ export const title = (key: string, slug: string, text: string) => html`<a href="
 export const joined = (parts: Part[]) => html`${parts.map((p, i) => [i ? "\n" : "", p])}`.value;
 
 /** " · 6–10 of 23" when there is more than a page. */
-export const range = (offset: number, shown: number, total: number) => (total > PAGE ? ` · ${offset + 1}–${offset + shown} of ${total}` : "");
+export const range = (offset: number, shown: number, total: number) =>
+  total > PAGE ? ` · ${offset + 1}–${offset + shown} of ${total}` : "";
 
 /** Previous and More for a list of `total` at `offset`; `data` makes a button's data from the offset it goes to. */
 export function turns(offset: number, total: number, data: (offset: number) => string): Buttons[number] {
@@ -80,8 +81,18 @@ export async function myPage(userId: string, offset: number, now = Date.now()): 
   for (const w of all) items.push(...workIn(userId, w, await loadIssues(w.id), now));
   const triage = items.filter(toTriage).length;
   const pile: Part[] = triage ? [html`${plural(triage, "proposal")} to triage in the app`] : [];
-  const sorted = GROUPS.flatMap((g) => sortGroup(g.id, items.filter((x) => x.group === g.id && !toTriage(x)), now));
-  if (!sorted.length) return { text: joined([html`<b>My work</b>`, html`Nothing waits on you, and nothing is assigned to you.`, ...pile]), buttons: [] };
+  const sorted = GROUPS.flatMap((g) =>
+    sortGroup(
+      g.id,
+      items.filter((x) => x.group === g.id && !toTriage(x)),
+      now,
+    ),
+  );
+  if (!sorted.length)
+    return {
+      text: joined([html`<b>My work</b>`, html`Nothing waits on you, and nothing is assigned to you.`, ...pile]),
+      buttons: [],
+    };
   const at = pageAt(offset, sorted.length);
   const shown = sorted.slice(at, at + PAGE);
   const lines: Part[] = [html`<b>My work</b>${range(at, shown.length, sorted.length)}`, ...pile];
@@ -117,12 +128,15 @@ const TABS = [
 type TabId = (typeof TABS)[number]["id"];
 
 /** The tab a button's data prefix (`i`, `ia`) opens; `iw`, on a message drawn before its tab went, opens All; undefined for another button. */
-export const tabOf = (prefix: string | undefined): TabId | undefined => (prefix === "iw" ? "all" : TABS.find((t) => t.prefix === prefix)?.id);
+export const tabOf = (prefix: string | undefined): TabId | undefined =>
+  prefix === "iw" ? "all" : TABS.find((t) => t.prefix === prefix)?.id;
 
 /** Lines that are not snoozed, newest first across workspaces; those of a tab only. */
 function tabLines(all: Inbox[], tab: TabId): Line[] {
   return all
-    .flatMap((w) => w.groups.filter((g) => !g.snoozedUntil && (tab !== "unread" || g.unread)).map((g) => ({ w, g, key: w.key(g) })))
+    .flatMap((w) =>
+      w.groups.filter((g) => !g.snoozedUntil && (tab !== "unread" || g.unread)).map((g) => ({ w, g, key: w.key(g) })),
+    )
     .sort((a, b) => Date.parse(b.g.latest.at) - Date.parse(a.g.latest.at));
 }
 
@@ -131,13 +145,25 @@ function inboxText(lines: Line[], at: number, tab: TabId = "unread"): Page {
   const tabs = TABS.map((t) => ({ text: t.id === tab ? `• ${t.name}` : t.name, data: `${t.prefix}:0` }));
   const shown = lines.slice(at, at + PAGE);
   const count = tab === "unread" ? `${lines.length} unread` : `${current.name} · ${lines.length}`;
-  const parts: Part[] = [html`<b>Inbox</b> · ${count}${lines.length > PAGE ? ` · ${at + 1}–${at + shown.length}` : ""}`];
-  if (!lines.length) return { text: html`<b>Inbox</b> · ${current.name}\n${tab === "unread" ? "Nothing unread." : "The inbox is empty."}`.value, buttons: [tabs] };
+  const parts: Part[] = [
+    html`<b>Inbox</b> · ${count}${lines.length > PAGE ? ` · ${at + 1}–${at + shown.length}` : ""}`,
+  ];
+  if (!lines.length)
+    return {
+      text: html`<b>Inbox</b> · ${current.name}\n${tab === "unread" ? "Nothing unread." : "The inbox is empty."}`.value,
+      buttons: [tabs],
+    };
   for (const { w, g, key } of shown) {
     const e = g.latest;
     const actor = w.n.users.get(e.by);
     const kind = e.kind;
-    const { title: what } = headline({ kind, byAgent: kind === "review" && actor?.kind === "agent", actor: actor?.name ?? "Someone", issueKey: key, stateName: (e.stateId && w.n.states.get(e.stateId)?.name) || "" });
+    const { title: what } = headline({
+      kind,
+      byAgent: kind === "review" && actor?.kind === "agent",
+      actor: actor?.name ?? "Someone",
+      issueKey: key,
+      stateName: (e.stateId && w.n.states.get(e.stateId)?.name) || "",
+    });
     parts.push(html`\n<b>${what}</b>`, title(key, w.slug, w.issues.get(g.issueId)!.title));
   }
   const rows: Buttons = [];
@@ -164,7 +190,12 @@ export async function inboxPage(userId: string, offset: number, tab: TabId = "un
  * "Read PLNR-3" (`issueId`) or "Mark all read" (none): marks the line, or every unread one, read up to `drawnAt`, then
  * the page again. A line whose events all came after `drawnAt` was not on the message and stays as it is.
  */
-export async function markInbox(userId: string, issueId: string | null, offset: number, drawnAt: Date): Promise<{ page: Page; marked: number }> {
+export async function markInbox(
+  userId: string,
+  issueId: string | null,
+  offset: number,
+  drawnAt: Date,
+): Promise<{ page: Page; marked: number }> {
   const all = await inboxes(userId);
   if (!all) return { page: { text: BUSY, buttons: [] }, marked: 0 };
   const lines = tabLines(all, "unread");

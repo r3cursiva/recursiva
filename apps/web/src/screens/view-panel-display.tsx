@@ -23,7 +23,13 @@ const SUB_GROUP_OPTIONS: readonly { value: GroupBy; label: string }[] = [
 const SELECT = "w-40 max-md:w-48";
 
 /** No `project`: grouping by project is offered (a view's own page); in a project it would be one group. */
-const DisplayControls = observer(function DisplayControls({ view, project }: { view: ProjectView; project: Project | null }) {
+const DisplayControls = observer(function DisplayControls({
+  view,
+  project,
+}: {
+  view: ProjectView;
+  project: Project | null;
+}) {
   const d = view.display;
   const groups = !project ? GROUP_BY_OPTIONS : GROUP_BY_OPTIONS.filter((o) => o.value !== "project");
   const shown = new Set(d.properties);
@@ -35,7 +41,14 @@ const DisplayControls = observer(function DisplayControls({ view, project }: { v
         </FieldRow>
       </div>
       <FieldRow label="Group by">
-        <Select size="sm" aria-label="Group by" options={groups} value={d.groupBy} onChange={(groupBy) => view.setDisplay({ groupBy })} className={SELECT} />
+        <Select
+          size="sm"
+          aria-label="Group by"
+          options={groups}
+          value={d.groupBy}
+          onChange={(groupBy) => view.setDisplay({ groupBy })}
+          className={SELECT}
+        />
       </FieldRow>
       {view.layout === "board" && (
         <FieldRow label="Sub-group by">
@@ -50,13 +63,28 @@ const DisplayControls = observer(function DisplayControls({ view, project }: { v
         </FieldRow>
       )}
       <FieldRow label="Order by">
-        <Select size="sm" aria-label="Order by" options={ORDER_BY_OPTIONS} value={d.orderBy} onChange={(orderBy) => view.setDisplay({ orderBy })} className={SELECT} />
+        <Select
+          size="sm"
+          aria-label="Order by"
+          options={ORDER_BY_OPTIONS}
+          value={d.orderBy}
+          onChange={(orderBy) => view.setDisplay({ orderBy })}
+          className={SELECT}
+        />
       </FieldRow>
       <FieldRow label="Sub-issues">
-        <Switch size="sm" checked={d.showSubIssues} onCheckedChange={(showSubIssues) => view.setDisplay({ showSubIssues })} />
+        <Switch
+          size="sm"
+          checked={d.showSubIssues}
+          onCheckedChange={(showSubIssues) => view.setDisplay({ showSubIssues })}
+        />
       </FieldRow>
       <FieldRow label="Empty groups">
-        <Switch size="sm" checked={d.showEmptyGroups} onCheckedChange={(showEmptyGroups) => view.setDisplay({ showEmptyGroups })} />
+        <Switch
+          size="sm"
+          checked={d.showEmptyGroups}
+          onCheckedChange={(showEmptyGroups) => view.setDisplay({ showEmptyGroups })}
+        />
       </FieldRow>
       <div className="flex flex-col gap-1.5 pt-2">
         <span className="text-label text-ink-2">Properties</span>
@@ -67,7 +95,9 @@ const DisplayControls = observer(function DisplayControls({ view, project }: { v
             on: shown.has(p.value),
             toggle: () =>
               view.setDisplay({
-                properties: shown.has(p.value) ? d.properties.filter((x) => x !== p.value) : DISPLAY_PROPERTY_OPTIONS.map((o) => o.value).filter((v) => v === p.value || shown.has(v)),
+                properties: shown.has(p.value)
+                  ? d.properties.filter((x) => x !== p.value)
+                  : DISPLAY_PROPERTY_OPTIONS.map((o) => o.value).filter((v) => v === p.value || shown.has(v)),
               }),
           }))}
         />
@@ -80,11 +110,21 @@ const DisplayControls = observer(function DisplayControls({ view, project }: { v
  * Its edits count as the panel's did: at once on the list, marked on a view's tab, saved or reverted in the View panel.
  * Reset takes back Display's alone: to the saved view's, or All issues' default, with Undo in the toast.
  */
-export const DisplayMenu = observer(function DisplayMenu({ open, onOpenChange, trigger, list, project }: MenuProps & { list: ProjectView; project: Project | null }) {
+export const DisplayMenu = observer(function DisplayMenu({
+  open,
+  onOpenChange,
+  trigger,
+  list,
+  project,
+}: MenuProps & { list: ProjectView; project: Project | null }) {
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger render={trigger} />
-      <PopoverContent aria-label="Display" align="end" className="max-h-(--available-height) w-[min(22rem,calc(100vw-2rem))] gap-2 overflow-y-auto p-3">
+      <PopoverContent
+        aria-label="Display"
+        align="end"
+        className="max-h-(--available-height) w-[min(22rem,calc(100vw-2rem))] gap-2 overflow-y-auto p-3"
+      >
         <DisplayControls view={list} project={project} />
         <Button variant="ghost" className="self-end" disabled={!list.displayEdited} onClick={() => resetDisplay(list)}>
           Reset

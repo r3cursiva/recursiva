@@ -43,7 +43,10 @@ test("Decisions: the sheet lists the keys the screen's commandOf takes, and G D 
     [/^Undo/, "z"],
     [/leave an issue/i, "x"],
   ] as const) {
-    expect(presses("Decisions", label).some((p) => p.toLowerCase() === key), `${label} lists ${key}`).toBeTruthy();
+    expect(
+      presses("Decisions", label).some((p) => p.toLowerCase() === key),
+      `${label} lists ${key}`,
+    ).toBeTruthy();
     expect(code).toMatch(new RegExp(`k === "${key}"`));
   }
 });

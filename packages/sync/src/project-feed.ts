@@ -144,7 +144,12 @@ export class ProjectFeed implements ProjectHistoryFeed {
    * (an Issue or Document action, before-values from the pool; an issue's creation with what it started with), `setting`
    * a state's or label's change, `projectOf` names an issue's project.
    */
-  take(a: Action, entry: HistoryEntry | null, setting: SettingDelta | null, projectOf: (issueId: string) => string | undefined): void {
+  take(
+    a: Action,
+    entry: HistoryEntry | null,
+    setting: SettingDelta | null,
+    projectOf: (issueId: string) => string | undefined,
+  ): void {
     if (a.m === "Comment" && a.a === "U") return this.editComment(a);
     const item = setting ? this.settingOf(a, setting) : this.itemOf(a, entry, projectOf);
     if (!item) return;
@@ -152,23 +157,43 @@ export class ProjectFeed implements ProjectHistoryFeed {
     else if (this.status === "ready" && a.id > this.s) runInAction(() => this.add(item));
   }
 
-  private itemOf(a: Action, entry: HistoryEntry | null, projectOf: (issueId: string) => string | undefined): Item | null {
+  private itemOf(
+    a: Action,
+    entry: HistoryEntry | null,
+    projectOf: (issueId: string) => string | undefined,
+  ): Item | null {
     const d = a.d ?? {};
     if (a.m === "Comment" && a.a === "I") {
       const i = d.issueId as string;
       if (!levelComments(this.level) || !this.holds(projectOf(i))) return null;
       const at = (d.createdAt as string | undefined) ?? new Date().toISOString();
-      return { id: a.id, comment: { id: a.mid, i, by: a.by ?? null, at, x: String(d.body ?? "").slice(0, COMMENT_EXCERPT), r: (d.parentId as string | null | undefined) ?? null } };
+      return {
+        id: a.id,
+        comment: {
+          id: a.mid,
+          i,
+          by: a.by ?? null,
+          at,
+          x: String(d.body ?? "").slice(0, COMMENT_EXCERPT),
+          r: (d.parentId as string | null | undefined) ?? null,
+        },
+      };
     }
     // A new issue is not in the pool yet: its action names the project. A move (PLNR-448) is in the history of the project
     // it leaves (the pool's, read before the move applies) and of the one it goes to (the action's).
-    if (!entry || (!this.holds(projectOf(a.mid) ?? (a.a === "I" ? d.projectId : undefined)) && d.projectId !== this.projectId)) return null;
+    if (
+      !entry ||
+      (!this.holds(projectOf(a.mid) ?? (a.a === "I" ? d.projectId : undefined)) && d.projectId !== this.projectId)
+    )
+      return null;
     const e = atLevel({ ...entry, i: a.mid }, this.level);
     return e && { id: a.id, entry: e };
   }
 
   private settingOf(a: Action, s: SettingDelta): Item | null {
-    return levelSettings(this.level) && (this.projectId === null || s.projectId === this.projectId) ? { id: a.id, setting: s.entry } : null;
+    return levelSettings(this.level) && (this.projectId === null || s.projectId === this.projectId)
+      ? { id: a.id, setting: s.entry }
+      : null;
   }
 
   /** Whether a change of an issue in `projectId` is this history's: the project's, or any of the workspace's. */

@@ -7,20 +7,44 @@ import { parseArgs } from "node:util";
 import { errorText } from "@rsva/schema/util";
 import { UsageError, type Client } from "@rsva/terminal/client";
 import { runWord, sessionCalls, sessionsSeen, tend, tendedText } from "./agent-run.ts";
-import { agentOf, agentStates, dispatch, EFFORTS, loadConfig, MODELS, planOf, rexSessions, Runs, withProjects, type Effort, type Exec, type Model, type Step, type Tracker } from "./dispatch.ts";
-
+import {
+  agentOf,
+  agentStates,
+  dispatch,
+  EFFORTS,
+  loadConfig,
+  MODELS,
+  planOf,
+  rexSessions,
+  Runs,
+  withProjects,
+  type Effort,
+  type Exec,
+  type Model,
+  type Step,
+  type Tracker,
+} from "./dispatch.ts";
 
 /** A program and its arguments, no shell: nothing in them is read as shell syntax. Its stdout; its stderr in the error. */
 export const exec: Exec = async (cmd, args, opts = {}) => {
   const failed = (why: string) => new Error(`${cmd} ${args[0] ?? ""}: ${why.trim()}`);
   let child;
   try {
-    child = Bun.spawn([cmd, ...args], { cwd: opts.cwd ?? process.cwd(), env: opts.env ? { ...process.env, ...opts.env } : process.env, stdout: "pipe", stderr: "pipe" });
+    child = Bun.spawn([cmd, ...args], {
+      cwd: opts.cwd ?? process.cwd(),
+      env: opts.env ? { ...process.env, ...opts.env } : process.env,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
   } catch (e) {
     // Bun.spawn throws when the program is not there.
     throw failed((e as Error).message);
   }
-  const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
   if (code !== 0) throw failed(stderr || `exited with ${code}`);
   return stdout;
 };
@@ -39,21 +63,33 @@ const restTracker = (api: Client): Tracker => ({
     if (!started) throw new Error(`${project} has no started state`);
     const members = await api.request<{ email: string; kind: string }[]>("GET", "/members");
     const delegate = agentOf(members.filter((m) => m.kind === "agent"));
-    await api.request("PATCH", `/issues/${encodeURIComponent(key)}`, { body: { state: started.name, delegate, labels } });
+    await api.request("PATCH", `/issues/${encodeURIComponent(key)}`, {
+      body: { state: started.name, delegate, labels },
+    });
   },
 });
 
 const MARK: Record<Step["state"], string> = { running: "…", done: "✓", failed: "✗", undone: "↺" };
-const line = (s: Step) => `${MARK[s.state]} ${s.text}${s.ms !== undefined ? ` (${s.ms} ms)` : ""}${s.detail ? `: ${s.detail.split("\n")[0]}` : ""}`;
+const line = (s: Step) =>
+  `${MARK[s.state]} ${s.text}${s.ms !== undefined ? ` (${s.ms} ms)` : ""}${s.detail ? `: ${s.detail.split("\n")[0]}` : ""}`;
 
 export async function dispatchCommand(api: Client, argv: string[], out: (s: string) => void): Promise<void> {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
-    options: { model: { type: "string" }, effort: { type: "string" }, executor: { type: "string" }, context: { type: "string" }, "dry-run": { type: "boolean" } },
+    options: {
+      model: { type: "string" },
+      effort: { type: "string" },
+      executor: { type: "string" },
+      context: { type: "string" },
+      "dry-run": { type: "boolean" },
+    },
   });
   const key = positionals[0]?.toUpperCase();
-  if (!key) throw new UsageError("dispatch KEY [--model fable|opus|sonnet] [--effort low…max] [--executor sonnet|opus|fable] [--context TEXT|-] [--dry-run]");
+  if (!key)
+    throw new UsageError(
+      "dispatch KEY [--model fable|opus|sonnet] [--effort low…max] [--executor sonnet|opus|fable] [--context TEXT|-] [--dry-run]",
+    );
   const config = await loadConfig();
   const model = (values.model ?? config.model) as Model;
   const effort = (values.effort ?? config.effort) as Effort;
@@ -68,7 +104,17 @@ export async function dispatchCommand(api: Client, argv: string[], out: (s: stri
   ]);
   const plan = planOf(issue, { model, effort, executor, context }, withProjects(config, projects));
   if (values["dry-run"]) {
-    out([`repo      ${plan.repo}`, `worktree  ${plan.worktree}`, `branch    ${plan.branch}`, `session   ${plan.session}`, `claude    ${plan.command.slice(0, -1).join(" ")} <prompt>`, "", plan.prompt].join("\n"));
+    out(
+      [
+        `repo      ${plan.repo}`,
+        `worktree  ${plan.worktree}`,
+        `branch    ${plan.branch}`,
+        `session   ${plan.session}`,
+        `claude    ${plan.command.slice(0, -1).join(" ")} <prompt>`,
+        "",
+        plan.prompt,
+      ].join("\n"),
+    );
     return;
   }
   let shown = 0;
@@ -94,7 +140,11 @@ export async function agentsCommand(out: (s: string) => void): Promise<void> {
   const runs = await new Runs().all();
   if (!runs.length) return out("no agents started from this Mac");
   const [live, states, config] = await Promise.all([
-    sessionsSeen(() => rexSessions(exec), runs.map((r) => r.rexSession), () => new Promise((r) => setTimeout(r, 1000))),
+    sessionsSeen(
+      () => rexSessions(exec),
+      runs.map((r) => r.rexSession),
+      () => new Promise((r) => setTimeout(r, 1000)),
+    ),
     agentStates(exec),
     loadConfig(),
   ]);
@@ -113,10 +163,15 @@ export async function agentsCommand(out: (s: string) => void): Promise<void> {
       } else {
         const said = tendedText(r.key, t);
         if (said) out(said);
-        run = t.run && (t.did !== "ended" || t.run.id === r.claim.id) ? `${t.run.stage} #${t.run.attempt} ${runWord(t.run)}` : `${r.claim.stage} #${r.claim.attempt} ended`;
+        run =
+          t.run && (t.did !== "ended" || t.run.id === r.claim.id)
+            ? `${t.run.stage} #${t.run.attempt} ${runWord(t.run)}`
+            : `${r.claim.stage} #${r.claim.attempt} ended`;
       }
     } else if (r.claim) run = `${r.claim.stage} #${r.claim.attempt}`;
     if (state === "closed" && told) await rm(settings, { force: true });
-    out(`${r.key}  ${state}${run ? `  ${run}` : ""}  ${r.model} ${r.effort}${r.executor ? ` + ${r.executor}` : ""}  since ${r.startedAt.slice(0, 16).replace("T", " ")}  ${r.session}`);
+    out(
+      `${r.key}  ${state}${run ? `  ${run}` : ""}  ${r.model} ${r.effort}${r.executor ? ` + ${r.executor}` : ""}  since ${r.startedAt.slice(0, 16).replace("T", " ")}  ${r.session}`,
+    );
   }
 }

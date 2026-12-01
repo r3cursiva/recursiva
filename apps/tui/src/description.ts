@@ -40,8 +40,20 @@ export interface Look {
   rich: boolean;
 }
 
-const CARD_LOOK: Look = { text: { fg: "ink-2" }, link: { fg: "ink", at: "U" }, key: { fg: "ink-3" }, mention: { fg: "ink", at: "U" }, code: { fg: "ink" }, rich: false };
-export const READING_LOOK: Look = { ...CARD_LOOK, mention: { fg: "ink", at: "B" }, code: { fg: "ink", bg: "code" }, rich: true };
+const CARD_LOOK: Look = {
+  text: { fg: "ink-2" },
+  link: { fg: "ink", at: "U" },
+  key: { fg: "ink-3" },
+  mention: { fg: "ink", at: "U" },
+  code: { fg: "ink" },
+  rich: false,
+};
+export const READING_LOOK: Look = {
+  ...CARD_LOOK,
+  mention: { fg: "ink", at: "B" },
+  code: { fg: "ink", bg: "code" },
+  rich: true,
+};
 
 /** An issue's address, here or in the Plane it came from (…/browse/MEX-9/): its key is all a reader needs of it. */
 const BROWSE = new RegExp(String.raw`/browse/(${ISSUE_KEY})/?(?:[?#][^\s]*)?$`);
@@ -73,7 +85,10 @@ function inline(text: string, look: Look = CARD_LOOK): Seg[] {
     // An image in running text reads as its caption, not as "!" and a link.
     else if (s.kind === "image") out.push(caption(s.alt));
     else if (s.kind === "mention") out.push([s.text || "@?", look.mention]);
-    else if (s.kind === "link") out.push(s.text && s.text !== s.href ? [s.text, { ...look.link, click: `open:${s.href}` }] : address(s.href, look));
+    else if (s.kind === "link")
+      out.push(
+        s.text && s.text !== s.href ? [s.text, { ...look.link, click: `open:${s.href}` }] : address(s.href, look),
+      );
     else if (s.kind === "code") out.push([s.text, look.code]);
     else if (s.kind === "url") out.push(address(s.href, look));
     else styled(s.text, EMPHASIS[s.style]);
@@ -91,11 +106,23 @@ function codeLine(line: string, fence: { lang: string; n: number }): DescLine {
     const del = /^-(?!--)/.test(line);
     if (add || del) {
       const ground: Token = add ? "add-bg" : "del-bg";
-      return { segs: [[add ? " + " : " − ", { fg: add ? "success" : "error", bg: ground, at: "B" }], [line.slice(1), { fg: "ink", bg: ground }]], ground };
+      return {
+        segs: [
+          [add ? " + " : " − ", { fg: add ? "success" : "error", bg: ground, at: "B" }],
+          [line.slice(1), { fg: "ink", bg: ground }],
+        ],
+        ground,
+      };
     }
     return { segs: [[`   ${line}`, { fg: line.startsWith("@@") ? "ink-3" : "ink-2", bg: "code" }]], ground: "code" };
   }
-  return { segs: [[String(fence.n++).padStart(3), { fg: "faint", bg: "code" }], [`  ${line}`, { fg: "ink-2", bg: "code" }]], ground: "code" };
+  return {
+    segs: [
+      [String(fence.n++).padStart(3), { fg: "faint", bg: "code" }],
+      [`  ${line}`, { fg: "ink-2", bg: "code" }],
+    ],
+    ground: "code",
+  };
 }
 
 /** Segments cut to `room` cells, as cutSegs, and padded to `room` when `pad`. */
@@ -117,8 +144,14 @@ function tableLines(rows: string[], room: number, look: Look): DescLine[] {
     .map((r) => tableCells(r).slice(0, TABLE_COLUMNS_MAX))
     .filter((r) => !r.every((c) => /^:?-+:?$/.test(c)));
   const cols = cells.reduce((n, r) => Math.max(n, r.length), 1);
-  const segsOf = cells.map((r, i) => Array.from({ length: cols }, (_, k): Seg[] => inline(r[k] ?? "", i ? look : { ...look, text: { ...look.text, at: "B" } })));
-  const widths = Array.from({ length: cols }, (_, k) => Math.max(1, ...segsOf.map((r) => r[k]!.reduce((n, [t]) => n + widthOf(t), 0))));
+  const segsOf = cells.map((r, i) =>
+    Array.from({ length: cols }, (_, k): Seg[] =>
+      inline(r[k] ?? "", i ? look : { ...look, text: { ...look.text, at: "B" } }),
+    ),
+  );
+  const widths = Array.from({ length: cols }, (_, k) =>
+    Math.max(1, ...segsOf.map((r) => r[k]!.reduce((n, [t]) => n + widthOf(t), 0))),
+  );
   const gap = 3;
   // The widest columns are cut down to one width, the largest that fits (at least 3): short columns keep their text whole.
   const fits = (cap: number) => widths.reduce((n, w) => n + Math.min(w, cap), 0) + gap * (cols - 1) <= room;
@@ -166,7 +199,9 @@ export function layoutDescription(md: string, room: number, look: Look = CARD_LO
   // An item: wrapped under its text.
   const item = (mark: Seg[], text: string) => {
     const indent = widthOf(mark.map(([t]) => t).join(""));
-    wrap(inline(text, look), Math.max(1, room - indent)).forEach((l, i) => out.push({ segs: [...(i ? [[" ".repeat(indent), { fg: "ink" }] as Seg] : mark), ...l] }));
+    wrap(inline(text, look), Math.max(1, room - indent)).forEach((l, i) =>
+      out.push({ segs: [...(i ? [[" ".repeat(indent), { fg: "ink" }] as Seg] : mark), ...l] }),
+    );
   };
   // The open fence's language and its next line's number.
   const fence = { lang: "", n: 1 };
@@ -175,7 +210,9 @@ export function layoutDescription(md: string, room: number, look: Look = CARD_LO
       flush();
       Object.assign(fence, { lang: b.lang, n: 1 });
     } else if (b.kind === "code") {
-      out.push(look.rich ? codeLine(b.line, fence) : { segs: [[` ${b.line}`, { fg: "ink-2", bg: "code" }]], ground: "code" });
+      out.push(
+        look.rich ? codeLine(b.line, fence) : { segs: [[` ${b.line}`, { fg: "ink-2", bg: "code" }]], ground: "code" },
+      );
     } else if (b.kind === "image") {
       flush();
       out.push({ segs: [caption(b.alt)], image: { src: b.src } });
@@ -185,20 +222,35 @@ export function layoutDescription(md: string, room: number, look: Look = CARD_LO
     } else if (b.kind === "quote" && look.rich) {
       flush();
       // A quote's lines each under the bar, in the quieter ink, as the web's blockquote.
-      wrap(inline(b.text, { ...look, text: { fg: "ink-3" } }), Math.max(1, room - 2)).forEach((l) => out.push({ segs: [["│ ", { fg: "rule-strong" }], ...l] }));
+      wrap(inline(b.text, { ...look, text: { fg: "ink-3" } }), Math.max(1, room - 2)).forEach((l) =>
+        out.push({ segs: [["│ ", { fg: "rule-strong" }], ...l] }),
+      );
     } else if (b.kind === "blank") {
       flush();
       if (out.length && out.at(-1)!.segs.length) out.push({ segs: [] });
     } else if (b.kind === "heading") {
       flush();
-      out.push({ segs: [[`${"#".repeat(b.level)} `, { fg: "faint" }], [b.text, { fg: "ink", at: "B" }]] });
+      out.push({
+        segs: [
+          [`${"#".repeat(b.level)} `, { fg: "faint" }],
+          [b.text, { fg: "ink", at: "B" }],
+        ],
+      });
     } else if (b.kind === "task") {
       flush();
-      const box: Seg[] = b.done ? [["[", { fg: "faint" }], ["✓", { fg: "success" }], ["] ", { fg: "faint" }]] : [["[ ] ", { fg: "faint" }]];
+      const box: Seg[] = b.done
+        ? [
+            ["[", { fg: "faint" }],
+            ["✓", { fg: "success" }],
+            ["] ", { fg: "faint" }],
+          ]
+        : [["[ ] ", { fg: "faint" }]];
       // Done items read quieter on the issue screen, as the artboard has them.
       if (b.done && look.rich) {
         const quiet = { ...look, text: { fg: "ink-3" } as const };
-        wrap(inline(b.text, quiet), Math.max(1, room - 4)).forEach((l, i) => out.push({ segs: [...(i ? [["    ", { fg: "ink" }] as Seg] : box), ...l] }));
+        wrap(inline(b.text, quiet), Math.max(1, room - 4)).forEach((l, i) =>
+          out.push({ segs: [...(i ? [["    ", { fg: "ink" }] as Seg] : box), ...l] }),
+        );
       } else item(box, b.text);
     } else if (b.kind === "item") {
       flush();

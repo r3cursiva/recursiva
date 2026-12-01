@@ -32,7 +32,15 @@ async function issuesOf(rows: Decision[]) {
   const ids = [...new Set(rows.map((d) => d.issueId))];
   const found = ids.length
     ? await db
-        .select({ id: issue.id, projectId: issue.projectId, number: issue.number, archivedAt: issue.archivedAt, deletedAt: issue.deletedAt, group: workflowState.group, projectArchivedAt: project.archivedAt })
+        .select({
+          id: issue.id,
+          projectId: issue.projectId,
+          number: issue.number,
+          archivedAt: issue.archivedAt,
+          deletedAt: issue.deletedAt,
+          group: workflowState.group,
+          projectArchivedAt: project.archivedAt,
+        })
         .from(issue)
         .innerJoin(workflowState, eq(workflowState.id, issue.stateId))
         .innerJoin(project, eq(project.id, issue.projectId))
@@ -42,7 +50,10 @@ async function issuesOf(rows: Decision[]) {
 }
 
 /** Whether a decision waits, by the one rule (decisionOpen) the screen and the claim follow. */
-const waits = (d: Decision, i: Awaited<ReturnType<typeof issuesOf>> extends Map<string, infer I> ? I | undefined : never) => !!i && decisionOpen(d, i, i.group, !!i.projectArchivedAt);
+const waits = (
+  d: Decision,
+  i: Awaited<ReturnType<typeof issuesOf>> extends Map<string, infer I> ? I | undefined : never,
+) => !!i && decisionOpen(d, i, i.group, !!i.projectArchivedAt);
 
 /** A decision as agents read it: the issue by key, people by email, options numbered from 1 as the CLI takes them. */
 async function viewsOf(workspaceId: string, rows: Decision[], issues?: Awaited<ReturnType<typeof issuesOf>>) {
@@ -83,30 +94,59 @@ function askOf(b: NonNullable<Body>, issueId: string) {
   if (!Array.isArray(b.options)) throw new HttpError(400, "invalid", "options: a list of 2 to 4");
   const options = b.options.map((o, i) => {
     const x = (typeof o === "string" ? { label: o } : o) as Record<string, unknown>;
-    return { label: textOf(x?.label, `options[${i}].label`), detail: typeof x.detail === "string" ? x.detail : "", why: typeof x.why === "string" ? x.why : "" };
+    return {
+      label: textOf(x?.label, `options[${i}].label`),
+      detail: typeof x.detail === "string" ? x.detail : "",
+      why: typeof x.why === "string" ? x.why : "",
+    };
   });
   const recommend = b.recommend;
-  if (typeof recommend !== "number" || !Number.isInteger(recommend)) throw new HttpError(400, "invalid", "recommend: the number of an option, from 1");
+  if (typeof recommend !== "number" || !Number.isInteger(recommend))
+    throw new HttpError(400, "invalid", "recommend: the number of an option, from 1");
   const evidence = b.evidence ?? [];
-  if (!Array.isArray(evidence) || evidence.some((e) => typeof e !== "string")) throw new HttpError(400, "invalid", "evidence: a list of lines");
+  if (!Array.isArray(evidence) || evidence.some((e) => typeof e !== "string"))
+    throw new HttpError(400, "invalid", "evidence: a list of lines");
   const topic = b.topic === undefined || b.topic === null ? null : textOf(b.topic, "topic");
   const closeAs = b.as === undefined || b.as === null ? null : b.as;
-  if (closeAs !== null && closeAs !== "done" && closeAs !== "canceled") throw new HttpError(400, "invalid", "as: done or canceled");
+  if (closeAs !== null && closeAs !== "done" && closeAs !== "canceled")
+    throw new HttpError(400, "invalid", "as: done or canceled");
   const criteria = b.criteria ?? [];
-  if (!Array.isArray(criteria) || criteria.some((e) => typeof e !== "string")) throw new HttpError(400, "invalid", "criteria: a list of lines");
-  return { issueId, kind, question: textOf(b.question, "question"), options, recommended: recommend - 1, evidence: evidence as string[], topic, criteria: criteria as string[], closeAs: closeAs as "done" | "canceled" | null };
+  if (!Array.isArray(criteria) || criteria.some((e) => typeof e !== "string"))
+    throw new HttpError(400, "invalid", "criteria: a list of lines");
+  return {
+    issueId,
+    kind,
+    question: textOf(b.question, "question"),
+    options,
+    recommended: recommend - 1,
+    evidence: evidence as string[],
+    topic,
+    criteria: criteria as string[],
+    closeAs: closeAs as "done" | "canceled" | null,
+  };
 }
 
 /** A decision of the path, in the workspace; a 404 when there is none. */
 async function decisionOf(req: Ctx<{ Params: Ws & { id: string } }>) {
   const w = await workspaceOf(req);
   const id = req.params.id;
-  const [d] = /^[0-9a-f-]{36}$/i.test(id) ? await db.select({ id: decision.id }).from(decision).where(and(eq(decision.id, id), eq(decision.workspaceId, w.workspaceId))) : [];
+  const [d] = /^[0-9a-f-]{36}$/i.test(id)
+    ? await db
+        .select({ id: decision.id })
+        .from(decision)
+        .where(and(eq(decision.id, id), eq(decision.workspaceId, w.workspaceId)))
+    : [];
   if (!d) throw new HttpError(404, "not_found", `no decision ${id}`);
   return { w, id };
 }
 
-const one = async (workspaceId: string, id: string) => (await viewsOf(workspaceId, (await db.select(decisionColumns).from(decision).where(eq(decision.id, id))) as Decision[]))[0]!;
+const one = async (workspaceId: string, id: string) =>
+  (
+    await viewsOf(
+      workspaceId,
+      (await db.select(decisionColumns).from(decision).where(eq(decision.id, id))) as Decision[],
+    )
+  )[0]!;
 
 export function decisionRoutes(app: Registrar): void {
   // {"question": "…", "options": [{"label", "detail", "why"}…], "recommend": 1, "evidence": […], "topic": "…", "kind": "close"}
@@ -122,7 +162,11 @@ export function decisionRoutes(app: Registrar): void {
   // An issue's decisions, every one, newest first: where an agent reads the answer to what it asked (rsva decisions KEY).
   app.get<{ Params: IssueParams }>("/api/v1/workspaces/:ws/issues/:key/decisions", async (req) => {
     const found = await issueByKey(req);
-    const rows = (await db.select(decisionColumns).from(decision).where(eq(decision.issueId, found.issue.id)).orderBy(desc(decision.createdAt))) as Decision[];
+    const rows = (await db
+      .select(decisionColumns)
+      .from(decision)
+      .where(eq(decision.issueId, found.issue.id))
+      .orderBy(desc(decision.createdAt))) as Decision[];
     return { decisions: await viewsOf(found.w.workspaceId, rows) };
   });
 
@@ -130,11 +174,17 @@ export function decisionRoutes(app: Registrar): void {
   app.get<{ Params: Ws; Querystring: { status?: string } }>("/api/v1/workspaces/:ws/decisions", async (req) => {
     const w = await workspaceOf(req);
     const status = req.query.status ?? "open";
-    if (!["open", "answered", "all"].includes(status)) throw new HttpError(400, "invalid", "status: open, answered or all");
+    if (!["open", "answered", "all"].includes(status))
+      throw new HttpError(400, "invalid", "status: open, answered or all");
     const rows = (await db
       .select(decisionColumns)
       .from(decision)
-      .where(and(eq(decision.workspaceId, w.workspaceId), status === "all" ? undefined : eq(decision.status, status as "open" | "answered")))
+      .where(
+        and(
+          eq(decision.workspaceId, w.workspaceId),
+          status === "all" ? undefined : eq(decision.status, status as "open" | "answered"),
+        ),
+      )
       .orderBy(desc(decision.createdAt))
       .limit(500)) as Decision[];
     const issues = await issuesOf(rows);
@@ -148,9 +198,16 @@ export function decisionRoutes(app: Registrar): void {
     const { w, id } = await decisionOf(req);
     const b = req.body ?? {};
     const option = b.option === undefined ? null : b.option;
-    if (option !== null && (typeof option !== "number" || !Number.isInteger(option) || option < 1)) throw new HttpError(400, "invalid", "option: the number of an option, from 1");
-    if (option === null && typeof b.text !== "string") throw new HttpError(400, "invalid", "option, or text: the answer in your own words");
-    const set = { status: "answered" as const, option: option === null ? null : option - 1, ...(option === null ? { text: b.text as string } : {}), ...(b.rule === true ? { rule: true } : {}) };
+    if (option !== null && (typeof option !== "number" || !Number.isInteger(option) || option < 1))
+      throw new HttpError(400, "invalid", "option: the number of an option, from 1");
+    if (option === null && typeof b.text !== "string")
+      throw new HttpError(400, "invalid", "option, or text: the answer in your own words");
+    const set = {
+      status: "answered" as const,
+      option: option === null ? null : option - 1,
+      ...(option === null ? { text: b.text as string } : {}),
+      ...(b.rule === true ? { rule: true } : {}),
+    };
     await writeTx(req, w, [{ op: "update", m: "Decision", id, set }]);
     return { decision: await one(w.workspaceId, id) };
   });
@@ -166,7 +223,16 @@ export function decisionRoutes(app: Registrar): void {
   app.get<{ Params: Ws }>("/api/v1/workspaces/:ws/decision-rules", async (req) => {
     const w = await workspaceOf(req);
     const rows = await db
-      .select({ id: decisionRule.id, project: project.key, kind: decisionRule.kind, topic: decisionRule.topic, answer: decisionRule.answer, by: user.email, userId: decisionRule.userId, createdAt: decisionRule.createdAt })
+      .select({
+        id: decisionRule.id,
+        project: project.key,
+        kind: decisionRule.kind,
+        topic: decisionRule.topic,
+        answer: decisionRule.answer,
+        by: user.email,
+        userId: decisionRule.userId,
+        createdAt: decisionRule.createdAt,
+      })
       .from(decisionRule)
       .innerJoin(project, eq(project.id, decisionRule.projectId))
       .innerJoin(user, eq(user.id, decisionRule.userId))
@@ -177,7 +243,12 @@ export function decisionRoutes(app: Registrar): void {
       ? ((await db
           .select(decisionColumns)
           .from(decision)
-          .where(inArray(decision.ruleId, rows.map((r) => r.id)))
+          .where(
+            inArray(
+              decision.ruleId,
+              rows.map((r) => r.id),
+            ),
+          )
           .orderBy(desc(decision.answeredAt))
           .limit(RULED_MAX)) as Decision[])
       : [];
@@ -186,7 +257,9 @@ export function decisionRoutes(app: Registrar): void {
       rules: rows.map(({ userId, ...r }) => ({
         ...r,
         mine: userId === req.actor!.userId,
-        answered: views.filter((v, i) => ruled[i]!.ruleId === r.id).map((v) => ({ key: v.key, question: v.question, answeredAt: v.answeredAt })),
+        answered: views
+          .filter((v, i) => ruled[i]!.ruleId === r.id)
+          .map((v) => ({ key: v.key, question: v.question, answeredAt: v.answeredAt })),
       })),
     };
   });
@@ -195,13 +268,20 @@ export function decisionRoutes(app: Registrar): void {
   // rules, it does not set them).
   app.delete<{ Params: Ws & { id: string } }>("/api/v1/workspaces/:ws/decision-rules/:id", async (req) => {
     const w = await workspaceOf(req);
-    if (!can(w.viewer, "comments.write")) throw new HttpError(403, "forbidden", refusal(w.viewer, "comments.write", "remove a rule"));
+    if (!can(w.viewer, "comments.write"))
+      throw new HttpError(403, "forbidden", refusal(w.viewer, "comments.write", "remove a rule"));
     const [me] = await db.select({ kind: user.kind }).from(user).where(eq(user.id, req.actor!.userId));
     if (me?.kind === "agent") throw new HttpError(403, "forbidden", "rules are set by people");
     const id = req.params.id;
-    const [rule] = /^[0-9a-f-]{36}$/i.test(id) ? await db.select({ userId: decisionRule.userId }).from(decisionRule).where(and(eq(decisionRule.id, id), eq(decisionRule.workspaceId, w.workspaceId))) : [];
+    const [rule] = /^[0-9a-f-]{36}$/i.test(id)
+      ? await db
+          .select({ userId: decisionRule.userId })
+          .from(decisionRule)
+          .where(and(eq(decisionRule.id, id), eq(decisionRule.workspaceId, w.workspaceId)))
+      : [];
     if (!rule) throw new HttpError(404, "not_found", `no rule ${id}`);
-    if (rule.userId !== req.actor!.userId && !mayManage(w.role)) throw new HttpError(403, "forbidden", "a rule is removed by the person who saved it, or an owner or admin");
+    if (rule.userId !== req.actor!.userId && !mayManage(w.role))
+      throw new HttpError(403, "forbidden", "a rule is removed by the person who saved it, or an owner or admin");
     await db.delete(decisionRule).where(eq(decisionRule.id, id));
     return { ok: true };
   });

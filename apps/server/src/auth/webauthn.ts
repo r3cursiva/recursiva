@@ -24,7 +24,8 @@ const fail = (msg: string): never => {
 };
 
 export const b64u = {
-  decode: (s: unknown): Buffer => (typeof s === "string" && /^[A-Za-z0-9_-]*$/.test(s) ? Buffer.from(s, "base64url") : fail("not base64url")),
+  decode: (s: unknown): Buffer =>
+    typeof s === "string" && /^[A-Za-z0-9_-]*$/.test(s) ? Buffer.from(s, "base64url") : fail("not base64url"),
   encode: (b: Uint8Array): string => Buffer.from(b).toString("base64url"),
 };
 
@@ -107,7 +108,8 @@ function keyFor(spki: Buffer, alg: number): KeyObject {
     return fail("the public key cannot be read");
   }
   const want = alg === -7 ? "ec" : alg === -8 ? "ed25519" : alg === -257 ? "rsa" : null;
-  if (!want || key.asymmetricKeyType !== want) fail(`unsupported key ${String(key.asymmetricKeyType)} for algorithm ${alg}`);
+  if (!want || key.asymmetricKeyType !== want)
+    fail(`unsupported key ${String(key.asymmetricKeyType)} for algorithm ${alg}`);
   if (alg === -7 && key.asymmetricKeyDetails?.namedCurve !== "prime256v1") fail("ES256 needs a P-256 key");
   if (alg === -257 && (key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048) fail("the RSA key is too short");
   return key;
@@ -118,11 +120,20 @@ export function verifyRegistration(r: RegistrationJSON, exp: Expected): NewCrede
   const auth = parseAuthData(b64u.decode(r.authenticatorData));
   checkAuthData(auth, exp);
   const id = b64u.decode(r.id);
-  if (!auth.credentialId || !auth.credentialId.equals(id)) fail("the credential id does not match the authenticator data");
+  if (!auth.credentialId || !auth.credentialId.equals(id))
+    fail("the credential id does not match the authenticator data");
   const spki = b64u.decode(r.publicKey);
   keyFor(spki, r.publicKeyAlgorithm);
-  const transports = Array.isArray(r.transports) ? r.transports.filter((t): t is string => typeof t === "string" && t.length < 20).slice(0, 8) : [];
-  return { id: r.id, publicKey: b64u.encode(spki), algorithm: r.publicKeyAlgorithm, signCount: auth.signCount, transports };
+  const transports = Array.isArray(r.transports)
+    ? r.transports.filter((t): t is string => typeof t === "string" && t.length < 20).slice(0, 8)
+    : [];
+  return {
+    id: r.id,
+    publicKey: b64u.encode(spki),
+    algorithm: r.publicKeyAlgorithm,
+    signCount: auth.signCount,
+    transports,
+  };
 }
 
 /** What the browser sends after navigator.credentials.get(), base64url fields. */
@@ -154,6 +165,7 @@ export function verifyAssertion(r: AssertionJSON, cred: StoredCredential, exp: E
   if (!ok) fail("the signature is wrong");
   // Counters only grow on authenticators that keep one; synced passkeys always report 0. A counter that went back
   // means a cloned authenticator.
-  if (auth.signCount !== 0 && auth.signCount <= cred.signCount) fail("the signature counter went back: the authenticator may be cloned");
+  if (auth.signCount !== 0 && auth.signCount <= cred.signCount)
+    fail("the signature counter went back: the authenticator may be cloned");
   return auth.signCount;
 }

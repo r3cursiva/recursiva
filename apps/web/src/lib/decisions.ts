@@ -5,7 +5,15 @@
 // may read the answer in between), or hold the answer here for the window and send it after (an undo is instant and
 // offline, and nothing reaches the agent that was taken back). Held; the server's undo (DECISION_UNDO_MS) is for the
 // API and the CLI. Leaving the page sends what is held.
-import { CLOSE_OPTION, DECISION_UNDO_MS, HANDOFF_OPTION, parseIssueKey, type Decision, type DecisionKind, type DecisionOption } from "@rsva/schema/models";
+import {
+  CLOSE_OPTION,
+  DECISION_UNDO_MS,
+  HANDOFF_OPTION,
+  parseIssueKey,
+  type Decision,
+  type DecisionKind,
+  type DecisionOption,
+} from "@rsva/schema/models";
 import { makeAutoObservable, observableShallow } from "mobx";
 
 /** How long an answer can be taken back (the artboard's Undo, owner's issue RSVA-644). */
@@ -49,10 +57,16 @@ const GROUP_QUESTION: Record<DecisionKind, (topic: string, n: number) => string>
  * never guessed from the words), everything else a card of its own; the cards that unblock most first (ties: the oldest), or the oldest first. `skipped` go last, in the order
  * they were skipped.
  */
-export function buildQueue(open: readonly Decision[], unblocksOf: (issueId: string) => number, order: Order, skipped: readonly string[] = []): Card[] {
+export function buildQueue(
+  open: readonly Decision[],
+  unblocksOf: (issueId: string) => number,
+  order: Order,
+  skipped: readonly string[] = [],
+): Card[] {
   const groups = new Map<string, Decision[]>();
   // Close proposals only: a hand-off carries its own Done when, read before it is handed over; a question is its agent's.
-  for (const d of open) if (d.topic && d.kind === "close") groups.set(groupKey(d), [...(groups.get(groupKey(d)) ?? []), d]);
+  for (const d of open)
+    if (d.topic && d.kind === "close") groups.set(groupKey(d), [...(groups.get(groupKey(d)) ?? []), d]);
   const cards: Card[] = [];
   const grouped = new Set<string>();
   for (const [key, members] of groups) {
@@ -76,7 +90,19 @@ export function buildQueue(open: readonly Decision[], unblocksOf: (issueId: stri
   }
   for (const d of open) {
     if (grouped.has(d.id)) continue;
-    cards.push({ id: d.id, kind: d.kind, question: d.question, options: d.options, recommended: d.recommended, why: reason(d), members: [d], group: null, unblocks: unblocksOf(d.issueId), each: [unblocksOf(d.issueId)], at: d.createdAt });
+    cards.push({
+      id: d.id,
+      kind: d.kind,
+      question: d.question,
+      options: d.options,
+      recommended: d.recommended,
+      why: reason(d),
+      members: [d],
+      group: null,
+      unblocks: unblocksOf(d.issueId),
+      each: [unblocksOf(d.issueId)],
+      at: d.createdAt,
+    });
   }
   cards.sort((a, b) => (order === "unblocks" ? b.unblocks - a.unblocks : 0) || a.at.localeCompare(b.at));
   const later = skipped.filter((id) => cards.some((c) => c.id === id));
@@ -84,7 +110,10 @@ export function buildQueue(open: readonly Decision[], unblocksOf: (issueId: stri
 }
 
 /** How many open issues wait on each issue: one pass over the issues, as a lookup. */
-export function unblockCounts<T extends { id: string; blockedByIds: readonly string[] }>(issues: Iterable<T>, open: (issue: T) => boolean): (issueId: string) => number {
+export function unblockCounts<T extends { id: string; blockedByIds: readonly string[] }>(
+  issues: Iterable<T>,
+  open: (issue: T) => boolean,
+): (issueId: string) => number {
   const n = new Map<string, number>();
   for (const i of issues) if (open(i)) for (const b of i.blockedByIds) n.set(b, (n.get(b) ?? 0) + 1);
   return (id) => n.get(id) ?? 0;
@@ -97,10 +126,14 @@ export type Relation = "blocked by" | "related" | "duplicate of";
  * The issue's own relations, to read a recommendation against: what blocks it, what it duplicates, and what is related
  * (from either side: the link may be kept on the other issue). Each issue once, under its strongest relation.
  */
-export function relationsOf<T extends { id: string; blockedByIds: readonly string[]; relatedIds: readonly string[]; duplicateOfId: string | null }>(
-  issue: T,
-  all: Iterable<T>,
-): { rel: Relation; issue: T }[] {
+export function relationsOf<
+  T extends {
+    id: string;
+    blockedByIds: readonly string[];
+    relatedIds: readonly string[];
+    duplicateOfId: string | null;
+  },
+>(issue: T, all: Iterable<T>): { rel: Relation; issue: T }[] {
   const byId = new Map<string, T>();
   const back: string[] = [];
   for (const i of all) {
@@ -139,7 +172,12 @@ export type Command =
  * group. `onControl`: the focus is on a button or a link, whose own Enter (and Space) it keeps. `reading`: the card's
  * issue is open beside it and has the keys but a digit and Z, so that S, A, ↵ and the rest are the issue's there.
  */
-export function commandOf(e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">, card: Card | null, onControl = false, reading = false): Command | null {
+export function commandOf(
+  e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">,
+  card: Card | null,
+  onControl = false,
+  reading = false,
+): Command | null {
   if (e.metaKey || e.ctrlKey || e.altKey) return null;
   if (onControl && (e.key === "Enter" || e.key === " ")) return null;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -175,10 +213,12 @@ export type Post = (e: Entry) => void;
 export const answerText = (a: Answer): string => ("text" in a ? `“${a.text}”` : a.label);
 
 /** Whether "same next time" can save a rule for the card: one question, with a topic to answer by. */
-export const canRule = (card: Card): boolean => card.members.length === 1 && card.kind === "question" && !!card.members[0]!.topic;
+export const canRule = (card: Card): boolean =>
+  card.members.length === 1 && card.kind === "question" && !!card.members[0]!.topic;
 
 /** Whether an answer changes its issue: a close proposal's close, a hand-off's hand-over (their first options). */
-const acts = (kind: DecisionKind, a: Answer): boolean => kind !== "question" && "option" in a && a.option === (kind === "close" ? CLOSE_OPTION : HANDOFF_OPTION);
+const acts = (kind: DecisionKind, a: Answer): boolean =>
+  kind !== "question" && "option" in a && a.option === (kind === "close" ? CLOSE_OPTION : HANDOFF_OPTION);
 
 /** A rule as one line: the topic and its answer (the screen puts the project before it). */
 export const ruleLine = (topic: string, answer: string): string => `“${topic}” is answered “${answer}”`;
@@ -204,7 +244,11 @@ export interface Summary {
 }
 
 /** Time for the sitting: the browser's, or a test's. */
-type Clock = { now(): number; set(f: () => void, ms: number): ReturnType<typeof setTimeout>; clear(t: ReturnType<typeof setTimeout>): void };
+type Clock = {
+  now(): number;
+  set(f: () => void, ms: number): ReturnType<typeof setTimeout>;
+  clear(t: ReturnType<typeof setTimeout>): void;
+};
 
 /**
  * This tab's sitting: the answers given, each held for UNDO_MS and then posted, the last one still held taken back by
@@ -219,10 +263,19 @@ export class Sitting {
   private post: Post;
   private clock: Clock;
 
-  constructor(post: Post, clock: Clock = { now: Date.now, set: (f, ms) => setTimeout(f, ms), clear: (t) => clearTimeout(t) }) {
+  constructor(
+    post: Post,
+    clock: Clock = { now: Date.now, set: (f, ms) => setTimeout(f, ms), clear: (t) => clearTimeout(t) },
+  ) {
     this.post = post;
     this.clock = clock;
-    makeAutoObservable<Sitting, "sent" | "timers" | "post" | "clock">(this, { entries: observableShallow, sent: observableShallow, timers: false, post: false, clock: false });
+    makeAutoObservable<Sitting, "sent" | "timers" | "post" | "clock">(this, {
+      entries: observableShallow,
+      sent: observableShallow,
+      timers: false,
+      post: false,
+      clock: false,
+    });
   }
 
   answer(card: Card, answer: Answer, rule: boolean, members: Decision[] = card.members): Entry {
@@ -265,7 +318,10 @@ export class Sitting {
     return {
       decisions: members.length,
       moved: this.entries.reduce((n, e) => n + (acts(e.card.kind, e.answer) ? e.members.length : 0), 0),
-      unblocked: this.entries.reduce((n, e) => n + e.card.members.reduce((k, m, i) => k + (e.members.includes(m) ? e.card.each[i]! : 0), 0), 0),
+      unblocked: this.entries.reduce(
+        (n, e) => n + e.card.members.reduce((k, m, i) => k + (e.members.includes(m) ? e.card.each[i]! : 0), 0),
+        0,
+      ),
       askers: new Set(members.map((m) => m.askedById)).size,
       minutes: times.length > 1 ? Math.round((Math.max(...times) - Math.min(...times)) / 60_000) : 0,
       rules: this.entries.flatMap((e) => {
@@ -285,7 +341,8 @@ export class Sitting {
 }
 
 /** An evidence line as the card draws it: a path, an issue, a pull request, or a fact. */
-export type Evidence = { t: "code"; text: string } | { t: "issue"; key: string } | { t: "pr"; text: string } | { t: "fact"; text: string };
+export type Evidence =
+  { t: "code"; text: string } | { t: "issue"; key: string } | { t: "pr"; text: string } | { t: "fact"; text: string };
 
 export function evidenceOf(line: string): Evidence {
   const code = /^`([^`]+)`$/.exec(line);

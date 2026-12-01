@@ -1,18 +1,18 @@
-"use client"
+"use client";
 
-import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
-import { cn } from "../lib/utils.ts"
-import { focusBackOnKeys, POPUP_MOTION, POPUP_SIDES, POPUP_SURFACE, SHEET_BACKDROP } from "../lib/menu"
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { cn } from "../lib/utils.ts";
+import { focusBackOnKeys, POPUP_MOTION, POPUP_SIDES, POPUP_SURFACE, SHEET_BACKDROP } from "../lib/menu";
 
 /** What a popover's onOpenChange is told: why it changes, and `cancel()` to keep it as it is. */
-type PopoverCloseDetails = PopoverPrimitive.Root.ChangeEventDetails
+type PopoverCloseDetails = PopoverPrimitive.Root.ChangeEventDetails;
 
 function Popover({ ...props }: PopoverPrimitive.Root.Props) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+  return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
 
 function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
+  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
 function PopoverContent({
@@ -25,10 +25,7 @@ function PopoverContent({
   finalFocus = focusBackOnKeys,
   ...props
 }: PopoverPrimitive.Popup.Props &
-  Pick<
-    PopoverPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "anchor" | "side" | "sideOffset"
-  >) {
+  Pick<PopoverPrimitive.Positioner.Props, "align" | "alignOffset" | "anchor" | "side" | "sideOffset">) {
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Backdrop className={SHEET_BACKDROP} />
@@ -48,29 +45,19 @@ function PopoverContent({
             POPUP_SURFACE,
             POPUP_SIDES,
             POPUP_MOTION,
-            className
+            className,
           )}
           {...props}
         />
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
-  )
+  );
 }
 
 function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
   return (
-    <PopoverPrimitive.Title
-      data-slot="popover-title"
-      className={cn("text-sm font-medium", className)}
-      {...props}
-    />
-  )
+    <PopoverPrimitive.Title data-slot="popover-title" className={cn("text-sm font-medium", className)} {...props} />
+  );
 }
 
-export {
-  Popover,
-  PopoverContent,
-  PopoverTitle,
-  PopoverTrigger,
-  type PopoverCloseDetails,
-}
+export { Popover, PopoverContent, PopoverTitle, PopoverTrigger, type PopoverCloseDetails };

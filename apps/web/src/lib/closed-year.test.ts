@@ -19,7 +19,8 @@ test("the grid begins on the first day of a week and ends today", () => {
 });
 
 test("a cell counts whose closes were asked for; the share by agents is of all", () => {
-  const y = (who: "all" | "people" | "agents") => closedYear(days("2026-11-02", 9, { "2026-11-03": [2, 1], "2026-11-10": [0, 3] }), who);
+  const y = (who: "all" | "people" | "agents") =>
+    closedYear(days("2026-11-02", 9, { "2026-11-03": [2, 1], "2026-11-10": [0, 3] }), who);
   expect([y("all").total, y("all").agents]).toStrictEqual([6, 4]);
   expect([y("people").total, y("people").cells[1]!.n, y("people").cells[8]!.n]).toStrictEqual([2, 2, 0]);
   expect(y("agents").total).toBe(4);
@@ -36,12 +37,18 @@ test("one day far above the rest does not dim them: the top level is where a ten
 test("a month is named over the week it begins in, the first only with room for it", () => {
   // Weeks of Oct 26, Nov 2, …: October has one week before November, so it is not named.
   const y = closedYear(days("2026-10-26", 49), "all");
-  expect(y.months).toStrictEqual([{ week: 1, day: "2026-11-02" }, { week: 6, day: "2026-12-07" }]);
+  expect(y.months).toStrictEqual([
+    { week: 1, day: "2026-11-02" },
+    { week: 6, day: "2026-12-07" },
+  ]);
   expect(closedYear(days("2026-10-05", 42), "all").months.map((m) => m.week)).toStrictEqual([0, 4]);
 });
 
 test("the longest pause is a week or more with nothing closed after the first close; the busiest week is named by its first day", () => {
-  const y = closedYear(days("2026-10-05", 35, { "2026-10-06": [1, 0], "2026-10-20": [2, 2], "2026-10-23": [1, 0], "2026-10-30": [1, 0] }), "all");
+  const y = closedYear(
+    days("2026-10-05", 35, { "2026-10-06": [1, 0], "2026-10-20": [2, 2], "2026-10-23": [1, 0], "2026-10-30": [1, 0] }),
+    "all",
+  );
   expect(y.pause).toStrictEqual({ days: 13, from: "2026-10-07", to: "2026-10-19" });
   // The days before the first close are no pause, the days since the last one are.
   const late = closedYear(days("2026-10-05", 35, { "2026-10-28": [1, 0] }), "all");

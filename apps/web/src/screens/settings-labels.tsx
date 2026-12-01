@@ -66,7 +66,13 @@ const LabelRow = observer(function LabelRow({ label, depth, count }: { label: La
     <li className="group/row flex flex-col gap-2 border-b border-rule-soft py-1.5 last:border-b-0">
       <div className="flex min-h-8 items-center gap-2" style={{ paddingLeft: depth * 22 }}>
         <ColorPicker color={label.color} name={label.name} onPick={(color) => store.updateLabel(label.id, { color })} />
-        <CommitInput inline value={label.name} aria-label={`Name of ${label.name}`} className="max-w-[360px]" onCommit={(name) => store.updateLabel(label.id, { name })} />
+        <CommitInput
+          inline
+          value={label.name}
+          aria-label={`Name of ${label.name}`}
+          className="max-w-[360px]"
+          onCommit={(name) => store.updateLabel(label.id, { name })}
+        />
         <span className="ml-auto font-mono text-meta text-ink-3 tabular-nums" title={`${count} issues`}>
           {count}
         </span>
@@ -107,7 +113,16 @@ function ColorPicker({ color, name, onPick }: { color: string; name: string; onP
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Hint label="Color">
-        <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label={`Color of ${name}`} className="border-0 aria-expanded:not-hover:bg-transparent max-md:size-7 max-md:rounded-md" />}>
+        <PopoverTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Color of ${name}`}
+              className="border-0 aria-expanded:not-hover:bg-transparent max-md:size-7 max-md:rounded-md"
+            />
+          }
+        >
           <ColorDot color={color} className="size-2.5" />
         </PopoverTrigger>
       </Hint>
@@ -123,7 +138,11 @@ function ColorPicker({ color, name, onPick }: { color: string; name: string; onP
         >
           {LABEL_COLORS.map((c) => (
             <Hint key={c.value} label={c.name}>
-              <ToggleGroupItem value={c.value} aria-label={c.name} className="size-7 px-0 hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-nav-current">
+              <ToggleGroupItem
+                value={c.value}
+                aria-label={c.name}
+                className="size-7 px-0 hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-nav-current"
+              >
                 <span className="size-3.5 rounded-full" style={{ backgroundColor: c.value }} />
               </ToggleGroupItem>
             </Hint>

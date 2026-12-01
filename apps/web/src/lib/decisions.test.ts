@@ -1,6 +1,17 @@
 import { expect, test } from "bun:test";
 import type { Decision } from "@rsva/schema/models";
-import { buildQueue, canRule, commandOf, evidenceOf, relationsOf, Sitting, UNDO_MS, unblockCounts, type Card, type Entry } from "./decisions.ts";
+import {
+  buildQueue,
+  canRule,
+  commandOf,
+  evidenceOf,
+  relationsOf,
+  Sitting,
+  UNDO_MS,
+  unblockCounts,
+  type Card,
+  type Entry,
+} from "./decisions.ts";
 
 const ask = (n: number, extra: Partial<Decision> = {}): Decision => ({
   id: `c${n}`,
@@ -53,21 +64,38 @@ test("unblocks counts the open issues blocked by an issue", () => {
 
 test("beside the open issue the card keeps a digit and Z; the other keys are the issue's", () => {
   const card = buildQueue([ask(1)], () => 0, "oldest")[0]!;
-  const key = (k: string) => commandOf({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false }, card, false, true);
+  const key = (k: string) =>
+    commandOf({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false }, card, false, true);
   expect(key("2")).toStrictEqual({ t: "answer", option: 1 });
   expect(key("z")).toStrictEqual({ t: "undo" });
   for (const k of ["Enter", "s", "o", "r", "a", "j", "k"]) expect(key(k), k).toBe(null);
 });
 
 test("a card's issue shows what blocks it, what it duplicates and what is related from either side, each once", () => {
-  const i = (id: string, extra: Partial<{ blockedByIds: string[]; relatedIds: string[]; duplicateOfId: string | null }> = {}) => ({ id, blockedByIds: [], relatedIds: [], duplicateOfId: null, ...extra });
-  const all = [i("a", { blockedByIds: ["b"], relatedIds: ["b", "c", "gone"], duplicateOfId: "d" }), i("b"), i("c"), i("d"), i("e", { relatedIds: ["a"] }), i("f")];
-  expect(relationsOf(all[0]!, all).map((r) => `${r.rel} ${r.issue.id}`)).toStrictEqual(["blocked by b", "duplicate of d", "related c", "related e"]);
+  const i = (
+    id: string,
+    extra: Partial<{ blockedByIds: string[]; relatedIds: string[]; duplicateOfId: string | null }> = {},
+  ) => ({ id, blockedByIds: [], relatedIds: [], duplicateOfId: null, ...extra });
+  const all = [
+    i("a", { blockedByIds: ["b"], relatedIds: ["b", "c", "gone"], duplicateOfId: "d" }),
+    i("b"),
+    i("c"),
+    i("d"),
+    i("e", { relatedIds: ["a"] }),
+    i("f"),
+  ];
+  expect(relationsOf(all[0]!, all).map((r) => `${r.rel} ${r.issue.id}`)).toStrictEqual([
+    "blocked by b",
+    "duplicate of d",
+    "related c",
+    "related e",
+  ]);
   expect(relationsOf(all[5]!, all)).toStrictEqual([]);
 });
 
 test("questions of one kind and topic with the same options are one card; a lone one, other options or another kind stay apart", () => {
-  const close = (n: number, topic: string | null, options = ask(n).options) => ask(n, { kind: "close", topic, options, question: `Close CORE-${n}?` });
+  const close = (n: number, topic: string | null, options = ask(n).options) =>
+    ask(n, { kind: "close", topic, options, question: `Close CORE-${n}?` });
   const open = [
     close(1, "Already shipped"),
     close(2, "Already shipped"),
@@ -105,12 +133,30 @@ test("hand-offs never group and offer no rule: each one's Done when is read befo
   const q = buildQueue([hand(1), hand(2)], none, "oldest");
   expect(q.map((c) => c.members.length)).toStrictEqual([1, 1]);
   expect(canRule(q[0]!)).toBe(false);
-  expect(canRule(buildQueue([ask(4, { kind: "close", closeAs: "done", topic: "shipped" })], none, "oldest")[0]!), "nor a close: both act on the issue").toBe(false);
+  expect(
+    canRule(buildQueue([ask(4, { kind: "close", closeAs: "done", topic: "shipped" })], none, "oldest")[0]!),
+    "nor a close: both act on the issue",
+  ).toBe(false);
   expect(canRule(buildQueue([ask(3, { topic: "courier" })], none, "oldest")[0]!)).toBe(true);
 });
 
-const card = (options = 3, members = 1): Card => buildQueue([ask(1, { options: ask(1).options.slice(0, options) }), ...Array.from({ length: members - 1 }, (_, i) => ask(i + 2))], none, "oldest")[0]!;
-const key = (key: string, mods: Partial<KeyboardEvent> = {}) => ({ key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
+const card = (options = 3, members = 1): Card =>
+  buildQueue(
+    [
+      ask(1, { options: ask(1).options.slice(0, options) }),
+      ...Array.from({ length: members - 1 }, (_, i) => ask(i + 2)),
+    ],
+    none,
+    "oldest",
+  )[0]!;
+const key = (key: string, mods: Partial<KeyboardEvent> = {}) => ({
+  key,
+  metaKey: false,
+  ctrlKey: false,
+  altKey: false,
+  shiftKey: false,
+  ...mods,
+});
 
 test("keys: a digit answers with its option, Enter the recommendation, S skips, O opens; a digit past the options does nothing", () => {
   const c = { ...card(), recommended: 2 };
@@ -124,7 +170,10 @@ test("keys: a digit answers with its option, Enter the recommendation, S skips, 
   expect(commandOf(key("z"), null), "Z undoes on the empty queue too").toStrictEqual({ t: "undo" });
   expect(commandOf(key("1"), null)).toBe(null);
   expect(commandOf(key("1", { metaKey: true }), c), "⌘1 is the browser's").toBe(null);
-  expect([commandOf(key("j"), c), commandOf(key("k"), c)]).toStrictEqual([{ t: "move", by: 1 }, { t: "move", by: -1 }]);
+  expect([commandOf(key("j"), c), commandOf(key("k"), c)]).toStrictEqual([
+    { t: "move", by: 1 },
+    { t: "move", by: -1 },
+  ]);
   expect(commandOf(key("x"), c), "X checks in a group only").toBe(null);
   expect(commandOf(key("Enter"), c, true), "Enter on a focused button presses that button").toBe(null);
   expect(commandOf(key(" "), c, true)).toBe(null);
@@ -188,7 +237,11 @@ test("leaving the page posts what is held", () => {
 
 test("a group's unchecked members are left out of the answer and of the summary", () => {
   const s = new Sitting(() => {}, clock());
-  const g = buildQueue([1, 2, 3].map((n) => ask(n, { kind: "close", topic: "Duplicates", askedById: n === 3 ? "other" : "agent" })), (id) => (id === "i3" ? 4 : 1), "oldest")[0]!;
+  const g = buildQueue(
+    [1, 2, 3].map((n) => ask(n, { kind: "close", topic: "Duplicates", askedById: n === 3 ? "other" : "agent" })),
+    (id) => (id === "i3" ? 4 : 1),
+    "oldest",
+  )[0]!;
   const e = s.answer(g, { option: 0, label: "Yes" }, true, g.members.slice(0, 2));
   expect(e.members.map((m) => m.id)).toStrictEqual(["c1", "c2"]);
   expect(e.rule, "a group saves no rule").toBe(false);
@@ -204,7 +257,14 @@ test("the summary counts what was answered and the rules saved, and the time fro
   const e = s.answer(buildQueue([ask(2)], () => 2, "oldest")[0]!, { text: "Not now" }, true);
   expect(e.rule, "no topic, no rule: a rule answers a topic, never a question's words").toBe(false);
   const sum = s.summary;
-  expect(sum).toStrictEqual({ decisions: 2, moved: 0, unblocked: 2, askers: 1, minutes: 3, rules: ["“courier” is answered “Yes”"] });
+  expect(sum).toStrictEqual({
+    decisions: 2,
+    moved: 0,
+    unblocked: 2,
+    askers: 1,
+    minutes: 3,
+    rules: ["“courier” is answered “Yes”"],
+  });
 });
 
 test("evidence lines: a path in backticks, an issue's key, a pull request, else a fact", () => {

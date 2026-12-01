@@ -26,14 +26,21 @@ test("served from cache at the same number, upgraded to brotli 11 in the backgro
   const second = await brotliSnapshot(ws.slug, "CORE");
   expect(snapshotCacheStats.hits).toBe(hits + 1);
   expect(second.quality).toBe(11);
-  expect(second.body.length < first.body.length * 0.9, `brotli 11 ${second.body.length} B vs brotli 5 ${first.body.length} B`).toBeTruthy();
+  expect(
+    second.body.length < first.body.length * 0.9,
+    `brotli 11 ${second.body.length} B vs brotli 5 ${first.body.length} B`,
+  ).toBeTruthy();
   expect(brotliDecompressSync(second.body).toString()).toBe(await plain("CORE"));
   console.log(`sample snapshot: brotli 5 ${first.body.length} B, brotli 11 ${second.body.length} B`);
 
   // Another open project is another entry.
-  expect(brotliDecompressSync((await brotliSnapshot(ws.slug, "WEB")).body).toString()).not.toBe(brotliDecompressSync(second.body).toString());
+  expect(brotliDecompressSync((await brotliSnapshot(ws.slug, "WEB")).body).toString()).not.toBe(
+    brotliDecompressSync(second.body).toString(),
+  );
 
-  await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [{ op: "update", m: "Issue", id: issue.id, set: { title: `cache ${randomUUID()}` } }]);
+  await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [
+    { op: "update", m: "Issue", id: issue.id, set: { title: `cache ${randomUUID()}` } },
+  ]);
   const third = await brotliSnapshot(ws.slug, "CORE");
   expect(third.s).toBe(await lastSyncId(ws.workspaceId));
   expect(brotliDecompressSync(third.body).toString()).toBe(await plain("CORE"));
@@ -48,7 +55,10 @@ test("bogus project keys neither grow the cache nor start more brotli 11 jobs", 
   // An unknown key is no key: one entry for the workspace, the same body as without a project.
   expect(cachedEntries() <= before + 1, `${cachedEntries()} entries`).toBeTruthy();
   for (const b of bodies) expect(brotliDecompressSync(b.body).toString()).toBe(plainNone);
-  expect(snapshotCacheStats.maxInFlight <= MAX_UPGRADES, `${snapshotCacheStats.maxInFlight} upgrades at once`).toBeTruthy();
+  expect(
+    snapshotCacheStats.maxInFlight <= MAX_UPGRADES,
+    `${snapshotCacheStats.maxInFlight} upgrades at once`,
+  ).toBeTruthy();
   await settled();
 });
 
@@ -66,7 +76,9 @@ test("a write drops the workspace's older entries", async () => {
   await brotliSnapshot(ws.slug, "WEB");
   const { issue } = await issueWithRefs(ws.workspaceId, "CORE");
   const n = cachedEntries();
-  await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [{ op: "update", m: "Issue", id: issue.id, set: { title: `drop ${randomUUID()}` } }]);
+  await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [
+    { op: "update", m: "Issue", id: issue.id, set: { title: `drop ${randomUUID()}` } },
+  ]);
   await brotliSnapshot(ws.slug, "CORE");
   expect(cachedEntries() < n, `${cachedEntries()} entries, was ${n}`).toBeTruthy();
   await settled();
@@ -75,7 +87,9 @@ test("a write drops the workspace's older entries", async () => {
 test("concurrent misses of one snapshot build it once: a burst of requests is one read of the workspace", async () => {
   await settled();
   const { issue } = await issueWithRefs(ws.workspaceId, "CORE");
-  await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [{ op: "update", m: "Issue", id: issue.id, set: { title: `burst ${randomUUID()}` } }]);
+  await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), [
+    { op: "update", m: "Issue", id: issue.id, set: { title: `burst ${randomUUID()}` } },
+  ]);
   const builds = snapshotCacheStats.builds;
   const bodies = await Promise.all(Array.from({ length: 20 }, () => brotliSnapshot(ws.slug, "CORE")));
   expect(snapshotCacheStats.builds).toBe(builds + 1);
@@ -84,5 +98,7 @@ test("concurrent misses of one snapshot build it once: a burst of requests is on
 });
 
 test("an unknown workspace is a 404", async () => {
-  expect(await rejection(brotliSnapshot("no-such-workspace", undefined))).toSatisfy((e) => (e as { statusCode?: number }).statusCode === 404);
+  expect(await rejection(brotliSnapshot("no-such-workspace", undefined))).toSatisfy(
+    (e) => (e as { statusCode?: number }).statusCode === 404,
+  );
 });

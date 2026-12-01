@@ -35,4 +35,6 @@ export function takeUndo(token: string, userId: string, now = Date.now()): Chang
 }
 
 /** A field's value compared as the write pipeline stores it: lists in any order are the same list. */
-export const same = (a: unknown, b: unknown) => JSON.stringify(Array.isArray(a) ? [...a].sort() : (a ?? null)) === JSON.stringify(Array.isArray(b) ? [...b].sort() : (b ?? null));
+export const same = (a: unknown, b: unknown) =>
+  JSON.stringify(Array.isArray(a) ? [...a].sort() : (a ?? null)) ===
+  JSON.stringify(Array.isArray(b) ? [...b].sort() : (b ?? null));

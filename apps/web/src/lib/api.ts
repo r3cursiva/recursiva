@@ -34,4 +34,3 @@ export async function call<T>(method: string, path: string, body?: unknown, sign
   if (!r.ok) throw new ApiError(r.status, data.error ?? "error", data.message ?? `HTTP ${r.status}`);
   return data as T;
 }
-

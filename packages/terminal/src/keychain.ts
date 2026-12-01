@@ -43,13 +43,20 @@ const security: Security = (args, input) =>
 function macKeychain(run: Security): Store {
   return {
     read: (service) => run(["find-generic-password", "-s", service, "-w"]),
-    set: async (service, account, secret) => void (await run(["-i"], `add-generic-password -U -s ${service} -a ${account} -w ${secret}\n`)),
+    set: async (service, account, secret) =>
+      void (await run(["-i"], `add-generic-password -U -s ${service} -a ${account} -w ${secret}\n`)),
     /** `security` deletes one item a call, and a service may hold several (one per account, as login kept them before it removed the old one first): each goes. */
     async remove(service) {
       let removed = false;
       // Bounded: a `security` that reports a deletion it did not make must not spin forever.
       for (let i = 0; i < 16; i++) {
-        if (!(await run(["delete-generic-password", "-s", service]).then(() => true, () => false))) break;
+        if (
+          !(await run(["delete-generic-password", "-s", service]).then(
+            () => true,
+            () => false,
+          ))
+        )
+          break;
         removed = true;
       }
       return removed;
@@ -66,24 +73,33 @@ function linuxSecrets(secrets: Secrets): Store {
   const at = (service: string) => ({ service, name: SECRET_NAME });
   const said = (e: unknown) => Promise.reject(new Error(`keychain: the secret service: ${(e as Error).message}`));
   return {
-    read: (service) => secrets.get(at(service)).then((v) => v ?? Promise.reject(new Error(`keychain: no secret under ${service}`)), said),
+    read: (service) =>
+      secrets
+        .get(at(service))
+        .then((v) => v ?? Promise.reject(new Error(`keychain: no secret under ${service}`)), said),
     set: (service, _account, secret) => secrets.set({ ...at(service), value: secret }).catch(said),
     remove: (service) => secrets.delete(at(service)).catch(said),
   };
 }
 
 /** The store of this platform, or null where there is none. `run` and `secrets` stand in for `security` and Bun.secrets in tests. */
-export function keychainOf(platform: NodeJS.Platform, run: Security = security, secrets: () => Secrets = () => Bun.secrets): Keychain | null {
+export function keychainOf(
+  platform: NodeJS.Platform,
+  run: Security = security,
+  secrets: () => Secrets = () => Bun.secrets,
+): Keychain | null {
   const store = platform === "darwin" ? macKeychain(run) : platform === "linux" ? linuxSecrets(secrets()) : null;
   if (!store) return null;
   return {
     read: store.read,
     remove: store.remove,
     async write(service, account, secret) {
-      if (!/^[\w-]+$/.test(secret) || !/^[\w.@+-]+$/.test(account) || !/^[\w-]+$/.test(service)) throw new Error("keychain: a secret, account or service it cannot keep");
+      if (!/^[\w-]+$/.test(secret) || !/^[\w.@+-]+$/.test(account) || !/^[\w-]+$/.test(service))
+        throw new Error("keychain: a secret, account or service it cannot keep");
       await store.set(service, account, secret);
       // `security -i` exits 0 whatever its command did: the secret read back says whether it is kept.
-      if ((await store.read(service).catch(() => null)) !== secret) throw new Error(`keychain: could not keep the secret under ${service}`);
+      if ((await store.read(service).catch(() => null)) !== secret)
+        throw new Error(`keychain: could not keep the secret under ${service}`);
     },
   };
 }
@@ -92,4 +108,5 @@ export function keychainOf(platform: NodeJS.Platform, run: Security = security, 
 export const keychain = keychainOf(process.platform);
 
 /** The secret kept under the service; rejects when there is none, or no store on this system. */
-export const readSecret = (service: string): Promise<string> => (keychain ? keychain.read(service) : Promise.reject(new Error(`keychain: none on ${process.platform}`)));
+export const readSecret = (service: string): Promise<string> =>
+  keychain ? keychain.read(service) : Promise.reject(new Error(`keychain: none on ${process.platform}`));

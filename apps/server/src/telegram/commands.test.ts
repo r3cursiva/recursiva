@@ -43,8 +43,10 @@ test("/help and an unknown command in a linked chat", async () => {
 
 test("/my: My work five at a time, More and Previous turn the page", async () => {
   const { me, chatId } = await person();
-  for (let i = 0; i < 4; i++) await newIssue(f.ws.ownerId, { title: `Next ${i}`, stateId: stateOf("unstarted"), assigneeIds: [me.id] });
-  for (let i = 0; i < 3; i++) await newIssue(f.ws.ownerId, { title: `Doing ${i}`, stateId: stateOf("started"), assigneeIds: [me.id] });
+  for (let i = 0; i < 4; i++)
+    await newIssue(f.ws.ownerId, { title: `Next ${i}`, stateId: stateOf("unstarted"), assigneeIds: [me.id] });
+  for (let i = 0; i < 3; i++)
+    await newIssue(f.ws.ownerId, { title: `Doing ${i}`, stateId: stateOf("started"), assigneeIds: [me.id] });
   await newIssue(f.ws.ownerId, { title: "Someone else's", stateId: stateOf("started") });
   const first = await say(chatId, { text: "/my" });
   expect(first.method).toBe("sendMessage");
@@ -76,7 +78,10 @@ test("/inbox: unread lines with Read buttons; Read marks the line, Mark all read
   const one = await press(chatId, read[0]!.callback_data);
   expect(one.text).toMatch(/1 unread/);
   expect(answered.at(-1)!.text).toBe("Marked as read");
-  const [mark] = await db.select().from(inboxMark).where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, b)));
+  const [mark] = await db
+    .select()
+    .from(inboxMark)
+    .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, b)));
   expect(mark && mark.readId > 0, "the newest line was the first").toBeTruthy();
 
   // Drawn before anything happened: nothing on it to mark.
@@ -97,7 +102,10 @@ test("Read marks a line up to the message's time: what came after keeps it unrea
   await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id, set: { stateId: stateOf("started") } }]);
   const answer = await press(chatId, `r:0:${id}`, drawn, true);
   expect(answer.text, "the newer event keeps the line").toMatch(/1 unread/);
-  const [mark] = await db.select().from(inboxMark).where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id)));
+  const [mark] = await db
+    .select()
+    .from(inboxMark)
+    .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id)));
   expect(mark && mark.readId > 0, "read up to the first event").toBeTruthy();
   const now = await press(chatId, `r:0:${id}`);
   expect(now.text).toMatch(/Nothing unread/);
@@ -123,30 +131,58 @@ test("/new: an issue in the project of the person's last one; a photo as its cap
   const made = await say(chatId, { text: "/new Fix the sign-in page" });
   const key = new RegExp(`<code>(${ISSUE_KEY})</code>`).exec(made.text)![1]!;
   expect(key.startsWith(`${f.refs.project.key}-`)).toBeTruthy();
-  const [row] = await db.select().from(issue).where(and(eq(issue.createdById, me.id), eq(issue.title, "Fix the sign-in page")));
+  const [row] = await db
+    .select()
+    .from(issue)
+    .where(and(eq(issue.createdById, me.id), eq(issue.title, "Fix the sign-in page")));
   expect(row!.projectId).toBe(f.refs.project.id);
 
-  expect((await say(chatId, { caption: "/new Lost photo", photo: [{ file_id: "missing", file_size: 30 }] })).text).toMatch(/did not give the file/);
-  expect(await db.select().from(issue).where(eq(issue.title, "Lost photo")), "no issue without its file").toStrictEqual([]);
+  expect(
+    (await say(chatId, { caption: "/new Lost photo", photo: [{ file_id: "missing", file_size: 30 }] })).text,
+  ).toMatch(/did not give the file/);
+  expect(await db.select().from(issue).where(eq(issue.title, "Lost photo")), "no issue without its file").toStrictEqual(
+    [],
+  );
 
   files.set("ph-1", Buffer.from("\x89PNG\r\n\x1a\n not really a picture"));
-  const withPhoto = await say(chatId, { caption: "/new Broken button", photo: [{ file_id: "ph-0", file_size: 10 }, { file_id: "ph-1", file_size: 30 }] });
+  const withPhoto = await say(chatId, {
+    caption: "/new Broken button",
+    photo: [
+      { file_id: "ph-0", file_size: 10 },
+      { file_id: "ph-1", file_size: 30 },
+    ],
+  });
   expect(withPhoto.text).toMatch(/with the file attached/);
-  const [p] = await db.select().from(issue).where(and(eq(issue.createdById, me.id), eq(issue.title, "Broken button")));
+  const [p] = await db
+    .select()
+    .from(issue)
+    .where(and(eq(issue.createdById, me.id), eq(issue.title, "Broken button")));
   const [att] = await db.select().from(attachment).where(eq(attachment.issueId, p!.id));
   expect(att!.kind).toBe("file");
   expect(att!.title).toBe("photo.jpg");
-  const [stored] = await db.select().from(blob).where(and(eq(blob.workspaceId, f.ws.workspaceId), eq(blob.sha256, att!.sha256!)));
+  const [stored] = await db
+    .select()
+    .from(blob)
+    .where(and(eq(blob.workspaceId, f.ws.workspaceId), eq(blob.sha256, att!.sha256!)));
   expect(stored!.size).toBe(30);
 
-  await db.update(schema.member).set({ role: "guest" }).where(and(eq(schema.member.workspaceId, f.ws.workspaceId), eq(schema.member.userId, me.id)));
+  await db
+    .update(schema.member)
+    .set({ role: "guest" })
+    .where(and(eq(schema.member.workspaceId, f.ws.workspaceId), eq(schema.member.userId, me.id)));
   forgetRoles();
-  expect((await say(chatId, { text: "/new Not allowed" })).text, "no project the person may write in").toMatch(/cannot create issues in any project/);
+  expect((await say(chatId, { text: "/new Not allowed" })).text, "no project the person may write in").toMatch(
+    /cannot create issues in any project/,
+  );
 });
 
 test("/mute: only urgent issues come until then; /mute off ends it", async () => {
   const { me, chatId } = await person();
-  await setPrefs(me.id, { ...NOTIFY_DEFAULTS, seen: false, quiet: null, rules: { assigned: { telegram: "now" } } }, "UTC");
+  await setPrefs(
+    me.id,
+    { ...NOTIFY_DEFAULTS, seen: false, quiet: null, rules: { assigned: { telegram: "now" } } },
+    "UTC",
+  );
   expect((await say(chatId, { text: "/mute 2h" })).text).toMatch(/Muted until \d\d:\d\d|Muted until \w{3} \d\d:\d\d/);
   const [c] = await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id));
   expect(Math.abs(Date.parse(c!.mutedUntil!) - Date.now() - 2 * 3_600_000) < 60_000).toBeTruthy();
@@ -154,11 +190,15 @@ test("/mute: only urgent issues come until then; /mute off ends it", async () =>
 
   const quiet = await newIssue(f.ws.ownerId, { title: "Quiet one" });
   const loud = await newIssue(f.ws.ownerId, { title: "Loud one", priority: 1 });
-  for (const id of [quiet, loud]) await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id, set: { assigneeIds: [me.id] } }]);
+  for (const id of [quiet, loud])
+    await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id, set: { assigneeIds: [me.id] } }]);
   const got = await deliver(chatId);
   expect(got.length).toBe(1);
   expect(got[0]!.html).toMatch(/urgent/);
-  const [dropped] = await db.select().from(notifyOutbox).where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, quiet), eq(notifyOutbox.channel, "telegram")));
+  const [dropped] = await db
+    .select()
+    .from(notifyOutbox)
+    .where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.issueId, quiet), eq(notifyOutbox.channel, "telegram")));
   expect(dropped!.status).toBe("dropped");
 
   expect((await say(chatId, { text: "/mute off" })).text).toMatch(/on again/);
@@ -170,9 +210,17 @@ test("/new reads #project @who !priority +label and long keys; lines after the f
   const { me, chatId } = await person();
   await newIssue(me.id, { title: "Mine" });
   const { other, otherLabels } = f.refs;
-  const made = async (title: string) => (await db.select().from(issue).where(and(eq(issue.createdById, me.id), eq(issue.title, title))))[0];
+  const made = async (title: string) =>
+    (
+      await db
+        .select()
+        .from(issue)
+        .where(and(eq(issue.createdById, me.id), eq(issue.title, title)))
+    )[0];
 
-  const one = await say(chatId, { text: `/new Rotate the keys #${other.key.toLowerCase()} !high +"${otherLabels[0]!.name}" due:tomorrow\nOld ones expire on Friday.\nCheck the backups too.` });
+  const one = await say(chatId, {
+    text: `/new Rotate the keys #${other.key.toLowerCase()} !high +"${otherLabels[0]!.name}" due:tomorrow\nOld ones expire on Friday.\nCheck the backups too.`,
+  });
   expect(one.text).toMatch(new RegExp(`<code>${other.key}-\\d+</code>`));
   const row = (await made("Rotate the keys"))!;
   expect(row.projectId).toBe(other.id);
@@ -184,8 +232,13 @@ test("/new reads #project @who !priority +label and long keys; lines after the f
   expect(JSON.stringify(doc!.doc)).toMatch(/Old ones expire on Friday/);
 
   await say(chatId, { text: '/new "Fix !important handling" @none' });
-  expect((await made("Fix !important handling"))!.assigneeIds, "@none leaves it unassigned; quotes keep text").toStrictEqual([]);
-  expect((await made("Fix !important handling"))!.projectId, "no #: the project of the person's last issue").toBe(other.id);
+  expect(
+    (await made("Fix !important handling"))!.assigneeIds,
+    "@none leaves it unassigned; quotes keep text",
+  ).toStrictEqual([]);
+  expect((await made("Fix !important handling"))!.projectId, "no #: the project of the person's last issue").toBe(
+    other.id,
+  );
 
   const typo = await say(chatId, { text: "/new Typo !urgnt" });
   expect(typo.text).toBe("No priority named &quot;urgnt&quot;. Did you mean !urgent? Nothing was created.");
@@ -199,11 +252,19 @@ test("/new reads #project @who !priority +label and long keys; lines after the f
 test("/mute alone: the state, and buttons that change it", async () => {
   const { me, chatId } = await person();
   await setPrefs(me.id, { ...NOTIFY_DEFAULTS, seen: false, quiet: null, rules: {} }, "UTC");
-  const mutedUntil = async () => (await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id)))[0]!.mutedUntil;
+  const mutedUntil = async () =>
+    (await db.select().from(telegramChat).where(eq(telegramChat.userId, me.id)))[0]!.mutedUntil;
 
   const on = await say(chatId, { text: "/mute" });
   expect(on.text).toBe("Notifications are on.");
-  expect(buttons(on).map((b) => [b.text, b.callback_data]), "no Off while on").toStrictEqual([["1h", "mu:60"], ["2h", "mu:120"], ["Until 09:00", "mu:am"]]);
+  expect(
+    buttons(on).map((b) => [b.text, b.callback_data]),
+    "no Off while on",
+  ).toStrictEqual([
+    ["1h", "mu:60"],
+    ["2h", "mu:120"],
+    ["Until 09:00", "mu:am"],
+  ]);
   expect(await mutedUntil(), "asking does not mute").toBe(null);
 
   const hour = await press(chatId, "mu:60");
@@ -233,7 +294,10 @@ test("/mute alone: the state, and buttons that change it", async () => {
   await press(chatId, "mu:30");
   expect(Math.abs(Date.parse((await mutedUntil())!) - Date.now() - 30 * 60_000) < 60_000).toBeTruthy();
   await press(chatId, "mu:99999");
-  expect(Math.abs(Date.parse((await mutedUntil())!) - Date.now() - 30 * 60_000) < 60_000, "an out-of-range choice changes nothing").toBeTruthy();
+  expect(
+    Math.abs(Date.parse((await mutedUntil())!) - Date.now() - 30 * 60_000) < 60_000,
+    "an out-of-range choice changes nothing",
+  ).toBeTruthy();
   expect((await say(chatId, { text: "/mute off" })).text).toMatch(/on again/);
   expect(await mutedUntil()).toBe(null);
 });
@@ -247,7 +311,11 @@ test("a mute button in a chat nobody linked is refused", async () => {
 /** A notification of an issue assigned to a new member, sent to their chat; the message with its buttons. */
 async function notified(actions = true) {
   const { me, chatId } = await person("member", actions);
-  await setPrefs(me.id, { ...NOTIFY_DEFAULTS, seen: false, quiet: null, rules: { assigned: { telegram: "now" } } }, "UTC");
+  await setPrefs(
+    me.id,
+    { ...NOTIFY_DEFAULTS, seen: false, quiet: null, rules: { assigned: { telegram: "now" } } },
+    "UTC",
+  );
   const id = await newIssue(f.ws.ownerId, { title: "Snooze me" });
   await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id, set: { assigneeIds: [me.id] } }]);
   const message = (await deliver(chatId))[0]!;
@@ -266,8 +334,14 @@ test("a notification carries Open and Snooze 2h; Snooze 2h snoozes the line, say
 
   const at = Date.now();
   const answer = await press(chatId, `sn:${id}`);
-  const [mark] = await db.select().from(inboxMark).where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id)));
-  expect(mark && Math.abs(Date.parse(mark.snoozedUntil!) - at - 2 * 3_600_000) < 60_000, "snoozed for two hours").toBeTruthy();
+  const [mark] = await db
+    .select()
+    .from(inboxMark)
+    .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id)));
+  expect(
+    mark && Math.abs(Date.parse(mark.snoozedUntil!) - at - 2 * 3_600_000) < 60_000,
+    "snoozed for two hours",
+  ).toBeTruthy();
   expect(mark!.snoozedId > 0).toBeTruthy();
   const toast = answered.findLast((x) => x.callbackId === `qsn:${id}`)!.text!;
   expect(toast).toMatch(/^Snoozed until \d\d:\d\d$/);
@@ -277,7 +351,10 @@ test("a notification carries Open and Snooze 2h; Snooze 2h snoozes the line, say
 
   // Again: a word, nothing changes.
   const again = await press(chatId, `sn:${id}`);
-  const [same] = await db.select().from(inboxMark).where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id)));
+  const [same] = await db
+    .select()
+    .from(inboxMark)
+    .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id)));
   expect(same!.snoozedUntil).toBe(mark!.snoozedUntil);
   expect(answered.findLast((x) => x.callbackId === `qsn:${id}`)!.text!).toMatch(/^Already snoozed until \d\d:\d\d$/);
   expect(shown(again).map((b) => b.text)).toStrictEqual([toast, "⋯"]);
@@ -288,14 +365,26 @@ test("Snooze 2h from a chat that is not linked, or for an issue the person canno
   const stranger = await press(777_001, `sn:${id}`);
   expect<unknown>(stranger).toStrictEqual({});
   expect(answered.findLast((x) => x.callbackId === `qsn:${id}`)!.text!).toMatch(/not connected/);
-  expect(await db.select().from(inboxMark).where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id)))).toStrictEqual([]);
+  expect(
+    await db
+      .select()
+      .from(inboxMark)
+      .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id))),
+  ).toStrictEqual([]);
 
-  await db.delete(schema.member).where(and(eq(schema.member.workspaceId, f.ws.workspaceId), eq(schema.member.userId, me.id)));
+  await db
+    .delete(schema.member)
+    .where(and(eq(schema.member.workspaceId, f.ws.workspaceId), eq(schema.member.userId, me.id)));
   forgetRoles();
   expect<unknown>(await press(chatId, `sn:${id}`)).toStrictEqual({});
   expect(answered.findLast((x) => x.callbackId === `qsn:${id}`)!.text).toBe("You cannot see this issue any more");
   expect<unknown>(await press(chatId, "sn:not-an-id")).toStrictEqual({});
-  expect(await db.select().from(inboxMark).where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id)))).toStrictEqual([]);
+  expect(
+    await db
+      .select()
+      .from(inboxMark)
+      .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id))),
+  ).toStrictEqual([]);
 });
 
 /** A button pressed on a message whose text Telegram sends along, as it does for every callback. */
@@ -324,7 +413,10 @@ test("/find: short forms, a key, free text; the list is five at a time, newest u
   expect((one.text.match(/<code>/g) ?? []).length).toBe(1);
   expect(buttons(one)).toStrictEqual([]);
   expect((await say(chatId, { text: `/find +${label.name} #${key} ${word}` })).text.includes("urgent</a>")).toBe(true);
-  expect((await say(chatId, { text: `/find #${key} ${word} @me` })).text.includes("Nothing found."), "nobody assigned me").toBe(true);
+  expect(
+    (await say(chatId, { text: `/find #${key} ${word} @me` })).text.includes("Nothing found."),
+    "nobody assigned me",
+  ).toBe(true);
   const [row] = await db.select({ number: issue.number }).from(issue).where(eq(issue.id, urgent));
   expect((await say(chatId, { text: `/find ${key}-${row!.number}` })).text, "a long key").toMatch(/urgent<\/a>/);
 });
@@ -343,7 +435,9 @@ test("/find: More and Previous read the query back from the message being redraw
   expect(back.text).toMatch(new RegExp(`${word} · 1–5 of 7`));
   expect(buttons(back).length === 1 && buttons(back)[0]!.text === "More").toBeTruthy();
   expect(Buffer.byteLength(buttons(back)[0]!.callback_data) <= 64).toBeTruthy();
-  expect((await pressOn(chatId, "f:5", "Something else")).text, "a message that is not a /find answer").toMatch(/Search issues/);
+  expect((await pressOn(chatId, "f:5", "Something else")).text, "a message that is not a /find answer").toMatch(
+    /Search issues/,
+  );
 });
 
 test("/find: an error with a suggestion in the form typed; nothing found; no query", async () => {
@@ -366,10 +460,14 @@ test("/inbox: tabs Unread and All; Read buttons stay on Unread; a Waiting on you
   const { me, chatId } = await person();
   const assigned = await newIssue(f.ws.ownerId, { title: "Waiting one", stateId: stateOf("unstarted") });
   const mentioned = await newIssue(f.ws.ownerId, { title: "Just assigned and started", stateId: stateOf("started") });
-  for (const id of [assigned, mentioned]) await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id, set: { assigneeIds: [me.id] } }]);
+  for (const id of [assigned, mentioned])
+    await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id, set: { assigneeIds: [me.id] } }]);
   const unread = await say(chatId, { text: "/inbox" });
   expect(unread.text).toMatch(/<b>Inbox<\/b> · 2 unread/);
-  expect(buttons(unread).filter((b) => /Unread|Waiting|All/.test(b.text))).toStrictEqual([{ text: "• Unread", callback_data: "i:0" }, { text: "All", callback_data: "ia:0" }]);
+  expect(buttons(unread).filter((b) => /Unread|Waiting|All/.test(b.text))).toStrictEqual([
+    { text: "• Unread", callback_data: "i:0" },
+    { text: "All", callback_data: "ia:0" },
+  ]);
   expect(buttons(unread).some((b) => b.text === "Mark all read")).toBeTruthy();
 
   // The tab went (RSVA-572: what waits is /my); its button on a message drawn before opens All.
@@ -383,16 +481,37 @@ test("/inbox: tabs Unread and All; Read buttons stay on Unread; a Waiting on you
   expect(all.text).toMatch(/<b>Inbox<\/b> · All · 2/);
   expect(buttons(all).some((b) => b.text === "• All")).toBeTruthy();
   expect((await press(chatId, "i:0")).text).toMatch(/Nothing unread/);
-  expect(buttons(await press(chatId, "i:0")).some((b) => b.callback_data === "ia:0"), "the tabs stay on an empty tab").toBeTruthy();
+  expect(
+    buttons(await press(chatId, "i:0")).some((b) => b.callback_data === "ia:0"),
+    "the tabs stay on an empty tab",
+  ).toBeTruthy();
 });
 
 test("notifications only: a notification has Open alone, and the chat takes no commands but /mute and /help (RSVA-496)", async () => {
   const { me, chatId, id, message } = await notified(false);
-  expect(message.opts.buttons).toStrictEqual([[{ text: "Open", url: (message.opts.buttons![0]![0] as { url: string }).url }]]);
-  for (const text of ["/my", "/inbox", "/find snooze", "/triage", "/new Not from here", "PLNR-1", "just words"]) expect((await say(chatId, { text })).text, text).toMatch(/notifications only/);
-  expect((await say(chatId, { caption: "/new From a photo", photo: [{ file_id: "p1", file_unique_id: "u1", width: 1, height: 1 }] })).text).toMatch(/notifications only/);
-  expect<unknown>(await say(chatId, { media_group_id: "a1", photo: [{ file_id: "p2", file_unique_id: "u2", width: 1, height: 1 }] }), "an album's photo without a caption is not answered").toStrictEqual({});
-  expect(await db.select().from(issue).where(and(eq(issue.workspaceId, f.ws.workspaceId), eq(issue.title, "Not from here")))).toStrictEqual([]);
+  expect(message.opts.buttons).toStrictEqual([
+    [{ text: "Open", url: (message.opts.buttons![0]![0] as { url: string }).url }],
+  ]);
+  for (const text of ["/my", "/inbox", "/find snooze", "/triage", "/new Not from here", "PLNR-1", "just words"])
+    expect((await say(chatId, { text })).text, text).toMatch(/notifications only/);
+  expect(
+    (
+      await say(chatId, {
+        caption: "/new From a photo",
+        photo: [{ file_id: "p1", file_unique_id: "u1", width: 1, height: 1 }],
+      })
+    ).text,
+  ).toMatch(/notifications only/);
+  expect<unknown>(
+    await say(chatId, { media_group_id: "a1", photo: [{ file_id: "p2", file_unique_id: "u2", width: 1, height: 1 }] }),
+    "an album's photo without a caption is not answered",
+  ).toStrictEqual({});
+  expect(
+    await db
+      .select()
+      .from(issue)
+      .where(and(eq(issue.workspaceId, f.ws.workspaceId), eq(issue.title, "Not from here"))),
+  ).toStrictEqual([]);
   const help = await say(chatId, { text: "/help" });
   expect(help.text).toMatch(/\/mute 2h/);
   expect(help.text).toMatch(/notifications only/);
@@ -405,5 +524,11 @@ test("notifications only: a notification has Open alone, and the chat takes no c
     expect<unknown>(await press(chatId, data), data).toStrictEqual({});
     expect(answered.findLast((x) => x.callbackId === `q${data}`)!.text!, data).toMatch(/notifications only/);
   }
-  expect(await db.select().from(inboxMark).where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id))), "not snoozed, not read").toStrictEqual([]);
+  expect(
+    await db
+      .select()
+      .from(inboxMark)
+      .where(and(eq(inboxMark.userId, me.id), eq(inboxMark.issueId, id))),
+    "not snoozed, not read",
+  ).toStrictEqual([]);
 });

@@ -18,11 +18,12 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 const address = (name = "person") => `${name}-${randomUUID().slice(0, 8)}@example.test`;
-const ask = (body: unknown, origin = LANDING) => fetch(`${server.url}/api/waitlist`, { method: "POST", headers: { ...json, origin }, body: JSON.stringify(body) });
+const ask = (body: unknown, origin = LANDING) =>
+  fetch(`${server.url}/api/waitlist`, { method: "POST", headers: { ...json, origin }, body: JSON.stringify(body) });
 const post = (headers: Record<string, string>, path: string, body?: unknown) =>
   fetchAs(headers)(`${server.url}${path}`, { method: "POST", headers: json, body: JSON.stringify(body ?? {}) });
-const entry = async (email: string) => (await db.select().from(waitlist).where(eq(waitlist.email, email.toLowerCase())))[0];
-
+const entry = async (email: string) =>
+  (await db.select().from(waitlist).where(eq(waitlist.email, email.toLowerCase())))[0];
 
 test("the landing puts an address on the list; asking again changes nothing and answers the same", async () => {
   const email = address("Ann");
@@ -44,7 +45,14 @@ test("the landing puts an address on the list; asking again changes nothing and 
 });
 
 test("only the landing's origin reaches the list, and only the list", async () => {
-  const pre = await fetch(`${server.url}/api/waitlist`, { method: "OPTIONS", headers: { origin: LANDING, "access-control-request-method": "POST", "access-control-request-headers": "content-type" } });
+  const pre = await fetch(`${server.url}/api/waitlist`, {
+    method: "OPTIONS",
+    headers: {
+      origin: LANDING,
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "content-type",
+    },
+  });
   expect(pre.status).toBe(204);
   expect(pre.headers.get("access-control-allow-origin")).toBe(LANDING);
   expect(pre.headers.get("access-control-allow-methods")).toBe("POST");
@@ -72,10 +80,14 @@ test("a let-in address signs in with a code, creates one workspace, and stays a 
   const signed = await post({ origin: ORIGIN }, "/auth/verify", { email, code });
   expect(signed.status).toBe(200);
   expect(((await signed.json()) as { mayCreateWorkspaces: boolean }).mayCreateWorkspaces).toBe(true);
-  const cookie = signed.headers.getSetCookie().find((c) => c.startsWith("rsva_sid="))!.split(";")[0]!;
+  const cookie = signed.headers
+    .getSetCookie()
+    .find((c) => c.startsWith("rsva_sid="))!
+    .split(";")[0]!;
   const me = { cookie, origin: ORIGIN };
 
-  const make = (s: string) => post(me, "/api/v1/workspaces", { name: "Boats", slug: s, color: null, projects: [{ key: "BOAT", name: "Boats" }] });
+  const make = (s: string) =>
+    post(me, "/api/v1/workspaces", { name: "Boats", slug: s, color: null, projects: [{ key: "BOAT", name: "Boats" }] });
   // Two at once: the entry is used up once, so one workspace is made.
   const [a, b] = await Promise.all([make(slug("boats")), make(slug("boats"))]);
   expect([a.status, b.status].toSorted()).toStrictEqual([201, 403]);

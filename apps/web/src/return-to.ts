@@ -5,7 +5,17 @@ import { reaction } from "mobx";
 import { isAccountRoute, paths, routePath, routeProject, router, type Route } from "./router.ts";
 import { workspacePath } from "./workspaces.ts";
 
-const NOT_WORK = new Set<Route["name"]>(["settings", "archive", "workspaceSettings", "workspaceMembers", "workspaceGithub", "workspaceTokens", "join", "newWorkspace", "home"]);
+const NOT_WORK = new Set<Route["name"]>([
+  "settings",
+  "archive",
+  "workspaceSettings",
+  "workspaceMembers",
+  "workspaceGithub",
+  "workspaceTokens",
+  "join",
+  "newWorkspace",
+  "home",
+]);
 
 const last = new Map<string, string>();
 

@@ -25,7 +25,6 @@ import { useFilePicker } from "./file-picker.tsx";
 /** Larger files are not even read: a photo is a few MB. */
 const PICK_MAX = 50 * 2 ** 20;
 
-
 export const AccountPicture = observer(function AccountPicture() {
   const me = store.me!;
   // `n` remounts the editor for each image: its view starts centred.
@@ -79,7 +78,12 @@ export const AccountPicture = observer(function AccountPicture() {
   const remove = async () => {
     const was = me.picture;
     // The bytes come from the browser's cache: what Undo sends back, though the server forgets them.
-    const copy = was ? await fetch(picturePath(was)).then((r) => (r.ok ? r.blob() : null), () => null) : null;
+    const copy = was
+      ? await fetch(picturePath(was)).then(
+          (r) => (r.ok ? r.blob() : null),
+          () => null,
+        )
+      : null;
     await account.setPicture(null);
     notice.show("Picture removed.", copy ? () => saving(account.setPicture(copy)) : undefined);
   };
@@ -120,11 +124,33 @@ export const AccountPicture = observer(function AccountPicture() {
             </Button>
           )}
         </div>
-        <p className="m-0 text-caption text-ink-3">{over ? "Drop it to use it." : <>PNG, JPEG or WebP<span className="max-md:hidden">; drop one here or paste it</span>.</>}</p>
+        <p className="m-0 text-caption text-ink-3">
+          {over ? (
+            "Drop it to use it."
+          ) : (
+            <>
+              PNG, JPEG or WebP<span className="max-md:hidden">; drop one here or paste it</span>.
+            </>
+          )}
+        </p>
       </div>
       {field}
-      <CreatureEditor key={creature.n} open={creature.open} onClose={() => setCreature((c) => ({ ...c, open: false }))} onSaved={() => (me.picture ? remove() : Promise.resolve())} />
-      {image && <PictureEditor key={image.n} image={image.bmp} open={open} onClose={() => setOpen(false)} onClosed={release} onPickAnother={choose} />}
+      <CreatureEditor
+        key={creature.n}
+        open={creature.open}
+        onClose={() => setCreature((c) => ({ ...c, open: false }))}
+        onSaved={() => (me.picture ? remove() : Promise.resolve())}
+      />
+      {image && (
+        <PictureEditor
+          key={image.n}
+          image={image.bmp}
+          open={open}
+          onClose={() => setOpen(false)}
+          onClosed={release}
+          onPickAnother={choose}
+        />
+      )}
     </div>
   );
 });

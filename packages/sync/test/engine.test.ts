@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { CLOSE_FORBIDDEN, CLOSE_TRY_AGAIN, CLOSE_UNAUTHORIZED, PROTOCOL_VERSION, type AccountSettings, type Action, type Fetch } from "@rsva/protocol";
+import {
+  CLOSE_FORBIDDEN,
+  CLOSE_TRY_AGAIN,
+  CLOSE_UNAUTHORIZED,
+  PROTOCOL_VERSION,
+  type AccountSettings,
+  type Action,
+  type Fetch,
+} from "@rsva/protocol";
 import { autorun } from "mobx";
 import { OTHER_PERSON } from "../src/client.ts";
 import { lines } from "../src/lines.ts";
@@ -12,7 +20,14 @@ test("the viewer's own settings come with the snapshot; from a server that sends
   const got: AccountSettings[] = [];
   const h = harness({ onAccount: (s) => got.push(s) });
   await h.store.start();
-  expect(got).toStrictEqual([{ timeZone: "Europe/Sofia", weekStart: 0, theme: { mode: "dark", light: "latte", dark: "mocha" }, ui: { panes: "flat", density: "comfortable", start: "inbox", project: "issues", quiet: 7 } }]);
+  expect(got).toStrictEqual([
+    {
+      timeZone: "Europe/Sofia",
+      weekStart: 0,
+      theme: { mode: "dark", light: "latte", dark: "mocha" },
+      ui: { panes: "flat", density: "comfortable", start: "inbox", project: "issues", quiet: 7 },
+    },
+  ]);
   const old = harness({ onAccount: (s) => got.push(s) });
   old.settings = null;
   await old.store.start();
@@ -96,9 +111,23 @@ test("someone else's live change to an issue is reported once per frame; a catch
   // Before caught-up the frames bring the copy up to date: nothing happened now.
   socket().push({ t: "d", a: [by(U(11, A, { title: "caught up" }), OTHER)] });
   socket().push({ t: "caught-up" });
-  socket().push({ t: "d", a: [by(U(12, A, { title: "mine" }), ME), by(U(13, B, { updatedAt: "2026-11-05T10:00:00Z", gh: {} }), OTHER), U(14, B, { title: "import" })] });
+  socket().push({
+    t: "d",
+    a: [
+      by(U(12, A, { title: "mine" }), ME),
+      by(U(13, B, { updatedAt: "2026-11-05T10:00:00Z", gh: {} }), OTHER),
+      U(14, B, { title: "import" }),
+    ],
+  });
   expect(seen).toStrictEqual([]);
-  socket().push({ t: "d", a: [by(U(15, A, { stateId: DONE }), OTHER), by(U(16, A, { priority: 1 }), OTHER), by(U(17, C, { title: "C17" }), OTHER)] });
+  socket().push({
+    t: "d",
+    a: [
+      by(U(15, A, { stateId: DONE }), OTHER),
+      by(U(16, A, { priority: 1 }), OTHER),
+      by(U(17, C, { title: "C17" }), OTHER),
+    ],
+  });
   expect(seen).toStrictEqual([[A, C]]);
   expect(store.issues.get(A)!.stateId, "reported after the pool has it").toBe(DONE);
   // A gap re-subscribes: what the answer brings is a catch-up again.
@@ -175,7 +204,12 @@ test("a rejection reverts to the latest server value and reports it", async () =
   expect(a.title, "not the title from before the edit").toBe("Theirs");
   expect(a.stateId).toBe(TODO);
   expect(a.priority, "the other pending edit stays").toBe(2);
-  expect(store.lastRejection).toStrictEqual({ code: "bad_ref", message: "state is not in the issue's project", count: 1, lost: [{ text: "Mine", doc: null }] });
+  expect(store.lastRejection).toStrictEqual({
+    code: "bad_ref",
+    message: "state is not in the issue's project",
+    count: 1,
+    lost: [{ text: "Mine", doc: null }],
+  });
   expect(store.pendingCount).toBe(1);
   store.clearRejection();
   expect(store.lastRejection).toBe(null);
@@ -201,7 +235,10 @@ test("after a reconnect the engine re-subscribes and resends unconfirmed transac
   h.socket().hello();
   const sent = h.socket().sent;
   expect(sent[0]).toStrictEqual({ t: "sub", ws: "atlas", s: 10 });
-  expect(sent.slice(1).map((f) => (f.t === "tx" ? f.ops[0]!.id : f.t)), "the acked transaction is not resent; the rest go in order, then the inbox and views requests").toStrictEqual([B, C, "inbox", "views"]);
+  expect(
+    sent.slice(1).map((f) => (f.t === "tx" ? f.ops[0]!.id : f.t)),
+    "the acked transaction is not resent; the rest go in order, then the inbox and views requests",
+  ).toStrictEqual([B, C, "inbox", "views"]);
   h.socket().push({ t: "d", a: [U(11, A, { title: "one" })] });
   expect(store.pendingCount).toBe(2);
   store.dispose();
@@ -318,8 +355,13 @@ test("createIssue shows KEY-? until the server's insert assigns the number", asy
   expect(store.issuesOf(PROJECT)[0], "on top").toBe(issue);
   expect(store.isPending(issue.id)).toBeTruthy();
   const tx = socket().frames("tx")[0]!;
-  expect(tx.ops).toStrictEqual([{ op: "create", m: "Issue", id: issue.id, projectId: PROJECT, set: { title: "New", stateId: TODO } }]);
-  socket().push({ t: "d", a: [{ id: 11, m: "Issue", mid: issue.id, a: "I", d: { ...issue, number: 4, sortOrder: "a0" } }] });
+  expect(tx.ops).toStrictEqual([
+    { op: "create", m: "Issue", id: issue.id, projectId: PROJECT, set: { title: "New", stateId: TODO } },
+  ]);
+  socket().push({
+    t: "d",
+    a: [{ id: 11, m: "Issue", mid: issue.id, a: "I", d: { ...issue, number: 4, sortOrder: "a0" } }],
+  });
   socket().push({ t: "ack", id: tx.id, s: 11 });
   expect(store.issueKey(issue)).toBe("PLANE-4");
   expect(store.issueByKey("PLANE-4")).toBe(issue);
@@ -354,7 +396,9 @@ test("the reconnect hook runs on the hello of every socket but the first: a depl
 
 test("a failed cold snapshot reports an error, then retries", async () => {
   let calls = 0;
-  const body = snapshot(10).map((l) => JSON.stringify(l)).join("\n");
+  const body = snapshot(10)
+    .map((l) => JSON.stringify(l))
+    .join("\n");
   const h = harness({
     fetch: (async () => (calls++ === 0 ? new Response(null, { status: 503 }) : new Response(body))) as Fetch,
   });

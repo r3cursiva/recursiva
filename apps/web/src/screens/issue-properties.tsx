@@ -2,10 +2,23 @@
 // listView.picker, so the s/p/a/l shortcuts can open it. `className` restyles the trigger, e.g. as a bordered chip.
 // Beside its list an issue has no room for the panel: PropertyChips lays the same rows out under the title. `compact` is for
 // such a chip: no row names it, so a hint does.
-import { ArrowsClockwiseIcon, CalendarBlankIcon, PencilSimpleIcon, PlusIcon, RobotIcon, XIcon } from "@phosphor-icons/react";
+import {
+  ArrowsClockwiseIcon,
+  CalendarBlankIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  RobotIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { priorityName, type Issue } from "@rsva/schema/models";
 import { Button } from "@rsva/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from "@rsva/ui/components/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@rsva/ui/components/dropdown-menu";
 import { LabelTag } from "@rsva/ui/components/color-chip";
 import { KeyHint } from "@rsva/ui/components/kbd";
 import { PriorityIcon } from "@rsva/ui/components/priority-icon";
@@ -34,10 +47,12 @@ const placeholderClass = "text-ink-3";
 // A trigger with several values: they wrap in the property pane and stay on one line among a phone's chips.
 const multiClass = "h-auto min-h-6 flex-wrap py-0.5 max-md:h-[34px] max-md:flex-nowrap";
 // A trigger whose text wraps in the property pane, its first line level with the other rows; one line among a phone's chips.
-const wrapClass = "h-auto min-h-6 items-start py-[3px] text-left md:whitespace-normal max-md:h-[34px] max-md:items-center";
+const wrapClass =
+  "h-auto min-h-6 items-start py-[3px] text-left md:whitespace-normal max-md:h-[34px] max-md:items-center";
 
 // The IssuePropsChips artboard's chip; the first part is for what only shows a value, the second for what opens a picker.
-const chipShape = "inline-flex h-7 items-center gap-[7px] rounded-md border border-control-border bg-panel px-2.5 text-[12.5px] whitespace-nowrap";
+const chipShape =
+  "inline-flex h-7 items-center gap-[7px] rounded-md border border-control-border bg-panel px-2.5 text-[12.5px] whitespace-nowrap";
 const chipClass = `${chipShape} ml-0 flex-nowrap py-0 md:whitespace-nowrap hover:border-rule-strong hover:bg-row-hover aria-expanded:border-rule-strong aria-expanded:bg-nav-current`;
 
 interface PropertyForm {
@@ -151,7 +166,12 @@ export const LabelsProperty = observer(function LabelsProperty({ issue, classNam
 });
 
 /** The issue's cycle (PLNR-63): its name and dates, "10d left" while it runs. */
-export const CycleProperty = observer(function CycleProperty({ issue, className, compact, ...controlled }: PropertyForm & Controlled) {
+export const CycleProperty = observer(function CycleProperty({
+  issue,
+  className,
+  compact,
+  ...controlled
+}: PropertyForm & Controlled) {
   const c = issue.cycleId ? store.cycles.get(issue.cycleId) : undefined;
   const left = c && statusOf(c) === "active" ? daysLeft(c) : null;
   return (
@@ -168,7 +188,9 @@ export const CycleProperty = observer(function CycleProperty({ issue, className,
           {c ? (
             <span className="flex min-w-0 flex-col max-md:contents">
               <span className="wrap-anywhere max-md:shrink-0">{c.name}</span>
-              {!compact && <span className="font-mono text-caption text-ink-3 max-md:hidden">{left ?? cycleRange(c)}</span>}
+              {!compact && (
+                <span className="font-mono text-caption text-ink-3 max-md:hidden">{left ?? cycleRange(c)}</span>
+              )}
             </span>
           ) : (
             <span className={placeholderClass}>No cycle</span>
@@ -179,7 +201,11 @@ export const CycleProperty = observer(function CycleProperty({ issue, className,
   );
 });
 
-export const DateProperty = observer(function DateProperty({ issue, field, ...form }: { issue: Issue; field: "startDate" | "dueDate" } & DateChipForm) {
+export const DateProperty = observer(function DateProperty({
+  issue,
+  field,
+  ...form
+}: { issue: Issue; field: "startDate" | "dueDate" } & DateChipForm) {
   const day = issue[field];
   return (
     <DateChip
@@ -201,7 +227,12 @@ export const DelegateChip = observer(function DelegateChip({ issue, className, c
   return named(
     compact,
     "Delegate",
-    <span className={cn("flex h-[34px] shrink-0 items-center gap-[7px] rounded-[9px] border border-control-border bg-panel px-[11px] font-mono text-[12.5px] whitespace-nowrap", className)}>
+    <span
+      className={cn(
+        "flex h-[34px] shrink-0 items-center gap-[7px] rounded-[9px] border border-control-border bg-panel px-[11px] font-mono text-[12.5px] whitespace-nowrap",
+        className,
+      )}
+    >
       <span className="grid size-5 place-items-center rounded-md border border-rule bg-sidebar text-ink-2">
         <RobotIcon className="size-3" />
       </span>
@@ -216,7 +247,12 @@ export const DelegateChip = observer(function DelegateChip({ issue, className, c
  * keeps the width. As a chip, and on a phone, it only opens the picker: there the way to the parent is the header's
  * breadcrumb and the line over the title. There it says "Parent": a key beside a title could be any link between issues.
  */
-export const ParentProperty = observer(function ParentProperty({ issue, className, compact, ...controlled }: PropertyForm & Controlled) {
+export const ParentProperty = observer(function ParentProperty({
+  issue,
+  className,
+  compact,
+  ...controlled
+}: PropertyForm & Controlled) {
   const phone = useIsPhone();
   const live = liveParent(issue);
   const picker = (trigger: ReactElement) => (
@@ -253,7 +289,11 @@ export const ParentProperty = observer(function ParentProperty({ issue, classNam
   const href = issuePath(live);
   return (
     <span className="group/parent relative -ml-2 min-w-0 flex-1 rounded-md py-[3px] pr-1 pl-2 transition-colors duration-120 hover:bg-row-hover has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
-      <Link href={href} title={live.title} className="line-clamp-3 text-[13px]/[18px] wrap-anywhere text-ink outline-none">
+      <Link
+        href={href}
+        title={live.title}
+        className="line-clamp-3 text-[13px]/[18px] wrap-anywhere text-ink outline-none"
+      >
         {key} {live.title}
       </Link>
       <span className="absolute top-0 right-0 flex h-6 items-center gap-0.5 rounded-md bg-panel pl-1 opacity-0 group-hover/parent:bg-row-hover group-hover/parent:opacity-100 focus-within:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100">
@@ -263,7 +303,12 @@ export const ParentProperty = observer(function ParentProperty({ issue, classNam
           </Button>,
         )}
         <Hint label="Remove the parent">
-          <Button variant="ghost" size="icon-xs" aria-label="Remove the parent" onClick={() => store.updateIssue(issue.id, { parentId: null })}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Remove the parent"
+            onClick={() => store.updateIssue(issue.id, { parentId: null })}
+          >
             <XIcon />
           </Button>
         </Hint>
@@ -283,7 +328,10 @@ type Asked = "cycle" | "startDate" | "dueDate" | "parent";
 export const PropertyChips = observer(function PropertyChips({ issue }: { issue: Issue }) {
   const [asked, setAsked] = useState<Asked | null>(null);
   const picking = listView.picker;
-  const control = (what: Asked) => ({ open: asked === what, onOpenChange: (open: boolean) => setAsked(open ? what : null) });
+  const control = (what: Asked) => ({
+    open: asked === what,
+    onOpenChange: (open: boolean) => setAsked(open ? what : null),
+  });
   const has = {
     priority: issue.priority !== 0 || picking === "priority",
     assignees: issue.assigneeIds.length > 0 || picking === "assignees",
@@ -303,14 +351,33 @@ export const PropertyChips = observer(function PropertyChips({ issue }: { issue:
     { label: "Parent", shown: has.parent, open: () => setAsked("parent") },
   ];
   const empty = rows.filter((r) => !r.shown);
-  const date = (field: "startDate" | "dueDate") => <DateProperty issue={issue} field={field} compact startOpen={asked === field} onClosed={() => setAsked(null)} />;
+  const date = (field: "startDate" | "dueDate") => (
+    <DateProperty issue={issue} field={field} compact startOpen={asked === field} onClosed={() => setAsked(null)} />
+  );
   return (
-    <div role="toolbar" aria-label="Properties" data-roving="row" data-region-entry className="mt-1.5 flex flex-wrap items-center gap-1.5">
+    <div
+      role="toolbar"
+      aria-label="Properties"
+      data-roving="row"
+      data-region-entry
+      className="mt-1.5 flex flex-wrap items-center gap-1.5"
+    >
       <StateProperty issue={issue} className={chipClass} compact />
       {has.priority && <PriorityProperty issue={issue} className={chipClass} compact />}
       {has.assignees && <AssigneesProperty issue={issue} className={chipClass} compact />}
-      {issue.delegateId && <DelegateChip issue={issue} className={cn(chipShape, "gap-[5px] font-mono text-[11px]")} compact />}
-      {has.labels && <LabelsProperty issue={issue} className={cn(chipClass, "gap-2.5 [&_[data-slot=label-tag]]:h-auto [&_[data-slot=label-tag]]:border-0 [&_[data-slot=label-tag]]:px-0")} compact />}
+      {issue.delegateId && (
+        <DelegateChip issue={issue} className={cn(chipShape, "gap-[5px] font-mono text-[11px]")} compact />
+      )}
+      {has.labels && (
+        <LabelsProperty
+          issue={issue}
+          className={cn(
+            chipClass,
+            "gap-2.5 [&_[data-slot=label-tag]]:h-auto [&_[data-slot=label-tag]]:border-0 [&_[data-slot=label-tag]]:px-0",
+          )}
+          compact
+        />
+      )}
       {has.cycle && <CycleProperty issue={issue} className={chipClass} compact {...control("cycle")} />}
       {(has.start || has.due) && (
         <span className={cn(chipShape, "gap-1 pl-2")}>
@@ -320,10 +387,23 @@ export const PropertyChips = observer(function PropertyChips({ issue }: { issue:
           {has.due && date("dueDate")}
         </span>
       )}
-      {has.parent && <ParentProperty issue={issue} className={cn(chipClass, "max-w-80")} compact {...control("parent")} />}
+      {has.parent && (
+        <ParentProperty issue={issue} className={cn(chipClass, "max-w-80")} compact {...control("parent")} />
+      )}
       {empty.length > 0 && (
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" className={cn(triggerClass, chipClass, "border-dashed bg-transparent text-ink-3 hover:bg-transparent hover:text-ink")} />}>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                className={cn(
+                  triggerClass,
+                  chipClass,
+                  "border-dashed bg-transparent text-ink-3 hover:bg-transparent hover:text-ink",
+                )}
+              />
+            }
+          >
             <PlusIcon />
             Property
           </DropdownMenuTrigger>

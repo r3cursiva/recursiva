@@ -61,7 +61,9 @@ test("serverImages: a redirect from this server is not followed with the credent
   });
   await new Promise<void>((r) => ours.listen(0, "127.0.0.1", r));
   try {
-    await expect(serverImages(`http://127.0.0.1:${(ours.address() as AddressInfo).port}`, "Bearer secret")(FILE)).rejects.toThrow();
+    await expect(
+      serverImages(`http://127.0.0.1:${(ours.address() as AddressInfo).port}`, "Bearer secret")(FILE),
+    ).rejects.toThrow();
     expect(seen).toStrictEqual([]);
   } finally {
     ours.close();
@@ -74,13 +76,22 @@ test("serverImages: a body over the largest file the server keeps is refused, fr
   /** A body of 40 parts of 1 MiB, over the limit, and how many were read. */
   const long = (headers: HeadersInit = {}) => {
     const read = { parts: 0 };
-    const body = new ReadableStream<Uint8Array>({ pull: (c) => (++read.parts > 40 ? c.close() : c.enqueue(MiB)) }, { highWaterMark: 0 });
-    return { read, load: serverImages(ORIGIN, "Bearer secret", (async () => new Response(body, { headers })) as Fetch) };
+    const body = new ReadableStream<Uint8Array>(
+      { pull: (c) => (++read.parts > 40 ? c.close() : c.enqueue(MiB)) },
+      { highWaterMark: 0 },
+    );
+    return {
+      read,
+      load: serverImages(ORIGIN, "Bearer secret", (async () => new Response(body, { headers })) as Fetch),
+    };
   };
   const said = long({ "content-length": String(FILE_MAX + 1) });
   await expect(said.load(FILE)).rejects.toThrow(/over 26214400 bytes/);
   expect(said.read.parts, "refused from its Content-Length").toBe(0);
   const unsaid = long();
   await expect(unsaid.load(FILE)).rejects.toThrow(/over 26214400 bytes/);
-  expect(unsaid.read.parts <= FILE_MAX / MiB.length + 2, `stopped past the limit, ${unsaid.read.parts} parts read`).toBeTruthy();
+  expect(
+    unsaid.read.parts <= FILE_MAX / MiB.length + 2,
+    `stopped past the limit, ${unsaid.read.parts} parts read`,
+  ).toBeTruthy();
 });

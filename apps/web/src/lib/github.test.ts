@@ -4,8 +4,24 @@ import { checksName, githubWords, pullLive } from "@rsva/display/github";
 import { githubRows, pullLabel, pullRef } from "./github.ts";
 
 const link = (over: Partial<GithubLink>): GithubLink => ({
-  id: "x", issueId: "i", kind: "pull", repo: "acme/infra", number: 1, sha: null, title: "T", state: "open", head: "h", base: "main",
-  review: null, checks: null, failing: 0, author: "a", authorBot: false, at: "2026-10-30T10:00:00Z", closing: true, ...over,
+  id: "x",
+  issueId: "i",
+  kind: "pull",
+  repo: "acme/infra",
+  number: 1,
+  sha: null,
+  title: "T",
+  state: "open",
+  head: "h",
+  base: "main",
+  review: null,
+  checks: null,
+  failing: 0,
+  author: "a",
+  authorBot: false,
+  at: "2026-10-30T10:00:00Z",
+  closing: true,
+  ...over,
 });
 
 test("pull requests go by state, the latest first; commits newest first, apart", () => {
@@ -29,10 +45,26 @@ test("a row's words", () => {
   expect(checksName("pass", 0)).toStrictEqual({ full: "Checks passing", short: "Passing" });
 });
 
-const event = (over: Partial<GithubEvent>): GithubEvent => ({ verb: "merged", repo: "o/r", number: 1, sha: null, title: "T", state: "merged", by: "dan", closing: true, at: "2026-10-30T10:00:00Z", ...over });
+const event = (over: Partial<GithubEvent>): GithubEvent => ({
+  verb: "merged",
+  repo: "o/r",
+  number: 1,
+  sha: null,
+  title: "T",
+  state: "merged",
+  by: "dan",
+  closing: true,
+  at: "2026-10-30T10:00:00Z",
+  ...over,
+});
 
 test("a state move is GitHub's line, with what moved it", () => {
-  expect(githubWords(event({ verb: "opened" }), true)).toStrictEqual({ line: "moved", who: "GitHub", verb: "opened", stays: false });
+  expect(githubWords(event({ verb: "opened" }), true)).toStrictEqual({
+    line: "moved",
+    who: "GitHub",
+    verb: "opened",
+    stays: false,
+  });
   expect(githubWords(event({ verb: "ready" }), true).verb).toBe("marked ready");
   expect(githubWords(event({ verb: "branch" }), true).verb).toBe("created");
   expect(githubWords(event({ verb: "pushed" }), true).verb).toBe("pushed");
@@ -41,11 +73,21 @@ test("a state move is GitHub's line, with what moved it", () => {
 
 test("a merge without a move names nobody first; only a Linked one says the state stays", () => {
   expect(githubWords(event({}), false)).toStrictEqual({ line: "merged", who: null, verb: "merged", stays: false });
-  expect(githubWords(event({ closing: false }), false)).toStrictEqual({ line: "merged", who: null, verb: "merged", stays: true });
+  expect(githubWords(event({ closing: false }), false)).toStrictEqual({
+    line: "merged",
+    who: null,
+    verb: "merged",
+    stays: true,
+  });
 });
 
 test("a commit without a move is its author's line", () => {
-  expect(githubWords(event({ verb: "pushed", number: null, sha: "abc", state: null }), false)).toStrictEqual({ line: "pushed", who: "dan", verb: "pushed", stays: false });
+  expect(githubWords(event({ verb: "pushed", number: null, sha: "abc", state: null }), false)).toStrictEqual({
+    line: "pushed",
+    who: "dan",
+    verb: "pushed",
+    stays: false,
+  });
 });
 
 test("a pull request is named by its number alone while every one shown is of one repository", () => {

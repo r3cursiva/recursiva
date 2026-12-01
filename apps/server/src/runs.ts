@@ -57,9 +57,16 @@ export function stopReason(attempts: readonly RunFacts[]): string | null {
   const failures = attempts.filter(failed);
   if (failures.length >= ATTEMPTS_MAX) return `${failures.length} failed attempts`;
   const blocked = attempts.filter((r) => r.outcome === "blocked").length;
-  if (blocked >= BLOCKED_MAX) return `${blocked} failures of the environment, not of the agent: fix the setup (access, network, tools)`;
+  if (blocked >= BLOCKED_MAX)
+    return `${blocked} failures of the environment, not of the agent: fix the setup (access, network, tools)`;
   const [a, b] = failures.slice(-2);
-  if (a?.outcome === "failed" && b?.outcome === "failed" && a.errorFingerprint !== null && a.errorFingerprint === b.errorFingerprint) return "the same error twice in a row";
+  if (
+    a?.outcome === "failed" &&
+    b?.outcome === "failed" &&
+    a.errorFingerprint !== null &&
+    a.errorFingerprint === b.errorFingerprint
+  )
+    return "the same error twice in a row";
   return null;
 }
 
@@ -76,7 +83,11 @@ export function fingerprint(error: string): string {
   const line = (error.split("\n").find((l) => l.trim()) ?? "").trim().slice(0, FINGERPRINT_CHARS).toLowerCase();
   const normal = line
     .split(/\s+/)
-    .map((word) => (word.includes("/") || word.includes("\\") ? "<path>" : word.replace(/[0-9a-z]+/g, (w) => (w.length >= 6 && /^[0-9a-f]+$/.test(w) && /\d/.test(w) ? "<id>" : w))))
+    .map((word) =>
+      word.includes("/") || word.includes("\\")
+        ? "<path>"
+        : word.replace(/[0-9a-z]+/g, (w) => (w.length >= 6 && /^[0-9a-f]+$/.test(w) && /\d/.test(w) ? "<id>" : w)),
+    )
     .join(" ")
     .replace(/\d/g, "");
   return Bun.CryptoHasher.hash("sha256", normal, "hex").slice(0, 16);
@@ -98,7 +109,10 @@ export interface Tried {
 
 const text = (t: string): DocNode => ({ type: "text", text: t });
 const paragraph = (content: DocNode[]): DocNode => ({ type: "paragraph", content });
-const list = (items: DocNode[][]): DocNode => ({ type: "ordered_list", content: items.map((c) => ({ type: "list_item", content: [paragraph(c)] })) });
+const list = (items: DocNode[][]): DocNode => ({
+  type: "ordered_list",
+  content: items.map((c) => ({ type: "list_item", content: [paragraph(c)] })),
+});
 /** A comment as Markdown, written by the editor's serializer: it escapes what text must not start, and nothing else. */
 const comment = (blocks: DocNode[]) => toMarkdown({ type: "doc", content: blocks }).trimEnd();
 
@@ -149,7 +163,11 @@ const REFUSAL_MAX = 300;
  */
 const stays = (move: StopMove & { moved: false }) =>
   move.refused
-    ? [text(`The move to review was refused (${move.refused.replace(/\s+/g, " ").trim().slice(0, REFUSAL_MAX)}), so the issue stays where it is`)]
+    ? [
+        text(
+          `The move to review was refused (${move.refused.replace(/\s+/g, " ").trim().slice(0, REFUSAL_MAX)}), so the issue stays where it is`,
+        ),
+      ]
     : [text("The project has no review state, so the issue stays where it is")];
 
 /**
@@ -158,11 +176,18 @@ const stays = (move: StopMove & { moved: false }) =>
  * why it stayed). Each on its own line, as text with its inline code and bare URLs: a criterion's other Markdown (a
  * mention, a heading) is quoted, not repeated.
  */
-export function doneComment(stage: string, proof: readonly { criterion: string; evidence: string }[], note: string | null, move: StopMove = { moved: true }): string | null {
+export function doneComment(
+  stage: string,
+  proof: readonly { criterion: string; evidence: string }[],
+  note: string | null,
+  move: StopMove = { moved: true },
+): string | null {
   const refused = !move.moved && move.refused ? [paragraph([...stays(move), text(".")])] : [];
   if (!proof.length && !refused.length) return null;
   return comment([
-    paragraph([text(proof.length ? `Completed the ${stage} stage. Done when, with evidence:` : `Completed the ${stage} stage.`)]),
+    paragraph([
+      text(proof.length ? `Completed the ${stage} stage. Done when, with evidence:` : `Completed the ${stage} stage.`),
+    ]),
     list(proof.map((p) => [...inline(p.criterion), text(" — "), ...inline(p.evidence)])),
     ...(note ? [paragraph(inline(note))] : []),
     ...refused,
@@ -174,18 +199,30 @@ export function doneComment(stage: string, proof: readonly { criterion: string; 
  * pipeline would refuse for its length is refused with the completion instead of after it. A refusal is cut to
  * REFUSAL_MAX and escaping at most doubles a character, which a quoted run of asterisks does.
  */
-export const doneCommentMax = (stage: string, proof: readonly { criterion: string; evidence: string }[], note: string | null): number =>
-  doneComment(stage, proof, note, { moved: false, refused: "*".repeat(REFUSAL_MAX) })?.length ?? 0;
+export const doneCommentMax = (
+  stage: string,
+  proof: readonly { criterion: string; evidence: string }[],
+  note: string | null,
+): number => doneComment(stage, proof, note, { moved: false, refused: "*".repeat(REFUSAL_MAX) })?.length ?? 0;
 
 /** The comment a stop leaves on the issue: why, each attempt (outcome, note, the error's first line), and what resets it. */
 export function stopComment(stage: string, reason: string, tried: readonly Tried[], move: StopMove): string {
   const items = tried.map((t) => {
     const firstLine = t.error?.split("\n").find((l) => l.trim());
-    const parts = [[text(t.outcome)], t.note ? inline(t.note) : [], firstLine ? [text("error: "), ...inline(firstLine.trim().slice(0, 200))] : []].filter((p) => p.length);
+    const parts = [
+      [text(t.outcome)],
+      t.note ? inline(t.note) : [],
+      firstLine ? [text("error: "), ...inline(firstLine.trim().slice(0, 200))] : [],
+    ].filter((p) => p.length);
     return parts.flatMap((p, i) => (i ? [text(" — "), ...p] : p));
   });
   const next = move.moved
     ? [text(`Agents cannot claim the ${stage} stage again until a person moves the issue out of review.`)]
     : [...stays(move), text(`; agents cannot claim the ${stage} stage again until a person changes its state.`)];
-  return comment([paragraph([text(`Stopped the ${stage} loop: ${reason}.`)]), paragraph([text("Tried:")]), list(items), paragraph(next)]);
+  return comment([
+    paragraph([text(`Stopped the ${stage} loop: ${reason}.`)]),
+    paragraph([text("Tried:")]),
+    list(items),
+    paragraph(next),
+  ]);
 }

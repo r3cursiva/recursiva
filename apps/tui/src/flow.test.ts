@@ -12,11 +12,26 @@ test("the dispatch mode is remembered whole: model, effort and executor come bac
   const alone = choiceOf({ model: 1, effort: 2, executor: 0 });
   expect(choiceOf(roundTrip(alone)), "alone").toStrictEqual(alone);
   // A file from before PLNR-388 has the model and the effort only: Claude, alone.
-  expect(choiceOf(picksOf({ model: "sonnet", effort: "low" }, config))).toStrictEqual({ model: "sonnet", effort: "low", executor: null, context: "" });
+  expect(choiceOf(picksOf({ model: "sonnet", effort: "low" }, config))).toStrictEqual({
+    model: "sonnet",
+    effort: "low",
+    executor: null,
+    context: "",
+  });
   // One from before PLNR-394 may name site-dev: Claude, on its model and effort.
-  expect(choiceOf(picksOf(JSON.parse('{"model":"fable","effort":"max","agent":"site-dev","executor":null}'), config))).toStrictEqual({ model: "fable", effort: "max", executor: null, context: "" });
-  expect(choiceOf(picksOf(undefined, config)), "nothing remembered: the config").toStrictEqual({ model: "opus", effort: "high", executor: null, context: "" });
-  expect(picksOf({ model: "gpt", effort: "high", executor: "y" }, config).executor, "what is not known falls back").toBe(0);
+  expect(
+    choiceOf(picksOf(JSON.parse('{"model":"fable","effort":"max","agent":"site-dev","executor":null}'), config)),
+  ).toStrictEqual({ model: "fable", effort: "max", executor: null, context: "" });
+  expect(choiceOf(picksOf(undefined, config)), "nothing remembered: the config").toStrictEqual({
+    model: "opus",
+    effort: "high",
+    executor: null,
+    context: "",
+  });
+  expect(
+    picksOf({ model: "gpt", effort: "high", executor: "y" }, config).executor,
+    "what is not known falls back",
+  ).toBe(0);
 });
 
 test("the executor row passes over the curator's model, and a curator moved onto it works alone", () => {

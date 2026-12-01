@@ -1,5 +1,5 @@
-import { Fragment, useId, type ReactElement, type ReactNode } from "react"
-import { cn } from "../lib/utils.ts"
+import { Fragment, useId, type ReactElement, type ReactNode } from "react";
+import { cn } from "../lib/utils.ts";
 
 /**
  * A few options side by side, one chosen, with a thumb under the chosen option. The options are the browser's own radio
@@ -28,28 +28,40 @@ function Segmented<T extends string>({
   labelClassName,
   countClassName,
 }: {
-  options: readonly { value: T; label: string; icon?: ReactNode; title?: string; disabled?: boolean; count?: ReactNode }[]
-  value: T
-  onChange: (value: T) => void
+  options: readonly {
+    value: T;
+    label: string;
+    icon?: ReactNode;
+    title?: string;
+    disabled?: boolean;
+    count?: ReactNode;
+  }[];
+  value: T;
+  onChange: (value: T) => void;
   /** The group's accessible name. */
-  label: string
-  variant?: keyof typeof LOOK
-  iconOnly?: boolean
-  fill?: boolean
-  wrap?: (option: ReactElement<Record<string, unknown>>, index: number) => ReactNode
-  className?: string
+  label: string;
+  variant?: keyof typeof LOOK;
+  iconOnly?: boolean;
+  fill?: boolean;
+  wrap?: (option: ReactElement<Record<string, unknown>>, index: number) => ReactNode;
+  className?: string;
   /** The label's own box, so a caller can hide it where room runs out (it stays the option's name, as `sr-only`). */
-  labelClassName?: string
+  labelClassName?: string;
   /** The count's own class, so a caller can drop it where room runs out. */
-  countClassName?: string
+  countClassName?: string;
 }) {
-  const name = useId()
-  const look = LOOK[variant]
+  const name = useId();
+  const look = LOOK[variant];
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn("segmented relative border border-control-border p-0.5", fill ? "w-full" : "w-max", look.group, className)}
+      className={cn(
+        "relative border border-control-border p-0.5 segmented",
+        fill ? "w-full" : "w-max",
+        look.group,
+        className,
+      )}
     >
       <span aria-hidden className={cn("segmented-thumb", look.thumb)} />
       {options.map((o, i) => {
@@ -61,19 +73,21 @@ function Segmented<T extends string>({
                 {o.label}
               </span>
             )}
-            {o.count !== undefined && <span className={cn("font-mono text-[10.5px]", look.count, countClassName)}>{o.count}</span>}
+            {o.count !== undefined && (
+              <span className={cn("font-mono text-[10.5px]", look.count, countClassName)}>{o.count}</span>
+            )}
           </>
-        )
+        );
         const option = (
           <label
             title={o.title}
             data-checked={o.value === value || undefined}
             data-disabled={o.disabled || undefined}
             className={cn(
-              "relative flex touch-manipulation items-center gap-1.5 whitespace-nowrap text-ink-2 select-none transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring",
+              "relative flex touch-manipulation items-center gap-1.5 whitespace-nowrap text-ink-2 transition-colors select-none has-focus-visible:ring-2 has-focus-visible:ring-ring",
               look.option,
               variant === "quiet" && (iconOnly ? "px-1.5 max-md:px-2" : "px-2 max-md:px-2.5"),
-              fill && "flex-1 justify-center"
+              fill && "flex-1 justify-center",
             )}
           >
             <input
@@ -90,11 +104,11 @@ function Segmented<T extends string>({
             />
             {content}
           </label>
-        )
-        return <Fragment key={o.value}>{wrap ? wrap(option, i) : option}</Fragment>
+        );
+        return <Fragment key={o.value}>{wrap ? wrap(option, i) : option}</Fragment>;
       })}
     </div>
-  )
+  );
 }
 
 /** A label as wide as its bold self (RSVA-500): the chosen option is medium, so without it the widest option, and with it
@@ -102,7 +116,7 @@ function Segmented<T extends string>({
  * pseudo-element of no height, out of the accessibility tree. Compared: a hidden second span per option (a DOM node each,
  * the `steady` copy RSVA-499 removed) and no weight change on the chosen option (a look the artboards do not have). */
 const BOLD_WIDTH =
-  "inline-grid after:invisible after:h-0 after:overflow-hidden after:font-medium after:select-none after:content-[attr(data-label)]"
+  "inline-grid after:invisible after:h-0 after:overflow-hidden after:font-medium after:select-none after:content-[attr(data-label)]";
 
 /** Each look's group, thumb, option and count. `not-supports-[anchor-scope:--a]:` is the chosen option's own fill where
  * the thumb cannot be anchored. */
@@ -130,6 +144,6 @@ const LOOK = {
       "h-[30px] justify-center gap-[7px] rounded-[5px] px-2.5 text-[12.5px] duration-200 max-md:h-9 not-data-checked:hover:text-ink data-checked:font-medium data-checked:text-ink not-supports-[anchor-scope:--a]:data-checked:bg-panel not-supports-[anchor-scope:--a]:data-checked:shadow-[0_1px_2px_rgb(0_0_0/0.08)]",
     count: "font-normal text-ink-3",
   },
-} as const
+} as const;
 
-export { Segmented }
+export { Segmented };

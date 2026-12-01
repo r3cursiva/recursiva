@@ -10,7 +10,13 @@
 // Keys: 1–9 a tab, V list or board, E (also F) the panel, ⇧V Display, / the panel's query, ⌥← ⌥→ move the tab, ⇧N a new view. Not from the
 // artboards: N (it starts N I), the rename in place and the Edited pill (the panel does both), the footer of hints
 // (ADR 0012 left it out).
-import { DotsThreeIcon, FunnelSimpleIcon, LockSimpleIcon, PlusIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
+import {
+  DotsThreeIcon,
+  FunnelSimpleIcon,
+  LockSimpleIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+} from "@phosphor-icons/react";
 import type { SavedView } from "@rsva/protocol";
 import { formatQuery } from "@rsva/query";
 import type { Project } from "@rsva/schema/models";
@@ -55,12 +61,30 @@ export const ViewTabs = observer(function ViewTabs({ project, list }: { project:
   const shown = shownCount(viewPanel.shown(list), project);
   const phone = useIsPhone();
   return (
-    <div className="flex h-10 shrink-0 items-stretch gap-3 border-b pr-3.5 pl-6 framed:pl-2.5 max-md:h-12 max-md:gap-0 max-md:bg-panel max-md:pr-1 max-md:pl-0">
-      <div ref={tablist} role="tablist" aria-label={`${project.name} views`} className="no-scrollbar relative flex min-w-0 items-stretch gap-4 framed:gap-0.5 overflow-x-auto text-label max-md:gap-2 max-md:px-4">
-        <span ref={line} aria-hidden className="absolute -bottom-px left-0 h-0.5 w-px origin-left bg-ink transition-transform duration-200 ease-out max-md:hidden framed:hidden" />
-        <button type="button" role="tab" aria-selected={all} title="All issues (1)" onClick={() => setActiveTab(project.id, null)} className={tab}>
+    <div className="flex h-10 shrink-0 items-stretch gap-3 border-b pr-3.5 pl-6 max-md:h-12 max-md:gap-0 max-md:bg-panel max-md:pr-1 max-md:pl-0 framed:pl-2.5">
+      <div
+        ref={tablist}
+        role="tablist"
+        aria-label={`${project.name} views`}
+        className="relative no-scrollbar flex min-w-0 items-stretch gap-4 overflow-x-auto text-label max-md:gap-2 max-md:px-4 framed:gap-0.5"
+      >
+        <span
+          ref={line}
+          aria-hidden
+          className="absolute -bottom-px left-0 h-0.5 w-px origin-left bg-ink transition-transform duration-200 ease-out max-md:hidden framed:hidden"
+        />
+        <button
+          type="button"
+          role="tab"
+          aria-selected={all}
+          title="All issues (1)"
+          onClick={() => setActiveTab(project.id, null)}
+          className={tab}
+        >
           All issues
-          <span className="font-mono text-meta text-ink-3 tabular-nums">{all ? shown : store.issuesOf(project.id).length}</span>
+          <span className="font-mono text-meta text-ink-3 tabular-nums">
+            {all ? shown : store.issuesOf(project.id).length}
+          </span>
           {all && list.edited && dot}
         </button>
         {views.map((v, k) => (
@@ -84,7 +108,19 @@ export const ViewTabs = observer(function ViewTabs({ project, list }: { project:
   );
 });
 
-const ViewTab = observer(function ViewTab({ view, project, n, on, shown }: { view: SavedView; project: Project; n: number; on: boolean; shown: number }) {
+const ViewTab = observer(function ViewTab({
+  view,
+  project,
+  n,
+  on,
+  shown,
+}: {
+  view: SavedView;
+  project: Project;
+  n: number;
+  on: boolean;
+  shown: number;
+}) {
   return (
     <span className="group/tab flex shrink-0 items-stretch">
       <button
@@ -98,7 +134,9 @@ const ViewTab = observer(function ViewTab({ view, project, n, on, shown }: { vie
         <ViewIcon name={view.icon} />
         <span className="max-w-48 truncate">{view.name}</span>
         {!view.shared && <LockSimpleIcon aria-label="Only you" className="size-3 text-ink-3" />}
-        <span className="font-mono text-meta text-ink-3 tabular-nums">{on ? shown : viewCount(view.id, project.id)}</span>
+        <span className="font-mono text-meta text-ink-3 tabular-nums">
+          {on ? shown : viewCount(view.id, project.id)}
+        </span>
         {viewState(view.id).edited && dot}
       </button>
       <LazyMenu
@@ -130,7 +168,15 @@ const ViewTab = observer(function ViewTab({ view, project, n, on, shown }: { vie
  * View and Display. The count only in the header (no project): on the tab row the open tab has it. `controls`: the last
  * three are here, not in the project's header.
  */
-export const ViewTools = observer(function ViewTools({ list: base, project, controls = true }: { list: ProjectView; project: Project | null; controls?: boolean }) {
+export const ViewTools = observer(function ViewTools({
+  list: base,
+  project,
+  controls = true,
+}: {
+  list: ProjectView;
+  project: Project | null;
+  controls?: boolean;
+}) {
   const list = viewPanel.shown(base);
   const summary = formatQuery(list.filter, queryContext(list.scope));
   const n = project ? null : shownCount(list, project);
@@ -162,7 +208,15 @@ export const ViewTools = observer(function ViewTools({ list: base, project, cont
  * List or Board is in Display's popover (PLNR-400): the row keeps its width for the tabs, and V still switches.
  * `data-view-tools`: a press here keeps the docked View panel open, which follows each change (RSVA-385).
  */
-export const ViewControls = observer(function ViewControls({ list: base, project, labels = false }: { list: ProjectView; project: Project | null; labels?: boolean }) {
+export const ViewControls = observer(function ViewControls({
+  list: base,
+  project,
+  labels = false,
+}: {
+  list: ProjectView;
+  project: Project | null;
+  labels?: boolean;
+}) {
   const list = viewPanel.shown(base);
   const filters = activeKeys(list.filter).length + (list.filter.text?.trim() ? 1 : 0);
   return (
@@ -189,19 +243,39 @@ export const ViewControls = observer(function ViewControls({ list: base, project
 });
 
 // On a phone a 44px target with the icon in its middle: 12px each side, so the row's 4px end puts the last icon 16px from the edge.
-const TOOL = "gap-1.5 rounded-[5px] border-0 px-2 text-[13px]/[1.4] font-normal text-ink active:scale-100! max-md:h-11 max-md:min-w-11 max-md:px-3";
+const TOOL =
+  "gap-1.5 rounded-[5px] border-0 px-2 text-[13px]/[1.4] font-normal text-ink active:scale-100! max-md:h-11 max-md:min-w-11 max-md:px-3";
 
 /**
  * Display's button (ADR 0045): in the list's tools, and in the View panel's footer, as the panel covers the tab row;
  * there `iconOnly`, so the footer keeps room for its status.
  */
-export function DisplayTool({ list, project, iconOnly = false }: { list: ProjectView; project: Project | null; iconOnly?: boolean }) {
+export function DisplayTool({
+  list,
+  project,
+  iconOnly = false,
+}: {
+  list: ProjectView;
+  project: Project | null;
+  iconOnly?: boolean;
+}) {
   return (
     <LazyMenu
       menu={DisplayMenu}
       props={{ list, project }}
       button={(props, open) => (
-        <Button type="button" variant="ghost" title={`Group, order and properties (${keys("shift", "V")})`} onPointerEnter={loadEditChunk} className={TOOL} {...props} data-display-tool aria-label="Display" aria-haspopup="dialog" aria-expanded={open}>
+        <Button
+          type="button"
+          variant="ghost"
+          title={`Group, order and properties (${keys("shift", "V")})`}
+          onPointerEnter={loadEditChunk}
+          className={TOOL}
+          {...props}
+          data-display-tool
+          aria-label="Display"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+        >
           <SlidersHorizontalIcon className="size-3.5 max-md:size-5" />
           {!iconOnly && <span className={cn("max-md:hidden", HEAD_FIT.layout)}>Display</span>}
         </Button>
@@ -212,7 +286,10 @@ export function DisplayTool({ list, project, iconOnly = false }: { list: Project
 
 /** ⇧V and the palette press Display's button, the View panel's first: the popover's state and its chunk stay with it. */
 export function toggleDisplay(): void {
-  (document.querySelector<HTMLElement>("[data-slot=view-panel]:not([data-leaving]) [data-display-tool]") ?? document.querySelector<HTMLElement>("[data-display-tool]"))?.click();
+  (
+    document.querySelector<HTMLElement>("[data-slot=view-panel]:not([data-leaving]) [data-display-tool]") ??
+    document.querySelector<HTMLElement>("[data-display-tool]")
+  )?.click();
 }
 
 function openPanel(list: ProjectView, project: Project | null, focusQuery = false): void {
@@ -228,7 +305,12 @@ function openPanel(list: ProjectView, project: Project | null, focusQuery = fals
  * again when one changes width (a count, a rename), after layout and before paint, so this forces no layout. The tabs
  * re-render on every change to the project's issues: `tabs` (the open tab and the tab order) keeps that from starting over.
  */
-function useTabLine(list: RefObject<HTMLElement | null>, line: RefObject<HTMLElement | null>, projectId: string, tabs: string): void {
+function useTabLine(
+  list: RefObject<HTMLElement | null>,
+  line: RefObject<HTMLElement | null>,
+  projectId: string,
+  tabs: string,
+): void {
   const placed = useRef<string | null>(null);
   useLayoutEffect(() => {
     const box = list.current;
@@ -272,7 +354,12 @@ function displayKey(e: KeyboardEvent): boolean {
   if (!e.shiftKey || e.key.toLowerCase() !== "v") return false;
   const t = e.target instanceof Element ? e.target : null;
   if (!t?.closest("[data-slot=view-panel]")) return !ignoredKey(e);
-  return !(e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, [contenteditable=''], [contenteditable=true]"));
+  return !(
+    e.metaKey ||
+    e.ctrlKey ||
+    e.altKey ||
+    t.closest("input, textarea, [contenteditable=''], [contenteditable=true]")
+  );
 }
 
 /** The keys of a list with views; `tabs` only on a project's page (null on a view's own page). */
@@ -286,7 +373,14 @@ export function useViewKeys(list: ProjectView, project: Project | null, tabs: re
       }
       if (viewPanel.open) return;
       const saved = list.saved;
-      if (e.altKey && !e.metaKey && !e.ctrlKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") && saved && project) {
+      if (
+        e.altKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        (e.key === "ArrowLeft" || e.key === "ArrowRight") &&
+        saved &&
+        project
+      ) {
         e.preventDefault();
         void loadEditChunk().then((m) => m.moveTab(saved, project.id, e.key === "ArrowLeft" ? -1 : 1));
         return;

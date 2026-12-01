@@ -38,7 +38,10 @@ export function uploadPlugin(onFiles: FileHandler): Plugin {
       apply(tr, set) {
         let next = set.map(tr.mapping, tr.doc);
         const m = tr.getMeta(key) as Meta | undefined;
-        if (m && "add" in m) next = next.add(tr.doc, [Decoration.widget(m.add.pos, () => placeholder(m.add.name), { id: m.add.id, side: -1 })]);
+        if (m && "add" in m)
+          next = next.add(tr.doc, [
+            Decoration.widget(m.add.pos, () => placeholder(m.add.name), { id: m.add.id, side: -1 }),
+          ]);
         if (m && "remove" in m) next = next.remove(next.find(undefined, undefined, (spec) => spec.id === m.remove));
         return next;
       },
@@ -78,7 +81,8 @@ function placeholderAt(state: EditorState, id: object): number | null {
  */
 function landing(state: EditorState, at: number): number {
   const $at = state.doc.resolve(at);
-  const others = $at.depth > 0 && $at.parent.content.size === 0 && key.getState(state)!.find($at.start(), $at.end()).length > 1;
+  const others =
+    $at.depth > 0 && $at.parent.content.size === 0 && key.getState(state)!.find($at.start(), $at.end()).length > 1;
   return others ? $at.after() : at;
 }
 

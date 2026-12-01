@@ -12,7 +12,14 @@ import type { PendingInvite } from "@rsva/protocol";
 import { ASSIGNABLE_ROLES, type AssignableRole, type User } from "@rsva/schema/models";
 import { Badge } from "@rsva/ui/components/badge";
 import { Button } from "@rsva/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@rsva/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@rsva/ui/components/dialog";
 import { EmailInput } from "@rsva/ui/components/email-input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@rsva/ui/components/input-group";
 import { Label } from "@rsva/ui/components/label";
@@ -41,7 +48,9 @@ const ROLE_HINT: Record<AssignableRole, string> = {
 
 /** Members of the open workspace: owner, admins, members, each by name. Someone who left keeps a row with role null. */
 function members(): User[] {
-  return [...store.users.values()].filter((u) => u.role).sort((a, b) => RANK[a.role!] - RANK[b.role!] || a.name.localeCompare(b.name));
+  return [...store.users.values()]
+    .filter((u) => u.role)
+    .sort((a, b) => RANK[a.role!] - RANK[b.role!] || a.name.localeCompare(b.name));
 }
 
 export const memberCount = (): number | undefined => (store.status === "loading" ? undefined : members().length);
@@ -57,7 +66,8 @@ export const Members = observer(function Members({ ws }: { ws: string }) {
   const [invites, setInvites] = useState<PendingInvite[] | null>(null);
   const admin = viewerCan("members.manage");
   const reload = useCallback(() => {
-    if (admin) peopleApi.invites(ws).then(setInvites, (e: unknown) => notice.show(`Could not load invites: ${String(e)}`));
+    if (admin)
+      peopleApi.invites(ws).then(setInvites, (e: unknown) => notice.show(`Could not load invites: ${String(e)}`));
   }, [ws, admin]);
   useEffect(reload, [reload]);
   const closeInvite = () => {
@@ -76,7 +86,12 @@ export const Members = observer(function Members({ ws }: { ws: string }) {
           <h2 id="members-h" className="m-0 text-[15px] font-semibold">
             {all.length} {all.length === 1 ? "member" : "members"}
           </h2>
-          <InputGroup className={cn(fieldClass, "ml-auto w-60 max-w-full dark:bg-field has-[[data-slot=input-group-control]:focus-visible]:border-ink-3 max-md:order-last max-md:ml-0 max-md:w-full")}>
+          <InputGroup
+            className={cn(
+              fieldClass,
+              "ml-auto w-60 max-w-full has-[[data-slot=input-group-control]:focus-visible]:border-ink-3 dark:bg-field max-md:order-last max-md:ml-0 max-md:w-full",
+            )}
+          >
             <InputGroupAddon className="py-0 pl-0">
               <MagnifyingGlassIcon className="size-3.5 shrink-0 text-ink-3" />
             </InputGroupAddon>
@@ -101,7 +116,9 @@ export const Members = observer(function Members({ ws }: { ws: string }) {
           ))}
           {shown.length === 0 && <p className="m-0 p-5 text-center text-label text-ink-3">Nobody matches “{query}”.</p>}
         </div>
-        <p className="m-0 text-xs text-ink-3">The owner's role changes only by a transfer of ownership. Agents are members that work through API tokens.</p>
+        <p className="m-0 text-xs text-ink-3">
+          The owner's role changes only by a transfer of ownership. Agents are members that work through API tokens.
+        </p>
       </section>
       <MemberRights admin={admin} />
       <Triagers admin={admin} />
@@ -127,7 +144,8 @@ const WHO = [
  */
 const MemberRights = observer(function MemberRights({ admin }: { admin: boolean }) {
   const rights = store.workspace?.memberRights ?? [];
-  const set = (right: MemberRight, open: boolean) => store.updateWorkspace({ memberRights: MEMBER_RIGHTS.filter((r) => (r === right ? open : rights.includes(r))) });
+  const set = (right: MemberRight, open: boolean) =>
+    store.updateWorkspace({ memberRights: MEMBER_RIGHTS.filter((r) => (r === right ? open : rights.includes(r))) });
   return (
     <section aria-labelledby="rights-h" className="flex flex-col gap-2.5">
       <h2 id="rights-h" className="m-0 text-[15px] font-semibold">
@@ -137,14 +155,23 @@ const MemberRights = observer(function MemberRights({ admin }: { admin: boolean 
         {RIGHT_ROWS.map((r) => (
           <ChoiceRow key={r.right} name={r.name} hint={r.hint}>
             {admin ? (
-              <Segmented variant="quiet" label={r.name} options={WHO} value={rights.includes(r.right) ? "members" : "admins"} onChange={(v) => set(r.right, v === "members")} />
+              <Segmented
+                variant="quiet"
+                label={r.name}
+                options={WHO}
+                value={rights.includes(r.right) ? "members" : "admins"}
+                onChange={(v) => set(r.right, v === "members")}
+              />
             ) : (
               <span className="text-label text-ink-2">{rights.includes(r.right) ? "All members" : "Admins"}</span>
             )}
           </ChoiceRow>
         ))}
       </div>
-      <p className="m-0 text-xs text-ink-3">Agents are members: their tokens change what members can, never more. States and labels marked Only people stay with people.</p>
+      <p className="m-0 text-xs text-ink-3">
+        Agents are members: their tokens change what members can, never more. States and labels marked Only people stay
+        with people.
+      </p>
     </section>
   );
 });
@@ -161,7 +188,8 @@ const TRIAGE_WHO = [
 const Triagers = observer(function Triagers({ admin }: { admin: boolean }) {
   const named = store.workspace?.triagers ?? [];
   const people = members().filter((u) => u.kind === "human");
-  const set = (id: string, on: boolean) => store.updateWorkspace({ triagers: on ? [...named.filter((x) => x !== id), id] : named.filter((x) => x !== id) });
+  const set = (id: string, on: boolean) =>
+    store.updateWorkspace({ triagers: on ? [...named.filter((x) => x !== id), id] : named.filter((x) => x !== id) });
   return (
     <section aria-labelledby="triage-h" className="flex flex-col gap-2.5">
       <h2 id="triage-h" className="m-0 text-[15px] font-semibold">
@@ -173,7 +201,13 @@ const Triagers = observer(function Triagers({ admin }: { admin: boolean }) {
           return (
             <ChoiceRow key={u.id} name={u.name} hint={u.email}>
               {admin ? (
-                <Segmented variant="quiet" label={`${u.name} triages`} options={TRIAGE_WHO} value={on ? "yes" : "no"} onChange={(v) => set(u.id, v === "yes")} />
+                <Segmented
+                  variant="quiet"
+                  label={`${u.name} triages`}
+                  options={TRIAGE_WHO}
+                  value={on ? "yes" : "no"}
+                  onChange={(v) => set(u.id, v === "yes")}
+                />
               ) : (
                 <span className="text-label text-ink-2">{on ? "Triages" : "No"}</span>
               )}
@@ -182,7 +216,9 @@ const Triagers = observer(function Triagers({ admin }: { admin: boolean }) {
         })}
       </div>
       <p className="m-0 text-xs text-ink-3">
-        {named.length ? "Only these people see Triage: proposals and the reviews of what agents made." : "Nobody is chosen: every owner and admin triages. Choose people to narrow it."}
+        {named.length
+          ? "Only these people see Triage: proposals and the reviews of what agents made."
+          : "Nobody is chosen: every owner and admin triages. Choose people to narrow it."}
       </p>
     </section>
   );
@@ -194,7 +230,10 @@ const MemberRow = observer(function MemberRow({ user, admin }: { user: User; adm
   // Admins change anyone but the owner and themselves; the server checks the same (sync/members.ts).
   const editable = admin && user.role !== "owner" && !you;
   return (
-    <div role="row" className="flex flex-col border-b transition-colors duration-200 last:border-b-0 hover:bg-row-hover">
+    <div
+      role="row"
+      className="flex flex-col border-b transition-colors duration-200 last:border-b-0 hover:bg-row-hover"
+    >
       <div className="grid min-h-12 grid-cols-[minmax(0,1fr)_140px_36px] items-center gap-3 px-3 py-1.5 max-sm:grid-cols-[minmax(0,1fr)_auto_36px]">
         <span role="cell" className="flex min-w-0 items-center gap-2.5">
           <UserAvatar {...face(user)} className={cn("size-7", user.kind === "agent" && "rounded-[7px]")} />
@@ -227,7 +266,13 @@ const MemberRow = observer(function MemberRow({ user, admin }: { user: User; adm
         <span role="cell">
           {editable && (
             <Hint label="Remove from the workspace">
-              <Button variant="ghost" size="icon-sm" aria-label={`Remove ${user.name}`} aria-expanded={removing} onClick={() => setRemoving(!removing)}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Remove ${user.name}`}
+                aria-expanded={removing}
+                onClick={() => setRemoving(!removing)}
+              >
                 <TrashIcon />
               </Button>
             </Hint>
@@ -245,8 +290,8 @@ const MemberRow = observer(function MemberRow({ user, admin }: { user: User; adm
               notice.show(`${user.name} removed`);
             }}
           >
-            <span className="font-semibold text-ink">Remove {user.name}?</span> Access ends at once, open tabs too. Their issues, comments and history stay; an admin can
-            invite them back.
+            <span className="font-semibold text-ink">Remove {user.name}?</span> Access ends at once, open tabs too.
+            Their issues, comments and history stay; an admin can invite them back.
           </ConfirmBar>
         </div>
       )}
@@ -254,7 +299,15 @@ const MemberRow = observer(function MemberRow({ user, admin }: { user: User; adm
   );
 });
 
-function PendingInvites({ ws, invites, onChange }: { ws: string; invites: PendingInvite[] | null; onChange: (i: PendingInvite[]) => void }) {
+function PendingInvites({
+  ws,
+  invites,
+  onChange,
+}: {
+  ws: string;
+  invites: PendingInvite[] | null;
+  onChange: (i: PendingInvite[]) => void;
+}) {
   return (
     <section aria-labelledby="invites-h" className="flex flex-col gap-2.5">
       <h2 id="invites-h" className="m-0 text-[15px] font-semibold">
@@ -263,15 +316,23 @@ function PendingInvites({ ws, invites, onChange }: { ws: string; invites: Pendin
       {invites === null ? (
         <p className="m-0 text-label text-ink-3">Loading…</p>
       ) : invites.length === 0 ? (
-        <ListNote>No pending invites. Invites show here until they are accepted or revoked; a link works for 7 days.</ListNote>
+        <ListNote>
+          No pending invites. Invites show here until they are accepted or revoked; a link works for 7 days.
+        </ListNote>
       ) : (
         <div className={listBox}>
           {invites.map((i) => {
             const expired = Date.parse(i.expiresAt) <= Date.now();
             return (
-              <div key={i.id} className="grid min-h-12 grid-cols-[minmax(0,1fr)_80px_auto] items-center gap-3 border-b px-3 py-1.5 transition-colors duration-200 last:border-b-0 hover:bg-row-hover max-sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div
+                key={i.id}
+                className="grid min-h-12 grid-cols-[minmax(0,1fr)_80px_auto] items-center gap-3 border-b px-3 py-1.5 transition-colors duration-200 last:border-b-0 hover:bg-row-hover max-sm:grid-cols-[minmax(0,1fr)_auto]"
+              >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-faint text-[10.5px] font-semibold text-ink-3 uppercase">
+                  <span
+                    aria-hidden
+                    className="grid size-7 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-faint text-[10.5px] font-semibold text-ink-3 uppercase"
+                  >
                     {i.email[0]}
                   </span>
                   <span className="flex min-w-0 flex-col">
@@ -287,7 +348,12 @@ function PendingInvites({ ws, invites, onChange }: { ws: string; invites: Pendin
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => void reported(peopleApi.resend(ws, i.id).then((r) => onChange(invites.map((x) => (x.id === i.id ? r : x)))), `Invite sent again to ${i.email}`)}
+                    onClick={() =>
+                      void reported(
+                        peopleApi.resend(ws, i.id).then((r) => onChange(invites.map((x) => (x.id === i.id ? r : x)))),
+                        `Invite sent again to ${i.email}`,
+                      )
+                    }
                   >
                     {expired ? "Send again" : "Resend"}
                   </Button>
@@ -295,7 +361,12 @@ function PendingInvites({ ws, invites, onChange }: { ws: string; invites: Pendin
                     variant="ghost"
                     size="sm"
                     className="text-signal-text"
-                    onClick={() => void reported(peopleApi.revoke(ws, i.id).then(() => onChange(invites.filter((x) => x.id !== i.id))), `Invite for ${i.email} revoked`)}
+                    onClick={() =>
+                      void reported(
+                        peopleApi.revoke(ws, i.id).then(() => onChange(invites.filter((x) => x.id !== i.id))),
+                        `Invite for ${i.email} revoked`,
+                      )
+                    }
                   >
                     Revoke
                   </Button>
@@ -310,7 +381,17 @@ function PendingInvites({ ws, invites, onChange }: { ws: string; invites: Pendin
 }
 
 /** Emails and a role; the server leaves out members, sends each address its own link. */
-function InviteDialog({ ws, open, onClose, onSent }: { ws: string; open: boolean; onClose: () => void; onSent: () => void }) {
+function InviteDialog({
+  ws,
+  open,
+  onClose,
+  onSent,
+}: {
+  ws: string;
+  open: boolean;
+  onClose: () => void;
+  onSent: () => void;
+}) {
   const [emails, setEmails] = useState<string[]>([]);
   const [draft, setDraft] = useState(false);
   const [role, setRole] = useState<AssignableRole>("member");
@@ -324,7 +405,10 @@ function InviteDialog({ ws, open, onClose, onSent }: { ws: string; open: boolean
       const r = await peopleApi.invite(ws, emails, role);
       const sent = r.invited.length;
       notice.show(
-        [sent ? (sent === 1 ? `Invite sent to ${r.invited[0]!.email}` : `${sent} invites sent`) : "", r.members.length ? `already in: ${r.members.join(", ")}` : ""]
+        [
+          sent ? (sent === 1 ? `Invite sent to ${r.invited[0]!.email}` : `${sent} invites sent`) : "",
+          r.members.length ? `already in: ${r.members.join(", ")}` : "",
+        ]
           .filter(Boolean)
           .join("; "),
       );
@@ -336,7 +420,9 @@ function InviteDialog({ ws, open, onClose, onSent }: { ws: string; open: boolean
       <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle>Invite to {store.workspace?.name ?? ws}</DialogTitle>
-          <DialogDescription>Each person gets an email with a link that works for 7 days. They sign in with a code sent to that address.</DialogDescription>
+          <DialogDescription>
+            Each person gets an email with a link that works for 7 days. They sign in with a code sent to that address.
+          </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">

@@ -41,7 +41,11 @@ const ALL_LEVELS: readonly Level[] = ["milestones", ...HISTORY_LEVELS];
 
 const LEVELS: readonly { value: Level; label: string; hint: string }[] = [
   { value: "milestones", label: "Milestones", hint: "Cycle starts and ends" },
-  { value: "outcomes", label: "Outcomes", hint: "Issues created and closed, pull requests merged, reviews and approvals. An issue's day folds into one line." },
+  {
+    value: "outcomes",
+    label: "Outcomes",
+    hint: "Issues created and closed, pull requests merged, reviews and approvals. An issue's day folds into one line.",
+  },
   { value: "steps", label: "Steps", hint: "Every move, assignment, comment and pull request, by issue" },
   { value: "everything", label: "Everything", hint: "The full log, every field change too" },
 ];
@@ -141,7 +145,13 @@ export const ProjectHistory = observer(function ProjectHistory({ ws, project }: 
   });
 
   // Archived and deleted issues were created in the project too.
-  const issues = feed ? [...store.issuesOf(project.id), ...store.issuesOf(project.id, "archived"), ...store.issuesOf(project.id, "deleted")] : [];
+  const issues = feed
+    ? [
+        ...store.issuesOf(project.id),
+        ...store.issuesOf(project.id, "archived"),
+        ...store.issuesOf(project.id, "deleted"),
+      ]
+    : [];
   const steps = feed ? stepsOf(issues, feed.entries, feed.comments, feed.older) : [];
   const ready = feed?.status === "ready";
   // The switch means something only when people and agents both acted (or while it is not known yet); else "All" is the view.
@@ -152,9 +162,13 @@ export const ProjectHistory = observer(function ProjectHistory({ ws, project }: 
   const day = localToday();
   const cycles = milestones ? cycleDays(store.cyclesOf(project.id), day) : [];
   const settings = feed ? feed.settings.filter((e) => !e.by || !view.hidden.has(e.by)) : [];
-  const days = ready ? foldHistory(shown, { level: view.level as HistoryLevel, who, isAgent, stateKind }, settings) : [];
+  const days = ready
+    ? foldHistory(shown, { level: view.level as HistoryLevel, who, isAgent, stateKind }, settings)
+    : [];
   const rows = milestones ? cycles.reduce((n, d) => n + d.rows.length, 0) : days.reduce((n, d) => n + d.rows.length, 0);
-  const actors = [...new Set(steps.map((s) => s.by).filter((x): x is string => !!x))].filter((a) => who === "all" || (who === "agents") === isAgent(a));
+  const actors = [...new Set(steps.map((s) => s.by).filter((x): x is string => !!x))].filter(
+    (a) => who === "all" || (who === "agents") === isAgent(a),
+  );
   const counts = new Map<string, number>();
   for (const s of steps) if (s.by) counts.set(s.by, (counts.get(s.by) ?? 0) + 1);
   const span = cycles.length > 1 ? `${formatDate(cycles.at(-1)!.key)} – ${formatDate(cycles[0]!.key)}` : null;
@@ -164,32 +178,62 @@ export const ProjectHistory = observer(function ProjectHistory({ ws, project }: 
       <ProjectHeader ws={ws} project={project}>
         <SettingsLink ws={ws} project={project} />
       </ProjectHeader>
-      <div role="toolbar" aria-label="History controls" className="no-scrollbar flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-2 border-b bg-ground px-[22px] py-2 max-md:flex-nowrap max-md:gap-x-2.5 max-md:overflow-x-auto max-md:bg-panel max-md:px-4">
+      <div
+        role="toolbar"
+        aria-label="History controls"
+        className="no-scrollbar flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-2 border-b bg-ground px-[22px] py-2 max-md:flex-nowrap max-md:gap-x-2.5 max-md:overflow-x-auto max-md:bg-panel max-md:px-4"
+      >
         <Dial level={view.level} />
         {!milestones && (
           <>
-            <Separator aria-hidden orientation="vertical" className="h-[22px] data-vertical:self-center max-md:hidden" />
-            {mixed && <Segmented label="Who" variant="quiet" options={WHO} value={view.who} onChange={(w) => view.setWho(w)} />}
+            <Separator
+              aria-hidden
+              orientation="vertical"
+              className="h-[22px] data-vertical:self-center max-md:hidden"
+            />
+            {mixed && (
+              <Segmented label="Who" variant="quiet" options={WHO} value={view.who} onChange={(w) => view.setWho(w)} />
+            )}
             {actors.length > 1 && <ActorFilter actors={actors} counts={counts} />}
           </>
         )}
         <span className="flex-auto max-md:hidden" />
         {span && <span className="font-mono text-[11px] whitespace-nowrap text-ink-3 max-md:hidden">{span}</span>}
-        {(milestones || ready) && <span className="font-mono text-[11px] whitespace-nowrap text-ink-3 tabular-nums">{rowCount(view.level, rows)}</span>}
+        {(milestones || ready) && (
+          <span className="font-mono text-[11px] whitespace-nowrap text-ink-3 tabular-nums">
+            {rowCount(view.level, rows)}
+          </span>
+        )}
       </div>
       <main ref={area} className="min-h-0 flex-1 overflow-auto">
         <div className="max-w-[1060px] pr-7 pb-12 pl-[22px] max-md:px-4">
           {feed?.status === "loading" && <Skeleton className="mt-5 h-4 w-64" />}
-          {feed?.status === "error" && <p className="mt-5 text-[13px] text-ink-3">The history could not be loaded. It will retry when you come back to this page.</p>}
-          {ready && days.length === 0 && <p className="mt-5 text-[13px] text-ink-3">Nothing has happened in this project yet.</p>}
+          {feed?.status === "error" && (
+            <p className="mt-5 text-[13px] text-ink-3">
+              The history could not be loaded. It will retry when you come back to this page.
+            </p>
+          )}
+          {ready && days.length === 0 && (
+            <p className="mt-5 text-[13px] text-ink-3">Nothing has happened in this project yet.</p>
+          )}
           {milestones && cycles.length === 0 && (
             <p className="mt-5 text-[13px] text-ink-3">
               No cycles in this project yet.<span className="pointer-coarse:hidden"> Press = for more detail.</span>
             </p>
           )}
-          {milestones ? <Milestones days={cycles} today={day} now={now} ws={ws} project={project} /> : <Chronology days={days} now={now} ws={ws} project={project} level={view.level} />}
+          {milestones ? (
+            <Milestones days={cycles} today={day} now={now} ws={ws} project={project} />
+          ) : (
+            <Chronology days={days} now={now} ws={ws} project={project} level={view.level} />
+          )}
           {feed?.hasOlder && (
-            <Button variant="ghost" size="sm" className="mt-3 ml-[84px] text-ink-3 max-md:ml-0" disabled={feed.loadingOlder} onClick={() => feed.loadOlder()}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-3 ml-[84px] text-ink-3 max-md:ml-0"
+              disabled={feed.loadingOlder}
+              onClick={() => feed.loadOlder()}
+            >
               {feed.loadingOlder ? "Loading older history…" : "Show older history"}
             </Button>
           )}
@@ -227,7 +271,11 @@ function Dial({ level }: { level: Level }) {
     icon: (
       <span aria-hidden className="inline-flex items-end gap-0.5">
         {[4, 7, 10, 13].map((h, j) => (
-          <i key={h} className="block w-[3px] rounded-[1px] bg-current" style={{ height: h, opacity: j <= i ? 1 : 0.3 }} />
+          <i
+            key={h}
+            className="block w-[3px] rounded-[1px] bg-current"
+            style={{ height: h, opacity: j <= i ? 1 : 0.3 }}
+          />
         ))}
       </span>
     ),
@@ -249,27 +297,50 @@ function Dial({ level }: { level: Level }) {
  * and a check each, grouped and counted. It stays one control however many there are; a chip per actor wrapped into
  * rows on a wide screen and scrolled sideways on a phone.
  */
-const ActorFilter = observer(function ActorFilter({ actors, counts }: { actors: readonly string[]; counts: ReadonlyMap<string, number> }) {
+const ActorFilter = observer(function ActorFilter({
+  actors,
+  counts,
+}: {
+  actors: readonly string[];
+  counts: ReadonlyMap<string, number>;
+}) {
   const users = actors
     .map((id) => store.users.get(id))
     .filter((u): u is User => !!u)
     .sort((a, b) => GROUP_ORDER.indexOf(groupOf(a)) - GROUP_ORDER.indexOf(groupOf(b)) || a.name.localeCompare(b.name));
   const ids = users.map((u) => u.id);
   const hidden = ids.filter((id) => view.hidden.has(id)).length;
-  const faces = users.filter((u) => !view.hidden.has(u.id)).map((u) => (u.kind === "human" ? face(u) : { name: u.name, mark: <ActorFace user={u} className="size-5" /> }));
+  const faces = users
+    .filter((u) => !view.hidden.has(u.id))
+    .map((u) => (u.kind === "human" ? face(u) : { name: u.name, mark: <ActorFace user={u} className="size-5" /> }));
   return (
     <SearchSelect
       multiple
       className="w-64"
       placeholder="Show lines by…"
-      options={users.map((u) => ({ value: u.id, label: u.name, icon: <ActorFace user={u} className="size-4" />, group: groupOf(u), meta: counts.get(u.id) ?? 0 }))}
+      options={users.map((u) => ({
+        value: u.id,
+        label: u.name,
+        icon: <ActorFace user={u} className="size-4" />,
+        group: groupOf(u),
+        meta: counts.get(u.id) ?? 0,
+      }))}
       value={ids.filter((id) => !view.hidden.has(id))}
       onChange={(shown) => view.showOnly(ids, shown)}
-      footer={hidden > 0 && <SearchSelectAction onClick={() => view.showOnly(ids, ids)}>Show everyone</SearchSelectAction>}
+      footer={
+        hidden > 0 && <SearchSelectAction onClick={() => view.showOnly(ids, ids)}>Show everyone</SearchSelectAction>
+      }
       trigger={
-        <Button variant="outline" size="sm" aria-label={hidden ? `Actors, ${hidden} hidden` : "Actors"} className="shrink-0 rounded-full pl-2 max-md:rounded-full max-md:pl-2.5">
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={hidden ? `Actors, ${hidden} hidden` : "Actors"}
+          className="shrink-0 rounded-full pl-2 max-md:rounded-full max-md:pl-2.5"
+        >
           {faces.length > 0 && <UserAvatarStack people={faces} max={3} />}
-          <span className={cn("tabular-nums", hidden ? "text-ink" : "text-ink-2")}>{hidden ? `${hidden} hidden` : users.length}</span>
+          <span className={cn("tabular-nums", hidden ? "text-ink" : "text-ink-2")}>
+            {hidden ? `${hidden} hidden` : users.length}
+          </span>
           <CaretDownIcon className="text-ink-3" />
         </Button>
       }
@@ -278,9 +349,14 @@ const ActorFilter = observer(function ActorFilter({ actors, counts }: { actors: 
 });
 
 const GROUP_ORDER = ["Agents", "People", "Bots"] as const;
-const groupOf = (u: User): (typeof GROUP_ORDER)[number] => (u.kind === "agent" ? "Agents" : u.kind === "bot" ? "Bots" : "People");
+const groupOf = (u: User): (typeof GROUP_ORDER)[number] =>
+  u.kind === "agent" ? "Agents" : u.kind === "bot" ? "Bots" : "People";
 
 /** An actor's face: an agent's square, a bot's mark, a person's avatar. */
 function ActorFace({ user, className }: { user: User; className: string }) {
-  return user.kind === "agent" ? <AgentAvatar name={user.name} className={className} /> : <PersonFace user={user} className={className} />;
+  return user.kind === "agent" ? (
+    <AgentAvatar name={user.name} className={className} />
+  ) : (
+    <PersonFace user={user} className={className} />
+  );
 }

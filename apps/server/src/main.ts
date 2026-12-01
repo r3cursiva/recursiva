@@ -58,7 +58,17 @@ mailLog = (msg) => app.log.warn(msg);
 if (staticError) app.log.warn({ webDist }, "no web build, serving API only");
 else app.log.info({ files: files.size, webDist }, "static loaded");
 
-const stopNotifier = notify ? startNotifier(mailer, PUBLIC_ORIGIN ?? `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`, app.log, telegramLive?.api ?? null, inbound?.domain ?? null, pushLive, blobs) : async () => {};
+const stopNotifier = notify
+  ? startNotifier(
+      mailer,
+      PUBLIC_ORIGIN ?? `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`,
+      app.log,
+      telegramLive?.api ?? null,
+      inbound?.domain ?? null,
+      pushLive,
+      blobs,
+    )
+  : async () => {};
 if (!notify) app.log.warn("notifications are not mailed: set RSVA_NOTIFY=on to mail them");
 
 // Telegram (PLNR-202) calls back the server that registered last, so only the live one does (and with its https origin):
@@ -68,7 +78,11 @@ if (telegramLive && PUBLIC_ORIGIN)
     .setWebhook(`${PUBLIC_ORIGIN}/api/telegram/webhook`, telegramLive.secret)
     .then(() => app.log.info("telegram webhook registered"))
     // The command menu (PLNR-205) is Telegram's own list: commands work without it.
-    .then(() => telegramLive.api.setCommands(TELEGRAM_COMMANDS).catch((e: unknown) => app.log.error(e, "telegram commands not registered")))
+    .then(() =>
+      telegramLive.api
+        .setCommands(TELEGRAM_COMMANDS)
+        .catch((e: unknown) => app.log.error(e, "telegram commands not registered")),
+    )
     .catch((e: unknown) => app.log.error(e, "telegram webhook not registered"));
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
@@ -87,7 +101,12 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 // Sockets of swept sessions close too (they would on their next re-check anyway).
 setInterval(
   () =>
-    void Promise.all([sweepSessions().then((ids) => ids.forEach(closeSockets)), sweepCodes(), sweepEmailChanges(), sweepDevices()]).catch((e: unknown) => app.log.error(e, "sign-in sweep failed")),
+    void Promise.all([
+      sweepSessions().then((ids) => ids.forEach(closeSockets)),
+      sweepCodes(),
+      sweepEmailChanges(),
+      sweepDevices(),
+    ]).catch((e: unknown) => app.log.error(e, "sign-in sweep failed")),
   3_600_000,
 ).unref();
 

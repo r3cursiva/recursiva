@@ -52,19 +52,37 @@ const viewColumns = {
   deletedAt: savedView.deletedAt,
 };
 
-type ViewRow = Omit<SavedView, "icon" | "layout" | "display"> & { icon: string; layout: string; display: unknown; deletedAt: string | null };
+type ViewRow = Omit<SavedView, "icon" | "layout" | "display"> & {
+  icon: string;
+  layout: string;
+  display: unknown;
+  deletedAt: string | null;
+};
 
-const visibleTo = (v: Pick<ViewRow, "ownerId" | "shared" | "deletedAt">, me: string) => v.deletedAt === null && (v.shared || v.ownerId === me);
+const visibleTo = (v: Pick<ViewRow, "ownerId" | "shared" | "deletedAt">, me: string) =>
+  v.deletedAt === null && (v.shared || v.ownerId === me);
 
 function toView({ deletedAt: _, ...v }: ViewRow): SavedView {
-  return { ...v, icon: v.icon as SavedView["icon"], layout: v.layout as SavedView["layout"], display: (v.display ?? {}) as Record<string, unknown> };
+  return {
+    ...v,
+    icon: v.icon as SavedView["icon"],
+    layout: v.layout as SavedView["layout"],
+    display: (v.display ?? {}) as Record<string, unknown>,
+  };
 }
 
 const latest = (times: (string | undefined)[], from: string | null): string | null =>
   times.reduce<string | null>((max, t) => (t !== undefined && (max === null || t > max) ? t : max), from);
 
-const ownOrder = (workspaceId: string, me: string) => and(eq(projectOrder.userId, me), eq(projectOrder.workspaceId, workspaceId));
-const sidebarColumns = { ids: projectOrder.ids, pins: projectOrder.pins, hidden: projectOrder.hidden, groups: projectOrder.groups, updatedAt: exactTime(projectOrder.updatedAt) };
+const ownOrder = (workspaceId: string, me: string) =>
+  and(eq(projectOrder.userId, me), eq(projectOrder.workspaceId, workspaceId));
+const sidebarColumns = {
+  ids: projectOrder.ids,
+  pins: projectOrder.pins,
+  hidden: projectOrder.hidden,
+  groups: projectOrder.groups,
+  updatedAt: exactTime(projectOrder.updatedAt),
+};
 type SidebarRow = { ids: string[]; pins: string[]; hidden: string[]; groups: unknown; updatedAt: string };
 
 /**
@@ -81,14 +99,21 @@ const sidebarFields = (row: SidebarRow | undefined) => {
   const pins = (row?.pins ?? []) as PinRef[];
   return { p: viewPins(pins), o: row?.ids ?? [], s: pins, h: row?.hidden ?? [], g: groupsOf(row) };
 };
-const viewPins = (pins: string[]): [string, boolean][] => pins.filter((r) => r.startsWith("view:")).map((r) => [r.slice(5), true]);
+const viewPins = (pins: string[]): [string, boolean][] =>
+  pins.filter((r) => r.startsWith("view:")).map((r) => [r.slice(5), true]);
 
 /** The live views the viewer sees, oldest first: the shared ones and their own. */
 const visibleViews = (workspaceId: string, me: string) =>
   db
     .select(viewColumns)
     .from(savedView)
-    .where(and(eq(savedView.workspaceId, workspaceId), isNull(savedView.deletedAt), or(eq(savedView.shared, true), eq(savedView.ownerId, me))))
+    .where(
+      and(
+        eq(savedView.workspaceId, workspaceId),
+        isNull(savedView.deletedAt),
+        or(eq(savedView.shared, true), eq(savedView.ownerId, me)),
+      ),
+    )
     .orderBy(savedView.createdAt);
 
 /** Every view the viewer sees and their sidebar (order of projects, pins, hidden projects), with the latest change as the cursor. */
@@ -102,7 +127,14 @@ export async function readViews(workspaceId: string, me: string): Promise<ViewsF
       .where(eq(savedView.workspaceId, workspaceId)),
     db.select(sidebarColumns).from(projectOrder).where(ownOrder(workspaceId, me)),
   ]);
-  return { t: "views", full: true, v: rows.map(toView), gone: [], ...sidebarFields(order), at: latest([order?.updatedAt], last?.at ?? null) };
+  return {
+    t: "views",
+    full: true,
+    v: rows.map(toView),
+    gone: [],
+    ...sidebarFields(order),
+    at: latest([order?.updatedAt], last?.at ?? null),
+  };
 }
 
 /**
@@ -116,7 +148,10 @@ export async function viewsSince(workspaceId: string, me: string, at: string): P
       .from(savedView)
       .where(and(eq(savedView.workspaceId, workspaceId), gt(savedView.updatedAt, at)))
       .orderBy(savedView.updatedAt),
-    db.select(sidebarColumns).from(projectOrder).where(and(ownOrder(workspaceId, me), gt(projectOrder.updatedAt, at))),
+    db
+      .select(sidebarColumns)
+      .from(projectOrder)
+      .where(and(ownOrder(workspaceId, me), gt(projectOrder.updatedAt, at))),
   ]);
   if (!rows.length && !order) return null;
   return {
@@ -142,7 +177,10 @@ export async function findView(workspaceId: string, me: string, ref: string): Pr
 // A home's display holds its widgets (ADR 0053): the longer limit here, a view's own once the layout is known (`fits`).
 const display = z
   .record(z.string(), z.unknown())
-  .refine((d) => JSON.stringify(d).length <= HOME_DISPLAY_MAX, `display options are longer than ${HOME_DISPLAY_MAX} bytes`);
+  .refine(
+    (d) => JSON.stringify(d).length <= HOME_DISPLAY_MAX,
+    `display options are longer than ${HOME_DISPLAY_MAX} bytes`,
+  );
 const fields = z
   .object({
     name: z.string().transform(cleanName).pipe(z.string().min(1, "a view needs a name").max(VIEW_NAME_MAX)),
@@ -188,7 +226,12 @@ const writeSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("pin"), id: z.uuid(), pinned: z.boolean() }).strict(),
   // Not checked against the workspace's projects: an id of nothing sorts nowhere, and only its owner ever reads it back.
   z.object({ op: z.literal("order"), ids: z.array(z.uuid()).max(PROJECT_ORDER_MAX) }).strict(),
-  z.object({ op: z.literal("pins"), refs: z.array(z.string().regex(PIN_REF)).max(PINS_MAX).refine(distinct, "a pin twice") }).strict(),
+  z
+    .object({
+      op: z.literal("pins"),
+      refs: z.array(z.string().regex(PIN_REF)).max(PINS_MAX).refine(distinct, "a pin twice"),
+    })
+    .strict(),
   z.object({ op: z.literal("hidden"), ids: projectIds }).strict(),
   z.object({ op: z.literal("groups"), groups: groupsSchema }).strict(),
 ]);
@@ -204,15 +247,23 @@ function fits(v: Pick<ViewRow, "layout" | "tab" | "query" | "shared"> & { displa
     if (v.tab) throw new ViewError("a project's home is not a tab");
     if (!v.shared) throw new ViewError("a home is everyone's: it cannot be private");
     if (isDefaultHome(v) && !mayManage(role)) throw new ViewError("only an admin changes the workspace's default home");
-  } else if (JSON.stringify(v.display ?? {}).length > VIEW_DISPLAY_MAX) throw new ViewError(`display options are longer than ${VIEW_DISPLAY_MAX} bytes`);
+  } else if (JSON.stringify(v.display ?? {}).length > VIEW_DISPLAY_MAX)
+    throw new ViewError(`display options are longer than ${VIEW_DISPLAY_MAX} bytes`);
 }
 
 /** Replaces one list of the viewer's sidebar row, making the row when there is none. */
-async function setSidebar(workspaceId: string, me: string, set: Partial<Pick<SidebarRow, "ids" | "pins" | "hidden" | "groups">>): Promise<SidebarRow> {
+async function setSidebar(
+  workspaceId: string,
+  me: string,
+  set: Partial<Pick<SidebarRow, "ids" | "pins" | "hidden" | "groups">>,
+): Promise<SidebarRow> {
   const [row] = await db
     .insert(projectOrder)
     .values({ userId: me, workspaceId, ids: [], ...set })
-    .onConflictDoUpdate({ target: [projectOrder.userId, projectOrder.workspaceId], set: { ...set, updatedAt: dsql`clock_timestamp()` } })
+    .onConflictDoUpdate({
+      target: [projectOrder.userId, projectOrder.workspaceId],
+      set: { ...set, updatedAt: dsql`clock_timestamp()` },
+    })
     .returning(sidebarColumns);
   return row!;
 }
@@ -229,7 +280,10 @@ export async function writeView(workspaceId: string, me: string, role: Role, raw
   if (!parsed.success) throw new ViewError(z.prettifyError(parsed.error));
   const w: ViewWrite = parsed.data as ViewWrite;
   // The viewer's sidebar: one row, each write replacing one list in it; the echo carries only that list.
-  const own = async (set: Parameters<typeof setSidebar>[2], echo: (row: SidebarRow) => Partial<ViewsFrame>): Promise<ViewChange> => {
+  const own = async (
+    set: Parameters<typeof setSidebar>[2],
+    echo: (row: SidebarRow) => Partial<ViewsFrame>,
+  ): Promise<ViewChange> => {
     const row = await setSidebar(workspaceId, me, set);
     return { own: { t: "views", v: [], gone: [], p: [], ...echo(row), at: row.updatedAt } };
   };
@@ -238,24 +292,36 @@ export async function writeView(workspaceId: string, me: string, role: Role, raw
   if (w.op === "hidden") return own({ hidden: w.ids }, (row) => ({ h: row.hidden }));
   if (w.op === "groups") return own({ groups: w.groups }, (row) => ({ g: groupsOf(row) }));
   return db.transaction(async (tx) => {
-    const [before] = await tx.select({ ...viewColumns, workspaceId: savedView.workspaceId }).from(savedView).where(eq(savedView.id, w.id)).for("update");
+    const [before] = await tx
+      .select({ ...viewColumns, workspaceId: savedView.workspaceId })
+      .from(savedView)
+      .where(eq(savedView.id, w.id))
+      .for("update");
     if (before && before.workspaceId !== workspaceId) throw new ViewError("no such view");
     if (w.op === "pin") {
       if (!before || !visibleTo(before, me)) throw new ViewError("no such view");
       // A client before PLNR-292: the view goes to the end of the list, or out of it.
       const ref = `view:${w.id}`;
-      const pins = w.pinned ? dsql`array_append(array_remove(${projectOrder.pins}, ${ref}), ${ref})` : dsql`array_remove(${projectOrder.pins}, ${ref})`;
+      const pins = w.pinned
+        ? dsql`array_append(array_remove(${projectOrder.pins}, ${ref}), ${ref})`
+        : dsql`array_remove(${projectOrder.pins}, ${ref})`;
       const [row] = await tx
         .insert(projectOrder)
         .values({ userId: me, workspaceId, ids: [], pins: w.pinned ? [ref] : [] })
-        .onConflictDoUpdate({ target: [projectOrder.userId, projectOrder.workspaceId], set: { pins, updatedAt: dsql`clock_timestamp()` } })
+        .onConflictDoUpdate({
+          target: [projectOrder.userId, projectOrder.workspaceId],
+          set: { pins, updatedAt: dsql`clock_timestamp()` },
+        })
         .returning(sidebarColumns);
-      return { own: { t: "views", v: [], gone: [], p: [[w.id, w.pinned]], s: row!.pins as PinRef[], at: row!.updatedAt } };
+      return {
+        own: { t: "views", v: [], gone: [], p: [[w.id, w.pinned]], s: row!.pins as PinRef[], at: row!.updatedAt },
+      };
     }
     // A deleted view comes back by saving it again (undo), for those who could have deleted it.
     const restoring = w.op === "save" && before?.deletedAt != null && mayEditView(before, me, role);
     if (before && !visibleTo(before, me) && !restoring) throw new ViewError("no such view");
-    if (before && !mayEditView(before, me, role)) throw new ViewError("only its owner or an admin changes a shared view");
+    if (before && !mayEditView(before, me, role))
+      throw new ViewError("only its owner or an admin changes a shared view");
     if (w.op === "delete") {
       if (!before) throw new ViewError("no such view");
       const [row] = await tx
@@ -267,7 +333,8 @@ export async function writeView(workspaceId: string, me: string, role: Role, raw
     }
     const set = w.set;
     // Someone else's shared view stays theirs when an admin edits it; only its owner makes it private.
-    if (before && set.shared === false && before.ownerId !== me) throw new ViewError("only its owner makes a view private");
+    if (before && set.shared === false && before.ownerId !== me)
+      throw new ViewError("only its owner makes a view private");
     // A new view, or a deleted one coming back, is one more live view of its owner.
     if (!before || before.deletedAt) {
       const owner = before?.ownerId ?? me;

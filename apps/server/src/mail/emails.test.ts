@@ -45,7 +45,10 @@ test("a name cannot reorder or hide the mail's text; joiners stay", () => {
 });
 
 test("the code is first in the subject, in the text, and copies as six digits", () => {
-  for (const [name, code, subject] of [["sign-in-code", "481207", "481207 is your recursiva code"], ["email-code", "735190", "735190 confirms your new recursiva email"]] as const) {
+  for (const [name, code, subject] of [
+    ["sign-in-code", "481207", "481207 is your recursiva code"],
+    ["email-code", "735190", "735190 confirms your new recursiva email"],
+  ] as const) {
     const m = plain[name]!;
     expect(m.subject).toBe(subject);
     const cell = /<td class="code [^>]*>(.*?)<\/td>/.exec(m.html)?.[1] ?? "";
@@ -68,14 +71,16 @@ test("the link is a button and stays readable in the open", () => {
 
 test("a new sign-in sends the person to the settings page by its name, Security (PLNR-403)", () => {
   const m = plain["new-sign-in"]!;
-  for (const part of [m.text, m.html]) expect(part.includes("sign that session out in Settings › Security,")).toBeTruthy();
+  for (const part of [m.text, m.html])
+    expect(part.includes("sign that session out in Settings › Security,")).toBeTruthy();
   for (const mail of Object.values(plain)) expect(mail.text + mail.html).not.toMatch(/Security and sessions/);
 });
 
 test("the passkey and Telegram notices tell the person to sign out other devices (RSVA-249)", () => {
   for (const name of ["passkey", "telegram-linked", "telegram-group-linked", "new-sign-in", "token-made-own"]) {
     const m = plain[name]!;
-    for (const part of [m.text, m.html]) expect(part, name).toMatch(/sign (out your other devices|that session out) in Settings › Security/);
+    for (const part of [m.text, m.html])
+      expect(part, name).toMatch(/sign (out your other devices|that session out) in Settings › Security/);
   }
 });
 
@@ -99,7 +104,9 @@ test("a widened token's notice names the access before and after and who widened
   const m = plain["token-widened"]!;
   expect(m.subject).toBe(`The access of Robin's API token was widened in "beacon"`);
   expect(m.text).toMatch(/^The access of the API token .+ was widened in "beacon"/);
-  expect(m.text).toMatch(/It now acts as the agent Robin \(claude@example\.com\) with write access \(before: read access and issues\.write\), until Jan 31, 2027\./);
+  expect(m.text).toMatch(
+    /It now acts as the agent Robin \(claude@example\.com\) with write access \(before: read access and issues\.write\), until Jan 31, 2027\./,
+  );
   expect(m.text).toMatch(/If nobody meant to widen it, revoke it in Settings › API tokens of "beacon"/);
   for (const label of ["Before", "Widened by"]) expect(m.html.includes(label), label).toBeTruthy();
   expect(m.html.includes("kim@example.net")).toBeTruthy();

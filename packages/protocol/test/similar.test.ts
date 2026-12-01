@@ -1,10 +1,28 @@
 import { expect, test } from "bun:test";
-import { jaccard, OTHER_PROJECT, SHOWN, similarIssues, STRONG, trigrams, type SimilarCandidate } from "../src/similar.ts";
+import {
+  jaccard,
+  OTHER_PROJECT,
+  SHOWN,
+  similarIssues,
+  STRONG,
+  trigrams,
+  type SimilarCandidate,
+} from "../src/similar.ts";
 
 let n = 0;
-const issue = (title: string, over: Partial<SimilarCandidate> = {}): SimilarCandidate => ({ id: `i${++n}`, title, projectId: "p1", stateId: "todo", archivedAt: null, deletedAt: null, ...over });
-const group = (i: SimilarCandidate) => (i.stateId === "done" ? "completed" : i.stateId === "no" ? "cancelled" : "unstarted");
-const scores = (probe: string, issues: SimilarCandidate[], opts = {}): [string, number][] => similarIssues(probe, issues, group, opts).map((m) => [m.issue.title, Math.round(m.score * 100) / 100]);
+const issue = (title: string, over: Partial<SimilarCandidate> = {}): SimilarCandidate => ({
+  id: `i${++n}`,
+  title,
+  projectId: "p1",
+  stateId: "todo",
+  archivedAt: null,
+  deletedAt: null,
+  ...over,
+});
+const group = (i: SimilarCandidate) =>
+  i.stateId === "done" ? "completed" : i.stateId === "no" ? "cancelled" : "unstarted";
+const scores = (probe: string, issues: SimilarCandidate[], opts = {}): [string, number][] =>
+  similarIssues(probe, issues, group, opts).map((m) => [m.issue.title, Math.round(m.score * 100) / 100]);
 
 test("trigrams are pg_trgm's: each word padded with two spaces before and one after, in lower case", () => {
   expect([...trigrams("Cat")].sort()).toStrictEqual(["  c", " ca", "at ", "cat"]);
@@ -29,7 +47,10 @@ test("an exact title scores 1, reordered words and another case too", () => {
 });
 
 test("a typo costs a few trigrams, a different subject scores nothing", () => {
-  const pool = [issue("Notifications: reply by email posts a comment"), issue("Resize the list and issue columns with the mouse")];
+  const pool = [
+    issue("Notifications: reply by email posts a comment"),
+    issue("Resize the list and issue columns with the mouse"),
+  ];
   const [typo] = similarIssues("Notificatons: reply by emial posts a comment", pool, group);
   expect(typo!.issue.title).toBe("Notifications: reply by email posts a comment");
   expect(typo!.score >= SHOWN && typo!.score < 1, String(typo!.score)).toBeTruthy();
@@ -46,7 +67,12 @@ test("the shown floor and the strong threshold: a near-duplicate is strong, a re
   const original = issue("perf:net fails main at random: issue page, warm sits at the budget on CI");
   const near = scores("perf:net fails main at random: issue page warm sits at the budget on CI", [original]);
   expect(near[0]![1] >= STRONG, String(near[0]![1])).toBeTruthy();
-  const related = similarIssues("perf:net fails on main: kept activity, first fill over the baseline", [original], group, { floor: 0 })[0]!;
+  const related = similarIssues(
+    "perf:net fails on main: kept activity, first fill over the baseline",
+    [original],
+    group,
+    { floor: 0 },
+  )[0]!;
   expect(related.score < STRONG).toBeTruthy();
 });
 
@@ -70,7 +96,13 @@ test("the issue itself is not its own match", () => {
 });
 
 test("best first, at most `limit`, nothing under the floor", () => {
-  const pool = [issue("Sign-in code by email"), issue("Sign-in code by email is slow"), issue("Sign-in code"), issue("Sign-in"), issue("Billing")];
+  const pool = [
+    issue("Sign-in code by email"),
+    issue("Sign-in code by email is slow"),
+    issue("Sign-in code"),
+    issue("Sign-in"),
+    issue("Billing"),
+  ];
   const found = similarIssues("Sign-in code by email", pool, group, { limit: 2 });
   expect(found.map((m) => m.issue.title)).toStrictEqual(["Sign-in code by email", "Sign-in code by email is slow"]);
   expect(found[0]!.score >= found[1]!.score).toBeTruthy();
@@ -82,7 +114,10 @@ test("a candidate in another project counts at OTHER_PROJECT of its score: per-s
   const mine = issue(title);
   const other = issue(title, { projectId: "p2" });
   const found = similarIssues(title, [other, mine], group, { projectId: "p1" });
-  expect(found.map((m) => [m.issue.id, m.score])).toStrictEqual([[mine.id, 1], [other.id, OTHER_PROJECT]]);
+  expect(found.map((m) => [m.issue.id, m.score])).toStrictEqual([
+    [mine.id, 1],
+    [other.id, OTHER_PROJECT],
+  ]);
   // The twin of another site: the same sentence with one word changed scores about 0.86 raw, under STRONG there.
   const twin = issue("Check whether upload files are served by Express as static files", { projectId: "p2" });
   const raw = similarIssues(title, [twin], group)[0]!.score;

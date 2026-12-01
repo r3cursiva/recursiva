@@ -5,7 +5,19 @@ import { cycleDays, cycleLines, endText, type CycleWords } from "./project-miles
 
 const TODAY = "2026-11-01";
 
-const cycle = (id: string, over: Partial<Cycle>): Cycle => ({ id, name: `Cycle ${id}`, number: 1, startDate: null, endDate: null, completedAt: null, summary: null, leadId: null, cycleId: null, ...over }) as unknown as Cycle;
+const cycle = (id: string, over: Partial<Cycle>): Cycle =>
+  ({
+    id,
+    name: `Cycle ${id}`,
+    number: 1,
+    startDate: null,
+    endDate: null,
+    completedAt: null,
+    summary: null,
+    leadId: null,
+    cycleId: null,
+    ...over,
+  }) as unknown as Cycle;
 
 const DONE = cycle("10", {
   startDate: "2026-10-01",
@@ -18,7 +30,8 @@ const UPCOMING = cycle("12", { startDate: "2026-11-06", endDate: "2026-11-20" })
 const DRAFT = cycle("13", {});
 const LATE = cycle("9", { startDate: "2026-09-01", endDate: "2026-09-14" });
 
-const issue = (id: string, over: Partial<Issue> = {}) => ({ id, cycleId: "10", delegateId: null, assigneeIds: [], stateId: "open", ...over }) as unknown as Issue;
+const issue = (id: string, over: Partial<Issue> = {}) =>
+  ({ id, cycleId: "10", delegateId: null, assigneeIds: [], stateId: "open", ...over }) as unknown as Issue;
 const ISSUES: Record<string, Issue> = {
   a: issue("a", { stateId: "done", delegateId: "bot" }),
   b: issue("b", { stateId: "done", assigneeIds: ["me"] }),
@@ -34,7 +47,17 @@ const WORDS: CycleWords = {
   issuesIn: (id) => Object.values(ISSUES).filter((i) => i.cycleId === id),
   done: (i) => i.stateId === "done",
 };
-const COUNTS: CycleCounts = { total: 5, backlog: 0, unstarted: 0, started: 3, completed: 2, cancelled: 1, progress: 3, review: 0, approved: 0 };
+const COUNTS: CycleCounts = {
+  total: 5,
+  backlog: 0,
+  unstarted: 0,
+  started: 3,
+  completed: 2,
+  cancelled: 1,
+  progress: 3,
+  review: 0,
+  approved: 0,
+};
 
 test("a project's cycles as days, the latest first: planned dates ahead, drafts left out, an end on the day it was completed", () => {
   const days = cycleDays([DONE, ACTIVE, UPCOMING, DRAFT, LATE], TODAY);

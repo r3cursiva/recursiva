@@ -20,7 +20,18 @@ const issues = { open: () => () => [] };
 const issueHref = (key: string) => `/w/browse/${key}`;
 
 const t0 = performance.now();
-flushSync(() => createRoot(host).render(<RichEditor initial={doc} placeholder="Add description…" mentions={mentions} issues={issues} blocks issueHref={issueHref} />));
+flushSync(() =>
+  createRoot(host).render(
+    <RichEditor
+      initial={doc}
+      placeholder="Add description…"
+      mentions={mentions}
+      issues={issues}
+      blocks
+      issueHref={issueHref}
+    />,
+  ),
+);
 host.getBoundingClientRect(); // style and layout
 const mountMs = performance.now() - t0;
 requestAnimationFrame(() => {

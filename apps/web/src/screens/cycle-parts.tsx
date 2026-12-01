@@ -17,7 +17,14 @@ import { store } from "../store.ts";
  * A cycle's issues by state, in workflow order from done: the bar's segments, with the colors of their glyphs, and the
  * rows that name them.
  */
-export const GROUPS: { key: keyof CycleCounts; name: string; group: string; stage?: StartedStage; color: string; hatch?: boolean }[] = [
+export const GROUPS: {
+  key: keyof CycleCounts;
+  name: string;
+  group: string;
+  stage?: StartedStage;
+  color: string;
+  hatch?: boolean;
+}[] = [
   { key: "completed", name: "Done", group: "completed", color: "bg-status-done" },
   { key: "approved", name: "Approved", group: "started", stage: "approved", color: "bg-status-approved" },
   { key: "review", name: "In review", group: "started", stage: "review", color: "bg-status-review" },
@@ -36,7 +43,11 @@ export function ProgressBar({ counts, className }: { counts: CycleCounts; classN
           counts[s.key] ? (
             <span
               key={s.key}
-              className={cn("h-full", s.color, s.hatch && "bg-[repeating-linear-gradient(135deg,transparent_0_2px,var(--color-rule-strong)_2px_3px)]")}
+              className={cn(
+                "h-full",
+                s.color,
+                s.hatch && "bg-[repeating-linear-gradient(135deg,transparent_0_2px,var(--color-rule-strong)_2px_3px)]",
+              )}
               style={{ width: `${(counts[s.key] / counts.total) * 100}%` }}
             />
           ) : null,
@@ -61,7 +72,13 @@ function Row({ icon, name, sub, n }: { icon: ReactNode; name: string; sub?: stri
 /** "30% · 6 of 20 done", the bar, and a line per state group; the started ones say how many are in each stage. */
 export function ProgressBlock({ counts, frozen = false }: { counts: CycleCounts; frozen?: boolean }) {
   const icon = (group: string, stage?: StartedStage) => <StateIcon group={group} {...(stage ? { stage } : {})} />;
-  const stages = [counts.progress && `${counts.progress} in progress`, counts.review && `${counts.review} in review`, counts.approved && `${counts.approved} approved`].filter(Boolean).join(" · ");
+  const stages = [
+    counts.progress && `${counts.progress} in progress`,
+    counts.review && `${counts.review} in review`,
+    counts.approved && `${counts.approved} approved`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div className="flex flex-col gap-3">
       <p className="flex items-baseline gap-2">
@@ -73,7 +90,12 @@ export function ProgressBlock({ counts, frozen = false }: { counts: CycleCounts;
       <ProgressBar counts={counts} className="h-2.5 rounded-[3px]" />
       <div>
         <Row icon={icon("completed")} name="Completed" n={counts.completed} />
-        <Row icon={icon("started", "progress")} name="Started" {...(stages && !frozen ? { sub: stages } : {})} n={counts.started} />
+        <Row
+          icon={icon("started", "progress")}
+          name="Started"
+          {...(stages && !frozen ? { sub: stages } : {})}
+          n={counts.started}
+        />
         <Row icon={icon("unstarted")} name="Unstarted" n={counts.unstarted} />
         <Row icon={icon("backlog")} name="Backlog" n={counts.backlog} />
         <Row icon={icon("cancelled")} name="Canceled" n={counts.cancelled} />
@@ -121,23 +143,60 @@ export const BurnUp = observer(function BurnUp({ series, height = 132 }: { serie
       <div className="relative pl-5">
         <div className="pointer-events-none absolute top-0 left-0 w-3.5" style={{ height }} aria-hidden>
           {ticks(max).map((v) => (
-            <span key={v} className="absolute right-0 -translate-y-1/2 font-mono text-[9.5px] leading-none text-ink-3" style={{ top: `${(Number(y(v)) / H) * 100}%` }}>
+            <span
+              key={v}
+              className="absolute right-0 -translate-y-1/2 font-mono text-[9.5px] leading-none text-ink-3"
+              style={{ top: `${(Number(y(v)) / H) * 100}%` }}
+            >
               {v}
             </span>
           ))}
         </div>
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block w-full overflow-visible" style={{ height }} role="img" aria-label={`Burn-up: scope ${scope}, in progress ${working(last)}, done ${at(series.done)}`}>
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          className="block w-full overflow-visible"
+          style={{ height }}
+          role="img"
+          aria-label={`Burn-up: scope ${scope}, in progress ${working(last)}, done ${at(series.done)}`}
+        >
           {ticks(max).map((v) => (
-            <line key={v} x1={0} x2={W} y1={y(v)} y2={y(v)} className="stroke-rule-soft" vectorEffect="non-scaling-stroke" />
+            <line
+              key={v}
+              x1={0}
+              x2={W}
+              y1={y(v)}
+              y2={y(v)}
+              className="stroke-rule-soft"
+              vectorEffect="non-scaling-stroke"
+            />
           ))}
           <line x1={0} x2={W} y1={H} y2={H} className="stroke-rule-strong" vectorEffect="non-scaling-stroke" />
           {last >= 0 && (
             <>
               <path d={`${line(series.done)} L${x(last)} ${H} L${x(0)} ${H} Z`} className="fill-status-done/10" />
-              <path d={`${line(series.started)} L${path(series.done).reverse().join(" L")} Z`} className="fill-status-progress/30" />
-              <path d={`M0 ${H} L${W} ${y(scope)}`} className="fill-none stroke-ink-3" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
-              <path d={line(series.scope)} className="fill-none stroke-ink" strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
-              <path d={line(series.done)} className="fill-none stroke-status-done" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+              <path
+                d={`${line(series.started)} L${path(series.done).reverse().join(" L")} Z`}
+                className="fill-status-progress/30"
+              />
+              <path
+                d={`M0 ${H} L${W} ${y(scope)}`}
+                className="fill-none stroke-ink-3"
+                strokeDasharray="3 4"
+                vectorEffect="non-scaling-stroke"
+              />
+              <path
+                d={line(series.scope)}
+                className="fill-none stroke-ink"
+                strokeWidth={1.6}
+                vectorEffect="non-scaling-stroke"
+              />
+              <path
+                d={line(series.done)}
+                className="fill-none stroke-status-done"
+                strokeWidth={2}
+                vectorEffect="non-scaling-stroke"
+              />
               {/* Where the done line ends at this pace (RSVA-570): a warning when it ends short of the scope. */}
               {pace !== null && (
                 <path
@@ -150,7 +209,16 @@ export const BurnUp = observer(function BurnUp({ series, height = 132 }: { serie
               )}
             </>
           )}
-          {series.today !== null && <line x1={x(series.today)} x2={x(series.today)} y1={0} y2={H} className="stroke-signal" vectorEffect="non-scaling-stroke" />}
+          {series.today !== null && (
+            <line
+              x1={x(series.today)}
+              x2={x(series.today)}
+              y1={0}
+              y2={H}
+              className="stroke-signal"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
         </svg>
         {last >= 0 && (
           <div
@@ -161,7 +229,11 @@ export const BurnUp = observer(function BurnUp({ series, height = 132 }: { serie
               const days = ((e.clientX - r.left) / r.width) * series.days;
               // The nearest point; today's sits at now, between two whole days.
               let k = Math.max(0, Math.min(last, Math.round(days)));
-              if (series.today !== null && Math.abs(days - pointAt(series, series.today)) < Math.abs(days - pointAt(series, k))) k = series.today;
+              if (
+                series.today !== null &&
+                Math.abs(days - pointAt(series, series.today)) < Math.abs(days - pointAt(series, k))
+              )
+                k = series.today;
               if (k !== hover) setHover(k);
             }}
             onMouseLeave={() => setHover(null)}
@@ -174,7 +246,11 @@ export const BurnUp = observer(function BurnUp({ series, height = 132 }: { serie
                   style={{ left: pct(hover), transform: `translateX(${shift})` }}
                 >
                   <span className="font-mono text-[10.5px] opacity-70">
-                    {hover === 0 ? `${formatDate(series.start)} · start` : hover === series.today ? `${formatDate(dayOf(series, hover - 1))} · now` : `${formatDate(dayOf(series, hover - 1))} · end of day ${hover}`}
+                    {hover === 0
+                      ? `${formatDate(series.start)} · start`
+                      : hover === series.today
+                        ? `${formatDate(dayOf(series, hover - 1))} · now`
+                        : `${formatDate(dayOf(series, hover - 1))} · end of day ${hover}`}
                   </span>
                   <span className="grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5">
                     <span>Scope</span>
@@ -196,7 +272,13 @@ export const BurnUp = observer(function BurnUp({ series, height = 132 }: { serie
         {/* "Today" takes the place of the first or last date when it is near it, so the labels never overlap. */}
         {!(near === "start") && <span className="absolute left-0">{formatDate(series.start)}</span>}
         {where !== null && (
-          <span className={cn("absolute text-signal-text", near === "start" ? "" : near === "end" ? "-translate-x-full" : "-translate-x-1/2")} style={{ left: `${where * 100}%` }}>
+          <span
+            className={cn(
+              "absolute text-signal-text",
+              near === "start" ? "" : near === "end" ? "-translate-x-full" : "-translate-x-1/2",
+            )}
+            style={{ left: `${where * 100}%` }}
+          >
             Today
           </span>
         )}
@@ -223,7 +305,13 @@ function Legend({ swatch, name, n }: { swatch: string; name: string; n: number }
 }
 
 /** Done of all, per assignee: the agents the work is delegated to first, then people, then nobody. */
-export const AssigneeRows = observer(function AssigneeRows({ issues, counts }: { issues: readonly Issue[]; counts: (list: Issue[]) => CycleCounts }) {
+export const AssigneeRows = observer(function AssigneeRows({
+  issues,
+  counts,
+}: {
+  issues: readonly Issue[];
+  counts: (list: Issue[]) => CycleCounts;
+}) {
   const byKey = new Map<string, Issue[]>();
   const add = (k: string, i: Issue) => {
     const list = byKey.get(k);
@@ -235,7 +323,9 @@ export const AssigneeRows = observer(function AssigneeRows({ issues, counts }: {
     else if (i.assigneeIds.length) for (const id of i.assigneeIds) add(`u:${id}`, i);
     else add("none", i);
   }
-  const rows = [...byKey].sort(([a], [b]) => (a[0] === b[0] ? 0 : a.startsWith("a:") ? -1 : b.startsWith("a:") ? 1 : a === "none" ? 1 : b === "none" ? -1 : 0));
+  const rows = [...byKey].sort(([a], [b]) =>
+    a[0] === b[0] ? 0 : a.startsWith("a:") ? -1 : b.startsWith("a:") ? 1 : a === "none" ? 1 : b === "none" ? -1 : 0,
+  );
   return (
     <div className="flex flex-col gap-1">
       {rows.map(([k, list]) => {
@@ -245,7 +335,11 @@ export const AssigneeRows = observer(function AssigneeRows({ issues, counts }: {
         return (
           <div key={k} className="grid h-7 grid-cols-[minmax(0,1fr)_88px_44px] items-center gap-2.5 text-label">
             <span className="flex min-w-0 items-center gap-1.5 truncate">
-              {k.startsWith("a:") ? <RobotIcon className="size-3.5 shrink-0" /> : <UserAvatar {...face(user, name)} className="size-4" />}
+              {k.startsWith("a:") ? (
+                <RobotIcon className="size-3.5 shrink-0" />
+              ) : (
+                <UserAvatar {...face(user, name)} className="size-4" />
+              )}
               <span className="truncate">{name}</span>
             </span>
             <ProgressBar counts={n} />

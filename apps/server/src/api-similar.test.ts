@@ -17,11 +17,15 @@ interface Created {
   similar: Similar[];
 }
 const create = async (title: string, more: Record<string, unknown> = {}, as = f.agent, space = f.ws.slug) => {
-  const r = await as(f.api("/issues", space), { method: "POST", body: JSON.stringify({ project: "CORE", title, ...more }) });
+  const r = await as(f.api("/issues", space), {
+    method: "POST",
+    body: JSON.stringify({ project: "CORE", title, ...more }),
+  });
   return { status: r.status, body: (await r.json()) as Created };
 };
 const total = async () => ((await (await f.agent(f.api("/issues?limit=1"))).json()) as { total: number }).total;
-const patch = (key: string, body: object) => f.owner(f.api(`/issues/${key}`), { method: "PATCH", body: JSON.stringify(body) });
+const patch = (key: string, body: object) =>
+  f.owner(f.api(`/issues/${key}`), { method: "PATCH", body: JSON.stringify(body) });
 
 test("the answer lists the open issues that look like the new one; none is an empty list", async () => {
   const first = await create("Zebra crossing paint fades in the evening");
@@ -30,7 +34,12 @@ test("the answer lists the open issues that look like the new one; none is an em
   const second = await create("Zebra crossing paint wears off at dusk");
   expect(second.status, JSON.stringify(second.body)).toBe(201);
   expect(second.body.similar.length).toBe(1);
-  expect<unknown>(second.body.similar[0]).toStrictEqual({ key: first.body.key, title: "Zebra crossing paint fades in the evening", state: "Backlog", score: 0.36 });
+  expect<unknown>(second.body.similar[0]).toStrictEqual({
+    key: first.body.key,
+    title: "Zebra crossing paint fades in the evening",
+    state: "Backlog",
+    score: 0.36,
+  });
 });
 
 test("a strong match is refused with 409 and nothing is written; force: true creates it", async () => {
@@ -40,9 +49,13 @@ test("a strong match is refused with 409 and nothing is written; force: true cre
   const again = await create("Quartz clock drifts by a minute a week!");
   expect(again.status).toBe(409);
   expect(again.body.error).toBe("similar");
-  expect(again.body.message!).toMatch(new RegExp(`looks like ${original.body.key} "Quartz clock drifts by a minute a week" \\(1\\)`));
+  expect(again.body.message!).toMatch(
+    new RegExp(`looks like ${original.body.key} "Quartz clock drifts by a minute a week" \\(1\\)`),
+  );
   expect(again.body.message!).toMatch(/send force: true to create it anyway/);
-  expect<unknown>(again.body.similar).toStrictEqual([{ key: original.body.key, title: "Quartz clock drifts by a minute a week", state: "Backlog", score: 1 }]);
+  expect<unknown>(again.body.similar).toStrictEqual([
+    { key: original.body.key, title: "Quartz clock drifts by a minute a week", state: "Backlog", score: 1 },
+  ]);
   expect(await total(), "the refused issue was not written").toBe(before);
 
   const forced = await create("Quartz clock drifts by a minute a week!", { force: true });
@@ -69,7 +82,10 @@ test("closed, archived and deleted issues never match", async () => {
 
   expect((await patch(a, { archived: true })).status).toBe(200);
   const archived = await create(title, { force: true });
-  expect<unknown>(archived.body.similar.map((s) => s.key), "only the open one, not the archived").toStrictEqual([closed.body.key]);
+  expect<unknown>(
+    archived.body.similar.map((s) => s.key),
+    "only the open one, not the archived",
+  ).toStrictEqual([closed.body.key]);
 
   expect((await patch(closed.body.key!, { state: "Cancelled" })).status).toBe(200);
   expect((await patch(archived.body.key!, { deleted: true })).status).toBe(200);

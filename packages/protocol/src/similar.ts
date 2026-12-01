@@ -93,7 +93,8 @@ export function similarIssues<T extends SimilarCandidate>(
   const found: { issue: T; score: number }[] = [];
   for (const issue of issues) {
     if (issue.id === exclude || !isOpenIssue(issue, group(issue))) continue;
-    const score = jaccard(a, titleTrigrams(issue.title)) * (projectId && issue.projectId !== projectId ? OTHER_PROJECT : 1);
+    const score =
+      jaccard(a, titleTrigrams(issue.title)) * (projectId && issue.projectId !== projectId ? OTHER_PROJECT : 1);
     if (score >= floor) found.push({ issue, score });
   }
   return found.sort((x, y) => y.score - x.score).slice(0, limit);

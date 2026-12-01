@@ -10,7 +10,6 @@ import { join, resolve } from "node:path";
 import { SQL } from "bun";
 import type { PresetName } from "./generate.ts";
 
-
 const ROOT = resolve(import.meta.dirname, "../../..");
 const DEFAULT_URL = "postgres://rsva:rsva@127.0.0.1:5438/rsva_test";
 
@@ -27,7 +26,8 @@ export interface FixtureDatabase {
  * empty: the server migrates it when it starts (the demo, which seeds itself).
  */
 export async function fixtureDatabase(name: string, preset: PresetName | null, slug = ""): Promise<FixtureDatabase> {
-  if (!/^[a-z0-9_]+_test$/.test(name)) throw new Error(`refusing to recreate database "${name}": its name must end in _test`);
+  if (!/^[a-z0-9_]+_test$/.test(name))
+    throw new Error(`refusing to recreate database "${name}": its name must end in _test`);
   const base = new URL(process.env.DATABASE_URL ?? DEFAULT_URL);
   const admin = new URL(base);
   admin.pathname = "/postgres";
@@ -52,8 +52,14 @@ export async function fixtureDatabase(name: string, preset: PresetName | null, s
     await sql.unsafe(`create database ${name}`);
     if (!preset) return { url: url.href, drop };
     const bundle = join(dir, "bundle.ndjson");
-    execFileSync(process.execPath, [join(ROOT, "tools/fixtures/src/cli.ts"), preset, "--slug", slug, "--out", bundle], { env, stdio: "inherit" });
-    execFileSync(process.execPath, [join(ROOT, "apps/server/src/cli/import.ts"), bundle], { env, stdio: ["ignore", "ignore", "inherit"] });
+    execFileSync(process.execPath, [join(ROOT, "tools/fixtures/src/cli.ts"), preset, "--slug", slug, "--out", bundle], {
+      env,
+      stdio: "inherit",
+    });
+    execFileSync(process.execPath, [join(ROOT, "apps/server/src/cli/import.ts"), bundle], {
+      env,
+      stdio: ["ignore", "ignore", "inherit"],
+    });
   } catch (e) {
     await drop();
     throw e;

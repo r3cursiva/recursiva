@@ -1,6 +1,18 @@
 // The actions on one issue: one list for the row and card menu, the "…" of the issue panel and the ⌘K palette, so they
 // never differ. Archive and Delete show only when they can apply, Restore only for an issue it can bring back.
-import { ArchiveIcon, ArrowCounterClockwiseIcon, ArrowSquareOutIcon, ArrowSquareRightIcon, CheckSquareIcon, CopyIcon, CopySimpleIcon, GitBranchIcon, LinkIcon, SidebarSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import {
+  ArchiveIcon,
+  ArrowCounterClockwiseIcon,
+  ArrowSquareOutIcon,
+  ArrowSquareRightIcon,
+  CheckSquareIcon,
+  CopyIcon,
+  CopySimpleIcon,
+  GitBranchIcon,
+  LinkIcon,
+  SidebarSimpleIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
 import { pinRef } from "@rsva/protocol";
 import { isLiveIssue, type Issue } from "@rsva/schema/models";
 import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut } from "@rsva/ui/components/dropdown-menu";
@@ -46,18 +58,47 @@ export interface IssueAction {
 /** Make a copy, then Archive and Delete, or Restore for an archived or deleted issue. An issue without a number waits. */
 export function issueActions(issue: Issue): IssueAction[] {
   const pending = issue.number === 0;
-  const out: IssueAction[] = [{ id: "copy", label: "Make a copy", icon: <CopySimpleIcon />, disabled: pending, run: () => void copyIssue(issue) }];
+  const out: IssueAction[] = [
+    { id: "copy", label: "Make a copy", icon: <CopySimpleIcon />, disabled: pending, run: () => void copyIssue(issue) },
+  ];
   if (issue.archivedAt || issue.deletedAt) {
-    if (canRestore(issue)) out.push({ id: "restore", label: "Restore", icon: <ArrowCounterClockwiseIcon />, run: () => restoreIssue(issue) });
+    if (canRestore(issue))
+      out.push({
+        id: "restore",
+        label: "Restore",
+        icon: <ArrowCounterClockwiseIcon />,
+        run: () => restoreIssue(issue),
+      });
     return out;
   }
-  if (canArchive(issue)) out.push({ id: "archive", label: "Archive", icon: <ArchiveIcon />, disabled: pending, run: () => archiveIssue(issue) });
+  if (canArchive(issue))
+    out.push({
+      id: "archive",
+      label: "Archive",
+      icon: <ArchiveIcon />,
+      disabled: pending,
+      run: () => archiveIssue(issue),
+    });
   if (store.mayDelete(issue))
-    out.push({ id: "delete", label: "Delete", icon: <TrashIcon />, hint: keys("mod", "⌫"), destructive: true, disabled: pending, run: () => deleteIssue(issue) });
+    out.push({
+      id: "delete",
+      label: "Delete",
+      icon: <TrashIcon />,
+      hint: keys("mod", "⌫"),
+      destructive: true,
+      disabled: pending,
+      run: () => deleteIssue(issue),
+    });
   return out;
 }
 
-export const IssueMenuItems = observer(function IssueMenuItems({ issue, open = true }: { issue: Issue; open?: boolean }) {
+export const IssueMenuItems = observer(function IssueMenuItems({
+  issue,
+  open = true,
+}: {
+  issue: Issue;
+  open?: boolean;
+}) {
   const [copy, ...lifecycle] = issueActions(issue);
   return (
     <>
@@ -123,7 +164,11 @@ export const IssueMenuItems = observer(function IssueMenuItems({ issue, open = t
 
 function ActionItem({ a }: { a: IssueAction }) {
   return (
-    <DropdownMenuItem onClick={a.run} disabled={a.disabled} {...(a.destructive ? { variant: "destructive" as const } : {})}>
+    <DropdownMenuItem
+      onClick={a.run}
+      disabled={a.disabled}
+      {...(a.destructive ? { variant: "destructive" as const } : {})}
+    >
       {a.icon}
       {a.label}
       {a.hint && <DropdownMenuShortcut>{a.hint}</DropdownMenuShortcut>}

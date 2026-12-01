@@ -11,7 +11,24 @@ import { cacheRoot } from "@rsva/terminal/copies";
 import { copyText } from "./commands.ts";
 import { paintContext, paintDispatchPanel, paintLaunch, type LaunchStep } from "./dispatch-screens.ts";
 import { isProposalLabel } from "@rsva/policy";
-import { agentOf, choiceText, dispatch, EFFORTS, MODELS, planOf, Runs, stepTexts, withProjects, type Choice, type Config, type Exec, type Plan, type Run, type Step, type Tracker } from "./dispatch.ts";
+import {
+  agentOf,
+  choiceText,
+  dispatch,
+  EFFORTS,
+  MODELS,
+  planOf,
+  Runs,
+  stepTexts,
+  withProjects,
+  type Choice,
+  type Config,
+  type Exec,
+  type Plan,
+  type Run,
+  type Step,
+  type Tracker,
+} from "./dispatch.ts";
 import { Grid } from "./grid.ts";
 import { editField } from "./terminal.ts";
 import type { HomeView } from "./home.ts";
@@ -160,15 +177,36 @@ export class Flow {
     // One launch at a time: a hidden one still owns this.dispatching until it is done.
     const busy = this.dispatching;
     if (busy?.running) {
-      this.host.say([[`a launch is still running (${busy.plan?.key ?? "…"}): wait for it, its log is in the status line`, { fg: "warning" }]]);
+      this.host.say([
+        [
+          `a launch is still running (${busy.plan?.key ?? "…"}): wait for it, its log is in the status line`,
+          { fg: "warning" },
+        ],
+      ]);
       return;
     }
     if (!this.config.repos[project]) {
-      this.host.say([[`${project}: no repository to dispatch to (INFRA and hosts stay with /tasks)`, { fg: "warning" }]]);
+      this.host.say([
+        [`${project}: no repository to dispatch to (INFRA and hosts stay with /tasks)`, { fg: "warning" }],
+      ]);
       return;
     }
     const remembered = (await this.choices())[project];
-    const d: Dispatching = { id, from, step: "context", context: "", contextAt: 0, ...picksOf(remembered, this.host.config), field: 0, plan: null, steps: [], t0: 0, seconds: null, run: null, hidden: false };
+    const d: Dispatching = {
+      id,
+      from,
+      step: "context",
+      context: "",
+      contextAt: 0,
+      ...picksOf(remembered, this.host.config),
+      field: 0,
+      plan: null,
+      steps: [],
+      t0: 0,
+      seconds: null,
+      run: null,
+      hidden: false,
+    };
     this.dispatching = d;
     if (remembered) this.host.say([[`remembered: ${choiceText(choiceOf(d))} for ${project}`, { fg: "ink-3" }]]);
   }
@@ -230,13 +268,17 @@ export class Flow {
           if (!issue) return;
           const todo = stateOf(issue, "unstarted");
           decide("dispatched", { ...(todo ? { stateId: todo.id } : {}), labelIds: withoutProposed(issue) });
-          this.host.say([["✓", { fg: "success" }], [` ${store.issueKey(issue)} → ${todo?.name ?? "approved"}`, { fg: "ink-2" }]]);
+          this.host.say([
+            ["✓", { fg: "success" }],
+            [` ${store.issueKey(issue)} → ${todo?.name ?? "approved"}`, { fg: "ink-2" }],
+          ]);
         },
         skip: () => decide("skipped"),
         cancel: () => {
           if (!issue) return;
           const cancelled = stateOf(issue, "cancelled");
-          if (!cancelled) return this.host.say([[`${store.issueKey(issue)}: its project has no cancelled state`, { fg: "warning" }]]);
+          if (!cancelled)
+            return this.host.say([[`${store.issueKey(issue)}: its project has no cancelled state`, { fg: "warning" }]]);
           decide("skipped", { stateId: cancelled.id });
           this.host.say(changed(store.issueKey(issue), `→ ${cancelled.name}`));
         },
@@ -292,7 +334,15 @@ export class Flow {
       d.steps = [];
       d.seconds = null;
       d.step = "context";
-    } else if (key === "l") this.host.page(d.steps.map((s) => `${s.state.padEnd(7)} ${s.text}${s.ms !== undefined ? ` (${s.ms} ms)` : ""}${s.detail ? `\n${s.detail}` : ""}`).join("\n"));
+    } else if (key === "l")
+      this.host.page(
+        d.steps
+          .map(
+            (s) =>
+              `${s.state.padEnd(7)} ${s.text}${s.ms !== undefined ? ` (${s.ms} ms)` : ""}${s.detail ? `\n${s.detail}` : ""}`,
+          )
+          .join("\n"),
+      );
     else if (failed && key === "y") {
       const error = d.steps.find((s) => s.state === "failed")?.detail ?? "";
       void copyText(this.host.exec, error).then(() => this.host.say([["error copied", { fg: "ink-2" }]]));
@@ -328,7 +378,11 @@ export class Flow {
         const agents = [...store.users.values()].filter((u) => u.kind === "agent");
         const email = agentOf(agents);
         const agent = agents.find((u) => u.email === email)!;
-        store.updateIssue(i.id, { stateId: started.id, delegateId: agent.id, labelIds: i.labelIds.filter((l) => !isProposalLabel(store.labels.get(l)?.name ?? "")) });
+        store.updateIssue(i.id, {
+          stateId: started.id,
+          delegateId: agent.id,
+          labelIds: i.labelIds.filter((l) => !isProposalLabel(store.labels.get(l)?.name ?? "")),
+        });
       },
     };
   }
@@ -362,15 +416,19 @@ export class Flow {
       this.host.redraw();
     }, 100);
     try {
-      d.run = await dispatch(d.plan, { key, title: issue.title, labels }, {
-        exec: this.host.exec,
-        tracker: this.tracker(),
-        runs: new Runs(),
-        report: (steps) => {
-          d.steps = steps.map((s) => ({ ...s }));
-          this.host.redraw();
+      d.run = await dispatch(
+        d.plan,
+        { key, title: issue.title, labels },
+        {
+          exec: this.host.exec,
+          tracker: this.tracker(),
+          runs: new Runs(),
+          report: (steps) => {
+            d.steps = steps.map((s) => ({ ...s }));
+            this.host.redraw();
+          },
         },
-      });
+      );
       // The session is named, not opened: it is in Rex's sidebar (owner's decision 2026-11-05, no Remote Control).
       this.host.say([
         ["✓", { fg: "success" }],
@@ -379,7 +437,9 @@ export class Flow {
       ]);
     } catch (e) {
       const at = d.steps.find((s) => s.state === "failed")?.text;
-      this.host.say([[at ? `✗ Launch failed at ${at} · rolled back` : `✗ ${errorText(e).split("\n")[0]}`, { fg: "error" }]]);
+      this.host.say([
+        [at ? `✗ Launch failed at ${at} · rolled back` : `✗ ${errorText(e).split("\n")[0]}`, { fg: "error" }],
+      ]);
     } finally {
       clearInterval(d.spin);
       d.seconds = (performance.now() - d.t0) / 1000;
@@ -426,7 +486,10 @@ export class Flow {
         filed: by ? { by, ago: `${ago(issue.createdAt, now)} ago` } : null,
         proposed,
         description: c.description,
-        fields: [...c.fields.filter((f) => ["parent", "relations", "links"].includes(f.label)), ...(similar ? [similar] : [])],
+        fields: [
+          ...c.fields.filter((f) => ["parent", "relations", "links"].includes(f.label)),
+          ...(similar ? [similar] : []),
+        ],
       };
     }
     return {
@@ -445,7 +508,15 @@ export class Flow {
   /** The launch log from the steps reported so far and the ones still to come. */
   private launchSteps(d: Dispatching): { steps: LaunchStep[]; undone: { text: string; ms: number }[] } {
     const names = stepTexts(d.plan!);
-    const planned = [names.fetch, names.claim, names.worktree, ...(names.install ? [names.install] : []), names.rex, names.started, names.start];
+    const planned = [
+      names.fetch,
+      names.claim,
+      names.worktree,
+      ...(names.install ? [names.install] : []),
+      names.rex,
+      names.started,
+      names.start,
+    ];
     const failedAt = d.steps.findIndex((s) => s.state === "failed");
     const steps = planned.map((text): LaunchStep => {
       const s = d.steps.find((x) => x.text === text && x.state !== "undone");
@@ -460,7 +531,11 @@ export class Flow {
    * The frame while the flow has the screen. `home` paints the list under a panel that floats over it; the queue
    * paints itself. The status line and the keys of the step are the base screen's.
    */
-  paint(size: { columns: number; rows: number }, home: (status: HomeView["status"], keys: HomeView["keys"]) => Grid, status: HomeView["status"]): Grid {
+  paint(
+    size: { columns: number; rows: number },
+    home: (status: HomeView["status"], keys: HomeView["keys"]) => Grid,
+    status: HomeView["status"],
+  ): Grid {
     const d = this.dispatching && !this.dispatching.hidden ? this.dispatching : null;
     const store = this.host.store;
     let g = new Grid(size.columns, size.rows);
@@ -517,7 +592,11 @@ export class Flow {
         session: plan.session,
         models: MODELS.map((m, i) => ({ name: m, on: i === d.model })),
         efforts: EFFORTS.map((e, i) => ({ name: e, on: i === d.effort })),
-        executors: EXECUTORS.map((m) => ({ name: m ?? "off", on: m === choice.executor, off: m !== null && m === choice.model })),
+        executors: EXECUTORS.map((m) => ({
+          name: m ?? "off",
+          on: m === choice.executor,
+          off: m !== null && m === choice.model,
+        })),
         executorEffort: this.host.config.executorEffort,
         field: d.field,
         repo: plan.repo.replace(homedir(), "~"),

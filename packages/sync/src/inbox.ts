@@ -4,7 +4,23 @@
 // so a warm start shows the inbox before any network and asks only for marks set elsewhere meanwhile. Subscribe and
 // Unsubscribe (PLNR-28) are marks as well, so they travel and settle the same way.
 import { mayManage } from "@rsva/policy";
-import { blankMark, commentLine, INBOX_DAYS, INBOX_MAX, inboxEvent, isReviewer, inboxGroups, markArchived, markRead, type Action, type ClientFrame, type InboxEvent, type InboxFrame, type InboxMark, type MarksFrame } from "@rsva/protocol";
+import {
+  blankMark,
+  commentLine,
+  INBOX_DAYS,
+  INBOX_MAX,
+  inboxEvent,
+  isReviewer,
+  inboxGroups,
+  markArchived,
+  markRead,
+  type Action,
+  type ClientFrame,
+  type InboxEvent,
+  type InboxFrame,
+  type InboxMark,
+  type MarksFrame,
+} from "@rsva/protocol";
 import { isLiveIssue, startedStage, type Issue } from "@rsva/schema/models";
 import { computed, makeObservable, observable, observableRef, runInAction } from "mobx";
 import type { Pool } from "./pool.ts";
@@ -27,12 +43,15 @@ const EPOCH = "1970-01-01T00:00:00Z";
 /** More deltas than the server's catch-up limit before the first answer means a new snapshot anyway. */
 const EARLY_MAX = 5000;
 /** A mark's subscription fields, or none when the viewer never chose. */
-const subscriptionOf = ({ subscribed, subscribedId }: InboxMark) => (subscribed === undefined ? {} : { subscribed, subscribedId: subscribedId ?? 0 });
+const subscriptionOf = ({ subscribed, subscribedId }: InboxMark) =>
+  subscribed === undefined ? {} : { subscribed, subscribedId: subscribedId ?? 0 };
 const sameMark = (a: InboxMark, b: InboxMark) =>
   a.readId === b.readId &&
   a.archivedId === b.archivedId &&
   a.snoozedId === b.snoozedId &&
-  (a.snoozedUntil === null ? b.snoozedUntil === null : b.snoozedUntil !== null && Date.parse(a.snoozedUntil) === Date.parse(b.snoozedUntil)) &&
+  (a.snoozedUntil === null
+    ? b.snoozedUntil === null
+    : b.snoozedUntil !== null && Date.parse(a.snoozedUntil) === Date.parse(b.snoozedUntil)) &&
   a.subscribed === b.subscribed &&
   a.subscribedId === b.subscribedId;
 
@@ -58,14 +77,27 @@ export class Inbox implements InboxStore {
   private readonly send: (f: ClientFrame) => void;
   private readonly changed: () => void;
 
-  constructor(pool: Pool, me: () => string, role: () => string | null, head: () => number, send: (f: ClientFrame) => void, changed: () => void) {
+  constructor(
+    pool: Pool,
+    me: () => string,
+    role: () => string | null,
+    head: () => number,
+    send: (f: ClientFrame) => void,
+    changed: () => void,
+  ) {
     this.pool = pool;
     this.me = me;
     this.role = role;
     this.head = head;
     this.send = send;
     this.changed = changed;
-    makeObservable<Inbox, "events" | "tick">(this, { status: observable, events: observableRef, tick: observable, rows: computed, unread: computed });
+    makeObservable<Inbox, "events" | "tick">(this, {
+      status: observable,
+      events: observableRef,
+      tick: observable,
+      rows: computed,
+      unread: computed,
+    });
   }
 
   get rows(): InboxRow[] {
@@ -75,7 +107,11 @@ export class Inbox implements InboxStore {
       const i = issues.get(id);
       return !!i && isLiveIssue(i);
     };
-    return inboxGroups(this.events, (id) => this.marks.get(id), Date.now(), live).map(({ issueId, ...g }) => ({ ...g, issue: issues.get(issueId)!, kinds: new Set(g.events.map((e) => e.kind)) }));
+    return inboxGroups(this.events, (id) => this.marks.get(id), Date.now(), live).map(({ issueId, ...g }) => ({
+      ...g,
+      issue: issues.get(issueId)!,
+      kinds: new Set(g.events.map((e) => e.kind)),
+    }));
   }
 
   get unread(): number {
@@ -83,9 +119,7 @@ export class Inbox implements InboxStore {
   }
 
   read(issueIds: readonly string[], read = true): void {
-    this.set(
-      this.rowsOf(issueIds).map((r) => markRead(this.markOf(r.issue.id), r.latest.id, read)),
-    );
+    this.set(this.rowsOf(issueIds).map((r) => markRead(this.markOf(r.issue.id), r.latest.id, read)));
   }
 
   archive(issueIds: readonly string[]): void {
@@ -96,12 +130,22 @@ export class Inbox implements InboxStore {
     const r = this.rowsOf([issueId])[0];
     if (!r) return;
     const m = this.markOf(issueId);
-    this.set([until ? { ...m, snoozedId: r.latest.id, snoozedUntil: until.toISOString() } : { ...m, snoozedId: 0, snoozedUntil: null }]);
+    this.set([
+      until
+        ? { ...m, snoozedId: r.latest.id, snoozedUntil: until.toISOString() }
+        : { ...m, snoozedId: 0, snoozedUntil: null },
+    ]);
   }
 
   subscription(issue: Issue): Subscription {
     const me = this.me();
-    const involved = issue.assigneeIds.includes(me) ? "assignee" : issue.createdById === me ? "creator" : this.commented.has(issue.id) ? "commenter" : null;
+    const involved = issue.assigneeIds.includes(me)
+      ? "assignee"
+      : issue.createdById === me
+        ? "creator"
+        : this.commented.has(issue.id)
+          ? "commenter"
+          : null;
     const { subscribed } = this.markOf(issue.id);
     return { following: subscribed ?? involved !== null, chosen: subscribed !== undefined, involved };
   }
@@ -116,7 +160,10 @@ export class Inbox implements InboxStore {
 
   /** Puts marks back as they were (undo); a subscription chosen since stays. */
   restore(marks: readonly InboxMark[]): void {
-    const back = marks.map(({ subscribed: _, subscribedId: __, ...m }) => ({ ...m, ...subscriptionOf(this.markOf(m.issueId)) }));
+    const back = marks.map(({ subscribed: _, subscribedId: __, ...m }) => ({
+      ...m,
+      ...subscriptionOf(this.markOf(m.issueId)),
+    }));
     this.set(back.filter((m) => !sameMark(m, this.markOf(m.issueId))));
   }
 
@@ -168,7 +215,16 @@ export class Inbox implements InboxStore {
   save(): SavedInbox | undefined {
     if (!this.based) return undefined;
     const m = [...this.marks.values()].map((x) => (this.pending.has(x.issueId) ? this.serverMarks.get(x.issueId)! : x));
-    return { e: this.events, m, c: [...this.commented], th: [...this.threads], at: this.at, p: [...this.pending.values()], s: this.cut, v: SAVED_EVENTS };
+    return {
+      e: this.events,
+      m,
+      c: [...this.commented],
+      th: [...this.threads],
+      at: this.at,
+      p: [...this.pending.values()],
+      s: this.cut,
+      v: SAVED_EVENTS,
+    };
   }
 
   onInbox(f: InboxFrame): void {
@@ -246,23 +302,31 @@ export class Inbox implements InboxStore {
     }
     // An edited comment reads anew in the events it made: an agent's comment arrives empty and is filled by an edit.
     if (a.m === "Comment" && a.a === "U" && typeof a.d?.body === "string") this.retext(a.mid, commentLine(a.d.body));
-    const at = ((a.m === "Comment" ? (a.d?.editedAt ?? a.d?.createdAt) : a.d?.updatedAt) as string | undefined) ?? new Date().toISOString();
-    const e = inboxEvent(a, prevAssignees, at, {
-      me,
-      issue: (id) => this.pool.maps.Issue.get(id),
-      stage: (id) => {
-        const s = this.pool.maps.WorkflowState.get(id);
-        return s ? startedStage(this.pool.statesOf(s.projectId), id) : undefined;
+    const at =
+      ((a.m === "Comment" ? (a.d?.editedAt ?? a.d?.createdAt) : a.d?.updatedAt) as string | undefined) ??
+      new Date().toISOString();
+    const e = inboxEvent(
+      a,
+      prevAssignees,
+      at,
+      {
+        me,
+        issue: (id) => this.pool.maps.Issue.get(id),
+        stage: (id) => {
+          const s = this.pool.maps.WorkflowState.get(id);
+          return s ? startedStage(this.pool.statesOf(s.projectId), id) : undefined;
+        },
+        group: (id) => this.pool.maps.WorkflowState.get(id)?.group,
+        reviews: (id) => {
+          const by = this.pool.maps.Issue.get(id)?.createdById ?? null;
+          return isReviewer(me, mayManage(this.role()), by, !!by && this.pool.maps.User.get(by)?.kind === "agent");
+        },
+        commented: (id) => this.commented.has(id),
+        inThread: (id) => this.threads.has(id),
+        mark: (id) => this.marks.get(id),
       },
-      group: (id) => this.pool.maps.WorkflowState.get(id)?.group,
-      reviews: (id) => {
-        const by = this.pool.maps.Issue.get(id)?.createdById ?? null;
-        return isReviewer(me, mayManage(this.role()), by, !!by && this.pool.maps.User.get(by)?.kind === "agent");
-      },
-      commented: (id) => this.commented.has(id),
-      inThread: (id) => this.threads.has(id),
-      mark: (id) => this.marks.get(id),
-    }, prevStateId);
+      prevStateId,
+    );
     if (e) runInAction(() => (this.events = trim([...this.events, e])));
   }
 
@@ -317,7 +381,11 @@ export class Inbox implements InboxStore {
       if (t > now && t < next) next = t;
     }
     // setTimeout holds 32 bits of milliseconds: a snooze weeks away is re-checked daily.
-    if (next !== Infinity) this.timer = setTimeout(() => (runInAction(() => this.tick++), this.schedule()), Math.min(next - now + 50, 86_400_000));
+    if (next !== Infinity)
+      this.timer = setTimeout(
+        () => (runInAction(() => this.tick++), this.schedule()),
+        Math.min(next - now + 50, 86_400_000),
+      );
   }
 }
 

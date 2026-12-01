@@ -51,10 +51,7 @@ const item = (
 test("proposals fold per project, the biggest pile first, after the rows that stay rows", () => {
   const review = item({ ask: "review" });
   const urgent = item({ issue: { projectId: "a", priority: 1 } });
-  const a = [
-    item({ issue: { projectId: "a" } }),
-    item({ issue: { projectId: "a" }, since: "2026-10-20T00:00:00Z" }),
-  ];
+  const a = [item({ issue: { projectId: "a" } }), item({ issue: { projectId: "a" }, since: "2026-10-20T00:00:00Z" })];
   const b = [
     item({ issue: { projectId: "b" } }),
     item({ issue: { projectId: "b" } }),
@@ -62,32 +59,26 @@ test("proposals fold per project, the biggest pile first, after the rows that st
   ];
   const lone = item({ issue: { projectId: "c" } });
   const out = foldProposals([review, urgent, ...a, ...b, lone], new Set());
-  expect(out.map((e) => (isBundle(e) ? `${e.id}:${e.items.length}` : e))).toStrictEqual([review, urgent, lone, "b:w/b:3", "b:w/a:2"]);
+  expect(out.map((e) => (isBundle(e) ? `${e.id}:${e.items.length}` : e))).toStrictEqual([
+    review,
+    urgent,
+    lone,
+    "b:w/b:3",
+    "b:w/a:2",
+  ]);
   const bundle = out.find((e) => isBundle(e) && e.projectId === "a");
   if (!(bundle && isBundle(bundle))) expect.unreachable();
   expect(bundle.oldest).toBe("2026-10-20T00:00:00Z");
 });
 
 test("an open pile is followed by its proposals; the same project in two workspaces is two piles", () => {
-  const a = [
-    item({ issue: { projectId: "a" } }),
-    item({ issue: { projectId: "a" } }),
-  ];
-  const other = [
-    item({ ws: "v", issue: { projectId: "a" } }),
-    item({ ws: "v", issue: { projectId: "a" } }),
-  ];
+  const a = [item({ issue: { projectId: "a" } }), item({ issue: { projectId: "a" } })];
+  const other = [item({ ws: "v", issue: { projectId: "a" } }), item({ ws: "v", issue: { projectId: "a" } })];
   const out = foldProposals([...a, ...other], new Set(["b:w/a"]));
-  expect(out.map(entryId)).toStrictEqual([
-    "b:w/a",
-    `w/${a[0]!.issue.id}`,
-    `w/${a[1]!.issue.id}`,
-    "b:v/a",
-  ]);
+  expect(out.map(entryId)).toStrictEqual(["b:w/a", `w/${a[0]!.issue.id}`, `w/${a[1]!.issue.id}`, "b:v/a"]);
 });
 
-const st = (id: string, group: WorkflowState["group"]) =>
-  ({ id, group, projectId: "a", position: 0 }) as WorkflowState;
+const st = (id: string, group: WorkflowState["group"]) => ({ id, group, projectId: "a", position: 0 }) as WorkflowState;
 const STATES = [
   st("backlog", "backlog"),
   st("todo", "unstarted"),
@@ -95,8 +86,7 @@ const STATES = [
   st("review", "started"),
   st("done", "completed"),
 ];
-const project = (id: string) =>
-  ({ id, key: id.toUpperCase(), name: id }) as Project;
+const project = (id: string) => ({ id, key: id.toUpperCase(), name: id }) as Project;
 
 function source(issues: Issue[], cycles: Cycle[] = []): PulseSource {
   return {
@@ -166,7 +156,10 @@ test("a project's row counts the viewer's work, its own late and open issues, th
   expect(b!.open).toBe(1);
   expect(b!.quiet, "no rule given: nothing is quiet").toBe(false);
   const quiet = pulses("w", source(issues, [cycle]), items, TODAY, NOW, (p) => p.project.id === "b");
-  expect(quiet.map((p) => p.quiet), "the rule given decides").toStrictEqual([false, true, false]);
+  expect(
+    quiet.map((p) => p.quiet),
+    "the rule given decides",
+  ).toStrictEqual([false, true, false]);
   expect(c!.changed).toBe(null);
 });
 
@@ -177,9 +170,13 @@ test("the projects' order puts what waits on the viewer first, quiet projects la
   const triage = { ...base("t"), triage: 50 };
   const late = { ...base("l"), overdue: 2 };
   const waits = { ...base("w"), wait: 1 };
-  expect(sortPulses([quietOld, triage, quietNew, late, waits]).map(
-    (p) => p.project.id,
-  )).toStrictEqual(["w", "l", "t", "q1", "q2"]);
+  expect(sortPulses([quietOld, triage, quietNew, late, waits]).map((p) => p.project.id)).toStrictEqual([
+    "w",
+    "l",
+    "t",
+    "q1",
+    "q2",
+  ]);
 });
 
 test("open issues nobody works on are parked, each once; a review that does not wait on the viewer is in review", () => {

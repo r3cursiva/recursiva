@@ -33,7 +33,8 @@ const unsupported = (type: string) => new HttpError(415, "unsupported_media_type
 const mediaType = (req: Request) => (req.headers.get("content-type") ?? "").split(";", 1)[0]!.trim().toLowerCase();
 
 /** Whether the request carries a body at all: a length above 0 or a chunked one. */
-const hasBody = (req: Request) => Number(req.headers.get("content-length") ?? 0) > 0 || req.headers.has("transfer-encoding");
+const hasBody = (req: Request) =>
+  Number(req.headers.get("content-length") ?? 0) > 0 || req.headers.has("transfer-encoding");
 
 /**
  * The body's bytes, at most `limit`: refused by its declared length at once, and counted as it arrives otherwise. With
@@ -45,7 +46,8 @@ async function readBytes(req: Request, limit: number, readMs?: number): Promise<
   if (!req.body) return new Uint8Array();
   const reader = req.body.getReader();
   let late = false;
-  const timer = readMs === undefined ? undefined : setTimeout(() => ((late = true), void reader.cancel().catch(() => {})), readMs);
+  const timer =
+    readMs === undefined ? undefined : setTimeout(() => ((late = true), void reader.cancel().catch(() => {})), readMs);
   const chunks: Uint8Array[] = [];
   let size = 0;
   try {
@@ -77,7 +79,10 @@ export function parseJson(text: string): unknown {
   let value: unknown;
   try {
     value = JSON.parse(text, (key, v: unknown) => {
-      if (key === "__proto__" || (key === "constructor" && v !== null && typeof v === "object" && Object.hasOwn(v, "prototype")))
+      if (
+        key === "__proto__" ||
+        (key === "constructor" && v !== null && typeof v === "object" && Object.hasOwn(v, "prototype"))
+      )
         throw new HttpError(400, "invalid", "Object contains forbidden prototype property");
       return v;
     });
@@ -98,7 +103,8 @@ export async function readBody(req: Request, spec: BodySpec): Promise<unknown> {
     return {};
   }
   // A type a `bytes` route does not take is read as any route reads it: JSON or text (the route then refuses it).
-  if (spec.kind === "bytes" && (!spec.types || spec.types.test(type))) return Buffer.from(await readBytes(req, spec.limit, spec.readMs));
+  if (spec.kind === "bytes" && (!spec.types || spec.types.test(type)))
+    return Buffer.from(await readBytes(req, spec.limit, spec.readMs));
   if (type === "application/json") {
     const text = new TextDecoder().decode(await readBytes(req, spec.limit, spec.readMs));
     // A JSON content type with no body (curl wrappers send it on every DELETE) reads as no body, not a 400.

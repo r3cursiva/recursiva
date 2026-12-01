@@ -19,13 +19,24 @@ async function botId(bot: Bot): Promise<string> {
  * A change signed by the bot. The first one in a workspace also says who the bot is: it is nobody's member, so open clients
  * learn its name from this action and new ones from the snapshot, which looks for it in the log.
  */
-export async function asBot(workspaceId: string, bot: Bot, write: (tx: Tx, botId: string) => Promise<Pending[]>): Promise<TxResult> {
+export async function asBot(
+  workspaceId: string,
+  bot: Bot,
+  write: (tx: Tx, botId: string) => Promise<Pending[]>,
+): Promise<TxResult> {
   const id = await botId(bot);
   return applyServerChange(workspaceId, id, async (tx) => {
     const out = await write(tx, id);
     if (!out.length) return out;
-    const [known] = await tx.select({ id: syncAction.id }).from(syncAction).where(and(eq(syncAction.modelId, id), eq(syncAction.workspaceId, workspaceId), eq(syncAction.model, "User"))).limit(1);
+    const [known] = await tx
+      .select({ id: syncAction.id })
+      .from(syncAction)
+      .where(and(eq(syncAction.modelId, id), eq(syncAction.workspaceId, workspaceId), eq(syncAction.model, "User")))
+      .limit(1);
     if (known) return out;
-    return [{ m: "User", mid: id, a: "I", d: { id, email: bot.email, name: bot.name, kind: "bot", role: null } }, ...out];
+    return [
+      { m: "User", mid: id, a: "I", d: { id, email: bot.email, name: bot.name, kind: "bot", role: null } },
+      ...out,
+    ];
   });
 }

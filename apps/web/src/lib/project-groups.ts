@@ -54,7 +54,12 @@ export interface SidebarLayout {
  * The sidebar's projects (already in the viewer's order, hidden ones left out) by place: ungrouped, each group, Quiet.
  * The open project keeps its place even when quiet, so the page has its row.
  */
-export function layOut(projects: Project[], g: SidebarGroups, quiet: (id: string) => boolean, activeId: string | null): SidebarLayout {
+export function layOut(
+  projects: Project[],
+  g: SidebarGroups,
+  quiet: (id: string) => boolean,
+  activeId: string | null,
+): SidebarLayout {
   const groupOf = new Map<string, ProjectGroup>();
   for (const group of g.groups) for (const id of group.ids) groupOf.set(id, group);
   const rows = new Map<ProjectGroup | null, Project[]>([null, ...g.groups].map((group) => [group, []]));
@@ -68,9 +73,14 @@ export function layOut(projects: Project[], g: SidebarGroups, quiet: (id: string
 }
 
 /** A group's short caption over its tiles in the collapsed sidebar: its first three letters, "ACM" for Acme. */
-export const caption = (name: string): string => name.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 3).toUpperCase();
+export const caption = (name: string): string =>
+  name
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .slice(0, 3)
+    .toUpperCase();
 
-const without = (g: SidebarGroups, ids: readonly string[]): ProjectGroup[] => g.groups.map((group) => ({ ...group, ids: group.ids.filter((id) => !ids.includes(id)) }));
+const without = (g: SidebarGroups, ids: readonly string[]): ProjectGroup[] =>
+  g.groups.map((group) => ({ ...group, ids: group.ids.filter((id) => !ids.includes(id)) }));
 
 /** A new group goes right under the ungrouped projects, before the others; `ids` leave their groups for it. */
 export const addGroup = (g: SidebarGroups, id: string, name: string, ids: readonly string[] = []): SidebarGroups => ({
@@ -84,7 +94,10 @@ export const renameGroup = (g: SidebarGroups, id: string, name: string): Sidebar
 });
 
 /** Its projects go back on top. */
-export const removeGroup = (g: SidebarGroups, id: string): SidebarGroups => ({ ...g, groups: g.groups.filter((group) => group.id !== id) });
+export const removeGroup = (g: SidebarGroups, id: string): SidebarGroups => ({
+  ...g,
+  groups: g.groups.filter((group) => group.id !== id),
+});
 
 /** Projects into a group (last), or out of every group with `to` null. */
 export const moveToGroup = (g: SidebarGroups, ids: readonly string[], to: string | null): SidebarGroups => ({
@@ -127,4 +140,5 @@ export const markQuiet = (g: SidebarGroups, id: string, at: string): SidebarGrou
   quiet: [...g.quiet.filter(([q]) => q !== id), [id, at]],
 });
 
-export const groupOf = (g: SidebarGroups, id: string): ProjectGroup | undefined => g.groups.find((group) => group.ids.includes(id));
+export const groupOf = (g: SidebarGroups, id: string): ProjectGroup | undefined =>
+  g.groups.find((group) => group.ids.includes(id));

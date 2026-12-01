@@ -45,8 +45,12 @@ test("references point at objects in the bundle and numbers are unique per proje
   const exts = new Set(lines.map((l) => ("ext" in l ? l.ext : "")));
   const keys = new Set<string>();
   for (const i of issues) {
-    for (const r of [i.project, i.state, ...(i.labels ?? []), ...(i.assignees ?? []), ...(i.parent ? [i.parent] : [])]) expect(exts.has(r.ext), r.ext).toBeTruthy();
-    expect(i.state.ext.startsWith(i.project.ext + "-") && (i.labels ?? []).every((l) => l.ext.startsWith(i.project.ext + "-"))).toBeTruthy();
+    for (const r of [i.project, i.state, ...(i.labels ?? []), ...(i.assignees ?? []), ...(i.parent ? [i.parent] : [])])
+      expect(exts.has(r.ext), r.ext).toBeTruthy();
+    expect(
+      i.state.ext.startsWith(i.project.ext + "-") &&
+        (i.labels ?? []).every((l) => l.ext.startsWith(i.project.ext + "-")),
+    ).toBeTruthy();
     const k = `${i.project.ext}#${i.number}`;
     expect(!keys.has(k), k).toBeTruthy();
     keys.add(k);

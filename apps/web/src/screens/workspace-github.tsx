@@ -1,7 +1,15 @@
 // Settings › GitHub (PLNR-96), after the GhSettings and GhPhoneSettings artboards: what the integration is doing, read-only.
 // Everything is set on the server (`GITHUB_*` in its environment, `apps/server/src/cli/github.ts`), so there is nothing to
 // change here; admins see whether it works and why not. A phone draws the tables as cards.
-import { CheckCircleIcon, GitMergeIcon, GithubLogoIcon, LockIcon, WarningCircleIcon, WebhooksLogoIcon, XCircleIcon } from "@phosphor-icons/react";
+import {
+  CheckCircleIcon,
+  GitMergeIcon,
+  GithubLogoIcon,
+  LockIcon,
+  WarningCircleIcon,
+  WebhooksLogoIcon,
+  XCircleIcon,
+} from "@phosphor-icons/react";
 import type { GithubDeliveryView, GithubInstallationView, GithubRepoView, GithubStatus } from "@rsva/protocol";
 import { Badge } from "@rsva/ui/components/badge";
 import { LetterTile } from "@rsva/ui/components/letter-tile";
@@ -47,7 +55,15 @@ export const GithubSettings = observer(function GithubSettings({ ws }: { ws: str
     let live = true;
     peopleApi.github(ws).then(
       (s) => live && setStatus(s),
-      (e: unknown) => live && setError(e instanceof ApiError && e.status === 404 ? "This server has no GitHub page yet." : e instanceof ApiError && e.status === 403 ? "Only admins can see this page." : "GitHub’s state could not be loaded."),
+      (e: unknown) =>
+        live &&
+        setError(
+          e instanceof ApiError && e.status === 404
+            ? "This server has no GitHub page yet."
+            : e instanceof ApiError && e.status === 403
+              ? "Only admins can see this page."
+              : "GitHub’s state could not be loaded.",
+        ),
     );
     return () => {
       live = false;
@@ -80,14 +96,25 @@ function Enabled({ status, now }: { status: GithubStatus; now: number }) {
   const { app, repositories: repos } = status;
   const on = repos.filter((r) => r.enabled).length;
   return (
-    <div className={cn(box, "flex items-start gap-3.5 px-[18px] py-4 max-md:gap-3 max-md:px-3.5 max-md:py-3", app.error && "border-error-line")}>
+    <div
+      className={cn(
+        box,
+        "flex items-start gap-3.5 px-[18px] py-4 max-md:gap-3 max-md:px-3.5 max-md:py-3",
+        app.error && "border-error-line",
+      )}
+    >
       <Dot className={app.error ? "bg-error" : "bg-success"} />
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] font-semibold max-md:text-[15px]">{app.error ? "GitHub refused the app" : "Enabled"}</div>
+        <div className="text-[14px] font-semibold max-md:text-[15px]">
+          {app.error ? "GitHub refused the app" : "Enabled"}
+        </div>
         <div className="mt-0.5 text-[12.5px] text-ink-2 max-md:text-[13px]">
           {app.error ?? (
             <>
-              <span className="max-md:hidden">GitHub </span>App <span className={mono}>{app.slug ?? "unknown"}</span> · <span className="max-md:hidden">webhook secret set · {repoCount(repos.length)}, {on} enabled</span>
+              <span className="max-md:hidden">GitHub </span>App <span className={mono}>{app.slug ?? "unknown"}</span> ·{" "}
+              <span className="max-md:hidden">
+                webhook secret set · {repoCount(repos.length)}, {on} enabled
+              </span>
               <span className="md:hidden">
                 {on} of {repos.length} repositories on
               </span>
@@ -96,7 +123,10 @@ function Enabled({ status, now }: { status: GithubStatus; now: number }) {
         </div>
       </div>
       {app.checkedAt && (
-        <span title={exactTime(app.checkedAt)} className="font-mono text-[11px] whitespace-nowrap text-ink-3 max-md:hidden">
+        <span
+          title={exactTime(app.checkedAt)}
+          className="font-mono text-[11px] whitespace-nowrap text-ink-3 max-md:hidden"
+        >
           checked {timeAgo(app.checkedAt, now)}
         </span>
       )}
@@ -113,12 +143,18 @@ function Missing({ setup }: { setup: GithubStatus["setup"] }) {
     </div>
   );
   return (
-    <div className={cn(box, "flex items-start gap-3.5 border-error-line px-[18px] py-4 max-md:gap-3 max-md:px-3.5 max-md:py-3")}>
+    <div
+      className={cn(
+        box,
+        "flex items-start gap-3.5 border-error-line px-[18px] py-4 max-md:gap-3 max-md:px-3.5 max-md:py-3",
+      )}
+    >
       <Dot className="bg-error" />
       <div className="min-w-0 flex-1">
         <div className="text-[14px] font-semibold max-md:text-[15px]">Not configured</div>
         <div className="mt-0.5 text-[12.5px] text-ink-2 max-md:text-[13px]">
-          Set these on the server and restart it.<span className="max-md:hidden"> Nothing links to issues until then.</span>
+          Set these on the server and restart it.
+          <span className="max-md:hidden"> Nothing links to issues until then.</span>
         </div>
         <div className="mt-2.5 flex flex-col gap-1.5 max-md:mt-1 max-md:gap-0">
           {row(setup.appId, <span className={code}>GITHUB_APP_ID</span>, "missing")}
@@ -173,7 +209,10 @@ function OnOff({ on, label, className }: { on: boolean; label: string; className
 function Account({ row }: { row: GithubInstallationView }) {
   return (
     <span className="inline-flex items-center gap-[9px] font-medium">
-      <LetterTile name={row.account} className={cn("size-5 text-[10px]", row.type === "User" ? "rounded-full" : "rounded-[5px]")} />
+      <LetterTile
+        name={row.account}
+        className={cn("size-5 text-[10px]", row.type === "User" ? "rounded-full" : "rounded-[5px]")}
+      />
       {row.account}
     </span>
   );
@@ -183,8 +222,15 @@ const repoCount = (n: number) => plural(n, "repository", "repositories");
 
 function Installations({ rows }: { rows: GithubInstallationView[] }) {
   const phone = useIsPhone();
-  const state = (r: GithubInstallationView) => <OnOff on={!r.suspended} label={r.suspended ? "Suspended" : "Active"} {...(phone ? { className: "ml-auto text-ink-2" } : {})} />;
-  const by = (r: GithubInstallationView) => `${shortDate(r.installedAt)}${r.installedBy ? ` · by ${r.installedBy}` : ""}`;
+  const state = (r: GithubInstallationView) => (
+    <OnOff
+      on={!r.suspended}
+      label={r.suspended ? "Suspended" : "Active"}
+      {...(phone ? { className: "ml-auto text-ink-2" } : {})}
+    />
+  );
+  const by = (r: GithubInstallationView) =>
+    `${shortDate(r.installedAt)}${r.installedBy ? ` · by ${r.installedBy}` : ""}`;
   return (
     <SettingsSection id="github-installations" title="App installations" compact aside={<Count n={rows.length} />}>
       <div className={box}>
@@ -202,17 +248,17 @@ function Installations({ rows }: { rows: GithubInstallationView[] }) {
           ))
         ) : (
           <Table heads={["Account", "Type", "Repositories", "Installed", "Status"]}>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className={td}>
-                    <Account row={r} />
-                  </td>
-                  <td className={cn(td, muted)}>{r.type}</td>
-                  <td className={td}>{r.repositories} selected</td>
-                  <td className={cn(td, muted)}>{by(r)}</td>
-                  <td className={td}>{state(r)}</td>
-                </tr>
-              ))}
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td className={td}>
+                  <Account row={r} />
+                </td>
+                <td className={cn(td, muted)}>{r.type}</td>
+                <td className={td}>{r.repositories} selected</td>
+                <td className={cn(td, muted)}>{by(r)}</td>
+                <td className={td}>{state(r)}</td>
+              </tr>
+            ))}
           </Table>
         )}
       </div>
@@ -223,17 +269,36 @@ function Installations({ rows }: { rows: GithubInstallationView[] }) {
 function StatusCode({ code }: { code: number }) {
   const ok = code < 300;
   return (
-    <Badge variant="pill" className={cn("h-auto border-0 px-1.5 py-px text-[11px] tracking-normal", ok ? "bg-success/15 text-success" : "bg-error-bg text-error")}>
+    <Badge
+      variant="pill"
+      className={cn(
+        "h-auto border-0 px-1.5 py-px text-[11px] tracking-normal",
+        ok ? "bg-success/15 text-success" : "bg-error-bg text-error",
+      )}
+    >
       {code}
     </Badge>
   );
 }
 
-function Webhooks({ last, error, now }: { last: GithubDeliveryView | null; error: GithubDeliveryView | null; now: number }) {
+function Webhooks({
+  last,
+  error,
+  now,
+}: {
+  last: GithubDeliveryView | null;
+  error: GithubDeliveryView | null;
+  now: number;
+}) {
   return (
     <SettingsSection id="github-webhooks" title="Webhooks" compact>
       <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1 max-md:gap-0 max-md:overflow-hidden max-md:rounded-xl max-md:border max-md:bg-panel">
-        <div className={cn(box, "flex flex-col gap-1.5 px-4 py-3.5 max-md:rounded-none max-md:border-0 max-md:border-b max-md:border-rule-soft max-md:bg-transparent max-md:px-3.5 max-md:py-3")}>
+        <div
+          className={cn(
+            box,
+            "flex flex-col gap-1.5 px-4 py-3.5 max-md:rounded-none max-md:border-0 max-md:border-b max-md:border-rule-soft max-md:bg-transparent max-md:px-3.5 max-md:py-3",
+          )}
+        >
           <span className="text-[11.5px] text-ink-3 max-md:text-[12.5px]">Last delivery</span>
           {last ? (
             <>
@@ -245,14 +310,22 @@ function Webhooks({ last, error, now }: { last: GithubDeliveryView | null; error
               <span className="flex flex-wrap gap-x-2.5 gap-y-1 text-[12px] text-ink-3 max-md:text-[12.5px]">
                 <span title={exactTime(last.at)}>{timeAgo(last.at, now)}</span>
                 {last.repo && <span className="font-mono text-[11px]">{last.repo}</span>}
-                <span className="font-mono text-[11px] max-md:hidden">id {last.id.slice(0, 4)}…{last.id.slice(-3)}</span>
+                <span className="font-mono text-[11px] max-md:hidden">
+                  id {last.id.slice(0, 4)}…{last.id.slice(-3)}
+                </span>
               </span>
             </>
           ) : (
             <span className="text-[13px] text-ink-3">No deliveries yet</span>
           )}
         </div>
-        <div className={cn(box, "flex flex-col gap-1.5 px-4 py-3.5 max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:px-3.5 max-md:py-3", error && "md:border-error-line")}>
+        <div
+          className={cn(
+            box,
+            "flex flex-col gap-1.5 px-4 py-3.5 max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:px-3.5 max-md:py-3",
+            error && "md:border-error-line",
+          )}
+        >
           <span className="text-[11.5px] text-ink-3 max-md:text-[12.5px]">Last error</span>
           {error ? (
             <>
@@ -323,29 +396,32 @@ function Repositories({ rows, now }: { rows: GithubRepoView[]; now: number }) {
           ))
         ) : (
           <Table heads={["Repository", "Projects", "Default branch", "Enabled", "Last delivery", "Error"]}>
-              {rows.map((r) => (
-                <tr key={r.name}>
-                  <td className={td}>
-                    <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                      <GithubLogoIcon className="size-3.5 text-ink-3" />
-                      <span className={cn(mono, "text-ink")}>{r.name}</span>
-                    </span>
-                  </td>
-                  <td className={td}>
-                    <Projects keys={r.projects} />
-                  </td>
-                  <td className={cn(td, mono, "whitespace-nowrap text-ink-2")}>{r.defaultBranch}</td>
-                  <td className={td}>
-                    <OnOff on={r.enabled} label={r.enabled ? "On" : "Off"} />
-                  </td>
-                  <td className={cn(td, muted)}>{last(r)}</td>
-                  <td className={td}>{r.error ? <RepoError text={r.error} /> : <span className={muted}>—</span>}</td>
-                </tr>
-              ))}
+            {rows.map((r) => (
+              <tr key={r.name}>
+                <td className={td}>
+                  <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                    <GithubLogoIcon className="size-3.5 text-ink-3" />
+                    <span className={cn(mono, "text-ink")}>{r.name}</span>
+                  </span>
+                </td>
+                <td className={td}>
+                  <Projects keys={r.projects} />
+                </td>
+                <td className={cn(td, mono, "whitespace-nowrap text-ink-2")}>{r.defaultBranch}</td>
+                <td className={td}>
+                  <OnOff on={r.enabled} label={r.enabled ? "On" : "Off"} />
+                </td>
+                <td className={cn(td, muted)}>{last(r)}</td>
+                <td className={td}>{r.error ? <RepoError text={r.error} /> : <span className={muted}>—</span>}</td>
+              </tr>
+            ))}
           </Table>
         )}
       </div>
-      <p className="m-0 text-[12px] text-ink-3 max-md:hidden">A repository is matched to projects by the issue keys it mentions. Off means its webhooks are received but ignored.</p>
+      <p className="m-0 text-[12px] text-ink-3 max-md:hidden">
+        A repository is matched to projects by the issue keys it mentions. Off means its webhooks are received but
+        ignored.
+      </p>
     </SettingsSection>
   );
 }
@@ -409,7 +485,10 @@ function Rules() {
           </div>
         )}
       </div>
-      <p className="m-0 text-[12px] text-ink-3 max-md:hidden">“Closes” moves the issue to the project’s first Done state. A closed or reverted pull request does not reopen the issue.</p>
+      <p className="m-0 text-[12px] text-ink-3 max-md:hidden">
+        “Closes” moves the issue to the project’s first Done state. A closed or reverted pull request does not reopen
+        the issue.
+      </p>
     </SettingsSection>
   );
 }

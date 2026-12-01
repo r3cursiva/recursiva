@@ -52,40 +52,48 @@ test("Plane descriptions: HTML → document → Markdown → the same document",
 });
 
 test("Markdown written from Plane HTML reads like hand-written Markdown", () => {
-  expect(toMarkdown(fromHtml(fixture("rt1")))).toBe([
-    "## Login fails after password reset",
-    "",
-    "After resetting the password the user is sent back to **/login** and sees *“Session expired”*. Reported by support, see [ticket 4812](https://example.com/tickets/4812).",
-    "",
-    "### Steps",
-    "",
-    "1. Open the reset link from the email.",
-    "2. Set a new password with at least `12` characters.",
-    "3. Submit the form and wait for the redirect.",
-    "",
-    "Expected: the user is logged in. ~~Actual: nothing happens.~~ Actual: a 401 from `/api/session`.",
-    "",
-  ].join("\n"));
-  expect(toMarkdown(fromHtml(fixture("rt4")))).toBe([
-    "# Onboarding redesign",
-    "",
-    "The <u>new flow</u> must keep ***both*** entry points working. Links like [this one](https://example.com/a?b=1&c=2) must survive.",
-    "",
-    "**Background and research**",
-    "",
-    "Five interviews, three of them with admins.",
-    "",
-    "- Admins want bulk invite",
-    "- Members want fewer steps",
-    "",
-    "Decision pending.",
-    "",
-  ].join("\n"));
+  expect(toMarkdown(fromHtml(fixture("rt1")))).toBe(
+    [
+      "## Login fails after password reset",
+      "",
+      "After resetting the password the user is sent back to **/login** and sees *“Session expired”*. Reported by support, see [ticket 4812](https://example.com/tickets/4812).",
+      "",
+      "### Steps",
+      "",
+      "1. Open the reset link from the email.",
+      "2. Set a new password with at least `12` characters.",
+      "3. Submit the form and wait for the redirect.",
+      "",
+      "Expected: the user is logged in. ~~Actual: nothing happens.~~ Actual: a 401 from `/api/session`.",
+      "",
+    ].join("\n"),
+  );
+  expect(toMarkdown(fromHtml(fixture("rt4")))).toBe(
+    [
+      "# Onboarding redesign",
+      "",
+      "The <u>new flow</u> must keep ***both*** entry points working. Links like [this one](https://example.com/a?b=1&c=2) must survive.",
+      "",
+      "**Background and research**",
+      "",
+      "Five interviews, three of them with admins.",
+      "",
+      "- Admins want bulk invite",
+      "- Members want fewer steps",
+      "",
+      "Decision pending.",
+      "",
+    ].join("\n"),
+  );
   const rt5 = toMarkdown(fromHtml(fixture("rt5")));
   expect(rt5).toMatch(/^Line one of the address\\\nLine two of the address$/m);
-  expect(rt5).toMatch(/^- \[ \] Ask legal about the DPA\n {2}- \[x\] Send the draft\n {2}- \[ \] Get a signature\n- \[ \] Book the next call$/m);
+  expect(rt5).toMatch(
+    /^- \[ \] Ask legal about the DPA\n {2}- \[x\] Send the draft\n {2}- \[ \] Get a signature\n- \[ \] Book the next call$/m,
+  );
   expect(rt5).toMatch(/^3\. Third item continues numbering\n4\. Fourth item$/m);
-  expect(rt5).toMatch(/^Escaping: 2 \\\* 3 = 6, a_b_c, \\\[not a link\\\], # not a heading, 1\. not a list, \\<tag>\.$/m);
+  expect(rt5).toMatch(
+    /^Escaping: 2 \\\* 3 = 6, a_b_c, \\\[not a link\\\], # not a heading, 1\. not a list, \\<tag>\.$/m,
+  );
 });
 
 test("agent-written Markdown: CommonMark and GitHub forms", () => {
@@ -123,9 +131,22 @@ test("agent-written Markdown: CommonMark and GitHub forms", () => {
   );
   valid(doc);
   const types = (doc.content ?? []).map((n) => n.type);
-  expect(types).toStrictEqual(["heading", "paragraph", "paragraph", "bullet_list", "task_list", "blockquote", "code_block", "paragraph", "paragraph", "horizontal_rule", "heading"]);
+  expect(types).toStrictEqual([
+    "heading",
+    "paragraph",
+    "paragraph",
+    "bullet_list",
+    "task_list",
+    "blockquote",
+    "code_block",
+    "paragraph",
+    "paragraph",
+    "horizontal_rule",
+    "heading",
+  ]);
   const p = doc.content![1]!.content!;
-  const marked = (t: string) => p.find((n) => n.text === t)?.marks?.map((m) => m.type + (m.attrs ? `(${m.attrs.href})` : ""));
+  const marked = (t: string) =>
+    p.find((n) => n.text === t)?.marks?.map((m) => m.type + (m.attrs ? `(${m.attrs.href})` : ""));
   expect(marked("em")).toStrictEqual(["italic"]);
   expect(marked("strong")).toStrictEqual(["bold"]);
   expect(marked("gone")).toStrictEqual(["strike"]);
@@ -146,7 +167,9 @@ test("agent-written Markdown: CommonMark and GitHub forms", () => {
 test("emphasis follows CommonMark: nesting, intraword, flanking, rule of three", () => {
   const md = (s: string) => {
     const content = fromMarkdown(s).content![0]!.content ?? [];
-    return content.map((n) => (n.marks?.length ? `${n.marks.map((m) => m.type[0]).join("")}(${n.text})` : n.text)).join("|");
+    return content
+      .map((n) => (n.marks?.length ? `${n.marks.map((m) => m.type[0]).join("")}(${n.text})` : n.text))
+      .join("|");
   };
   expect(md("***both***")).toBe("bi(both)");
   expect(md("**a *b* c**")).toBe("b(a )|bi(b)|b( c)");
@@ -163,10 +186,14 @@ test("emphasis follows CommonMark: nesting, intraword, flanking, rule of three",
 });
 
 test("unsafe links keep their text and lose the link; raw HTML stays text", () => {
-  const doc = fromMarkdown('[click](javascript:alert(1)) <img src=x onerror="alert(1)"> <script>x</script> [rel](/a) <mailto:a@b.dev>');
+  const doc = fromMarkdown(
+    '[click](javascript:alert(1)) <img src=x onerror="alert(1)"> <script>x</script> [rel](/a) <mailto:a@b.dev>',
+  );
   const p = doc.content![0]!.content!;
   expect(docText(doc)).toBe('click <img src=x onerror="alert(1)"> <script>x</script> rel mailto:a@b.dev');
-  expect(p.filter((n) => n.marks).map((n) => n.marks)).toStrictEqual([[{ type: "link", attrs: { href: "mailto:a@b.dev" } }]]);
+  expect(p.filter((n) => n.marks).map((n) => n.marks)).toStrictEqual([
+    [{ type: "link", attrs: { href: "mailto:a@b.dev" } }],
+  ]);
 });
 
 test("hostile input stays linear and shallow", () => {
@@ -197,8 +224,48 @@ let seed = 42;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)]!;
 const PEOPLE = ["01a184e8-6f14-7a63-9060-5c74bf8f8f89", "01a184e8-dbd6-74dd-8b9a-f68daf2497a5"];
-const WORDS = ["a|b", "\\|", "|", "alpha", "beta", "2 * 3", "a_b", "_x", "[y]", "#tag", "1.", "- dash", "`tick`", "~", "~~", "<u>", "x&amp;y", "https://x.dev/p", "  ", " ", "end.", "😀", "**", "\\", "<b>", "*"];
-const MARK_SETS: DocMark[][] = [[], [], [{ type: "bold" }], [{ type: "italic" }], [{ type: "bold" }, { type: "italic" }], [{ type: "strike" }], [{ type: "underline" }], [{ type: "code" }], [{ type: "link", attrs: { href: "https://x.dev/l" } }], [{ type: "link", attrs: { href: "https://x.dev/l" } }, { type: "bold" }], [{ type: "link", attrs: { href: "https://x.dev/k" } }, { type: "code" }], [{ type: "italic" }, { type: "underline" }, { type: "strike" }]];
+const WORDS = [
+  "a|b",
+  "\\|",
+  "|",
+  "alpha",
+  "beta",
+  "2 * 3",
+  "a_b",
+  "_x",
+  "[y]",
+  "#tag",
+  "1.",
+  "- dash",
+  "`tick`",
+  "~",
+  "~~",
+  "<u>",
+  "x&amp;y",
+  "https://x.dev/p",
+  "  ",
+  " ",
+  "end.",
+  "😀",
+  "**",
+  "\\",
+  "<b>",
+  "*",
+];
+const MARK_SETS: DocMark[][] = [
+  [],
+  [],
+  [{ type: "bold" }],
+  [{ type: "italic" }],
+  [{ type: "bold" }, { type: "italic" }],
+  [{ type: "strike" }],
+  [{ type: "underline" }],
+  [{ type: "code" }],
+  [{ type: "link", attrs: { href: "https://x.dev/l" } }],
+  [{ type: "link", attrs: { href: "https://x.dev/l" } }, { type: "bold" }],
+  [{ type: "link", attrs: { href: "https://x.dev/k" } }, { type: "code" }],
+  [{ type: "italic" }, { type: "underline" }, { type: "strike" }],
+];
 
 function randomInline(n: number): DocNode[] {
   const out: DocNode[] = [];
@@ -207,16 +274,37 @@ function randomInline(n: number): DocNode[] {
     else if (rnd() < 0.08) {
       // Any marks, link and code included (a selection formatted whole): Markdown keeps the emphasis.
       const marks = pick(MARK_SETS);
-      out.push({ type: "mention", attrs: { id: pick(PEOPLE), label: pick(["Ann", "Bob *x* [y]", "a_b & <c>", "&amp; \\ !", "Ann"]) }, ...(marks.length ? { marks } : {}) });
+      out.push({
+        type: "mention",
+        attrs: { id: pick(PEOPLE), label: pick(["Ann", "Bob *x* [y]", "a_b & <c>", "&amp; \\ !", "Ann"]) },
+        ...(marks.length ? { marks } : {}),
+      });
     } else out.push({ type: "text", text: pick(WORDS) + (rnd() < 0.5 ? " " : ""), marks: pick(MARK_SETS) });
   }
   // Through ProseMirror: merges runs and sorts marks as stored documents have them.
-  return (plain(Node.fromJSON(schema, { type: "paragraph", content: out.map((x) => (x.marks?.length ? x : { type: x.type, ...(x.text ? { text: x.text } : {}), ...(x.attrs ? { attrs: x.attrs } : {}) })) })) as DocNode).content ?? [];
+  return (
+    (
+      plain(
+        Node.fromJSON(schema, {
+          type: "paragraph",
+          content: out.map((x) =>
+            x.marks?.length
+              ? x
+              : { type: x.type, ...(x.text ? { text: x.text } : {}), ...(x.attrs ? { attrs: x.attrs } : {}) },
+          ),
+        }),
+      ) as DocNode
+    ).content ?? []
+  );
 }
 
 /** A table of random size; its rows of random widths and alignments, as an edited or imported one may have. */
 function randomTable(): DocNode {
-  const cell = () => ({ type: "table_cell", attrs: { align: pick(["", "", "left", "center", "right"]) }, content: randomInline(1 + Math.floor(rnd() * 3)).filter((n) => n.type !== "hard_break") });
+  const cell = () => ({
+    type: "table_cell",
+    attrs: { align: pick(["", "", "left", "center", "right"]) },
+    content: randomInline(1 + Math.floor(rnd() * 3)).filter((n) => n.type !== "hard_break"),
+  });
   const row = () => ({ type: "table_row", content: Array.from({ length: 1 + Math.floor(rnd() * 3) }, cell) });
   return { type: "table", content: Array.from({ length: 1 + Math.floor(rnd() * 3) }, row) } as DocNode;
 }
@@ -224,18 +312,30 @@ function randomTable(): DocNode {
 function randomBlock(depth: number): DocNode {
   const k = depth > 3 ? 0 : Math.floor(rnd() * 11);
   const blocks = () => Array.from({ length: 1 + Math.floor(rnd() * 2) }, () => randomBlock(depth + 1));
-  const item = (type: string) => ({ type, ...(type === "task_item" ? { attrs: { checked: rnd() < 0.5 } } : {}), content: [{ type: "paragraph", content: randomInline(3) }, ...(rnd() < 0.3 ? blocks() : [])] });
+  const item = (type: string) => ({
+    type,
+    ...(type === "task_item" ? { attrs: { checked: rnd() < 0.5 } } : {}),
+    content: [{ type: "paragraph", content: randomInline(3) }, ...(rnd() < 0.3 ? blocks() : [])],
+  });
   switch (k) {
     case 1:
       return { type: "heading", attrs: { level: 1 + Math.floor(rnd() * 3) }, content: randomInline(3) };
     case 2:
       return { type: "blockquote", content: blocks() } as DocNode;
     case 3:
-      return { type: "code_block", attrs: { language: pick(["", "ts"]) }, content: [{ type: "text", text: pick(["a\n  b", "```x```", "# not", "x"]) }] } as DocNode;
+      return {
+        type: "code_block",
+        attrs: { language: pick(["", "ts"]) },
+        content: [{ type: "text", text: pick(["a\n  b", "```x```", "# not", "x"]) }],
+      } as DocNode;
     case 4:
       return { type: "bullet_list", content: [item("list_item"), item("list_item")] } as DocNode;
     case 5:
-      return { type: "ordered_list", attrs: { order: pick([1, 3, 10]) }, content: [item("list_item"), item("list_item")] } as DocNode;
+      return {
+        type: "ordered_list",
+        attrs: { order: pick([1, 3, 10]) },
+        content: [item("list_item"), item("list_item")],
+      } as DocNode;
     case 6:
       return { type: "task_list", content: [item("task_item"), item("task_item")] } as DocNode;
     case 8:
@@ -300,11 +400,24 @@ test("mentions: a link over one closes before it, `!` before one stays text, lab
     ],
   };
   const md = toMarkdown(doc);
-  expect(md).toBe(`[see ](https://x.dev/)[@\\&amp; x](mention:${ann})[ here wow!](https://x.dev/)[@Ann](mention:${ann})\n`);
+  expect(md).toBe(
+    `[see ](https://x.dev/)[@\\&amp; x](mention:${ann})[ here wow!](https://x.dev/)[@Ann](mention:${ann})\n`,
+  );
   expect(mentionIds(fromMarkdown(md))).toStrictEqual([ann]);
   expect(fromMarkdown(md).content![0]!.content!.filter((n) => n.type === "mention").length).toBe(2);
   expect(fromMarkdown(md).content![0]!.content![1]!.attrs!.label).toBe("&amp; x");
-  const bang: DocNode = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "wow!" }, { type: "mention", attrs: { id: ann, label: "Ann" } }] }] };
+  const bang: DocNode = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "wow!" },
+          { type: "mention", attrs: { id: ann, label: "Ann" } },
+        ],
+      },
+    ],
+  };
   expect(toMarkdown(bang)).toBe(`wow\\![@Ann](mention:${ann})\n`);
   roundTrip(bang);
   // Plain text too: "wow!" before a link no longer turns it into an image.
@@ -312,14 +425,26 @@ test("mentions: a link over one closes before it, `!` before one stays text, lab
 });
 
 test("two lists of one kind with an empty paragraph between stay two lists", () => {
-  const item = { type: "task_item", attrs: { checked: true }, content: [{ type: "paragraph", content: [{ type: "text", text: "a" }] }] };
-  const doc = { type: "doc", content: [{ type: "task_list", content: [item] }, { type: "paragraph" }, { type: "task_list", content: [item] }] } as DocNode;
+  const item = {
+    type: "task_item",
+    attrs: { checked: true },
+    content: [{ type: "paragraph", content: [{ type: "text", text: "a" }] }],
+  };
+  const doc = {
+    type: "doc",
+    content: [{ type: "task_list", content: [item] }, { type: "paragraph" }, { type: "task_list", content: [item] }],
+  } as DocNode;
   expect(roundTrip(doc)).toBe("- [x] a\n\n* [x] a\n");
 });
 
 test("property: 3000 random documents survive doc → Markdown → doc", () => {
   for (let i = 0; i < 3000; i++) {
-    const doc = plain(Node.fromJSON(schema, { type: "doc", content: Array.from({ length: 1 + Math.floor(rnd() * 5) }, () => randomBlock(0)) })) as DocNode;
+    const doc = plain(
+      Node.fromJSON(schema, {
+        type: "doc",
+        content: Array.from({ length: 1 + Math.floor(rnd() * 5) }, () => randomBlock(0)),
+      }),
+    ) as DocNode;
     roundTrip(doc, false);
   }
 });
@@ -332,7 +457,10 @@ test("images (PLNR-50): a line of its own with a workspace file; anything else s
   const { validateDoc, DocError } = await import("../src/validate.ts");
   const src = `/files/atlas/${"ab".repeat(32)}`;
   const doc = valid(fromMarkdown(`Before\n![Screen shot](${src})\nafter`));
-  expect(doc.content!.map((n) => n.type), "an image line ends the paragraph above it").toStrictEqual(["paragraph", "image", "paragraph"]);
+  expect(
+    doc.content!.map((n) => n.type),
+    "an image line ends the paragraph above it",
+  ).toStrictEqual(["paragraph", "image", "paragraph"]);
   expect(doc.content![1]).toStrictEqual({ type: "image", attrs: { src, alt: "Screen shot" } });
   expect(toMarkdown(doc)).toBe(`Before\n\n![Screen shot](${src})\n\nafter\n`);
   expect(sameDoc(fromMarkdown(toMarkdown(doc)), doc), "round trip").toBeTruthy();
@@ -340,15 +468,27 @@ test("images (PLNR-50): a line of its own with a workspace file; anything else s
   const item = valid(fromMarkdown(`- one\n\n  ![](${src})`));
   expect(sameDoc(fromMarkdown(toMarkdown(item)), item)).toBeTruthy();
   // Another address, an inline image, a bad hash: text, never an image.
-  for (const md of ["![x](https://evil.test/a.png)", `text ![x](${src}) more`, "![x](/files/atlas/abc)", "![x](javascript:alert(1))"]) {
+  for (const md of [
+    "![x](https://evil.test/a.png)",
+    `text ![x](${src}) more`,
+    "![x](/files/atlas/abc)",
+    "![x](javascript:alert(1))",
+  ]) {
     expect(!JSON.stringify(fromMarkdown(md)).includes('"image"'), md).toBeTruthy();
   }
   // The text "![x](/files/…)" typed into a paragraph stays text through a round trip.
-  const typed: DocNode = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `![x](${src})` }] }] };
+  const typed: DocNode = {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: `![x](${src})` }] }],
+  };
   expect(sameDoc(fromMarkdown(toMarkdown(typed)), typed), toMarkdown(typed)).toBeTruthy();
   // The server refuses an image of any other source.
-  expect(() => validateDoc({ type: "doc", content: [{ type: "image", attrs: { src: "https://evil.test/x.png", alt: "" } }] })).toThrow(DocError);
-  expect(validateDoc({ type: "doc", content: [{ type: "image", attrs: { src, alt: "a" } }] }).content![0]).toStrictEqual({ type: "image", attrs: { src, alt: "a" } });
+  expect(() =>
+    validateDoc({ type: "doc", content: [{ type: "image", attrs: { src: "https://evil.test/x.png", alt: "" } }] }),
+  ).toThrow(DocError);
+  expect(
+    validateDoc({ type: "doc", content: [{ type: "image", attrs: { src, alt: "a" } }] }).content![0],
+  ).toStrictEqual({ type: "image", attrs: { src, alt: "a" } });
   expect(docText(doc)).toBe("Before\n\nafter");
 });
 
@@ -382,7 +522,8 @@ test("a line's patterns are linear in its length (RSVA-621): no run of spaces or
 test("bare URLs that do not parse cost their host, not the window (RSVA-623)", () => {
   // Each candidate scanned and parsed up to 4 KB ahead: 64 KB of `(http://[` took 100 ms. In 16 lines a line is the window
   // at 64 KB and a 16th of it at 4 KB, so that cost shows as growth.
-  const lines = (unit: string) => (n: number) => (unit.repeat(Math.ceil(n / 16 / unit.length)).slice(0, n / 16 - 1) + "\n").repeat(16);
+  const lines = (unit: string) => (n: number) =>
+    (unit.repeat(Math.ceil(n / 16 / unit.length)).slice(0, n / 16 - 1) + "\n").repeat(16);
   linearAt(COMMENT_MAX, {
     "bad hosts": lines("(http://["),
     "bad ports": lines("*http://x:99999/"),
@@ -390,7 +531,10 @@ test("bare URLs that do not parse cost their host, not the window (RSVA-623)", (
     "bad hosts before a query": lines("(http://[?"),
   });
   // What still links: a host that parses, its path, a query after punctuation, a balanced parenthesis.
-  const links = (md: string) => fromMarkdown(md).content![0]!.content!.filter((t) => t.marks).map((t) => t.text);
+  const links = (md: string) =>
+    fromMarkdown(md)
+      .content![0]!.content!.filter((t) => t.marks)
+      .map((t) => t.text);
   expect(links("(http://[ http://x:80;? (https://x.dev/a_(b)) http://\\\\x.dev/p?q=1. https://[::1]/")).toStrictEqual([
     "http://x:80",
     "https://x.dev/a_(b)",
@@ -411,18 +555,33 @@ function linearAt(n: number, shapes: Record<string, (n: number) => string>): voi
 }
 
 test("tables (PLNR-367): GitHub's, alignments, escaped pipes, short and long rows, a table interrupting a paragraph", () => {
-  const doc = valid(fromMarkdown("Stages\n| # | What | Risk |\n|:-|:-:|--:|\n| 1 | **Repo** \\| app | 0 |\n| 2 |\n| 3 | a | b | extra |\n\nafter"));
+  const doc = valid(
+    fromMarkdown(
+      "Stages\n| # | What | Risk |\n|:-|:-:|--:|\n| 1 | **Repo** \\| app | 0 |\n| 2 |\n| 3 | a | b | extra |\n\nafter",
+    ),
+  );
   expect(doc.content!.map((n) => n.type)).toStrictEqual(["paragraph", "table", "paragraph"]);
   const rows = doc.content![1]!.content!;
-  expect(rows.map((r) => r.content!.length), "short rows filled, long ones cut").toStrictEqual([3, 3, 3, 3]);
+  expect(
+    rows.map((r) => r.content!.length),
+    "short rows filled, long ones cut",
+  ).toStrictEqual([3, 3, 3, 3]);
   expect(rows[0]!.content!.map((c) => c.attrs!.align)).toStrictEqual(["left", "center", "right"]);
   expect(docText(doc.content![1]!)).toBe("# | What | Risk\n1 | Repo | app | 0\n2 |  | \n3 | a | b");
-  expect(toMarkdown(doc)).toBe("Stages\n\n| # | What | Risk |\n| :--- | :---: | ---: |\n| 1 | **Repo** \\| app | 0 |\n| 2 |  |  |\n| 3 | a | b |\n\nafter\n");
+  expect(toMarkdown(doc)).toBe(
+    "Stages\n\n| # | What | Risk |\n| :--- | :---: | ---: |\n| 1 | **Repo** \\| app | 0 |\n| 2 |  |  |\n| 3 | a | b |\n\nafter\n",
+  );
   roundTrip(doc);
   // A table in a list item and a quote.
   roundTrip(valid(fromMarkdown("- item\n\n  | a |\n  | --- |\n  | 1 |\n\n> | q |\n> | --- |")));
   // Not tables: no delimiter row, cell counts that differ, no pipe, a delimiter row alone, too many columns.
-  for (const md of ["| a | b |\n| c | d |", "| a | b |\n| --- |", "a\n---", "| --- |", `|${"x|".repeat(65)}\n|${"-|".repeat(65)}`]) {
+  for (const md of [
+    "| a | b |\n| c | d |",
+    "| a | b |\n| --- |",
+    "a\n---",
+    "| --- |",
+    `|${"x|".repeat(65)}\n|${"-|".repeat(65)}`,
+  ]) {
     expect(!JSON.stringify(fromMarkdown(md)).includes('"table"'), md).toBeTruthy();
   }
   // A pipe in code splits the cell, as on GitHub; escaped, it stays in the code.
@@ -436,12 +595,30 @@ test("tables stay within their caps: one cell budget for a document, wide and hu
   // Hundreds of small tables of bare rows, each filled to 64 columns: the budget is the document's, not each table's.
   const header = `|${"a|".repeat(64)}\n|${"-|".repeat(64)}\n`;
   const many = (header + "|\n".repeat(150) + "\n").repeat(300);
-  const cells = (d: DocNode): number => (d.type === "table_cell" ? 1 : (d.content ?? []).reduce((n, c) => n + cells(c), 0));
+  const cells = (d: DocNode): number =>
+    d.type === "table_cell" ? 1 : (d.content ?? []).reduce((n, c) => n + cells(c), 0);
   expect(cells(fromMarkdown(many)) <= TABLE_CELLS_MAX, "within the budget").toBeTruthy();
-  assertLinear("small tables", (n) => (header + "|\n".repeat(150) + "\n").repeat(Math.ceil(n / 600)), fromMarkdown, 200_000);
+  assertLinear(
+    "small tables",
+    (n) => (header + "|\n".repeat(150) + "\n").repeat(Math.ceil(n / 600)),
+    fromMarkdown,
+    200_000,
+  );
   // Stored: one wide row and many short ones would be filled out when written as Markdown.
-  const row = (n: number) => ({ type: "table_row", content: Array.from({ length: n }, () => ({ type: "table_cell", attrs: { align: "" } })) });
-  expect(() => validateDoc({ type: "doc", content: [{ type: "table", content: [row(65)] }] }), "too wide").toThrow(DocError);
-  expect(() => validateDoc({ type: "doc", content: [{ type: "table", content: [row(64), ...Array.from({ length: 200 }, () => row(1))] }] }), "too many cells once filled").toThrow(DocError);
+  const row = (n: number) => ({
+    type: "table_row",
+    content: Array.from({ length: n }, () => ({ type: "table_cell", attrs: { align: "" } })),
+  });
+  expect(() => validateDoc({ type: "doc", content: [{ type: "table", content: [row(65)] }] }), "too wide").toThrow(
+    DocError,
+  );
+  expect(
+    () =>
+      validateDoc({
+        type: "doc",
+        content: [{ type: "table", content: [row(64), ...Array.from({ length: 200 }, () => row(1))] }],
+      }),
+    "too many cells once filled",
+  ).toThrow(DocError);
   expect(validateDoc({ type: "doc", content: [{ type: "table", content: [row(64), row(1)] }] })).toBeTruthy();
 });
