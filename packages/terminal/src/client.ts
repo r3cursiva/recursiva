@@ -3,7 +3,7 @@
 // `rsva login` (PLNR-323), sent as `Authorization: Session …`.
 import type { TerminalSession, WorkspaceListItem } from "@rsva/protocol";
 import { issuePath } from "@rsva/schema/models";
-import { readSecret } from "./keychain.ts";
+import { keychain, type Keychain } from "./keychain.ts";
 import { plain } from "./text.ts";
 
 type Env = Record<string, string | undefined>;
@@ -51,14 +51,19 @@ export const AGENT_SERVICE = "rsva-bot";
 /** What a signed-in terminal calls itself: Settings › Security lists it as "Terminal on macOS" (server, device.ts). */
 const USER_AGENT = `rsva/cli (${process.platform === "darwin" ? "Macintosh; Mac OS X" : process.platform})`;
 
-const keychainToken = (service: string) =>
-  readSecret(service).catch(() =>
-    Promise.reject(
-      new UsageError(`no token: set RSVA_TOKEN, or keep one in the Keychain under the service "${service}"`),
-    ),
-  );
-const keychainSession = () =>
-  readSecret(SESSION_SERVICE).catch(() => Promise.reject(new UsageError("not signed in: rsva login")));
+/** Where a token or a session is read when the environment has none: the system's store, null where there is none. */
+type Store = Pick<Keychain, "read">;
+
+const keychainToken = (store: Store, service: string) =>
+  store
+    .read(service)
+    .catch(() =>
+      Promise.reject(
+        new UsageError(`no token: set RSVA_TOKEN, or keep one in the Keychain under the service "${service}"`),
+      ),
+    );
+const keychainSession = (store: Store) =>
+  store.read(SESSION_SERVICE).catch(() => Promise.reject(new UsageError("not signed in: rsva login")));
 
 /**
  * fetch's failure in words: a TypeError with the system's code on it (Bun: "ECONNREFUSED: Unable to connect…", code
@@ -93,10 +98,13 @@ export class Client {
   private token: Promise<string> | undefined;
   private slug: string | undefined;
   private finding: Promise<string> | undefined;
+  private readonly store: Store | null;
 
-  constructor(env: Env, opts: { session?: boolean } = {}) {
+  /** `store` stands in for the system's in tests. */
+  constructor(env: Env, opts: { session?: boolean; store?: Store | null } = {}) {
     this.env = env;
     this.session = opts.session ?? false;
+    this.store = opts.store === undefined ? keychain : opts.store;
     if (env.RSVA_URL !== undefined && !URL.canParse(env.RSVA_URL)) throw new UsageError("RSVA_URL: not a URL");
     this.url = new URL(env.RSVA_URL ?? "https://app.rsva.dev");
     this.slug = env.RSVA_WS || undefined;
@@ -124,7 +132,7 @@ export class Client {
 
   /** The same server and credential in another workspace. */
   in(slug: string): Client {
-    const c = new Client({ ...this.env, RSVA_WS: slug }, { session: this.session });
+    const c = new Client({ ...this.env, RSVA_WS: slug }, { session: this.session, store: this.store });
     c.token = this.token;
     return c;
   }
@@ -185,9 +193,13 @@ export class Client {
     this.safe();
     const { RSVA_TOKEN, RSVA_SESSION, RSVA_KEYCHAIN: service = AGENT_SERVICE } = this.env;
     const env = this.session ? RSVA_SESSION : RSVA_TOKEN;
-    if (!env && process.platform !== "darwin")
-      throw new UsageError(this.session ? "not signed in: set RSVA_SESSION" : "no token: set RSVA_TOKEN");
-    const token = env || (await (this.token ??= this.session ? keychainSession() : keychainToken(service)));
+    let token = env;
+    if (!token) {
+      // The store, not the platform: Linux has one too (the secret service), and `rsva login` keeps the session there.
+      const store = this.store;
+      if (!store) throw new UsageError(this.session ? "not signed in: set RSVA_SESSION" : "no token: set RSVA_TOKEN");
+      token = await (this.token ??= this.session ? keychainSession(store) : keychainToken(store, service));
+    }
     // fetch would quote a value it cannot send in its error, and the error is printed.
     if (!/^[\x21-\x7e]+$/.test(token)) throw new UsageError("the token has characters a header cannot carry");
     return token;

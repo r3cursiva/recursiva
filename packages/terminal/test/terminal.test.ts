@@ -2,7 +2,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
 import * as schema from "@rsva/schema/models";
-import { ApiError, failure, NetworkError, UsageError } from "../src/client.ts";
+import { ApiError, Client, failure, NetworkError, SESSION_SERVICE, UsageError } from "../src/client.ts";
+import { keychainOf, type Secrets } from "../src/keychain.ts";
 import { cacheRoot, credentialFolder } from "../src/copies.ts";
 import { byState, isClosedGroup, STATE_GROUPS, type IssueRow } from "../src/issues.ts";
 import { editorArgv, pagerOf } from "../src/programs.ts";
@@ -61,6 +62,24 @@ test("byState: states by group in the app's order, each state's issues as they c
     row("A-5", "Backlog", "backlog"),
   ];
   expect(byState(rows).map((g) => g.map((r) => r.key))).toStrictEqual([["A-5"], ["A-2", "A-4"], ["A-1"], ["A-3"]]);
+});
+
+test("Client: with no RSVA_SESSION or RSVA_TOKEN it reads the system's store, the Linux secret service too (RSVA-668)", async () => {
+  const kept: Record<string, string> = { [SESSION_SERVICE]: "session-1", "rsva-bot": "token-1" };
+  const secrets: Secrets = {
+    get: async ({ service }) => kept[service] ?? null,
+    set: async () => {},
+    delete: async () => false,
+  };
+  const linux = keychainOf("linux", undefined, () => secrets)!;
+  expect(await new Client({}, { session: true, store: linux }).authorization()).toBe("Session session-1");
+  expect(await new Client({}, { store: linux }).authorization()).toBe("Bearer token-1");
+  expect(await new Client({}, { store: linux }).in("other").authorization()).toBe("Bearer token-1");
+  // The environment wins over the store; with no store it is the only way.
+  expect(await new Client({ RSVA_TOKEN: "env-1" }, { store: linux }).authorization()).toBe("Bearer env-1");
+  await expect(new Client({}, { session: true, store: null }).authorization()).rejects.toThrow(
+    "not signed in: set RSVA_SESSION",
+  );
 });
 
 test("pagerOf: RSVA_PAGER before PAGER, else less with LESS=FRX; cat or empty is none (the CLI and the TUI choose by it)", () => {
