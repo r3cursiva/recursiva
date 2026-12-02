@@ -7,6 +7,9 @@ dist/
 /test-results/
 /playwright-report/
 /.data/
+# Worktrees made by coding agents (Claude Code) inside the checkout: each is a whole copy of the repository, which knip
+# and other tools would otherwise read as part of this one.
+/.claude/worktrees/
 # cn's merge tables, built from the theme by `bun run cn:tables` and the Vite plugin.
 /packages/ui/src/lib/cn-tables.ts
 # Local secrets (RESEND_API_KEY and the like): read by the server scripts, never committed.
