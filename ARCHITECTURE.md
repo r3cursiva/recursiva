@@ -54,8 +54,11 @@ the same bytes to every subscriber of the workspace (`sync/hub.ts`); a client th
 **Merging.** Lists (labels, assignees, relations) merge instead of replacing each other; a description edited from an older
 text is refused rather than overwritten. There is no live co-editing of a description.
 
-**Today's limits.** The fan-out lives in one server process; several processes are not supported yet. Several tabs each
-open their own connection.
+**Tabs.** The tabs of one browser share one connection per workspace (`packages/sync/src/tabs.ts`). Web Locks pick a leader
+that holds the WebSocket; the others reach the server through it over a BroadcastChannel, and another tab takes over when
+the leader closes or stops answering. An edit in one tab shows in the others at once.
+
+**Today's limits.** The fan-out lives in one server process; several processes are not supported yet.
 
 ## Where to start reading
 
