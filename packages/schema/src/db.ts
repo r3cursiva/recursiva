@@ -748,6 +748,11 @@ export const syncAction = pgTable(
     index("sync_action_settings_project_idx")
       .on(t.workspaceId, sql`(${t.data} ->> 'projectId')`)
       .where(sql`${t.model} in ('Label', 'WorkflowState') and ${t.action} in ('I', 'D')`),
+    // An issue's links, files and questions by their I action, removed rows included, for Delete permanently (purge.ts):
+    // without it every purge read the workspace's whole log, 105 of 145 ms at a million actions.
+    index("sync_action_issue_rows_idx")
+      .on(t.workspaceId, sql`(${t.data} ->> 'issueId')`)
+      .where(sql`${t.model} in ('Attachment', 'GithubLink', 'Decision') and ${t.action} = 'I'`),
   ],
 );
 
