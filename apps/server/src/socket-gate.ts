@@ -9,13 +9,18 @@ import { handleSocket } from "./sync/socket.ts";
 
 /** Behind a reverse proxy (Caddy in production), RSVA_TRUST_PROXY lists its addresses so rate limits see client IPs. */
 export const trustedProxies = (env: NodeJS.ProcessEnv = process.env): string[] =>
-  env.RSVA_TRUST_PROXY?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+  env.RSVA_TRUST_PROXY?.split(",")
+    .map((s) => s.trim())
+    .filter(Boolean) ?? [];
 
 export type Trust = (addr: string, hop: number) => boolean;
 export const compileTrust = (list: string[]): Trust | null => (list.length ? proxyaddr.compile(list) : null);
 
 /** The client's address: the socket's peer, or through the trusted proxies when there are any (proxy-addr). */
-export function clientIp(req: { headers: RequestHeaders; socket: { remoteAddress?: string | undefined } }, trust: Trust | null): string {
+export function clientIp(
+  req: { headers: RequestHeaders; socket: { remoteAddress?: string | undefined } },
+  trust: Trust | null,
+): string {
   return trust ? proxyaddr(req as Parameters<typeof proxyaddr>[0], trust) : (req.socket.remoteAddress ?? "");
 }
 
@@ -35,7 +40,8 @@ export async function admit(headers: RequestHeaders, ip: string, guard: GuardCon
   return retryAfter ? { status: 429, retryAfter } : { actor };
 }
 
-export const refusalText = (status: number) => (status === 429 ? "Too Many Requests" : status === 421 ? "Misdirected Request" : "Forbidden");
+export const refusalText = (status: number) =>
+  status === 429 ? "Too Many Requests" : status === 421 ? "Misdirected Request" : "Forbidden";
 
 /** Serves an upgraded socket as the actor admit found. */
 export function openSocket(ws: SyncSocket, actor: Actor | null, headers: RequestHeaders, livenessMs?: number): void {

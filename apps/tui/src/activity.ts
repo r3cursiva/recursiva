@@ -19,7 +19,11 @@ export interface ActivityScreen extends ActivityView {
 }
 
 /** The screen's lines: a day's head, its rows, an open issue's wait under its row, a blank line between days. */
-type Line = { kind: "day"; label: string; totals: string } | { kind: "row"; item: ActivityItem; index: number } | { kind: "wait"; item: ActivityItem; index: number } | { kind: "blank" };
+type Line =
+  | { kind: "day"; label: string; totals: string }
+  | { kind: "row"; item: ActivityItem; index: number }
+  | { kind: "wait"; item: ActivityItem; index: number }
+  | { kind: "blank" };
 
 function activityLines(days: ActivityView["days"]): Line[] {
   const out: Line[] = [];
@@ -51,7 +55,16 @@ function activityTop(v: Pick<ActivityScreen, "days" | "selected" | "top">, heigh
 /** Below this many columns the screen leaves out who did it. */
 const WIDE = 100;
 
-type Columns = { when: number; mark: number; key: number; title: number; what: number; whatEnd: number; who: number; whoW: number };
+type Columns = {
+  when: number;
+  mark: number;
+  key: number;
+  title: number;
+  what: number;
+  whatEnd: number;
+  who: number;
+  whoW: number;
+};
 
 const segsWidth = (list: Seg[]) => list.reduce((n, [t]) => n + widthOf(t), 0);
 const most = (items: ActivityItem[], of: (i: ActivityItem) => number) => items.reduce((n, i) => Math.max(n, of(i)), 0);
@@ -63,12 +76,21 @@ const most = (items: ActivityItem[], of: (i: ActivityItem) => number) => items.r
  */
 function columns(w: number, items: ActivityItem[]): Columns {
   const title = 22;
-  const whoW = w >= WIDE ? Math.min(24, most(items, (i) => widthOf(i.who))) : 0;
+  const whoW =
+    w >= WIDE
+      ? Math.min(
+          24,
+          most(items, (i) => widthOf(i.who)),
+        )
+      : 0;
   const end = w - 2 - (whoW ? whoW + 2 : 0);
   const room = end - title - 2;
   const titleNeed = most(items, (i) => widthOf(i.title));
   const whatNeed = most(items, (i) => segsWidth(i.what));
-  const titleW = titleNeed + whatNeed <= room ? titleNeed : Math.max(16, Math.min(titleNeed, room - Math.min(whatNeed, Math.ceil(room * 0.45))));
+  const titleW =
+    titleNeed + whatNeed <= room
+      ? titleNeed
+      : Math.max(16, Math.min(titleNeed, room - Math.min(whatNeed, Math.ceil(room * 0.45))));
   const what = title + titleW + 2;
   const whatEnd = Math.min(end, what + whatNeed);
   return { when: 2, mark: 8, key: 10, title, what, whatEnd, who: whatEnd + 2, whoW };
@@ -81,7 +103,13 @@ function paintRow(g: Grid, y: number, c: Columns, item: ActivityItem, index: num
   g.text(c.mark, y, item.mark[0], { ...item.mark[1], bg });
   g.text(c.key, y, item.key, { fg: on ? "ink" : "ink-3", bg }, c.title - 1);
   g.text(c.title, y, item.title, { fg: "ink", bg }, c.what - 2);
-  segs(g, c.what, y, item.what.map(([t, pen]): Seg => [t, { ...pen, bg }]), c.whatEnd);
+  segs(
+    g,
+    c.what,
+    y,
+    item.what.map(([t, pen]): Seg => [t, { ...pen, bg }]),
+    c.whatEnd,
+  );
   if (c.whoW) g.text(c.who, y, item.who, { fg: "ink-3", bg }, c.who + c.whoW);
 }
 
@@ -91,7 +119,9 @@ function endLine(v: ActivityView): Seg | null {
   if (v.status === "error") return ["The activity did not load; it will try again.", { fg: "warning" }];
   if (v.loadingOlder) return ["Loading earlier days …", { fg: "ink-3" }];
   if (v.older) return ["↓ earlier days load at the end", { fg: "faint" }];
-  return v.days.length ? ["The beginning of the history.", { fg: "faint" }] : ["Nothing has happened in this workspace yet.", { fg: "ink-3" }];
+  return v.days.length
+    ? ["The beginning of the history.", { fg: "faint" }]
+    : ["Nothing has happened in this workspace yet.", { fg: "ink-3" }];
 }
 
 function paintHead(g: Grid, v: ActivityScreen): void {
@@ -103,7 +133,11 @@ function paintHead(g: Grid, v: ActivityScreen): void {
 }
 
 /** Paints the screen; returns the first line shown, which the app keeps for the next frame. */
-export function paintActivity(v: ActivityScreen, size: { columns: number; rows: number }, allKeys = "all keys"): { grid: Grid; top: number } {
+export function paintActivity(
+  v: ActivityScreen,
+  size: { columns: number; rows: number },
+  allKeys = "all keys",
+): { grid: Grid; top: number } {
   const g = new Grid(size.columns, size.rows);
   paintHead(g, v);
   const from = 2;
@@ -111,7 +145,10 @@ export function paintActivity(v: ActivityScreen, size: { columns: number; rows: 
   const lines = activityLines(v.days);
   const top = activityTop(v, height);
   const shown = lines.slice(top, top + height);
-  const c = columns(g.w, v.days.flatMap((d) => d.items));
+  const c = columns(
+    g.w,
+    v.days.flatMap((d) => d.items),
+  );
   shown.forEach((l, i) => {
     const y = from + i;
     if (l.kind === "day") {
@@ -122,7 +159,8 @@ export function paintActivity(v: ActivityScreen, size: { columns: number; rows: 
     else if (l.kind === "wait") segs(g, c.title, y, l.item.waiting!, g.w - 2);
   });
   const end = endLine(v);
-  if (end && top + height > lines.length) g.text(2, from + lines.length - top + (lines.length ? 1 : 0), end[0], end[1], g.w - 2);
+  if (end && top + height > lines.length)
+    g.text(2, from + lines.length - top + (lines.length ? 1 : 0), end[0], end[1], g.w - 2);
   if (size.columns < 120) paintStatusNarrow(g, size.rows - 2, v.statusLine);
   else paintStatus(g, size.rows - 2, v.statusLine);
   paintKeys(g, size.rows - 1, v.keys, allKeys);

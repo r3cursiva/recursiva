@@ -23,7 +23,8 @@ export function dayLabel(iso: string, now: number): string {
 }
 
 /** "17:02" today, "Oct 29" before: a time where days are not marked. */
-export const clockOrDate = (iso: string, now: number): string => (dayLabel(iso, now) === "Today" ? clockTime(iso) : shortDate(iso));
+export const clockOrDate = (iso: string, now: number): string =>
+  dayLabel(iso, now) === "Today" ? clockTime(iso) : shortDate(iso);
 
 /** A date field, "2026-11-03" → "Nov 3"; another year adds it: "Nov 3, 2025". */
 export function formatDate(day: string): string {

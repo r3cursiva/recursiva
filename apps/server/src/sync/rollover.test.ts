@@ -18,12 +18,20 @@ const f = fileFixture();
 const tx = (ops: Op[]) => applyTx(f.ws.workspaceId, f.ws.ownerId, randomUUID(), ops);
 const today = () => new Date().toISOString().slice(0, 10);
 const sweep = () => sweepCycles((e) => expect.unreachable(e as Error));
-const rollover = (projectId: string, on: boolean) => tx([{ op: "update", m: "Project", id: projectId, set: { cycleRollover: on } }]);
+const rollover = (projectId: string, on: boolean) =>
+  tx([{ op: "update", m: "Project", id: projectId, set: { cycleRollover: on } }]);
 
 /** A cycle `from`..`to` days from today, in the project. */
 async function newCycle(name: string, from: number, to: number, projectId = f.refs.project.id) {
   const id = uuidv7();
-  await tx([{ op: "create", m: "Cycle", id, set: { projectId, name, startDate: addDays(today(), from), endDate: addDays(today(), to) } }]);
+  await tx([
+    {
+      op: "create",
+      m: "Cycle",
+      id,
+      set: { projectId, name, startDate: addDays(today(), from), endDate: addDays(today(), to) },
+    },
+  ]);
   return id;
 }
 
@@ -31,12 +39,26 @@ async function newCycle(name: string, from: number, to: number, projectId = f.re
 async function issuesIn(cycleId: string, groups: string[], projectId = f.refs.project.id) {
   const states = projectId === f.refs.project.id ? f.refs.states : f.refs.otherStates;
   const ids = groups.map(() => uuidv7());
-  await tx(ids.map((id, i): Op => ({ op: "create", m: "Issue", id, projectId, set: { title: `${groups[i]} work`, stateId: states.find((s) => s.group === groups[i])!.id, cycleId } })));
+  await tx(
+    ids.map((id, i): Op => ({
+      op: "create",
+      m: "Issue",
+      id,
+      projectId,
+      set: { title: `${groups[i]} work`, stateId: states.find((s) => s.group === groups[i])!.id, cycleId },
+    })),
+  );
   return ids;
 }
 
 const cycleOf = async (id: string) => (await db.select().from(cycle).where(eq(cycle.id, id)))[0]!;
-const cyclesOf = async (ids: string[]) => new Map((await db.select({ id: issue.id, cycleId: issue.cycleId }).from(issue).where(inArray(issue.id, ids))).map((r) => [r.id, r.cycleId]));
+const cyclesOf = async (ids: string[]) =>
+  new Map(
+    (await db.select({ id: issue.id, cycleId: issue.cycleId }).from(issue).where(inArray(issue.id, ids))).map((r) => [
+      r.id,
+      r.cycleId,
+    ]),
+  );
 
 test("the switch is a project setting, off by default, in the snapshot", async () => {
   const [p] = await db.select({ on: project.cycleRollover }).from(project).where(eq(project.id, f.refs.project.id));
@@ -75,7 +97,17 @@ test("a cycle that is over completes; its open issues move to the next, signed b
   // The moves are in the issues' history, by the bot, from the ended cycle to the next.
   const [bot] = await db.select().from(user).where(eq(user.email, APP_BOT.email));
   expect(bot!.kind).toBe("bot");
-  const moves = await db.select().from(syncAction).where(and(eq(syncAction.workspaceId, f.ws.workspaceId), eq(syncAction.model, "Issue"), inArray(syncAction.modelId, [started!, todo!]), eq(syncAction.actorId, bot!.id)));
+  const moves = await db
+    .select()
+    .from(syncAction)
+    .where(
+      and(
+        eq(syncAction.workspaceId, f.ws.workspaceId),
+        eq(syncAction.model, "Issue"),
+        inArray(syncAction.modelId, [started!, todo!]),
+        eq(syncAction.actorId, bot!.id),
+      ),
+    );
   expect(moves.length).toBe(2);
   for (const m of moves) {
     expect((m.data as Record<string, unknown>).cycleId).toBe(next);
@@ -87,9 +119,15 @@ test("a cycle that is over completes; its open issues move to the next, signed b
   const users = lines.find((l) => l.t === "b" && l.m === "User");
   expect(users && users.t === "b" && users.r.some((r) => r[users.c.indexOf("id")] === bot!.id)).toBeTruthy();
 
-  const [{ last }] = (await db.select({ last: schema.workspace.lastSyncId }).from(schema.workspace).where(eq(schema.workspace.id, f.ws.workspaceId))) as [{ last: number }];
+  const [{ last }] = (await db
+    .select({ last: schema.workspace.lastSyncId })
+    .from(schema.workspace)
+    .where(eq(schema.workspace.id, f.ws.workspaceId))) as [{ last: number }];
   expect(await sweep()).toBe(0);
-  const [{ after }] = (await db.select({ after: schema.workspace.lastSyncId }).from(schema.workspace).where(eq(schema.workspace.id, f.ws.workspaceId))) as [{ after: number }];
+  const [{ after }] = (await db
+    .select({ after: schema.workspace.lastSyncId })
+    .from(schema.workspace)
+    .where(eq(schema.workspace.id, f.ws.workspaceId))) as [{ after: number }];
   expect(after).toBe(last);
 });
 

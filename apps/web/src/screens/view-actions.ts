@@ -16,13 +16,23 @@ export function saveList(list: ProjectView, project: Project | null): void {
   if (!mayEdit(saved)) return viewPanel.create(list, project, saved);
   const meta = viewPanel.mode === "edit" && viewPanel.list === list ? viewPanel.meta : null;
   const name = meta ? cleanName(meta.name) || saved.name : saved.name;
-  const before = { query: saved.query, display: saved.display, name: saved.name, icon: saved.icon, shared: saved.shared, tab: saved.tab };
+  const before = {
+    query: saved.query,
+    display: saved.display,
+    name: saved.name,
+    icon: saved.icon,
+    shared: saved.shared,
+    tab: saved.tab,
+  };
   store.views.save(saved.id, { ...list.fields, ...(meta ? { ...meta, name } : {}) });
   if (viewPanel.list === list) viewPanel.close();
-  notice.show(`${name} saved${saved.shared || meta?.shared ? ": everyone sees the change" : ""}`, () => store.views.save(saved.id, before));
+  notice.show(`${name} saved${saved.shared || meta?.shared ? ": everyone sees the change" : ""}`, () =>
+    store.views.save(saved.id, before),
+  );
   // Saved out of this project (its Project filter no longer names it): show the view on its own page.
   const now = store.views.get(saved.id);
-  if (project && now && !(now.tab && viewProjects(now).includes(project.id))) router.push(paths.view(currentWs(), saved.id));
+  if (project && now && !(now.tab && viewProjects(now).includes(project.id)))
+    router.push(paths.view(currentWs(), saved.id));
 }
 
 /** Back to the saved view (or All issues to every issue), with Undo bringing the edits back. */
@@ -69,7 +79,10 @@ export function createFromPanel(): boolean {
   const here = project && view.tab && viewProjects(view).includes(project.id);
   if (here) setActiveTab(project.id, id);
   else router.push(paths.view(currentWs(), id));
-  notice.show(here ? `${name} added as a tab` : pin ? `${name} is in your sidebar` : `${name} created: it is on the Views page`, () => deleteView(view, true));
+  notice.show(
+    here ? `${name} added as a tab` : pin ? `${name} is in your sidebar` : `${name} created: it is on the Views page`,
+    () => deleteView(view, true),
+  );
   return true;
 }
 

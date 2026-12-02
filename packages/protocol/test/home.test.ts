@@ -1,5 +1,16 @@
 import { expect, test } from "bun:test";
-import { HOME_PRESETS, HOME_TEMPLATES, HOME_WIDGETS_MAX, homeWidgets, isDefaultHome, newWidget, pickHome, presetWidget, templateWidgets, widgetTitle } from "../src/home.ts";
+import {
+  HOME_PRESETS,
+  HOME_TEMPLATES,
+  HOME_WIDGETS_MAX,
+  homeWidgets,
+  isDefaultHome,
+  newWidget,
+  pickHome,
+  presetWidget,
+  templateWidgets,
+  widgetTitle,
+} from "../src/home.ts";
 
 test("a stored home is read back into widgets: unknown kinds and values dropped, the rest filled in", () => {
   const got = homeWidgets({

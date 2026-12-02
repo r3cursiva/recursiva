@@ -16,7 +16,11 @@ export function gitRepo(cwd: string): Repo {
   const lines = (out: string) => out.split("\n").filter(Boolean);
   const fileAt = (ref: string, path: string) => git("show", `${ref}:${path}`);
   const latestRun = async (sha: string, workflow: string) => {
-    const out = await run("gh", ["run", "list", "--commit", sha, "--workflow", workflow, "--limit", "1", "--json", "status,conclusion,url"], cwd);
+    const out = await run(
+      "gh",
+      ["run", "list", "--commit", sha, "--workflow", workflow, "--limit", "1", "--json", "status,conclusion,url"],
+      cwd,
+    );
     return (JSON.parse(out) as { status: string; conclusion: string; url: string }[])[0];
   };
 
@@ -33,12 +37,21 @@ export function gitRepo(cwd: string): Repo {
       if ((await attempt("git", ["cat-file", "-e", `${from}^{commit}`], cwd)).code !== 0) return null;
       // :(top): a pathspec is relative to the current directory, and this one is tools/release/src. --no-renames: a new
       // migration that looks like a file the diff touches would be a copy under diff.renames=copies, not an addition.
-      const added = lines(await git("diff", "--name-only", "--no-renames", "--diff-filter=A", from, to, "--", `:(top)${MIGRATIONS}`)).filter((f) => f.endsWith(".sql"));
-      const [before, after] = await Promise.all([fileAt(from, PROTOCOL), fileAt(to, PROTOCOL)]).then((s) => s.map(protocolOf));
+      const added = lines(
+        await git("diff", "--name-only", "--no-renames", "--diff-filter=A", from, to, "--", `:(top)${MIGRATIONS}`),
+      ).filter((f) => f.endsWith(".sql"));
+      const [before, after] = await Promise.all([fileAt(from, PROTOCOL), fileAt(to, PROTOCOL)]).then((s) =>
+        s.map(protocolOf),
+      );
       return {
         commits: lines(await git("log", "--no-merges", "--format=%s", `${from}..${to}`)),
         files: lines(await git("diff", "--name-only", from, to)),
-        migrations: await Promise.all(added.map(async (path) => ({ file: path.slice(MIGRATIONS.length + 1), risky: riskyLines(await fileAt(to, path)) }))),
+        migrations: await Promise.all(
+          added.map(async (path) => ({
+            file: path.slice(MIGRATIONS.length + 1),
+            risky: riskyLines(await fileAt(to, path)),
+          })),
+        ),
         schema: migrationCount(await fileAt(to, JOURNAL)),
         protocol: before != null && after != null && before !== after ? { from: before, to: after } : null,
       };
@@ -66,7 +79,9 @@ export function gitRepo(cwd: string): Repo {
         if (r.code === 0) return;
         const out = join(tmpdir(), `rsva-release-${tag}.log`);
         await Bun.write(out, `${r.stdout}\n${r.stderr}`);
-        throw new Error(`bun run ${args.join(" ")} failed (${r.code}): not releasing. The whole output: ${out}\n${`${r.stdout}\n${r.stderr}`.trim().slice(-2000)}`);
+        throw new Error(
+          `bun run ${args.join(" ")} failed (${r.code}): not releasing. The whole output: ${out}\n${`${r.stdout}\n${r.stderr}`.trim().slice(-2000)}`,
+        );
       };
       try {
         log("Installing dependencies");

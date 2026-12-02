@@ -24,17 +24,29 @@ export function forPerson(mail: Mail, prefs: NotifyPrefs, headers: Record<string
 }
 
 /** The link and headers for this person's mail; the key is made on first use. */
-export async function unsubscribeLink(userId: string, origin: string): Promise<{ link: string; headers: Record<string, string> }> {
+export async function unsubscribeLink(
+  userId: string,
+  origin: string,
+): Promise<{ link: string; headers: Record<string, string> }> {
   await db.insert(accountSettings).values({ userId }).onConflictDoNothing();
-  await db.update(accountSettings).set({ unsubscribeKey: randomSecret() }).where(and(eq(accountSettings.userId, userId), isNull(accountSettings.unsubscribeKey)));
-  const [row] = await db.select({ key: accountSettings.unsubscribeKey }).from(accountSettings).where(eq(accountSettings.userId, userId));
+  await db
+    .update(accountSettings)
+    .set({ unsubscribeKey: randomSecret() })
+    .where(and(eq(accountSettings.userId, userId), isNull(accountSettings.unsubscribeKey)));
+  const [row] = await db
+    .select({ key: accountSettings.unsubscribeKey })
+    .from(accountSettings)
+    .where(eq(accountSettings.userId, userId));
   const link = `${origin}/notify/unsubscribe?u=${userId}&k=${row!.key}`;
   return { link, headers: { "List-Unsubscribe": `<${link}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } };
 }
 
 async function keyMatches(userId: unknown, key: unknown): Promise<string | null> {
   if (typeof userId !== "string" || !UUID.test(userId) || typeof key !== "string" || !key) return null;
-  const [row] = await db.select({ key: accountSettings.unsubscribeKey }).from(accountSettings).where(eq(accountSettings.userId, userId));
+  const [row] = await db
+    .select({ key: accountSettings.unsubscribeKey })
+    .from(accountSettings)
+    .where(eq(accountSettings.userId, userId));
   return row?.key && sameSecret(row.key, key) ? userId : null;
 }
 
@@ -52,19 +64,35 @@ export function registerUnsubscribe(app: Registrar): void {
   // The page a person opens from the link: one button, so a link scanner that follows it unsubscribes nobody.
   app.get<{ Querystring: { u?: string; k?: string } }>("/notify/unsubscribe", page, async (req) => {
     const ok = await keyMatches(req.query.u, req.query.k);
-    if (!ok) return answer(404, PAGE("<h1 style=\"font-size:20px\">This link no longer works</h1><p>Change what reaches you by email in recursiva, Settings › Notifications.</p>"), HTML);
-    return answer(200, PAGE(
-      `<h1 style="font-size:20px">Stop notification emails?</h1><p>Every email notification, the morning digest and the weekly summary stop. Sign-in codes and security emails still arrive. You can turn them back on in Settings › Notifications.</p>` +
-        `<form method="post"><button style="font:inherit;padding:10px 18px;border:0;border-radius:6px;background:#1d1c1a;color:#fff;cursor:pointer">Unsubscribe</button></form>`,
-    ), HTML);
+    if (!ok)
+      return answer(
+        404,
+        PAGE(
+          '<h1 style="font-size:20px">This link no longer works</h1><p>Change what reaches you by email in recursiva, Settings › Notifications.</p>',
+        ),
+        HTML,
+      );
+    return answer(
+      200,
+      PAGE(
+        `<h1 style="font-size:20px">Stop notification emails?</h1><p>Every email notification, the morning digest and the weekly summary stop. Sign-in codes and security emails still arrive. You can turn them back on in Settings › Notifications.</p>` +
+          `<form method="post"><button style="font:inherit;padding:10px 18px;border:0;border-radius:6px;background:#1d1c1a;color:#fff;cursor:pointer">Unsubscribe</button></form>`,
+      ),
+      HTML,
+    );
   });
 
   // The button above, and a mail client's one-click unsubscribe: both are POSTs to the same address.
   app.post<{ Querystring: { u?: string; k?: string } }>("/notify/unsubscribe", page, async (req) => {
     const userId = await keyMatches(req.query.u, req.query.k);
-    if (!userId) return answer(404, PAGE("<h1 style=\"font-size:20px\">This link no longer works</h1>"), HTML);
+    if (!userId) return answer(404, PAGE('<h1 style="font-size:20px">This link no longer works</h1>'), HTML);
     await savePrefs(userId, unsubscribed((await prefsOf([userId])).get(userId)!.prefs));
-    return answer(200, PAGE("<h1 style=\"font-size:20px\">Unsubscribed</h1><p>No more notification emails. Turn them back on in recursiva, Settings › Notifications.</p>"), HTML);
+    return answer(
+      200,
+      PAGE(
+        '<h1 style="font-size:20px">Unsubscribed</h1><p>No more notification emails. Turn them back on in recursiva, Settings › Notifications.</p>',
+      ),
+      HTML,
+    );
   });
 }
-

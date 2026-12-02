@@ -12,7 +12,14 @@ import { blobStoreFromEnv } from "../files/store.ts";
 import { importBundle } from "../import.ts";
 import { readNdjson } from "../ndjson.ts";
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { "update-roles": { type: "boolean", default: false }, files: { type: "string" }, "expect-sync-id": { type: "string" } } });
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    "update-roles": { type: "boolean", default: false },
+    files: { type: "string" },
+    "expect-sync-id": { type: "string" },
+  },
+});
 const file = positionals[0];
 if (!file) throw new Error("pass the bundle file");
 const dir = values.files;

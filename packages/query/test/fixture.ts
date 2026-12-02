@@ -1,5 +1,12 @@
 // A small workspace for the query tests, and a generator of large ones for the benchmark.
-import { blankIssueFields, type Issue, type Label, type Project, type User, type WorkflowState } from "@rsva/schema/models";
+import {
+  blankIssueFields,
+  type Issue,
+  type Label,
+  type Project,
+  type User,
+  type WorkflowState,
+} from "@rsva/schema/models";
 import { DEFAULT_DISPLAY, type DisplayOptions, type QueryContext } from "../src/index.ts";
 
 const P = "00000000-0000-4000-8000-000000000001";
@@ -41,7 +48,15 @@ export const L = {
   needsOwner: label(2, "needs owner", 3),
 };
 
-const user = (n: number, name: string, email: string, kind = "human"): User => ({ id: uuid(300 + n), name, email, kind, picture: null, avatar: null, role: "member" });
+const user = (n: number, name: string, email: string, kind = "human"): User => ({
+  id: uuid(300 + n),
+  name,
+  email,
+  kind,
+  picture: null,
+  avatar: null,
+  role: "member",
+});
 
 export const U = {
   alex: user(0, "Alex", "a@example.com"),
@@ -73,7 +88,9 @@ export function issue(n: number, over: Partial<Issue> = {}): Issue {
 }
 
 /** Projects for a view across projects (PLNR-74): only the fields the query reads. */
-export function projectMap(list: { id: string; key: string; name: string; formerKeys?: string[] }[]): ReadonlyMap<string, Project> {
+export function projectMap(
+  list: { id: string; key: string; name: string; formerKeys?: string[] }[],
+): ReadonlyMap<string, Project> {
   return new Map(list.map((p) => [p.id, { formerKeys: [], ...p } as Project]));
 }
 
@@ -102,7 +119,28 @@ function rng(seed: number) {
   };
 }
 
-const WORDS = ["fix", "deploy", "caddy", "backup", "plane", "sync", "label", "filter", "dark", "mode", "server", "mail", "dns", "pi", "tailscale", "upgrade", "node", "postgres", "audit", "report"];
+const WORDS = [
+  "fix",
+  "deploy",
+  "caddy",
+  "backup",
+  "plane",
+  "sync",
+  "label",
+  "filter",
+  "dark",
+  "mode",
+  "server",
+  "mail",
+  "dns",
+  "pi",
+  "tailscale",
+  "upgrade",
+  "node",
+  "postgres",
+  "audit",
+  "report",
+];
 
 /** `n` issues spread over the fixture's states, labels and users like a real project (sparse dates, few labels). */
 export function bigProject(n: number, seed = 1): Issue[] {
@@ -113,7 +151,8 @@ export function bigProject(n: number, seed = 1): Issue[] {
   const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)]!;
   const out: Issue[] = [];
   for (let k = 1; k <= n; k++) {
-    const day = (d: number) => `2026-${String(1 + Math.floor(d / 28)).padStart(2, "0")}-${String(1 + (d % 28)).padStart(2, "0")}`;
+    const day = (d: number) =>
+      `2026-${String(1 + Math.floor(d / 28)).padStart(2, "0")}-${String(1 + (d % 28)).padStart(2, "0")}`;
     out.push(
       issue(k, {
         id: `${uuid(k)}-${k}`,

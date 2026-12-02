@@ -10,7 +10,11 @@ beforeAll(async () => {
 });
 afterAll(() => target.stop());
 
-const random = (seed: number): Scenario => ({ id: `fuzz.${seed}`, title: `random edits and faults, seed ${seed}: everyone converges`, run: (lab) => fuzz(lab, seed, 80) });
+const random = (seed: number): Scenario => ({
+  id: `fuzz.${seed}`,
+  title: `random edits and faults, seed ${seed}: everyone converges`,
+  run: (lab) => fuzz(lab, seed, 80),
+});
 
 for (const s of [...SCENARIOS, random(1), random(2), random(3)]) {
   test(`${s.id}: ${s.title}`, async () => {

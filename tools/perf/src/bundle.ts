@@ -80,7 +80,9 @@ printTable(
   parts.map((p) => [p.name, fmt(p.raw, "B"), fmt(p.br, "B"), ((p.raw / ini.raw) * 100).toFixed(1) + "%"]),
 );
 console.log(`\nLazy files: ${lazy.length}, ${fmt(sum(lazy).br, "B")} brotli.`);
-console.log(`Fonts: ${fonts.length}, ${fmt(fontBytes, "B")}: ${fonts.map((f) => f.replace(/-[\w-]{8}\.woff2$/, "")).join(", ")}.\n`);
+console.log(
+  `Fonts: ${fonts.length}, ${fmt(fontBytes, "B")}: ${fonts.map((f) => f.replace(/-[\w-]{8}\.woff2$/, "")).join(", ")}.\n`,
+);
 
 const metrics: Metric[] = [
   { key: "bundle.initial.br", label: "startup, brotli", value: ini.br, unit: "B", ratchet: true },
@@ -95,7 +97,8 @@ check("bundle", metrics, { initial: [...initial], lazy, composition: parts });
 function sizes(file: string): Sizes {
   const abs = join(DIST, file);
   const raw = readFileSync(abs);
-  const pre = (suffix: string, make: () => Uint8Array) => (existsSync(abs + suffix) ? Bun.file(abs + suffix).size : Math.min(raw.length, make().length));
+  const pre = (suffix: string, make: () => Uint8Array) =>
+    existsSync(abs + suffix) ? Bun.file(abs + suffix).size : Math.min(raw.length, make().length);
   return {
     raw: raw.length,
     br: pre(".br", () => brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } })),
@@ -130,7 +133,11 @@ function composition(files: string[]): { name: string; raw: number; br: number }
   return [...byPkg]
     .map(([name, chunks]) => {
       const text = Buffer.from(chunks.join(""));
-      return { name, raw: text.length, br: brotliCompressSync(text, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length };
+      return {
+        name,
+        raw: text.length,
+        br: brotliCompressSync(text, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length,
+      };
     })
     .sort((a, b) => b.raw - a.raw);
 }

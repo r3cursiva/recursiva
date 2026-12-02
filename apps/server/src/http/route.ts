@@ -113,7 +113,12 @@ function refuse(url: string, path: string, method: string, headers: RequestHeade
 
 /** One function per route: Bun.serve calls it with the request and the server. */
 export function compile(base: ChainBase, spec: RouteSpec, handler: Handler | null) {
-  const body = { kind: spec.body ?? "json", limit: spec.bodyLimit ?? DEFAULT_BODY_LIMIT, ...(spec.bodyTypes ? { types: spec.bodyTypes } : {}), ...(spec.bodyReadMs === undefined ? {} : { readMs: spec.bodyReadMs }) };
+  const body = {
+    kind: spec.body ?? "json",
+    limit: spec.bodyLimit ?? DEFAULT_BODY_LIMIT,
+    ...(spec.bodyTypes ? { types: spec.bodyTypes } : {}),
+    ...(spec.bodyReadMs === undefined ? {} : { readMs: spec.bodyReadMs }),
+  };
   return async (req: Request, server: Server<unknown>): Promise<Response> => {
     const started = performance.now();
     const url = pathOf(req.url);
@@ -137,7 +142,9 @@ export function compile(base: ChainBase, spec: RouteSpec, handler: Handler | nul
     };
     let result: unknown;
     try {
-      result = refuse(url, q < 0 ? url : url.slice(0, q), req.method, headers, base.guard) ?? (await run(ctx, spec, body, handler));
+      result =
+        refuse(url, q < 0 ? url : url.slice(0, q), req.method, headers, base.guard) ??
+        (await run(ctx, spec, body, handler));
     } catch (e) {
       result = errorAnswer(e, log);
     } finally {
@@ -149,7 +156,13 @@ export function compile(base: ChainBase, spec: RouteSpec, handler: Handler | nul
     const peer = server.requestIP(req);
     log.info(
       {
-        req: { method: req.method, url: redactUrl(url), host: headers.host, remoteAddress: ip, ...(peer?.port ? { remotePort: peer.port } : {}) },
+        req: {
+          method: req.method,
+          url: redactUrl(url),
+          host: headers.host,
+          remoteAddress: ip,
+          ...(peer?.port ? { remotePort: peer.port } : {}),
+        },
         res: { statusCode: res.status },
         responseTime: performance.now() - started,
       },
@@ -159,7 +172,12 @@ export function compile(base: ChainBase, spec: RouteSpec, handler: Handler | nul
   };
 }
 
-async function run(ctx: Ctx, spec: RouteSpec, body: Parameters<typeof readBody>[1], handler: Handler | null): Promise<unknown> {
+async function run(
+  ctx: Ctx,
+  spec: RouteSpec,
+  body: Parameters<typeof readBody>[1],
+  handler: Handler | null,
+): Promise<unknown> {
   if (!handler) return answer(404, { error: "not_found" });
   const early = await spec.before?.(ctx);
   if (early) return early;

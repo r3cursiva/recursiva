@@ -41,16 +41,32 @@ const CARD_KEY = new RegExp(`^(${ISSUE_KEY}) · `);
  * to), or a card's — the bot's own message, by the issue id its buttons carry or the key it begins with (card.ts). The
  * row, or an id or key in `key`; null for neither.
  */
-export async function aboutIssue(chatId: number, to: RepliedTo | undefined): Promise<{ row: typeof notifyOutbox.$inferSelect } | { key: string } | null> {
+export async function aboutIssue(
+  chatId: number,
+  to: RepliedTo | undefined,
+): Promise<{ row: typeof notifyOutbox.$inferSelect } | { key: string } | null> {
   if (!to) return null;
-  const chats = await db.select({ userId: telegramChat.userId }).from(telegramChat).where(eq(telegramChat.chatId, chatId));
+  const chats = await db
+    .select({ userId: telegramChat.userId })
+    .from(telegramChat)
+    .where(eq(telegramChat.chatId, chatId));
   if (!chats.length) return null;
   // A message id is unique in its chat: the row sent to this chat with that id, or with it among its pictures, and to a person this chat is still linked
   // to (one who moved to another chat or disconnected no longer comments from here).
   const [row] = await db
     .select()
     .from(notifyOutbox)
-    .where(and(eq(notifyOutbox.channel, "telegram"), eq(notifyOutbox.chatId, chatId), or(eq(notifyOutbox.messageId, to.message_id), sql`${to.message_id} = any(${notifyOutbox.mediaIds})`), inArray(notifyOutbox.userId, chats.map((c) => c.userId))))
+    .where(
+      and(
+        eq(notifyOutbox.channel, "telegram"),
+        eq(notifyOutbox.chatId, chatId),
+        or(eq(notifyOutbox.messageId, to.message_id), sql`${to.message_id} = any(${notifyOutbox.mediaIds})`),
+        inArray(
+          notifyOutbox.userId,
+          chats.map((c) => c.userId),
+        ),
+      ),
+    )
     .limit(1);
   if (row) return { row };
   if (!to.from?.is_bot) return null;
@@ -64,11 +80,15 @@ export async function aboutIssue(chatId: number, to: RepliedTo | undefined): Pro
   return key ? { key } : null;
 }
 
-const HOW = "To comment on an issue, reply to its notification here: swipe it left, or press and hold it and choose Reply.";
+const HOW =
+  "To comment on an issue, reply to its notification here: swipe it left, or press and hold it and choose Reply.";
 
 /** What the bot answers a message in a linked chat that is not a command: the comment it posted, or why not. */
 export async function commentFromReply(m: IncomingMessage): Promise<string | null> {
-  const chats = await db.select({ userId: telegramChat.userId }).from(telegramChat).where(eq(telegramChat.chatId, m.chat.id));
+  const chats = await db
+    .select({ userId: telegramChat.userId })
+    .from(telegramChat)
+    .where(eq(telegramChat.chatId, m.chat.id));
   // Not linked: the bot does not talk to strangers beyond /start.
   if (!chats.length) return null;
   if (!m.reply_to_message) return HOW;
@@ -77,8 +97,17 @@ export async function commentFromReply(m: IncomingMessage): Promise<string | nul
   const body = m.text?.trim();
   if (!body) return "Only text replies become comments for now.";
   // A card's issue, for the chat's person: one account (a chat linked to two cannot tell whose reply it is).
-  const row = "row" in about ? about.row : await cardRow(chats.map((c) => c.userId), about.key);
-  if (!row) return chats.length > 1 ? "This chat is connected to more than one recursiva account: reply to a notification instead." : "You cannot see this issue any more.";
+  const row =
+    "row" in about
+      ? about.row
+      : await cardRow(
+          chats.map((c) => c.userId),
+          about.key,
+        );
+  if (!row)
+    return chats.length > 1
+      ? "This chat is connected to more than one recursiva account: reply to a notification instead."
+      : "You cannot see this issue any more.";
   const r = await postReply(row, body, "telegram");
   if ("posted" in r) return html`Posted to <code>${r.posted}</code> as your comment.`.value;
   if (r.refused === "access") return "You no longer have access to this issue.";

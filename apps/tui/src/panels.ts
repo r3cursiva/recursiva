@@ -62,7 +62,12 @@ export function paintStatePicker(g: Grid, p: Picker, key: string, anchor: { x: n
   const ix = x + 1;
   const end = x + w - 1;
   // The filter as the artboard has it: no cursor, the sign not bold.
-  inputLine(g, ix + 1, y + 1, end, { bold: false, cursor: false, text: [[p.filter, { fg: "ink", bg: "panel" }]], placeholder: p.filter ? undefined : ["type to filter", { fg: "faint", bg: "panel" }] });
+  inputLine(g, ix + 1, y + 1, end, {
+    bold: false,
+    cursor: false,
+    text: [[p.filter, { fg: "ink", bg: "panel" }]],
+    placeholder: p.filter ? undefined : ["type to filter", { fg: "faint", bg: "panel" }],
+  });
   g.run(ix, y + 2, "─", end - ix, { fg: "rule", bg: "panel" });
   const first = scrollWindow(p.at, list.length, room);
   list.slice(first, first + room).forEach(({ st, n }, k) => {
@@ -132,5 +137,10 @@ export function paintCreate(g: Grid, line: QueryView, made: { card: Card; detail
   for (const x of [0, g.w - 1]) g.fill(x, top, 1, h, "ground");
   paintQuery(g, line, { x: 2, y: top + 1, w: g.w - 4 });
   // The rule under the line meets the card's border.
-  if (made) for (const [x, ch] of [[1, "├"], [g.w - 2, "┤"]] as const) g.text(x, top + 2, ch, { fg: "rule-strong" });
+  if (made)
+    for (const [x, ch] of [
+      [1, "├"],
+      [g.w - 2, "┤"],
+    ] as const)
+      g.text(x, top + 2, ch, { fg: "rule-strong" });
 }

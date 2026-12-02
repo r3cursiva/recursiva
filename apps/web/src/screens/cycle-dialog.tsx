@@ -3,7 +3,14 @@
 // offers the first free dates after the last cycle; days that collide with another cycle turn red, the message names it
 // and offers the first free start, and saving waits until the dates are clear. No dates saves a draft. A cycle that has
 // started keeps its start; its end can move.
-import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon, InfoIcon, UserIcon, WarningIcon } from "@phosphor-icons/react";
+import {
+  CalendarBlankIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  InfoIcon,
+  UserIcon,
+  WarningIcon,
+} from "@phosphor-icons/react";
 import { addDays, daysBetween } from "@rsva/schema/days";
 import { CYCLE_DESCRIPTION_MAX, cleanName, type Cycle, type Project } from "@rsva/schema/models";
 import { Button } from "@rsva/ui/components/button";
@@ -14,7 +21,15 @@ import { face } from "../lib/face.ts";
 import { cn } from "@rsva/ui/lib/utils";
 import { observer } from "mobx-react-lite";
 import { useState } from "react";
-import { clashWith, freeStart, monthOf, nextCycleName, shifted, suggestDates, type Range } from "../lib/cycle-calendar.ts";
+import {
+  clashWith,
+  freeStart,
+  monthOf,
+  nextCycleName,
+  shifted,
+  suggestDates,
+  type Range,
+} from "../lib/cycle-calendar.ts";
 import { cycleShort, lengthText, statusOf } from "../lib/cycles.ts";
 import { store } from "../store.ts";
 import { ChipButton } from "./create-issue-modal.tsx";
@@ -30,7 +45,15 @@ import { formatDate } from "@rsva/display/time";
 const LENGTHS = [1, 2, 3, 4].map((w) => ({ value: String(w * 7), label: `${w}w`, title: plural(w, "week") }));
 
 /** `cycle` null: a new one. */
-export const CycleDialog = observer(function CycleDialog({ project, cycle, onClose }: { project: Project; cycle: Cycle | null; onClose: () => void }) {
+export const CycleDialog = observer(function CycleDialog({
+  project,
+  cycle,
+  onClose,
+}: {
+  project: Project;
+  cycle: Cycle | null;
+  onClose: () => void;
+}) {
   return (
     <CreateDialog onClose={onClose} className="md:max-w-[640px]">
       <Form project={project} cycle={cycle} onClose={onClose} />
@@ -38,14 +61,26 @@ export const CycleDialog = observer(function CycleDialog({ project, cycle, onClo
   );
 });
 
-const Form = observer(function Form({ project, cycle, onClose }: { project: Project; cycle: Cycle | null; onClose: () => void }) {
+const Form = observer(function Form({
+  project,
+  cycle,
+  onClose,
+}: {
+  project: Project;
+  cycle: Cycle | null;
+  onClose: () => void;
+}) {
   const cycles = store.cyclesOf(project.id);
   const now = localToday();
   const [name, setName] = useState(() => cycle?.name ?? nextCycleName(cycles));
   const [description, setDescription] = useState(cycle?.description ?? "");
   const [leadId, setLeadId] = useState<string | null>(() => (cycle ? cycle.leadId : (store.me?.id ?? null)));
   const [range, setRange] = useState<Range | null>(() =>
-    cycle ? (cycle.startDate && cycle.endDate ? { startDate: cycle.startDate, endDate: cycle.endDate } : null) : suggestDates(cycles, now),
+    cycle
+      ? cycle.startDate && cycle.endDate
+        ? { startDate: cycle.startDate, endDate: cycle.endDate }
+        : null
+      : suggestDates(cycles, now),
   );
   const [picking, setPicking] = useState<"start" | "end">("start");
   // The first of the two months shown: the cycle's start, else this month.
@@ -74,7 +109,13 @@ const Form = observer(function Form({ project, cycle, onClose }: { project: Proj
 
   const submit = () => {
     if (!ok) return;
-    const set = { name: cleanName(name), description: description.trim(), leadId, startDate: range?.startDate ?? null, endDate: range?.endDate ?? null };
+    const set = {
+      name: cleanName(name),
+      description: description.trim(),
+      leadId,
+      startDate: range?.startDate ?? null,
+      endDate: range?.endDate ?? null,
+    };
     if (cycle) store.updateCycle(cycle.id, set);
     else store.createCycle(project.id, set);
     onClose();
@@ -84,14 +125,16 @@ const Form = observer(function Form({ project, cycle, onClose }: { project: Proj
   const before = range && cycles.find((c) => c.id !== cycle?.id && c.endDate === addDays(range.startDate, -1));
   const message = clash ? (
     <>
-      Overlaps {clash.name} ({formatDate(clash.startDate!)} – {formatDate(clash.endDate!)}) on {overlapDays(range!, clash)} days. Cycles of one project can’t overlap.
+      Overlaps {clash.name} ({formatDate(clash.startDate!)} – {formatDate(clash.endDate!)}) on{" "}
+      {overlapDays(range!, clash)} days. Cycles of one project can’t overlap.
     </>
   ) : range ? (
     started ? (
       <>The start date is fixed once a cycle has started. Moving the end changes the ideal line.</>
     ) : (
       <>
-        {formatDate(range.startDate)} – {formatDate(range.endDate)}, {len} days.{before ? ` Starts the day after ${before.name} ends.` : ""}
+        {formatDate(range.startDate)} – {formatDate(range.endDate)}, {len} days.
+        {before ? ` Starts the day after ${before.name} ends.` : ""}
       </>
     )
   ) : (
@@ -122,12 +165,26 @@ const Form = observer(function Form({ project, cycle, onClose }: { project: Proj
         />
       </div>
       <div className="flex flex-wrap items-center gap-1.5 px-5 pt-2">
-        <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-[5px] border px-2 font-mono text-meta", clash && "border-destructive/40 text-destructive")}>
+        <span
+          className={cn(
+            "inline-flex h-6 items-center gap-1.5 rounded-[5px] border px-2 font-mono text-meta",
+            clash && "border-destructive/40 text-destructive",
+          )}
+        >
           <CalendarBlankIcon className="size-3" />
           {range ? `${formatDate(range.startDate)} – ${formatDate(range.endDate)}` : "No dates"}
           {range && <span className="text-ink-3">{lengthText(len)}</span>}
         </span>
-        <LeadPicker value={leadId} onChange={setLeadId} trigger={<ChipButton set>{lead ? <UserAvatar {...face(lead)} className="size-4" /> : <UserIcon />} Lead{lead ? `: ${lead.name}` : ""}</ChipButton>} />
+        <LeadPicker
+          value={leadId}
+          onChange={setLeadId}
+          trigger={
+            <ChipButton set>
+              {lead ? <UserAvatar {...face(lead)} className="size-4" /> : <UserIcon />} Lead
+              {lead ? `: ${lead.name}` : ""}
+            </ChipButton>
+          }
+        />
         {cycle && <span className="font-mono text-meta text-ink-3">{cycleShort(cycle)}</span>}
       </div>
       <div className="mx-5 mt-3 rounded-md border bg-ground p-3.5">
@@ -141,10 +198,22 @@ const Form = observer(function Form({ project, cycle, onClose }: { project: Proj
             onChange={(v) => range && setRange({ ...range, endDate: addDays(range.startDate, Number(v) - 1) })}
           />
           <span className="ml-auto flex items-center gap-1">
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Earlier months" onClick={() => setMonth((v) => shifted(v, -1))}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Earlier months"
+              onClick={() => setMonth((v) => shifted(v, -1))}
+            >
               <CaretLeftIcon />
             </Button>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Later months" onClick={() => setMonth((v) => shifted(v, 1))}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Later months"
+              onClick={() => setMonth((v) => shifted(v, 1))}
+            >
               <CaretRightIcon />
             </Button>
           </span>
@@ -152,14 +221,35 @@ const Form = observer(function Form({ project, cycle, onClose }: { project: Proj
         <div className="mt-2 grid grid-cols-1 gap-5 sm:grid-cols-2">
           {[0, 1].map((k) => {
             const { y, m } = shifted(month, k);
-            return <Month key={k} y={y} m={m} cycles={cycles} self={cycle?.id ?? null} range={range} clash={!!clash} startLocked={started} onPick={pick} />;
+            return (
+              <Month
+                key={k}
+                y={y}
+                m={m}
+                cycles={cycles}
+                self={cycle?.id ?? null}
+                range={range}
+                clash={!!clash}
+                startLocked={started}
+                onPick={pick}
+              />
+            );
           })}
         </div>
         <div className="mt-3 flex items-start gap-2 border-t pt-2.5 text-caption" role={clash ? "alert" : "status"}>
-          {clash ? <WarningIcon className="mt-0.5 size-3.5 shrink-0 text-destructive" /> : <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-ink-3" />}
+          {clash ? (
+            <WarningIcon className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+          ) : (
+            <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-ink-3" />
+          )}
           <span className={cn("flex-1", clash ? "text-destructive" : "text-ink-2")}>{message}</span>
           {clash && range && !started && (
-            <Button type="button" variant="outline" size="sm" onClick={() => setRange(freeStart(cycles, cycle?.id ?? null, range))}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setRange(freeStart(cycles, cycle?.id ?? null, range))}
+            >
               Start {formatDate(freeStart(cycles, cycle?.id ?? null, range).startDate)}
             </Button>
           )}
@@ -171,7 +261,13 @@ const Form = observer(function Form({ project, cycle, onClose }: { project: Proj
         </div>
       </div>
       <CreateFooter
-        note={clash ? "Fix the dates to continue." : cycle ? "Issues keep their cycle." : "Add issues from the cycle’s page, an issue’s Cycle field or the list."}
+        note={
+          clash
+            ? "Fix the dates to continue."
+            : cycle
+              ? "Issues keep their cycle."
+              : "Add issues from the cycle’s page, an issue’s Cycle field or the list."
+        }
         onCancel={onClose}
         disabled={!ok}
       >
@@ -181,7 +277,11 @@ const Form = observer(function Form({ project, cycle, onClose }: { project: Proj
   );
 });
 
-const overlapDays = (r: Range, c: Cycle) => daysBetween(r.startDate > c.startDate! ? r.startDate : c.startDate!, r.endDate < c.endDate! ? r.endDate : c.endDate!) + 1;
+const overlapDays = (r: Range, c: Cycle) =>
+  daysBetween(
+    r.startDate > c.startDate! ? r.startDate : c.startDate!,
+    r.endDate < c.endDate! ? r.endDate : c.endDate!,
+  ) + 1;
 
 /** One month's page: a button per day, the other cycles as bars under their days, the chosen range filled. */
 const Month = observer(function Month({

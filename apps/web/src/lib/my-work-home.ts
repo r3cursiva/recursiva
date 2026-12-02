@@ -2,12 +2,7 @@
 // It was My work's Home's (RSVA-568), with the running cycles on one calendar and what has stopped; the page went with the
 // Triage split (owner 2026-11-11).
 import { addDays, localDay } from "@rsva/schema/days";
-import {
-  isLiveIssue,
-  isOpenIssue,
-  type Issue,
-  type WorkflowState,
-} from "@rsva/schema/models";
+import { isLiveIssue, isOpenIssue, type Issue, type WorkflowState } from "@rsva/schema/models";
 
 // ── Closed, day by day ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -63,13 +58,7 @@ export function closed(
           after.closed++;
           if (i.delegateId) after.agents++;
         }
-      } else if (
-        after &&
-        i.dueDate &&
-        i.dueDate < today &&
-        i.dueDate >= sinceDay &&
-        isOpenIssue(i, group)
-      )
+      } else if (after && i.dueDate && i.dueDate < today && i.dueDate >= sinceDay && isOpenIssue(i, group))
         after.overdue++;
     }
   return { days: [...byDay.values()], since: after };

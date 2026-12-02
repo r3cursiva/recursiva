@@ -207,12 +207,22 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
   // The issue screen's images (images.ts), in a terminal that draws them: only this server's files, fetched with this
   // run's credential, as the sync engine's requests are.
   const pictures = imagesOn(host.env)
-    ? new Pictures(
-        serverImages(api.origin, authorization),
-        () => frame("remote", performance.now()),
-      )
+    ? new Pictures(serverImages(api.origin, authorization), () => frame("remote", performance.now()))
     : null;
-  const ui: Ui = { selected: 0, top: 0, picker: null, palette: null, input: null, completion: 0, message: [], help: false, properties: false, create: null, reply: null, confirm: null };
+  const ui: Ui = {
+    selected: 0,
+    top: 0,
+    picker: null,
+    palette: null,
+    input: null,
+    completion: 0,
+    message: [],
+    help: false,
+    properties: false,
+    create: null,
+    reply: null,
+    confirm: null,
+  };
   const say = (text: string, bad = false) => (ui.message = [[text, { fg: bad ? "error" : "ink-2" }]]);
   const store = createSyncStore({
     workspace: api.workspace,
@@ -275,7 +285,9 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
   const select = (prev: Item[], next: Item[]) => {
     const wanted = pendingSelect && next.some((i) => i.issue.id === pendingSelect) ? pendingSelect : null;
     if (wanted) pendingSelect = null;
-    const on = wanted ? { at: next.findIndex((i) => i.issue.id === wanted), left: null } : cursorOn(prev, states, ui.selected, next, (id) => store.issues.get(id)?.stateId);
+    const on = wanted
+      ? { at: next.findIndex((i) => i.issue.id === wanted), left: null }
+      : cursorOn(prev, states, ui.selected, next, (id) => store.issues.get(id)?.stateId);
     if (on.left) left = on.left;
     ui.selected = on.at >= 0 ? on.at : Math.max(0, Math.min(ui.selected, next.length - 1));
     states = next.map((i) => i.issue.stateId);
@@ -294,7 +306,8 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
 
   const listRows = () => layout(process.stdout.rows, process.stdout.columns).list[1];
   /** The list scrolled to show the cursor. */
-  const showCursor = () => (ui.top = scrollTop({ groups: view().groups, selected: ui.selected, top: ui.top }, listRows()));
+  const showCursor = () =>
+    (ui.top = scrollTop({ groups: view().groups, selected: ui.selected, top: ui.top }, listRows()));
 
   // The selected issue's description and comments: asked for once the cursor rests on it, then live like the rest.
   let feedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -352,7 +365,8 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
   /** A promise's end draws a frame: what it changed (a message, a mark) shows. */
   const later = (p: Promise<unknown>) => void p.finally(() => frame("remote", performance.now()));
   /** The address in the browser; where nothing opens it, the address in the status line to copy. */
-  const browser = (url: string) => later(host.open?.(url).then((ok) => (ui.message = ok ? [] : [[url, { fg: "ink-2" }]])) ?? Promise.resolve());
+  const browser = (url: string) =>
+    later(host.open?.(url).then((ok) => (ui.message = ok ? [] : [[url, { fg: "ink-2" }]])) ?? Promise.resolve());
 
   /** Ends the TUI: Ctrl+C, q anywhere but in a field, Quit in the palette. */
   let quit = () => {};
@@ -431,7 +445,15 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
     target,
     pickState(issue) {
       const list = store.statesOf(issue.projectId).map((st) => ({ id: st.id, ...stateMark(store, st) }));
-      ui.picker = { states: list, current: issue.stateId, filter: "", at: Math.max(0, list.findIndex((st) => st.id === issue.stateId)) };
+      ui.picker = {
+        states: list,
+        current: issue.stateId,
+        filter: "",
+        at: Math.max(
+          0,
+          list.findIndex((st) => st.id === issue.stateId),
+        ),
+      };
     },
     setState(issue, st) {
       if (st.id !== issue.stateId) app.change(issue, { stateId: st.id }, `→ ${st.name}`);
@@ -453,24 +475,31 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
       ];
     },
     remove(issue) {
-      if (!store.mayDelete(issue)) return void say(`${store.issueKey(issue)}: only its creator or an admin deletes it`, true);
+      if (!store.mayDelete(issue))
+        return void say(`${store.issueKey(issue)}: only its creator or an admin deletes it`, true);
       ui.confirm = { issueId: issue.id };
     },
     archive(issue) {
-      if (!isClosedGroup(store.states.get(issue.stateId)?.group)) return void say(`${store.issueKey(issue)}: only a completed or cancelled issue is archived`, true);
+      if (!isClosedGroup(store.states.get(issue.stateId)?.group))
+        return void say(`${store.issueKey(issue)}: only a completed or cancelled issue is archived`, true);
       leave(issue);
       app.change(issue, { archivedAt: new Date().toISOString() }, "archived");
     },
     restore(issue) {
-      if (issue.deletedAt && !store.mayDelete(issue)) return void say(`${store.issueKey(issue)}: only its creator or an admin restores it`, true);
+      if (issue.deletedAt && !store.mayDelete(issue))
+        return void say(`${store.issueKey(issue)}: only its creator or an admin restores it`, true);
       app.change(issue, { archivedAt: null, ...(issue.deletedAt ? { deletedAt: null } : {}) }, "restored");
     },
     moveIssue(issue, projectId, withSubIssues) {
       const from = store.issueKey(issue);
-      const ids = [issue.id, ...(withSubIssues ? subIssuesLeft((id) => store.subIssuesOf(id), [issue.id]).map((i) => i.id) : [])];
+      const ids = [
+        issue.id,
+        ...(withSubIssues ? subIssuesLeft((id) => store.subIssuesOf(id), [issue.id]).map((i) => i.id) : []),
+      ];
       const n = store.moveIssues(ids, projectId);
       const to = store.projects.get(projectId);
-      if (n && to) ui.message = changed(from, `→ ${plain(to.key)}${n > 1 ? ` with ${plural(n - 1, "sub-issue")}` : ""}`);
+      if (n && to)
+        ui.message = changed(from, `→ ${plain(to.key)}${n > 1 ? ` with ${plural(n - 1, "sub-issue")}` : ""}`);
     },
     dispatch(issue) {
       // From the queue's issue screen, as d on the card: back to the queue, which marks the card when it launches.
@@ -508,7 +537,13 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
       const on = target();
       if (sub && !on) return;
       // A panel over the screen it is opened on (RSVA-463): the issue screen stays, Esc comes back to it.
-      ui.create = { text: "", projectId: on?.projectId ?? store.projectList()[0]?.id ?? null, parentId: sub ? on!.id : null, description: "", completion: 0 };
+      ui.create = {
+        text: "",
+        projectId: on?.projectId ?? store.projectList()[0]?.id ?? null,
+        parentId: sub ? on!.id : null,
+        description: "",
+        completion: 0,
+      };
     },
     openPalette() {
       // A chord begun before it is dropped, so that the key after it is not taken as its end.
@@ -574,14 +609,23 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
       : ui.reply
         ? replyMessage(ui.reply)
         : current && picked
-      ? [[`${store.issueKey(picked)} is ${current.name}`, { fg: "ink-2" }]]
-      : typing
-        ? [["narrowing as you type · ", { fg: "ink-3" }], ...typing.values.flatMap((v, i): Seg[] => [...(i ? [[" or ", { fg: "ink-3" }] as Seg] : []), [`${typing.key}:${v.text}`, { fg: "ink-2" }]])]
-        : (flow.progress() ?? ui.message);
+          ? [[`${store.issueKey(picked)} is ${current.name}`, { fg: "ink-2" }]]
+          : typing
+            ? [
+                ["narrowing as you type · ", { fg: "ink-3" }],
+                ...typing.values.flatMap((v, i): Seg[] => [
+                  ...(i ? [[" or ", { fg: "ink-3" }] as Seg] : []),
+                  [`${typing.key}:${v.text}`, { fg: "ink-2" }],
+                ]),
+              ]
+            : (flow.progress() ?? ui.message);
     return {
       head: {
         view: queryName(q),
-        workspace: store.me?.kind === "agent" ? `${store.workspace?.name ?? api.workspace} · as ${store.me.email}` : (store.workspace?.name ?? api.workspace),
+        workspace:
+          store.me?.kind === "agent"
+            ? `${store.workspace?.name ?? api.workspace} · as ${store.me.email}`
+            : (store.workspace?.name ?? api.workspace),
         count: items.length,
         query: q,
         running: list.filter((a) => a.state === "running").length,
@@ -592,7 +636,13 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
       top: ui.top,
       listFocus: ui.input === null && !creating,
       ...(issue ? withDetails(issue, now) : { card: null, details: null }),
-      status: { connection: store.connection, message, brief: message.map(([t]) => t).join(""), session, time: new Date(now).toTimeString().slice(0, 5) },
+      status: {
+        connection: store.connection,
+        message,
+        brief: message.map(([t]) => t).join(""),
+        session,
+        time: new Date(now).toTimeString().slice(0, 5),
+      },
       keys: modeKeys ?? hintsOf(LIST_KEYS, false, app),
       keysNarrow: modeKeys ?? hintsOf(LIST_KEYS, true, app),
     };
@@ -631,7 +681,8 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
       return st ? stateMark(store, st) : null;
     };
     // A new issue's line counts nothing: it is not a query of the list.
-    if (ui.create) return completionsOf(ui.create.text, lineContext(store, ui.create).ctx, null, mark, ui.create.completion);
+    if (ui.create)
+      return completionsOf(ui.create.text, lineContext(store, ui.create).ctx, null, mark, ui.create.completion);
     if (ui.input === null) return null;
     return completionsOf(ui.input, contextOf(store), (q) => listOf(store, q).items.length, mark, ui.completion);
   }
@@ -642,7 +693,12 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
     if (d.error) return [[d.error, { fg: "error" }]];
     const where = d.projectId ? store.projects.get(d.projectId)?.key : undefined;
     if (!d.title) return [[HOW, { fg: "ink-3" }]];
-    return where ? [["↵ creates it in ", { fg: "ink-3" }], [where, { fg: "ink-2" }]] : [];
+    return where
+      ? [
+          ["↵ creates it in ", { fg: "ink-3" }],
+          [where, { fg: "ink-2" }],
+        ]
+      : [];
   }
 
   /** The line of a new issue, drawn as the query's: + before it, where it goes at the right. */
@@ -659,7 +715,10 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
     const typing = typingNow();
     // Projects keep labels of the same name: each name once.
     const labels = [...new Set([...store.labels.values()].map((l) => l.name))].slice(0, 8);
-    const cycles = [...store.cycles.values()].sort((a, b) => b.number - a.number).map((c) => `C${c.number}`).slice(0, 3);
+    const cycles = [...store.cycles.values()]
+      .sort((a, b) => b.number - a.number)
+      .map((c) => `C${c.number}`)
+      .slice(0, 3);
     const people = [...store.users.values()].map((u) => u.email);
     const also: QueryView["also"] = [
       ["label", labels],
@@ -669,7 +728,12 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
       // Not a filter: the order within a state (PLNR-401).
       ["order", Object.values(ORDER_WORDS)],
     ];
-    return { draft: ui.input ?? "", right: `${items.length} of ${before}`, typing, also: typing ? also.filter(([k]) => k !== typing.key) : also };
+    return {
+      draft: ui.input ?? "",
+      right: `${items.length} of ${before}`,
+      typing,
+      also: typing ? also.filter(([k]) => k !== typing.key) : also,
+    };
   }
 
   // The queue and the dispatch (flow.ts): the screen is theirs while they run.
@@ -705,7 +769,14 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
     page(text) {
       // The screen is the TUI's: a text printed without a pager would be gone the moment it came back, so none is less here.
       const pager = pagerOf(host.env) ?? pagerOf({ ...host.env, RSVA_PAGER: "less" })!;
-      away(() => Bun.spawnSync(["sh", "-c", pager.command], { stdin: new Blob([text]), stdout: "inherit", stderr: "inherit", env: pager.env }));
+      away(() =>
+        Bun.spawnSync(["sh", "-c", pager.command], {
+          stdin: new Blob([text]),
+          stdout: "inherit",
+          stderr: "inherit",
+          env: pager.env,
+        }),
+      );
     },
   });
 
@@ -713,99 +784,125 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
   const outside = (g: Grid) => g.zone(0, 0, g.w, g.h, ["esc"]);
   let drawing = Promise.resolve();
   const frame = (why: "key" | "remote" | "start", since: number) => {
-    drawing = drawing.then(async () => {
-      const size = { columns: process.stdout.columns, rows: process.stdout.rows };
-      const v = view();
-      const r = reading.get();
-      const rv = r && readingView(r, v.status);
-      // The issue went (deleted, archived elsewhere): back to where it was opened from.
-      if (r && !rv) runInAction(() => reading.set(null));
-      const launching = !!flow.dispatching && !flow.dispatching.hidden;
-      if (launching || (flow.active && !rv)) {
-        // The queue or a dispatch has the screen; a dispatch's panel floats over the list or the issue as they are now.
-        // Its steps take keys of their own: no "? all keys".
-        const grid = flow.paint(
-          size,
-          (status, keys) => {
-            const under = r && readingView(r, status, keys);
-            if (!under) return paintHome({ ...v, status, keys, keysNarrow: keys }, size, "").grid;
-            const g = new Grid(size.columns, size.rows);
-            paintIssue(g, under, "");
-            return g;
-          },
-          v.status,
-        );
-        if (ui.help && !launching) {
+    drawing = drawing
+      .then(async () => {
+        const size = { columns: process.stdout.columns, rows: process.stdout.rows };
+        const v = view();
+        const r = reading.get();
+        const rv = r && readingView(r, v.status);
+        // The issue went (deleted, archived elsewhere): back to where it was opened from.
+        if (r && !rv) runInAction(() => reading.set(null));
+        const launching = !!flow.dispatching && !flow.dispatching.hidden;
+        if (launching || (flow.active && !rv)) {
+          // The queue or a dispatch has the screen; a dispatch's panel floats over the list or the issue as they are now.
+          // Its steps take keys of their own: no "? all keys".
+          const grid = flow.paint(
+            size,
+            (status, keys) => {
+              const under = r && readingView(r, status, keys);
+              if (!under) return paintHome({ ...v, status, keys, keysNarrow: keys }, size, "").grid;
+              const g = new Grid(size.columns, size.rows);
+              paintIssue(g, under, "");
+              return g;
+            },
+            v.status,
+          );
+          if (ui.help && !launching) {
+            dimBehind(grid);
+            outside(grid);
+            paintHelp(grid, "queue", QUEUE_HELP);
+          }
+          // A panel floats over the screen: no image over it.
+          const bytes = await screen.draw(grid, pictures ? () => pictures.clear() : undefined);
+          if (why === "key") stats.frame(why, performance.now() - since, bytes);
+          return;
+        }
+        let grid: Grid;
+        let inView: Placement[] = [];
+        if (r && rv) {
+          grid = new Grid(size.columns, size.rows);
+          // ? is a letter of the reply and of a new issue's line: the keys line does not offer it.
+          const shown = paintIssue(
+            grid,
+            { ...rv, keys: ui.picker || ui.create ? v.keys : rv.keys },
+            ui.reply || ui.create ? "" : undefined,
+          );
+          r.top = shown.top;
+          r.page = shown.page;
+          r.heads = shown.heads;
+          inView = shown.pictures;
+        } else if (watching.get() && activityNow) {
+          const w = watching.get()!;
+          const keys = ui.picker ? v.keys : hintsOf(ACTIVITY_KEYS, size.columns < 120, app);
+          const shown = paintActivity(
+            { ...activityNow, selected: w.selected, top: w.top, statusLine: v.status, keys },
+            size,
+          );
+          grid = shown.grid;
+          w.top = shown.top;
+        } else {
+          // ? is a letter of a new issue's line: the keys line does not offer it.
+          const home = paintHome(v, size, ui.input !== null ? "query syntax" : ui.create ? "" : undefined);
+          grid = home.grid;
+          ui.top = home.top;
+        }
+        if (ui.input !== null) paintQuery(grid, queryView());
+        else if (ui.create)
+          paintCreate(
+            grid,
+            createView(ui.create),
+            store.status === "ready" ? draftCard(store, ui.create, draftOf(store, ui.create), Date.now()) : null,
+          );
+        const picked = target();
+        if (ui.picker && picked) {
           dimBehind(grid);
           outside(grid);
-          paintHelp(grid, "queue", QUEUE_HELP);
+          paintStatePicker(
+            grid,
+            ui.picker,
+            store.issueKey(picked),
+            rv ? issueAnchor(size, rv.card.title) : cardAnchor(size),
+          );
         }
-        // A panel floats over the screen: no image over it.
-        const bytes = await screen.draw(grid, pictures ? () => pictures.clear() : undefined);
-        if (why === "key") stats.frame(why, performance.now() - since, bytes);
-        return;
-      }
-      let grid: Grid;
-      let inView: Placement[] = [];
-      if (r && rv) {
-        grid = new Grid(size.columns, size.rows);
-        // ? is a letter of the reply and of a new issue's line: the keys line does not offer it.
-        const shown = paintIssue(grid, { ...rv, keys: ui.picker || ui.create ? v.keys : rv.keys }, ui.reply || ui.create ? "" : undefined);
-        r.top = shown.top;
-        r.page = shown.page;
-        r.heads = shown.heads;
-        inView = shown.pictures;
-      } else if (watching.get() && activityNow) {
-        const w = watching.get()!;
-        const keys = ui.picker ? v.keys : hintsOf(ACTIVITY_KEYS, size.columns < 120, app);
-        const shown = paintActivity({ ...activityNow, selected: w.selected, top: w.top, statusLine: v.status, keys }, size);
-        grid = shown.grid;
-        w.top = shown.top;
-      } else {
-        // ? is a letter of a new issue's line: the keys line does not offer it.
-        const home = paintHome(v, size, ui.input !== null ? "query syntax" : ui.create ? "" : undefined);
-        grid = home.grid;
-        ui.top = home.top;
-      }
-      if (ui.input !== null) paintQuery(grid, queryView());
-      else if (ui.create) paintCreate(grid, createView(ui.create), store.status === "ready" ? draftCard(store, ui.create, draftOf(store, ui.create), Date.now()) : null);
-      const picked = target();
-      if (ui.picker && picked) {
-        dimBehind(grid);
-        outside(grid);
-        paintStatePicker(grid, ui.picker, store.issueKey(picked), rv ? issueAnchor(size, rv.card.title) : cardAnchor(size));
-      }
-      const asked = ui.confirm && store.issues.get(ui.confirm.issueId);
-      if (asked) {
-        dimBehind(grid);
-        outside(grid);
-        const lines: Seg[] = [
-          [asked.title, { fg: "ink" }],
-          ["It goes to the project's trash; u brings it back.", { fg: "ink-3" }],
-        ];
-        paintConfirm(grid, `Delete ${store.issueKey(asked)}?`, lines, "delete");
-      }
-      if (ui.help) {
-        dimBehind(grid);
-        outside(grid);
-        const w = !rv && watching.get();
-        paintHelp(grid, rv ? "issue" : w ? "activity" : "list", rv ? ISSUE_HELP : w ? ACTIVITY_HELP : LIST_HELP);
-      }
-      if (ui.palette) {
-        dimBehind(grid);
-        outside(grid);
-        paintPalette(grid, paletteView(app, ui.palette));
-      }
-      // Images are drawn over the cells: under a panel (the query, a picker, the help, the palette) they go.
-      const over = ui.input !== null || !!ui.create || !!(ui.picker && picked) || !!asked || ui.help || !!ui.palette;
-      const bytes = await screen.draw(grid, pictures ? (changed) => pictures.frame(over ? [] : inView, changed) : undefined);
-      const ms = performance.now() - since;
-      stats.frame(why, ms, bytes);
-      if (log) appendFileSync(log, `${JSON.stringify({ at: Date.now(), why, ms: Number(ms.toFixed(2)), bytes, lastSyncId: store.lastSyncId, ...size })}\n`);
-    }).catch((e: unknown) => {
-      // A frame that throws is said in the status line; the frames after it still draw.
-      ui.message = [[`drawing failed: ${errorText(e).split("\n")[0]}`, { fg: "error" }]];
-    });
+        const asked = ui.confirm && store.issues.get(ui.confirm.issueId);
+        if (asked) {
+          dimBehind(grid);
+          outside(grid);
+          const lines: Seg[] = [
+            [asked.title, { fg: "ink" }],
+            ["It goes to the project's trash; u brings it back.", { fg: "ink-3" }],
+          ];
+          paintConfirm(grid, `Delete ${store.issueKey(asked)}?`, lines, "delete");
+        }
+        if (ui.help) {
+          dimBehind(grid);
+          outside(grid);
+          const w = !rv && watching.get();
+          paintHelp(grid, rv ? "issue" : w ? "activity" : "list", rv ? ISSUE_HELP : w ? ACTIVITY_HELP : LIST_HELP);
+        }
+        if (ui.palette) {
+          dimBehind(grid);
+          outside(grid);
+          paintPalette(grid, paletteView(app, ui.palette));
+        }
+        // Images are drawn over the cells: under a panel (the query, a picker, the help, the palette) they go.
+        const over = ui.input !== null || !!ui.create || !!(ui.picker && picked) || !!asked || ui.help || !!ui.palette;
+        const bytes = await screen.draw(
+          grid,
+          pictures ? (changed) => pictures.frame(over ? [] : inView, changed) : undefined,
+        );
+        const ms = performance.now() - since;
+        stats.frame(why, ms, bytes);
+        if (log)
+          appendFileSync(
+            log,
+            `${JSON.stringify({ at: Date.now(), why, ms: Number(ms.toFixed(2)), bytes, lastSyncId: store.lastSyncId, ...size })}\n`,
+          );
+      })
+      .catch((e: unknown) => {
+        // A frame that throws is said in the status line; the frames after it still draw.
+        ui.message = [[`drawing failed: ${errorText(e).split("\n")[0]}`, { fg: "error" }]];
+      });
   };
 
   const stopAgents = watchAgents({
@@ -848,7 +945,10 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
       activityOf(store, shown, Date.now());
     }
     // The Activity's history and the issues it names: a change of either draws it again.
-    activityNow = watching.get() && store.status === "ready" ? activityView(store, store.workspace?.name ?? api.workspace, Date.now()) : null;
+    activityNow =
+      watching.get() && store.status === "ready"
+        ? activityView(store, store.workspace?.name ?? api.workspace, Date.now())
+        : null;
     const w = watching.get();
     if (w?.on && activityNow) {
       const at = activityList().findIndex((it) => it.id === w.on);
@@ -881,7 +981,15 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
   /** Whether the keys are letters of a field (the query, a picker's filter, the palette, a dispatch's context) or an answer to a question. */
   const typed = () => {
     const d = flow.dispatching;
-    return ui.input !== null || !!ui.create || !!ui.reply || !!ui.picker || !!ui.palette || !!ui.confirm || (!!d && !d.hidden && d.step === "context");
+    return (
+      ui.input !== null ||
+      !!ui.create ||
+      !!ui.reply ||
+      !!ui.picker ||
+      !!ui.palette ||
+      !!ui.confirm ||
+      (!!d && !d.hidden && d.step === "context")
+    );
   };
 
   await new Promise<void>((done) => {
@@ -1021,7 +1129,10 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
     const picked = Math.min(p.mention, at.people.length - 1);
     return [
       ["Tab mentions ", { fg: "ink-3" }],
-      ...at.people.flatMap((u, i): Seg[] => [...(i ? [["  ", {}] as Seg] : []), [`@${u.email}`, i === picked ? { fg: "accent-text", at: "B" } : { fg: "ink-2" }]]),
+      ...at.people.flatMap((u, i): Seg[] => [
+        ...(i ? [["  ", {}] as Seg] : []),
+        [`@${u.email}`, i === picked ? { fg: "accent-text", at: "B" } : { fg: "ink-2" }],
+      ]),
     ];
   }
 
@@ -1055,7 +1166,12 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
     const issue = store.createIssue(projectId, { ...set, stateId: set.stateId, title: d.title }, doc);
     ui.create = null;
     // Undone, a new issue goes to the trash: its creator may put it there.
-    undo.record({ id: issue.id, before: { deletedAt: new Date().toISOString() }, after: { deletedAt: null }, said: `created "${d.title}"` });
+    undo.record({
+      id: issue.id,
+      before: { deletedAt: new Date().toISOString() },
+      after: { deletedAt: null },
+      said: `created "${d.title}"`,
+    });
     const where = store.projects.get(projectId)?.key ?? "";
     const shown = listOf(store, query.get()).items.some((i) => i.issue.id === issue.id);
     if (shown) pendingSelect = issue.id;
@@ -1116,7 +1232,11 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
     const list = shown(p);
     const at = cursorKey(p.at, key, list.length, !p.filter);
     if (at !== null) p.at = at;
-    else if (/^[1-9]$/.test(key) && !p.filter) p.at = Math.max(0, list.findIndex((x) => x.n === Number(key)));
+    else if (/^[1-9]$/.test(key) && !p.filter)
+      p.at = Math.max(
+        0,
+        list.findIndex((x) => x.n === Number(key)),
+      );
     else if (key === "esc") ui.picker = null;
     else if (key === "enter") {
       const issue = target();

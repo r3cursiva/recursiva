@@ -9,7 +9,8 @@ import { chatHarness } from "./test-chat.ts";
 const { issue, label } = schema;
 const { f, newIssue, say, press, buttons, person } = chatHarness();
 const row = async (id: string) => (await db.select().from(issue).where(eq(issue.id, id)))[0]!;
-const data = (a: { reply_markup?: { inline_keyboard: { text: string; callback_data: string }[][] } }, text: string) => a.reply_markup!.inline_keyboard.flat().find((b) => b.text === text)!.callback_data;
+const data = (a: { reply_markup?: { inline_keyboard: { text: string; callback_data: string }[][] } }, text: string) =>
+  a.reply_markup!.inline_keyboard.flat().find((b) => b.text === text)!.callback_data;
 const header = (text: string) => text.split("\n")[0]!.replace(/<[^>]+>/g, "");
 
 /** A `proposed` label in the project, once. */
@@ -18,13 +19,25 @@ async function fixture() {
   if (setup) return setup;
   const p = f.refs.project;
   const proposed = randomUUID();
-  await db.insert(label).values({ id: proposed, workspaceId: f.ws.workspaceId, projectId: p.id, name: "Proposed", color: "#888888", position: 99_000, onlyPeople: true });
+  await db.insert(label).values({
+    id: proposed,
+    workspaceId: f.ws.workspaceId,
+    projectId: p.id,
+    name: "Proposed",
+    color: "#888888",
+    position: 99_000,
+    onlyPeople: true,
+  });
   setup = { proposed, cancelled: f.refs.states.find((s) => s.group === "cancelled")!.id };
   return setup;
 }
 const proposal = async (title: string, createdAt: string) => {
   const s = await fixture();
-  const id = await newIssue(f.ws.agentId, { title, labelIds: [s.proposed], stateId: f.refs.states.find((s) => s.group === "backlog")!.id });
+  const id = await newIssue(f.ws.agentId, {
+    title,
+    labelIds: [s.proposed],
+    stateId: f.refs.states.find((s) => s.group === "backlog")!.id,
+  });
   await db.update(issue).set({ createdAt }).where(eq(issue.id, id));
   return id;
 };
@@ -61,7 +74,9 @@ test("queue: oldest first, cancel, skip, the end; no Approve, and an old Approve
   let msg = first;
   const seen: string[] = [];
   for (let n = 0; n < total + 1 && msg.text.includes("Triage"); n++) {
-    const id = buttons(msg).find((y) => y.callback_data?.startsWith("t:c:"))!.callback_data.slice(4);
+    const id = buttons(msg)
+      .find((y) => y.callback_data?.startsWith("t:c:"))!
+      .callback_data.slice(4);
     if (id === a || id === b) seen.push(id);
     msg = await press(chatId, `t:c:${id}`, new Date(), false, msg.text.replace(/<[^>]+>/g, ""));
   }
@@ -79,12 +94,22 @@ test("skip moves on without writing, the project stays in the header, undo puts 
   const backlog = f.refs.states.find((q) => q.group === "backlog")!.id;
   const head = (n: number, total: number) => `Triage · #${key} · ${n} of ${total}`;
   let m = await say(chatId, { text: `/triage project:${key}` });
-  while (!buttons(m).some((b) => b.callback_data === `t:s:${x}`)) m = await press(chatId, buttons(m).find((b) => b.text === "Skip")!.callback_data, new Date(), false, m.text.replace(/<[^>]+>/g, ""));
+  while (!buttons(m).some((b) => b.callback_data === `t:s:${x}`))
+    m = await press(
+      chatId,
+      buttons(m).find((b) => b.text === "Skip")!.callback_data,
+      new Date(),
+      false,
+      m.text.replace(/<[^>]+>/g, ""),
+    );
   const total = Number(/of (\d+)$/.exec(header(m.text))![1]);
   const skipped = await press(chatId, `t:s:${x}`, new Date(), false, head(1, total));
   expect((await row(x)).stateId, "skip writes nothing").toBe(backlog);
   expect(header(skipped.text)).toMatch(new RegExp(`^Triage · #${key} · \\d+ of ${total}$`));
-  expect(buttons(skipped).some((b) => b.callback_data === `t:c:${y}`), "the next one is Then me").toBeTruthy();
+  expect(
+    buttons(skipped).some((b) => b.callback_data === `t:c:${y}`),
+    "the next one is Then me",
+  ).toBeTruthy();
   const cancelled = await press(chatId, `t:c:${y}`, new Date(), false, skipped.text.replace(/<[^>]+>/g, ""));
   expect((await row(y)).stateId).toBe(s.cancelled);
   const undo = data(cancelled, "Undo");
@@ -98,9 +123,19 @@ test("/triage #project counts a workspace-wide proposed label too (review of PLN
   const { chatId } = await person();
   const other = f.refs.other;
   const wide = randomUUID();
-  await db.insert(label).values({ id: wide, workspaceId: f.ws.workspaceId, projectId: null, name: "proposed", color: "#888888", position: 99_001 });
+  await db.insert(label).values({
+    id: wide,
+    workspaceId: f.ws.workspaceId,
+    projectId: null,
+    name: "proposed",
+    color: "#888888",
+    position: 99_001,
+  });
   const id = await newIssue(f.ws.agentId, { title: "Wide proposal" });
-  await db.update(issue).set({ projectId: other.id, labelIds: [wide], stateId: f.refs.otherStates.find((s) => s.group === "backlog")!.id }).where(eq(issue.id, id));
+  await db
+    .update(issue)
+    .set({ projectId: other.id, labelIds: [wide], stateId: f.refs.otherStates.find((s) => s.group === "backlog")!.id })
+    .where(eq(issue.id, id));
   const page = await say(chatId, { text: `/triage #${other.key.toLowerCase()}` });
   expect(page.text).not.toMatch(/no proposed label/);
   expect(page.text).toMatch(/Wide proposal|of \d+/);
@@ -117,15 +152,23 @@ test("a card lists up to three similar open issues under the excerpt; the propos
   const closed = await newIssue(f.ws.agentId, { title: "Gazebo roof leaks above the north door!", stateId: done });
   await newIssue(f.ws.agentId, { title: "Quartz clock drifts by a minute", stateId: open });
   const s = await fixture();
-  const id = await newIssue(f.ws.agentId, { title: "Gazebo roof leaks over the north door", labelIds: [s.proposed], stateId: open });
+  const id = await newIssue(f.ws.agentId, {
+    title: "Gazebo roof leaks over the north door",
+    labelIds: [s.proposed],
+    stateId: open,
+  });
   await db.update(issue).set({ createdAt: "2000-01-01T00:00:00.000Z" }).where(eq(issue.id, id));
 
   const card = await say(chatId, { text: `/triage #${f.refs.project.key.toLowerCase()}` });
   const lines = card.text.split("\n");
   const similar = lines.find((l) => l.startsWith("Similar: "))!;
   expect(similar, card.text).toBeTruthy();
-  expect(lines.indexOf(similar) + 1, "the line before who proposed it").toBe(lines.findIndex((l) => l.startsWith("Proposed by")));
-  expect(similar).toBe(`Similar: ${await issueKey(nearer)} Gazebo roof leaks above the north door, ${await issueKey(near)} Gazebo roof leaks above the north door &lt;b&gt;`);
+  expect(lines.indexOf(similar) + 1, "the line before who proposed it").toBe(
+    lines.findIndex((l) => l.startsWith("Proposed by")),
+  );
+  expect(similar).toBe(
+    `Similar: ${await issueKey(nearer)} Gazebo roof leaks above the north door, ${await issueKey(near)} Gazebo roof leaks above the north door &lt;b&gt;`,
+  );
   expect(!similar.includes(await issueKey(id)), "not the proposal itself").toBeTruthy();
   expect(!similar.includes(await issueKey(closed)), "not a finished issue").toBeTruthy();
   expect(!similar.includes("Quartz"), "not another subject").toBeTruthy();

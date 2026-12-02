@@ -14,7 +14,11 @@ export interface GithubConfig {
 /** GITHUB_APP_PRIVATE_KEY's line breaks may be written `\n`: an env file holds one line. */
 export function githubConfig(env: NodeJS.ProcessEnv = process.env): GithubConfig {
   const key = env.GITHUB_APP_PRIVATE_KEY?.replaceAll("\\n", "\n");
-  return { appId: env.GITHUB_APP_ID || null, privateKey: key?.trim() || null, webhookSecret: env.GITHUB_WEBHOOK_SECRET || null };
+  return {
+    appId: env.GITHUB_APP_ID || null,
+    privateKey: key?.trim() || null,
+    webhookSecret: env.GITHUB_WEBHOOK_SECRET || null,
+  };
 }
 
 interface GithubRepoInfo {
@@ -47,11 +51,25 @@ export interface GithubApi {
   pullCommits(installationId: number, repo: string, number: number): Promise<string[]>;
   /** A pull request as a webhook carries it, and its reviews and head's check runs: for one no webhook told us about. */
   pull(installationId: number, repo: string, number: number): Promise<PullPayload>;
-  pullReviews(installationId: number, repo: string, number: number): Promise<{ state: string; user: { login: string } | null; author_association?: string }[]>;
-  checkRuns(installationId: number, repo: string, sha: string): Promise<{ name: string; status: string; conclusion: string | null }[]>;
+  pullReviews(
+    installationId: number,
+    repo: string,
+    number: number,
+  ): Promise<{ state: string; user: { login: string } | null; author_association?: string }[]>;
+  checkRuns(
+    installationId: number,
+    repo: string,
+    sha: string,
+  ): Promise<{ name: string; status: string; conclusion: string | null }[]>;
   commit(installationId: number, repo: string, sha: string): Promise<GithubCommit>;
   /** Writes the App's comment on a pull request, the existing one when `commentId` is given, and returns its id. */
-  writeComment(installationId: number, repo: string, number: number, commentId: number | null, body: string): Promise<number>;
+  writeComment(
+    installationId: number,
+    repo: string,
+    number: number,
+    commentId: number | null,
+    body: string,
+  ): Promise<number>;
 }
 
 const API = "https://api.github.com";
@@ -96,7 +114,10 @@ export function githubApi(cfg: { appId: string; privateKey: string }, fetchFn: F
   async function token(installationId: number): Promise<string> {
     const had = tokens.get(installationId);
     if (had && had.until > Date.now()) return had.token;
-    const t = (await request(`/app/installations/${installationId}/access_tokens`, jwt(), { method: "POST", body: {} })) as { token: string; expires_at: string };
+    const t = (await request(`/app/installations/${installationId}/access_tokens`, jwt(), {
+      method: "POST",
+      body: {},
+    })) as { token: string; expires_at: string };
     tokens.set(installationId, { token: t.token, until: Date.parse(t.expires_at) - 60_000 });
     return t.token;
   }
@@ -118,12 +139,14 @@ export function githubApi(cfg: { appId: string; privateKey: string }, fetchFn: F
         "/app/installations",
         jwt(),
         (page) =>
-          (page as { id: number; account: { login: string; type: string }; suspended_at: string | null }[]).map((i) => ({
-            id: i.id,
-            account: i.account.login,
-            accountType: i.account.type,
-            suspended: !!i.suspended_at,
-          })),
+          (page as { id: number; account: { login: string; type: string }; suspended_at: string | null }[]).map(
+            (i) => ({
+              id: i.id,
+              account: i.account.login,
+              accountType: i.account.type,
+              suspended: !!i.suspended_at,
+            }),
+          ),
         1000,
       ),
     repositories: async (installationId) =>
@@ -131,7 +154,9 @@ export function githubApi(cfg: { appId: string; privateKey: string }, fetchFn: F
         "/installation/repositories",
         await token(installationId),
         (page) =>
-          (page as { repositories: { id: number; full_name: string; default_branch: string; private: boolean }[] }).repositories.map((r) => ({
+          (
+            page as { repositories: { id: number; full_name: string; default_branch: string; private: boolean }[] }
+          ).repositories.map((r) => ({
             id: r.id,
             fullName: r.full_name,
             defaultBranch: r.default_branch,
@@ -140,14 +165,40 @@ export function githubApi(cfg: { appId: string; privateKey: string }, fetchFn: F
         5000,
       ),
     pullCommits: async (installationId, repo, number) =>
-      pages(`/repos/${repo}/pulls/${number}/commits`, await token(installationId), (page) => (page as { commit: { message: string } }[]).map((c) => c.commit.message), 250),
-    pull: async (installationId, repo, number) => (await request(`/repos/${repo}/pulls/${number}`, await token(installationId))) as PullPayload,
-    pullReviews: async (installationId, repo, number) => pages(`/repos/${repo}/pulls/${number}/reviews`, await token(installationId), (page) => page as { state: string; user: { login: string } | null }[], 1000),
+      pages(
+        `/repos/${repo}/pulls/${number}/commits`,
+        await token(installationId),
+        (page) => (page as { commit: { message: string } }[]).map((c) => c.commit.message),
+        250,
+      ),
+    pull: async (installationId, repo, number) =>
+      (await request(`/repos/${repo}/pulls/${number}`, await token(installationId))) as PullPayload,
+    pullReviews: async (installationId, repo, number) =>
+      pages(
+        `/repos/${repo}/pulls/${number}/reviews`,
+        await token(installationId),
+        (page) => page as { state: string; user: { login: string } | null }[],
+        1000,
+      ),
     checkRuns: async (installationId, repo, sha) =>
-      pages(`/repos/${repo}/commits/${sha}/check-runs`, await token(installationId), (page) => (page as { check_runs: { name: string; status: string; conclusion: string | null }[] }).check_runs, 1000),
+      pages(
+        `/repos/${repo}/commits/${sha}/check-runs`,
+        await token(installationId),
+        (page) => (page as { check_runs: { name: string; status: string; conclusion: string | null }[] }).check_runs,
+        1000,
+      ),
     commit: async (installationId, repo, sha) => {
-      const c = (await request(`/repos/${repo}/commits/${sha}`, await token(installationId))) as { sha: string; author: { login: string } | null; commit: { message: string; author: { name: string; date: string } } };
-      return { sha: c.sha, message: c.commit.message, author: c.author?.login ?? c.commit.author.name, at: c.commit.author.date };
+      const c = (await request(`/repos/${repo}/commits/${sha}`, await token(installationId))) as {
+        sha: string;
+        author: { login: string } | null;
+        commit: { message: string; author: { name: string; date: string } };
+      };
+      return {
+        sha: c.sha,
+        message: c.commit.message,
+        author: c.author?.login ?? c.commit.author.name,
+        at: c.commit.author.date,
+      };
     },
     writeComment: async (installationId, repo, number, commentId, body) => {
       const auth = await token(installationId);

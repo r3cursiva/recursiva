@@ -38,7 +38,16 @@ export function listGroups(view: ProjectView, project: Project | null): IssueGro
   const key = `${view.key}@${project?.id ?? "*"}`;
   let q = queries().get(key);
   if (!q) {
-    q = computed(() => runQuery(view.base?.issues() ?? listIssues(project?.id ?? null), view.filter, view.display, queryContext(project?.id ?? view.scope)), { keepAlive: true });
+    q = computed(
+      () =>
+        runQuery(
+          view.base?.issues() ?? listIssues(project?.id ?? null),
+          view.filter,
+          view.display,
+          queryContext(project?.id ?? view.scope),
+        ),
+      { keepAlive: true },
+    );
     queries().set(key, q);
   }
   return q.get();
@@ -143,7 +152,6 @@ export function focusIssue(id: string): void {
   shownIssue(id)?.querySelector("a")?.focus({ preventScroll: true });
 }
 
-
 /** Opens an issue beside the list; `replace` while walking the list from an open one, so the history does not fill. */
 export function openIssue(ws: string, issue: Issue, replace = false): void {
   const path = listIssuePath(ws, issue);
@@ -152,7 +160,15 @@ export function openIssue(ws: string, issue: Issue, replace = false): void {
 }
 
 /** Rendered once the store is ready; keyed by the list, so a project switch mounts a fresh list. */
-export const IssueList = observer(function IssueList({ view, project, ws }: { view: ProjectView; project: Project | null; ws: string }) {
+export const IssueList = observer(function IssueList({
+  view,
+  project,
+  ws,
+}: {
+  view: ProjectView;
+  project: Project | null;
+  ws: string;
+}) {
   const groups = listGroups(view, project);
   const properties = view.display.properties;
   // One Set per change of the properties, so rows (memoized observers) keep equal props across filter keystrokes.
@@ -161,7 +177,9 @@ export const IssueList = observer(function IssueList({ view, project, ws }: { vi
   const box = useRef<HTMLDivElement>(null);
   const room = useLabelRoom(box, !phone);
   // Room for the longest key, so titles line up: "INFRA-239"; across projects, the longest of them.
-  const keyWidth = project ? `${project.key.length + String(project.issueCounter).length + 1.5}ch` : `${longestKey() + 1.5}ch`;
+  const keyWidth = project
+    ? `${project.key.length + String(project.issueCounter).length + 1.5}ch`
+    : `${longestKey() + 1.5}ch`;
 
   useLayoutEffect(listCommitted, []);
 
@@ -178,16 +196,35 @@ export const IssueList = observer(function IssueList({ view, project, ws }: { vi
   let budget = full ? Infinity : Math.ceil(window.innerHeight / 32) + 10;
 
   return (
-    <div ref={box} className="min-h-0 flex-1 overflow-y-auto bg-ground max-md:pb-24" data-slot="issue-list" data-roving="list">
+    <div
+      ref={box}
+      className="min-h-0 flex-1 overflow-y-auto bg-ground max-md:pb-24"
+      data-slot="issue-list"
+      data-roving="list"
+    >
       <LabelRoom.Provider value={room}>
         {groups.map((g) => {
           const limit = listView.collapsed.has(collapseKey(view, g)) ? 0 : Math.min(g.issues.length, budget);
           budget -= limit;
-          return <Group key={g.key} group={g} view={view} project={project} limit={limit} ws={ws} beside={!!project} keyWidth={keyWidth} shown={shown} />;
+          return (
+            <Group
+              key={g.key}
+              group={g}
+              view={view}
+              project={project}
+              limit={limit}
+              ws={ws}
+              beside={!!project}
+              keyWidth={keyWidth}
+              shown={shown}
+            />
+          );
         })}
       </LabelRoom.Provider>
       {groups.every((g) => g.issues.length === 0) && (
-        <div className="p-6 text-ink-3">{isEmptyFilter(view.filter) ? "No issues yet." : "No issues match the filters."}</div>
+        <div className="p-6 text-ink-3">
+          {isEmptyFilter(view.filter) ? "No issues yet." : "No issues match the filters."}
+        </div>
       )}
     </div>
   );
@@ -218,7 +255,10 @@ const Group = observer(function Group({
   const collapsed = listView.collapsed.has(key);
   return (
     <section aria-label={group.name} className="list-group">
-      <div data-group-head className="group/head sticky top-0 z-10 flex h-(--row-head) items-center border-b bg-group pr-6 in-data-[split]:pr-4 max-md:z-5 max-md:h-9 max-md:pr-1.5">
+      <div
+        data-group-head
+        className="group/head sticky top-0 z-10 flex h-(--row-head) items-center border-b bg-group pr-6 in-data-[split]:pr-4 max-md:z-5 max-md:h-9 max-md:pr-1.5"
+      >
         <button
           type="button"
           aria-expanded={!collapsed}
@@ -226,23 +266,32 @@ const Group = observer(function Group({
           className="relative flex h-full min-w-0 flex-1 items-center gap-2.5 pl-[30px] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-md:pl-[34px]"
         >
           {/* A touch screen has no hover: its caret stays before the header, in its own room. */}
-          <CollapsibleCaret open={!collapsed} className="absolute left-2 hidden transition max-md:left-[18px] pointer-coarse:block" />
+          <CollapsibleCaret
+            open={!collapsed}
+            className="absolute left-2 hidden transition pointer-coarse:block max-md:left-[18px]"
+          />
           <GroupLabel
             group={group}
             caret={
               <CollapsibleCaret
                 open={!collapsed}
-                className="opacity-0 transition duration-150 pointer-fine:group-hover/head:opacity-100 group-has-focus-visible/head:opacity-100 pointer-coarse:hidden"
+                className="opacity-0 transition duration-150 group-has-focus-visible/head:opacity-100 pointer-coarse:hidden pointer-fine:group-hover/head:opacity-100"
               />
             }
           />
         </button>
-        {project && !view.base?.closed() && <GroupAddButton group={group} projectId={project.id} base={view.base?.targets} />}
+        {project && !view.base?.closed() && (
+          <GroupAddButton group={group} projectId={project.id} base={view.base?.targets} />
+        )}
       </div>
       {!collapsed && group.issues.slice(0, limit).map((i) => <Row key={i.id} issue={i} {...row} />)}
       {project && !view.base?.closed() && !collapsed && limit === group.issues.length && (
         <span className="contents max-md:hidden">
-          <QuickAdd projectId={project.id} targets={[...(view.base?.targets ?? []), group]} last={group.issues.at(-1)} />
+          <QuickAdd
+            projectId={project.id}
+            targets={[...(view.base?.targets ?? []), group]}
+            last={group.issues.at(-1)}
+          />
         </span>
       )}
     </section>
@@ -268,10 +317,10 @@ const Row = observer(function Row({ issue, ws, beside, keyWidth, shown }: { issu
       aria-current={selected || undefined}
       onContextMenu={onRowMenu}
       className={cn(
-        "list-row group/row relative flex h-(--row) items-center gap-3 pr-6 pl-[30px] transition-colors in-data-[split]:pr-4 duration-120 [contain-intrinsic-size:auto_var(--row)] [content-visibility:auto] hover:bg-row-hover",
+        "group/row relative flex h-(--row) items-center gap-3 list-row pr-6 pl-[30px] transition-colors duration-120 [contain-intrinsic-size:auto_var(--row)] [content-visibility:auto] hover:bg-row-hover in-data-[split]:pr-4",
         // A phone's row after the LedgerPhoneList artboard: state and title on top, the rest in one quiet line under the
         // title. The same elements, reordered: tapping anywhere opens the issue, its cells are read only.
-        "max-md:h-auto max-md:min-h-[60px] max-md:flex-wrap max-md:gap-x-2.5 max-md:gap-y-1 max-md:px-4 max-md:pl-4 max-md:py-3 max-md:select-none max-md:[-webkit-touch-callout:none] max-md:[contain-intrinsic-size:auto_66px] max-md:active:bg-row-hover",
+        "max-md:h-auto max-md:min-h-[60px] max-md:flex-wrap max-md:gap-x-2.5 max-md:gap-y-1 max-md:px-4 max-md:py-3 max-md:pl-4 max-md:select-none max-md:[-webkit-touch-callout:none] max-md:[contain-intrinsic-size:auto_66px] max-md:active:bg-row-hover",
         (selected || marked) && "bg-row-selected hover:bg-row-selected",
       )}
     >
@@ -284,9 +333,20 @@ const Row = observer(function Row({ issue, ws, beside, keyWidth, shown }: { issu
         className="absolute top-1/2 left-1.5 z-10 -translate-y-1/2 opacity-0 group-hover/row:opacity-100 focus-within:opacity-100 in-data-marking:opacity-100 has-checked:opacity-100 max-md:hidden"
       />
       {/* Beside an open issue the row narrows to key, state and title. */}
-      {shown.has("priority") && <PriorityCell issue={issue} className="in-data-[split]:hidden max-md:pointer-events-none max-md:order-3 max-md:w-auto" />}
+      {shown.has("priority") && (
+        <PriorityCell
+          issue={issue}
+          className="in-data-[split]:hidden max-md:pointer-events-none max-md:order-3 max-md:w-auto"
+        />
+      )}
       {shown.has("key") && (
-        <span className={cn("shrink-0 font-mono text-id text-ink-3 max-md:order-2 max-md:ml-6 max-md:w-auto!", selected && "font-semibold text-ink")} style={{ width: `max(68px, ${keyWidth})` }}>
+        <span
+          className={cn(
+            "shrink-0 font-mono text-id text-ink-3 max-md:order-2 max-md:ml-6 max-md:w-auto!",
+            selected && "font-semibold text-ink",
+          )}
+          style={{ width: `max(68px, ${keyWidth})` }}
+        >
           {key}
         </span>
       )}
@@ -307,7 +367,11 @@ const Row = observer(function Row({ issue, ws, beside, keyWidth, shown }: { issu
       {store.isPending(issue.id) && <PendingDot />}
       {/* The ledger's trailing columns, 12px apart; avatars at 22px. */}
       <span className="flex shrink-0 items-center gap-3 in-data-[split]:hidden max-md:order-4 max-md:h-5 max-md:min-w-0 max-md:flex-1 max-md:shrink max-md:gap-2.5 max-md:overflow-hidden [&_[data-slot=avatar]]:size-[22px] [&_[data-slot=avatar]]:text-[9px] max-md:[&_button]:pointer-events-none">
-        <IssueCells issue={issue} shown={shown} subs={shown.has("subIssueCount") ? store.subIssuesOf(issue.id).length : 0} />
+        <IssueCells
+          issue={issue}
+          shown={shown}
+          subs={shown.has("subIssueCount") ? store.subIssuesOf(issue.id).length : 0}
+        />
       </span>
       {/* A phone has no right click: the row menu is behind a "…" at the end of the quiet line. */}
       <RowMenuButton className="relative order-5 -my-3 -mr-2.5 size-11 text-ink-3 opacity-100 md:hidden" />

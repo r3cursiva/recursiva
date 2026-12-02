@@ -15,11 +15,19 @@ const newCode = (): string => Array.from({ length: CODE_LENGTH }, () => ALPHABET
  * A new code with the bot's name its link is built from, and `id`, the hash it is stored by. A 502 when Telegram does
  * not answer: a link to no bot is of no use.
  */
-export async function freshCode(api: TelegramApi): Promise<{ bot: string; code: string; id: string; createdAt: string; expiresAt: string }> {
+export async function freshCode(
+  api: TelegramApi,
+): Promise<{ bot: string; code: string; id: string; createdAt: string; expiresAt: string }> {
   const bot = await api.username().catch(() => {
     throw Object.assign(new Error("Telegram does not answer right now. Try again in a minute."), { statusCode: 502 });
   });
   const code = newCode();
   const now = Date.now();
-  return { bot, code, id: sha256(code), createdAt: new Date(now).toISOString(), expiresAt: new Date(now + CODE_MS).toISOString() };
+  return {
+    bot,
+    code,
+    id: sha256(code),
+    createdAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + CODE_MS).toISOString(),
+  };
 }

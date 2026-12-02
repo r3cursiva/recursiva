@@ -10,9 +10,21 @@ import { loadEditChunk } from "./load-edit-chunk.ts";
  * Project mark: the key's first letter on a tile, in the project's color or a tone fixed by the key. An observer of its
  * own: menus and lists that draw it do not read the key or the color, so a change from settings must reach it here.
  */
-export const ProjectIcon = observer(function ProjectIcon({ project, className, children }: { project: Project; className?: string; children?: ReactNode }) {
+export const ProjectIcon = observer(function ProjectIcon({
+  project,
+  className,
+  children,
+}: {
+  project: Project;
+  className?: string;
+  children?: ReactNode;
+}) {
   return (
-    <LetterTile name={project.key} {...(project.color ? { tone: project.color } : {})} {...(className ? { className } : {})}>
+    <LetterTile
+      name={project.key}
+      {...(project.color ? { tone: project.color } : {})}
+      {...(className ? { className } : {})}
+    >
       {children}
     </LetterTile>
   );
@@ -30,7 +42,8 @@ export const heading =
   "mt-3 mb-1 self-start rounded-[4px] px-2 py-0.5 eyebrow outline-none transition-colors duration-120 hover:bg-row-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-row-hover aria-[current=page]:text-ink strip:hidden";
 
 /** A row's ⋯ or × at its right end, shown on hover or focus of its row. */
-export const rowButton = "absolute top-[3px] right-[3px] size-[22px] rounded-[4px] border-0 hover:bg-panel active:scale-100! strip:hidden";
+export const rowButton =
+  "absolute top-[3px] right-[3px] size-[22px] rounded-[4px] border-0 hover:bg-panel active:scale-100! strip:hidden";
 
 export function Divider() {
   return <span aria-hidden className="my-[7px] hidden h-px w-6 shrink-0 bg-rule first:mt-[3px] strip:block" />;
@@ -45,7 +58,9 @@ type Attach = (c: typeof EditChunk, root: HTMLElement, scroller: HTMLElement) =>
 export function DragArea({ attach, ...props }: { attach: Attach } & ComponentProps<"div">) {
   const drag = useRef<Promise<() => void> | null>(null);
   const arm = ({ currentTarget: root }: PointerEvent<HTMLDivElement>) => {
-    drag.current ??= loadEditChunk().then((c) => attach(c, root, root.closest("nav") ?? root.closest<HTMLElement>("[data-scroller]")!));
+    drag.current ??= loadEditChunk().then((c) =>
+      attach(c, root, root.closest("nav") ?? root.closest<HTMLElement>("[data-scroller]")!),
+    );
   };
   useEffect(() => () => void drag.current?.then((stop) => stop()), []);
   return <div onPointerEnter={arm} {...props} />;

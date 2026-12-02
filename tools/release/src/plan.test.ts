@@ -1,7 +1,20 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "bun:test";
 import { journalEntry, type ReleaseRecord } from "./journal.ts";
-import { compareCounts, contextOf, formatPlan, lineDiff, parseCounts, parseStatus, planOf, protocolOf, riskyLines, type Counts, type Facts, type PerfState } from "./plan.ts";
+import {
+  compareCounts,
+  contextOf,
+  formatPlan,
+  lineDiff,
+  parseCounts,
+  parseStatus,
+  planOf,
+  protocolOf,
+  riskyLines,
+  type Counts,
+  type Facts,
+  type PerfState,
+} from "./plan.ts";
 
 const counts: Counts = { issues: 553, projects: 10, comments: 617, lastAction: 782, migrations: 18 };
 const facts: Facts = {
@@ -15,8 +28,16 @@ const facts: Facts = {
 const strict = { skipChecks: false, allowDiverged: false, allowDestructive: false };
 
 test("parseStatus reads the tags and the health", () => {
-  expect(parseStatus('tag 4257a1a61, previous 4ca3a7591\n{"ok":true}\n')).toStrictEqual({ tag: "4257a1a61", previous: "4ca3a7591", healthy: true });
-  expect(parseStatus("tag 4257a1a61, previous none\n")).toStrictEqual({ tag: "4257a1a61", previous: null, healthy: false });
+  expect(parseStatus('tag 4257a1a61, previous 4ca3a7591\n{"ok":true}\n')).toStrictEqual({
+    tag: "4257a1a61",
+    previous: "4ca3a7591",
+    healthy: true,
+  });
+  expect(parseStatus("tag 4257a1a61, previous none\n")).toStrictEqual({
+    tag: "4257a1a61",
+    previous: null,
+    healthy: false,
+  });
   expect(() => parseStatus("Connection refused")).toThrow(/unexpected/);
 });
 
@@ -27,14 +48,22 @@ test("riskyLines finds what an older image cannot run against, and leaves additi
 });
 
 test("contextOf follows the Dockerfile's COPY lines", () => {
-  expect(contextOf("FROM node\nCOPY a/b.js a/c.js a/\nCOPY d d/\nCMD x")).toStrictEqual(["deploy/stand/Dockerfile", "a/b.js", "a/c.js", "d"]);
+  expect(contextOf("FROM node\nCOPY a/b.js a/c.js a/\nCOPY d d/\nCMD x")).toStrictEqual([
+    "deploy/stand/Dockerfile",
+    "a/b.js",
+    "a/c.js",
+    "d",
+  ]);
 });
 
 // `docker buildx build -f deploy/stand/Dockerfile .` sends only what .dockerignore lets through (PLNR-287).
 test(".dockerignore lets through exactly what the Dockerfile copies", () => {
   const root = new URL("../../../", import.meta.url);
   const read = (path: string) => readFileSync(new URL(path, root), "utf8");
-  const allowed = read(".dockerignore").split("\n").filter((l) => l.startsWith("!")).map((l) => l.slice(1));
+  const allowed = read(".dockerignore")
+    .split("\n")
+    .filter((l) => l.startsWith("!"))
+    .map((l) => l.slice(1));
   expect(allowed).toStrictEqual(contextOf(read("deploy/stand/Dockerfile")).slice(1));
 });
 
@@ -73,7 +102,9 @@ test("a stale live tag, drift and a destructive migration each block", () => {
   expect(blockers({ forward: false })[0] as string).toMatch(/--allow-diverged/);
   expect(blockers({ forward: false }, { ...strict, allowDiverged: true })).toStrictEqual([]);
   expect(blockers({ change: null })[0] as string).toMatch(/not a commit known/);
-  expect(blockers({ drift: [{ path: "deploy/stand/compose.yaml", lines: ["+ x"], put: false }] })[0] as string).toMatch(/compose\.yaml[\s\S]*by hand[\s\S]*\+ x/);
+  expect(blockers({ drift: [{ path: "deploy/stand/compose.yaml", lines: ["+ x"], put: false }] })[0] as string).toMatch(
+    /compose\.yaml[\s\S]*by hand[\s\S]*\+ x/,
+  );
   const risky = { ...facts.change!, migrations: [{ file: "0018_x.sql", risky: ["DROP TABLE a"] }] };
   expect(blockers({ change: risky })[0] as string).toMatch(/0018_x\.sql: DROP TABLE a/);
   expect(blockers({ change: risky }, { ...strict, allowDestructive: true })).toStrictEqual([]);
@@ -82,7 +113,9 @@ test("a stale live tag, drift and a destructive migration each block", () => {
 test("a host file still at the live commit's version is put by the release: a note with the diff, not a blocker", () => {
   const plan = planOf({ ...facts, drift: [{ path: "deploy/stand/compose.yaml", lines: ["+ x"], put: true }] }, strict);
   expect(plan.blockers).toStrictEqual([]);
-  expect(formatPlan(plan)).toMatch(/Note: deploy\/stand\/compose\.yaml changed since the live tag: the release puts it[\s\S]*\+ x/);
+  expect(formatPlan(plan)).toMatch(
+    /Note: deploy\/stand\/compose\.yaml changed since the live tag: the release puts it[\s\S]*\+ x/,
+  );
 });
 
 test("the plan says when nothing reaches the server, and names the protocol change", () => {
@@ -101,31 +134,65 @@ test("parseCounts rejects what is not a row of five numbers", () => {
 
 test("compareCounts tells lost data from a row deleted meanwhile", () => {
   expect(compareCounts(counts, { ...counts, issues: 560 }, 18)).toStrictEqual({ failures: [], warnings: [] });
-  expect(compareCounts(counts, { ...counts, comments: 616 }, 18)).toStrictEqual({ failures: [], warnings: ["comments: 617 -> 616"] });
+  expect(compareCounts(counts, { ...counts, comments: 616 }, 18)).toStrictEqual({
+    failures: [],
+    warnings: ["comments: 617 -> 616"],
+  });
   expect(compareCounts(counts, { ...counts, issues: 100 }, 18).failures.length).toBe(1);
   expect(compareCounts(counts, { ...counts, lastAction: 700 }, 18).failures.length).toBe(1);
   expect(compareCounts(counts, counts, 19).failures).toStrictEqual(["migrations: 19 expected, 18 applied"]);
   expect(compareCounts(counts, { ...counts, migrations: 19 }, 19).failures).toStrictEqual([]);
-  expect(compareCounts({ ...counts, migrations: 19 }, { ...counts, migrations: 19 }, 19).failures, "the repeat of a release that rolled back").toStrictEqual([]);
+  expect(
+    compareCounts({ ...counts, migrations: 19 }, { ...counts, migrations: 19 }, 19).failures,
+    "the repeat of a release that rolled back",
+  ).toStrictEqual([]);
 });
 
-const record: ReleaseRecord = { outcome: "shipped", from: "aaaaaaaaa", to: "bbbbbbbbb", commits: ["One"], migrations: [], dump: null, files: [], counts, failures: [], warnings: [] };
+const record: ReleaseRecord = {
+  outcome: "shipped",
+  from: "aaaaaaaaa",
+  to: "bbbbbbbbb",
+  commits: ["One"],
+  migrations: [],
+  dump: null,
+  files: [],
+  counts,
+  failures: [],
+  warnings: [],
+};
 const at = new Date("2026-11-01T03:25:00Z");
 
 test("journalEntry dates the line in Moscow time and names the way back", () => {
   const line = journalEntry(record, at);
-  expect(line.startsWith("- 2026-11-01 06:25 MSK — **планировщик обновлён `aaaaaaaaa` → `bbbbbbbbb`**"), line).toBeTruthy();
+  expect(
+    line.startsWith("- 2026-11-01 06:25 MSK — **планировщик обновлён `aaaaaaaaa` → `bbbbbbbbb`**"),
+    line,
+  ).toBeTruthy();
   expect(line).toMatch(/Миграций нет/);
   expect(line).toMatch(/образ `rsva:aaaaaaaaa` на месте/);
 });
 
 test("journalEntry names each host file the release replaced, and its copy", () => {
-  const line = journalEntry({ ...record, files: [{ path: "/opt/rsva/compose.yaml", backup: "/opt/rsva/compose.yaml.bak-20261103-bbbbbbbbb" }] }, at);
-  expect(line).toMatch(/`\/opt\/rsva\/compose\.yaml` заменён на версию из репозитория, копия `\/opt\/rsva\/compose\.yaml\.bak-20261103-bbbbbbbbb`\./);
+  const line = journalEntry(
+    { ...record, files: [{ path: "/opt/rsva/compose.yaml", backup: "/opt/rsva/compose.yaml.bak-20261103-bbbbbbbbb" }] },
+    at,
+  );
+  expect(line).toMatch(
+    /`\/opt\/rsva\/compose\.yaml` заменён на версию из репозитория, копия `\/opt\/rsva\/compose\.yaml\.bak-20261103-bbbbbbbbb`\./,
+  );
 });
 
 test("journalEntry keeps what went wrong and where the dump is", () => {
-  const line = journalEntry({ ...record, outcome: "left-failing", migrations: [{ file: "0018_x.sql", risky: [] }], dump: "/d.dump", failures: ["x"] }, at);
+  const line = journalEntry(
+    {
+      ...record,
+      outcome: "left-failing",
+      migrations: [{ file: "0018_x.sql", risky: [] }],
+      dump: "/d.dump",
+      failures: ["x"],
+    },
+    at,
+  );
   expect(line).toMatch(/откат не запускался/);
   expect(line).toMatch(/`0018_x\.sql`, перед выкладкой дамп `\/d\.dump`/);
   expect(line).toMatch(/Проверка: x\./);

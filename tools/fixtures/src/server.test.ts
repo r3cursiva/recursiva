@@ -5,7 +5,9 @@ import { expect, test } from "bun:test";
 import { localServer, signInCookies } from "./server.ts";
 
 test("signInCookies: rsva_sid on http, __Host-rsva_sid and Secure on https, rsva_in alone without a session", () => {
-  expect(signInCookies("http://127.0.0.1:3899", "s1").map((c) => [c.name, c.secure, c.httpOnly ?? false])).toStrictEqual([
+  expect(
+    signInCookies("http://127.0.0.1:3899", "s1").map((c) => [c.name, c.secure, c.httpOnly ?? false]),
+  ).toStrictEqual([
     ["rsva_sid", false, true],
     ["rsva_in", false, false],
   ]);
@@ -37,11 +39,18 @@ test("localServer: up on a free port, restarts on the same one, kill waits for t
   expect((await fetch(`${s.url}/`)).status).toBe(404);
   await s.kill();
   await s.kill();
-  expect(await fetch(`${s.url}/healthz`).then(() => "up", () => "down")).toBe("down");
+  expect(
+    await fetch(`${s.url}/healthz`).then(
+      () => "up",
+      () => "down",
+    ),
+  ).toBe("down");
 });
 
 test("localServer: a server that dies before answering fails at once, not after the wait", async () => {
   const t0 = performance.now();
-  await expect(localServer({ entry: fakeServer(), env: { FAIL: "1" }, output: "quiet" })).rejects.toThrow(/exited with 3/);
+  await expect(localServer({ entry: fakeServer(), env: { FAIL: "1" }, output: "quiet" })).rejects.toThrow(
+    /exited with 3/,
+  );
   expect(performance.now() - t0 < 10_000).toBeTruthy();
 });

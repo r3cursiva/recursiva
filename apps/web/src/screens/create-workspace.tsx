@@ -31,7 +31,12 @@ import { errorText } from "@rsva/schema/util";
 import { ErrorLine, useAction } from "./action.tsx";
 
 /** "Мой отдел" → "moy-otdel": an address from a name, Cyrillic spelled out. */
-const toSlug = (name: string) => latin(name).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32).replace(/-+$/, "");
+const toSlug = (name: string) =>
+  latin(name)
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32)
+    .replace(/-+$/, "");
 
 const SUGGESTED = [
   { name: "Design", key: "DES" },
@@ -58,7 +63,10 @@ export const CreateWorkspace = observer(function CreateWorkspace() {
   if (!workspaces.mayCreate) return <JoinOnly />;
   return (
     <main className="flex min-h-0 min-w-0 flex-1 items-start justify-center overflow-y-auto bg-ground px-4 py-12">
-      <section aria-labelledby="new-ws-h" className="flex w-[560px] max-w-full flex-col rounded-xl border bg-panel shadow-pop">
+      <section
+        aria-labelledby="new-ws-h"
+        className="flex w-[560px] max-w-full flex-col rounded-xl border bg-panel shadow-pop"
+      >
         <h1 id="new-ws-h" className="sr-only">
           Create or join a workspace
         </h1>
@@ -77,7 +85,13 @@ export const CreateWorkspace = observer(function CreateWorkspace() {
           />
           <CloseLink />
         </div>
-        {mode === "create" ? <Create /> : <div className="p-5"><MyInvites /></div>}
+        {mode === "create" ? (
+          <Create />
+        ) : (
+          <div className="p-5">
+            <MyInvites />
+          </div>
+        )}
       </section>
     </main>
   );
@@ -87,13 +101,18 @@ export const CreateWorkspace = observer(function CreateWorkspace() {
 function JoinOnly() {
   return (
     <main className="flex min-h-0 min-w-0 flex-1 items-start justify-center overflow-y-auto bg-ground px-4 py-12">
-      <section aria-labelledby="join-ws-h" className="flex w-[560px] max-w-full flex-col gap-4 rounded-xl border bg-panel p-5 shadow-pop">
+      <section
+        aria-labelledby="join-ws-h"
+        className="flex w-[560px] max-w-full flex-col gap-4 rounded-xl border bg-panel p-5 shadow-pop"
+      >
         <div className="flex items-start gap-3">
           <div className="flex flex-col gap-1">
             <h1 id="join-ws-h" className="m-0 text-[15px] font-semibold">
               Join a workspace
             </h1>
-            <p className="m-0 text-label text-ink-2">New workspaces are made by this server's admins. Ask one for a workspace, or join one you were invited to.</p>
+            <p className="m-0 text-label text-ink-2">
+              New workspaces are made by this server's admins. Ask one for a workspace, or join one you were invited to.
+            </p>
           </div>
           <CloseLink />
         </div>
@@ -112,7 +131,13 @@ function CloseLink() {
       size="icon"
       nativeButton={false}
       role="link"
-      render={<a href={href} aria-label="Close" onClick={(e) => (history.length > 1 ? (e.preventDefault(), history.back()) : navigateOnClick(e, href))} />}
+      render={
+        <a
+          href={href}
+          aria-label="Close"
+          onClick={(e) => (history.length > 1 ? (e.preventDefault(), history.back()) : navigateOnClick(e, href))}
+        />
+      }
       className="ml-auto size-[30px] rounded-md border-0 active:scale-100! max-md:size-10 max-md:rounded-md"
     >
       <XIcon className="size-3.5" />
@@ -122,7 +147,15 @@ function CloseLink() {
 
 function Create() {
   const [step, setStep] = useState(0);
-  const [d, setD] = useState<Draft>({ name: "", slug: "", slugEdited: false, color: null, projects: [{ name: "Engineering", key: "ENG" }], emails: [], role: "member" });
+  const [d, setD] = useState<Draft>({
+    name: "",
+    slug: "",
+    slugEdited: false,
+    color: null,
+    projects: [{ name: "Engineering", key: "ENG" }],
+    emails: [],
+    role: "member",
+  });
   const [slugState, setSlugState] = useState<{ slug: string; ok: boolean; reason?: string } | null>(null);
   const [draftEmail, setDraftEmail] = useState(false);
   const { busy, error, run } = useAction();
@@ -143,12 +176,18 @@ function Create() {
 
   const slugOk = slugState?.slug === d.slug && slugState.ok;
   const keys = d.projects.map((p) => p.key);
-  const projectsOk = d.projects.every((p) => cleanName(p.name) && PROJECT_KEY.test(p.key)) && new Set(keys).size === keys.length;
+  const projectsOk =
+    d.projects.every((p) => cleanName(p.name) && PROJECT_KEY.test(p.key)) && new Set(keys).size === keys.length;
   const canNext = step === 0 ? cleanName(d.name) !== "" && slugOk : step === 1 ? projectsOk : !draftEmail;
 
   const create = () =>
     run(async () => {
-      const { slug } = await peopleApi.create({ name: cleanName(d.name), slug: d.slug, color: d.color, projects: d.projects.map(({ name, key }) => ({ name: cleanName(name), key })) });
+      const { slug } = await peopleApi.create({
+        name: cleanName(d.name),
+        slug: d.slug,
+        color: d.color,
+        projects: d.projects.map(({ name, key }) => ({ name: cleanName(name), key })),
+      });
       // The workspace exists from here on: an invite that fails is reported on the done screen, never by creating again.
       let invited = 0;
       let inviteError: string | undefined;
@@ -170,7 +209,11 @@ function Create() {
   if (done) {
     return (
       <div className="flex flex-col items-center gap-4 px-7 pt-9 pb-7 text-center">
-        <LetterTile name={name} tone={d.color ?? "ink"} className="size-[72px] animate-in rounded-[18px] text-3xl duration-500 ease-spring zoom-in-75" />
+        <LetterTile
+          name={name}
+          tone={d.color ?? "ink"}
+          className="size-[72px] animate-in rounded-[18px] text-3xl duration-500 ease-spring zoom-in-75"
+        />
         <div className="flex flex-col gap-1.5">
           <h2 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">{name} is ready</h2>
           <p className="m-0 text-ink-2">It is in your workspace menu now.</p>
@@ -209,7 +252,15 @@ function Create() {
       <div className="flex flex-col gap-2 px-5 pt-4">
         <ol className="m-0 flex list-none gap-[18px] p-0">
           {STEPS.map((label, i) => (
-            <li key={label} aria-current={i === step ? "step" : undefined} className={cn("flex items-center gap-1.5 text-[12.5px]", i <= step ? "text-ink" : "text-ink-3", i === step && "font-semibold")}>
+            <li
+              key={label}
+              aria-current={i === step ? "step" : undefined}
+              className={cn(
+                "flex items-center gap-1.5 text-[12.5px]",
+                i <= step ? "text-ink" : "text-ink-3",
+                i === step && "font-semibold",
+              )}
+            >
               <span
                 className={cn(
                   "grid size-[18px] place-items-center rounded-full border-[1.5px] font-mono text-[10px]",
@@ -223,7 +274,10 @@ function Create() {
           ))}
         </ol>
         <span aria-hidden className="relative h-0.5 overflow-hidden rounded-full bg-rule-soft">
-          <span className="absolute inset-y-0 left-0 bg-ink transition-[width] duration-500 ease-spring" style={{ width: `${((step + 1) / 3) * 100}%` }} />
+          <span
+            className="absolute inset-y-0 left-0 bg-ink transition-[width] duration-500 ease-spring"
+            style={{ width: `${((step + 1) / 3) * 100}%` }}
+          />
         </span>
       </div>
 
@@ -247,34 +301,68 @@ function Create() {
                 value={d.name}
                 maxLength={NAME_MAX}
                 placeholder="Company, team or project"
-                onChange={(e) => set({ name: e.target.value, ...(d.slugEdited ? {} : { slug: toSlug(e.target.value) }) })}
+                onChange={(e) =>
+                  set({ name: e.target.value, ...(d.slugEdited ? {} : { slug: toSlug(e.target.value) }) })
+                }
                 className={cn(fieldClass, "h-9 text-sm md:text-sm dark:bg-field")}
               />
             </Field>
             <Field label="Address" htmlFor="new-ws-slug">
-              <InputGroup className={cn(fieldClass, "h-9 overflow-hidden p-0 has-[[data-slot=input-group-control]:focus-visible]:border-ink-3 dark:bg-field")}>
-                <InputGroupText className="h-full border-r border-control-border bg-sidebar px-2.5 font-mono text-xs text-ink-3">{location.host}/</InputGroupText>
+              <InputGroup
+                className={cn(
+                  fieldClass,
+                  "h-9 overflow-hidden p-0 has-[[data-slot=input-group-control]:focus-visible]:border-ink-3 dark:bg-field",
+                )}
+              >
+                <InputGroupText className="h-full border-r border-control-border bg-sidebar px-2.5 font-mono text-xs text-ink-3">
+                  {location.host}/
+                </InputGroupText>
                 <InputGroupInput
                   id="new-ws-slug"
                   autoComplete="off"
                   spellCheck={false}
                   value={d.slug}
                   aria-describedby="new-ws-slug-state"
-                  onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32), slugEdited: true })}
+                  onChange={(e) =>
+                    set({
+                      slug: e.target.value
+                        .toLowerCase()
+                        .replace(/[^a-z0-9-]/g, "")
+                        .slice(0, 32),
+                      slugEdited: true,
+                    })
+                  }
                   className="h-full px-2.5 font-mono text-[12.5px] md:text-[12.5px] max-md:h-full max-md:px-2.5"
                 />
               </InputGroup>
-              <span id="new-ws-slug-state" role="status" className={cn("text-xs", slugOk ? "text-success" : slugState && slugState.slug === d.slug ? "text-signal-text" : "text-ink-3")}>
+              <span
+                id="new-ws-slug-state"
+                role="status"
+                className={cn(
+                  "text-xs",
+                  slugOk ? "text-success" : slugState && slugState.slug === d.slug ? "text-signal-text" : "text-ink-3",
+                )}
+              >
                 {slugOk ? (
                   <span className="inline-flex items-center gap-1">
                     <CheckIcon weight="bold" className="size-3" />
                     Available
                   </span>
-                ) : slugState && slugState.slug === d.slug ? slugState.reason : "Lower-case letters, digits and hyphens, 3 to 32."}
+                ) : slugState && slugState.slug === d.slug ? (
+                  slugState.reason
+                ) : (
+                  "Lower-case letters, digits and hyphens, 3 to 32."
+                )}
               </span>
             </Field>
             <Field label="Color">
-              <TileColorPicker name={name} value={d.color} autoTone="ink" label="Workspace color" onChange={(color) => set({ color })} />
+              <TileColorPicker
+                name={name}
+                value={d.color}
+                autoTone="ink"
+                label="Workspace color"
+                onChange={(color) => set({ color })}
+              />
             </Field>
           </>
         )}
@@ -283,39 +371,73 @@ function Create() {
           <>
             <div className="flex flex-col gap-1">
               <h2 className="m-0 text-[17px] font-semibold tracking-[-0.01em]">Add your first projects</h2>
-              <p className="m-0 text-[12.5px] text-ink-3">Each project has its own issues, statuses and labels. The key starts every issue ID, like ENG-1.</p>
+              <p className="m-0 text-[12.5px] text-ink-3">
+                Each project has its own issues, statuses and labels. The key starts every issue ID, like ENG-1.
+              </p>
             </div>
-            {d.projects.length === 0 && <p className="m-0 rounded-[7px] border border-dashed p-3 text-[12.5px] text-ink-3">No projects yet. You can add them now or later.</p>}
+            {d.projects.length === 0 && (
+              <p className="m-0 rounded-[7px] border border-dashed p-3 text-[12.5px] text-ink-3">
+                No projects yet. You can add them now or later.
+              </p>
+            )}
             <div className="flex flex-col gap-1.5">
               {d.projects.map((p, i) => {
-                const patch = (q: Partial<Draft["projects"][number]>) => set({ projects: d.projects.map((x, j) => (j === i ? { ...x, ...q } : x)) });
+                const patch = (q: Partial<Draft["projects"][number]>) =>
+                  set({ projects: d.projects.map((x, j) => (j === i ? { ...x, ...q } : x)) });
                 const dup = keys.indexOf(p.key) !== i;
                 return (
-                  <div key={i} className="grid animate-in grid-cols-[minmax(0,1fr)_76px_64px_28px] items-center gap-2 fade-in-0">
+                  <div
+                    key={i}
+                    className="grid animate-in grid-cols-[minmax(0,1fr)_76px_64px_28px] items-center gap-2 fade-in-0"
+                  >
                     <Input
                       aria-label="Project name"
                       value={p.name}
                       placeholder="Project name"
                       maxLength={NAME_MAX}
-                      onChange={(e) => patch({ name: e.target.value, ...(p.keyEdited ? {} : { key: keyFrom(e.target.value) }) })}
+                      onChange={(e) =>
+                        patch({ name: e.target.value, ...(p.keyEdited ? {} : { key: keyFrom(e.target.value) }) })
+                      }
                       className={cn(fieldClass, "md:text-[13.5px] dark:bg-field")}
                     />
                     <Input
                       aria-label="Project key"
                       value={p.key}
                       aria-invalid={(p.key !== "" && !PROJECT_KEY.test(p.key)) || dup || undefined}
-                      onChange={(e) => patch({ key: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12), keyEdited: true })}
-                      className={cn(fieldClass, "text-center font-mono text-[12.5px] md:text-[12.5px] dark:bg-field aria-invalid:ring-0 aria-invalid:ring-ring aria-invalid:focus-visible:ring-2 dark:aria-invalid:border-signal-text dark:aria-invalid:ring-ring")}
+                      onChange={(e) =>
+                        patch({
+                          key: e.target.value
+                            .toUpperCase()
+                            .replace(/[^A-Z0-9]/g, "")
+                            .slice(0, 12),
+                          keyEdited: true,
+                        })
+                      }
+                      className={cn(
+                        fieldClass,
+                        "text-center font-mono text-[12.5px] aria-invalid:ring-0 aria-invalid:ring-ring aria-invalid:focus-visible:ring-2 md:text-[12.5px] dark:bg-field dark:aria-invalid:border-signal-text dark:aria-invalid:ring-ring",
+                      )}
                     />
                     <span className="truncate font-mono text-[11.5px] text-ink-3">{(p.key || "—") + "-1"}</span>
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove project" onClick={() => set({ projects: d.projects.filter((_, j) => j !== i) })}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Remove project"
+                      onClick={() => set({ projects: d.projects.filter((_, j) => j !== i) })}
+                    >
                       <XIcon />
                     </Button>
                   </div>
                 );
               })}
             </div>
-            <Button type="button" variant="ghost" className="self-start" onClick={() => set({ projects: [...d.projects, { name: "", key: "" }] })}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="self-start"
+              onClick={() => set({ projects: [...d.projects, { name: "", key: "" }] })}
+            >
               + Add project
             </Button>
             <div className="flex flex-wrap items-center gap-1.5 border-t border-rule-soft pt-3">
@@ -343,12 +465,19 @@ function Create() {
           <>
             <div className="flex flex-col gap-1">
               <h2 className="m-0 text-[17px] font-semibold tracking-[-0.01em]">Invite people</h2>
-              <p className="m-0 text-[12.5px] text-ink-3">Paste emails separated by commas, or press Enter after each. You can skip this and invite later.</p>
+              <p className="m-0 text-[12.5px] text-ink-3">
+                Paste emails separated by commas, or press Enter after each. You can skip this and invite later.
+              </p>
             </div>
             <Label htmlFor="new-ws-invites" className="sr-only">
               Emails
             </Label>
-            <EmailInput id="new-ws-invites" value={d.emails} onChange={(emails) => set({ emails })} onDraftChange={setDraftEmail} />
+            <EmailInput
+              id="new-ws-invites"
+              value={d.emails}
+              onChange={(emails) => set({ emails })}
+              onDraftChange={setDraftEmail}
+            />
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-[12.5px] text-ink-2">Invite as</span>
               <Segmented label="Role" options={ROLE_OPTIONS} value={d.role} onChange={(role) => set({ role })} />
@@ -367,7 +496,11 @@ function Create() {
         )}
         <span className="ml-auto font-mono text-[11px] text-ink-3">{step + 1} of 3</span>
         <Button type="submit" size="lg" disabled={!canNext || busy}>
-          {step < 2 ? "Continue" : d.emails.length ? `Create and send ${d.emails.length} ${d.emails.length === 1 ? "invite" : "invites"}` : "Create workspace"}
+          {step < 2
+            ? "Continue"
+            : d.emails.length
+              ? `Create and send ${d.emails.length} ${d.emails.length === 1 ? "invite" : "invites"}`
+              : "Create workspace"}
         </Button>
       </div>
     </form>

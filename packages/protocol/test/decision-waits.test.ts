@@ -2,7 +2,17 @@ import { expect, test } from "bun:test";
 import type { Issue } from "@rsva/schema/models";
 import { decisionWaits } from "../src/my-work.ts";
 
-const issue = (extra: Partial<Issue> = {}) => ({ id: "i", projectId: "p", stateId: "todo", assigneeIds: [], createdById: "bot", archivedAt: null, deletedAt: null, ...extra }) as unknown as Issue;
+const issue = (extra: Partial<Issue> = {}) =>
+  ({
+    id: "i",
+    projectId: "p",
+    stateId: "todo",
+    assigneeIds: [],
+    createdById: "bot",
+    archivedAt: null,
+    deletedAt: null,
+    ...extra,
+  }) as unknown as Issue;
 const source = (me: string, role = "member", triagers: string[] = []) => ({
   me: { id: me },
   role,
@@ -24,7 +34,10 @@ test("a question waits on whoever triages an agent's issue, on its assignee and 
   expect(decisionWaits(source("member"), open, issue())).toBe(false);
   expect(decisionWaits(source("member"), open, issue({ assigneeIds: ["member"] }))).toBe(true);
   expect(decisionWaits(source("ann"), open, issue({ createdById: "ann" }))).toBe(true);
-  expect(decisionWaits(source("owner", "owner", ["ann"]), open, issue()), "named triagers take it from the owners").toBe(false);
+  expect(
+    decisionWaits(source("owner", "owner", ["ann"]), open, issue()),
+    "named triagers take it from the owners",
+  ).toBe(false);
 });
 
 test("not when answered, nor on a closed, archived or deleted issue", () => {

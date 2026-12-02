@@ -8,13 +8,14 @@
     "bun": ">=1.4.5"
   },
   "scripts": {
-    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true && bun run cn:tables",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null && git config blame.ignoreRevsFile .git-blame-ignore-revs 2>/dev/null || true && bun run cn:tables",
     "cn:tables": "cn build -q --css packages/ui/src/styles/globals.css --content \"apps/web/src/**/*.{ts,tsx}\" --content \"packages/*/src/**/*.{ts,tsx}\" -o packages/ui/src/lib/cn-tables.ts",
     "dev": "bun run --parallel --filter '*' dev",
     "build": "bun run --filter '*' build",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun run --filter '*' test",
-    "check": "bun run typecheck && bun run check:dupes && bun run check:copies && bun run check:dead && bun run check:hooks && bun run test && bun run build && bun run perf:bundle",
+    "check": "bun run check:fmt && bun run typecheck && bun run check:dupes && bun run check:copies && bun run check:dead && bun run check:hooks && bun run test && bun run build && bun run perf:bundle",
+    "check:fmt": "bun fmt --check",
     "check:dupes": "jscpd",
     "check:dead": "knip",
     "check:copies": "bun tools/copies/src/cli.ts",

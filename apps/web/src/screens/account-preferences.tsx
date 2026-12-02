@@ -70,13 +70,27 @@ export const AccountPreferences = observer(function AccountPreferences() {
           <Segmented label="Start on" options={START} value={start} onChange={(v) => saving(setUi({ start: v }))} />
         </SettingRow>
         <SettingRow label="Open projects on" hint={PROJECT_HINT[project]}>
-          <Segmented label="Open projects on" options={PROJECT} value={project} onChange={(v) => saving(setUi({ project: v }))} />
+          <Segmented
+            label="Open projects on"
+            options={PROJECT}
+            value={project}
+            onChange={(v) => saving(setUi({ project: v }))}
+          />
         </SettingRow>
         <SettingRow
           label="Quiet projects"
-          hint={quiet ? `Projects with no changes for ${quiet} days and nothing for you fold into one Quiet line in the sidebar.` : "Only projects you mark as quiet fold into the sidebar's Quiet line."}
+          hint={
+            quiet
+              ? `Projects with no changes for ${quiet} days and nothing for you fold into one Quiet line in the sidebar.`
+              : "Only projects you mark as quiet fold into the sidebar's Quiet line."
+          }
         >
-          <Segmented label="Quiet projects" options={QUIET} value={`${quiet}`} onChange={(v) => saving(setUi({ quiet: Number(v) as QuietDays }))} />
+          <Segmented
+            label="Quiet projects"
+            options={QUIET}
+            value={`${quiet}`}
+            onChange={(v) => saving(setUi({ quiet: Number(v) as QuietDays }))}
+          />
         </SettingRow>
       </SettingsSection>
     </>
@@ -85,7 +99,9 @@ export const AccountPreferences = observer(function AccountPreferences() {
 
 /** "Europe/Sofia" → "Europe/Sofia · GMT+2", as the zone is now. */
 function zoneLabel(tz: string, now: Date): string {
-  const offset = new Intl.DateTimeFormat("en", { timeZone: tz, timeZoneName: "shortOffset" }).formatToParts(now).find((p) => p.type === "timeZoneName")?.value;
+  const offset = new Intl.DateTimeFormat("en", { timeZone: tz, timeZoneName: "shortOffset" })
+    .formatToParts(now)
+    .find((p) => p.type === "timeZoneName")?.value;
   return `${tz.replaceAll("_", " ")}${offset ? ` · ${offset}` : ""}`;
 }
 
@@ -116,7 +132,13 @@ const TimeZone = observer(function TimeZone() {
       {value !== device && (
         <p className="m-0 flex flex-wrap items-center gap-x-2 text-caption text-ink-3">
           This browser is in {device.replaceAll("_", " ")}.
-          <Button type="button" variant="link" size="xs" className="-mx-2" onClick={() => saving(account.update({ timeZone: device }))}>
+          <Button
+            type="button"
+            variant="link"
+            size="xs"
+            className="-mx-2"
+            onClick={() => saving(account.update({ timeZone: device }))}
+          >
             Use it
           </Button>
         </p>

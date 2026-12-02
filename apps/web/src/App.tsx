@@ -33,7 +33,22 @@ const CyclePage = chunk("CyclePage");
 const AllProjects = chunk("AllProjects");
 const WorkspaceSettings = chunk("WorkspaceSettings");
 /** The routes under the settings' own navigation. */
-const SETTINGS_PAGE: Partial<Record<Route["name"], "general" | "members" | "github" | "tokens" | "profile" | "preferences" | "appearance" | "notifications" | "email" | "telegram" | "security">> = {
+const SETTINGS_PAGE: Partial<
+  Record<
+    Route["name"],
+    | "general"
+    | "members"
+    | "github"
+    | "tokens"
+    | "profile"
+    | "preferences"
+    | "appearance"
+    | "notifications"
+    | "email"
+    | "telegram"
+    | "security"
+  >
+> = {
   workspaceSettings: "general",
   workspaceMembers: "members",
   workspaceGithub: "github",
@@ -79,9 +94,20 @@ export const App = observer(function App() {
       </Suspense>
     );
   // No session hint, or the server said the session ended; or a sign-in link from the mail (sign-in.tsx).
-  if (!signedIn() || store.errorCode === "unauthorized" || linkInUrl()) return <SignIn {...(store.pendingCount > 0 ? { intro: <WaitingForSignIn n={store.pendingCount} someoneElse={store.error === OTHER_PERSON} /> } : {})} />;
+  if (!signedIn() || store.errorCode === "unauthorized" || linkInUrl())
+    return (
+      <SignIn
+        {...(store.pendingCount > 0
+          ? { intro: <WaitingForSignIn n={store.pendingCount} someoneElse={store.error === OTHER_PERSON} /> }
+          : {})}
+      />
+    );
   // Signed in without a workspace: invited and not joined yet, or left the last one.
-  if (route.name !== "newWorkspace" && (store.errorCode === "not_found" || store.errorCode === "forbidden") && workspaces.list?.length === 0)
+  if (
+    route.name !== "newWorkspace" &&
+    (store.errorCode === "not_found" || store.errorCode === "forbidden") &&
+    workspaces.list?.length === 0
+  )
     return (
       <Suspense fallback={null}>
         <NoWorkspace />
@@ -102,7 +128,10 @@ export const App = observer(function App() {
   const height = "h-dvh max-md:h-[calc(100dvh-var(--keyboard))]";
   const shell = (
     // Keyed by workspace: a switch remounts every screen on the new engine (store.ts).
-    <div key={ws} className={`flex overflow-hidden md:gap-(--pane-gap) md:bg-(--pane-frame) md:p-(--pane-inset) max-md:flex-col max-md:bg-panel max-md:pr-(--safe-right) max-md:pl-(--safe-left) ${visitor ? "min-h-0 flex-1" : `${height} max-md:pt-(--safe-top)`}`}>
+    <div
+      key={ws}
+      className={`flex overflow-hidden md:gap-(--pane-gap) md:bg-(--pane-frame) md:p-(--pane-inset) max-md:flex-col max-md:bg-panel max-md:pr-(--safe-right) max-md:pl-(--safe-left) ${visitor ? "min-h-0 flex-1" : `${height} max-md:pt-(--safe-top)`}`}
+    >
       <LoadWorkspaces ws={ws} />
       <AccountAddress route={route} />
       {/* The workspace's settings have their own navigation in the sidebar's place. */}
@@ -122,7 +151,13 @@ export const App = observer(function App() {
           // Their own headers, as on the artboards, and for the settings their own navigation.
           (unavailable() ?? (
             <Suspense fallback={<div className="flex-1" />}>
-              {settings ? <WorkspaceSettings ws={ws} page={settings} /> : route.name === "decisions" ? <Decisions ws={ws} /> : <Inbox ws={ws} />}
+              {settings ? (
+                <WorkspaceSettings ws={ws} page={settings} />
+              ) : route.name === "decisions" ? (
+                <Decisions ws={ws} />
+              ) : (
+                <Inbox ws={ws} />
+              )}
             </Suspense>
           ))
         ) : (
@@ -183,7 +218,14 @@ function LoadWorkspaces({ ws }: { ws: string }) {
   }, [ws]);
   // The person's settings, once on a device that has none saved and got none with the snapshot (account.ts): so it waits
   // for the workspace to load (a warm start loads from disk, with no snapshot).
-  useEffect(() => when(() => store.status !== "loading", () => afterPaint(() => account.startup())), []);
+  useEffect(
+    () =>
+      when(
+        () => store.status !== "loading",
+        () => afterPaint(() => account.startup()),
+      ),
+    [],
+  );
   return null;
 }
 
@@ -217,14 +259,20 @@ const Screen = observer(function Screen({ ws }: { ws: string }) {
   if (route.name === "views" || route.name === "view")
     return (
       <Suspense fallback={<div className="flex-1" />}>
-        {route.name === "views" ? <ViewsIndex ws={ws} /> : <WorkspaceView key={route.viewId} ws={ws} viewId={route.viewId} />}
+        {route.name === "views" ? (
+          <ViewsIndex ws={ws} />
+        ) : (
+          <WorkspaceView key={route.viewId} ws={ws} viewId={route.viewId} />
+        )}
       </Suspense>
     );
   if (!("projectKey" in route)) return <Home ws={ws} />;
   const issueKey = routeIssue(route);
   const open = issueKey ? (store.issueByKey(issueKey) ?? null) : null;
   // An issue's page is in its project, whatever key the link has: a moved issue's old key (PLNR-448) opens it where it is.
-  const project = (route.name === "browse" && open ? store.projects.get(open.projectId) : undefined) ?? store.projectByKey(route.projectKey);
+  const project =
+    (route.name === "browse" && open ? store.projects.get(open.projectId) : undefined) ??
+    store.projectByKey(route.projectKey);
   if (!project) return <Message>{store.status === "loading" ? "Loading…" : `No project ${route.projectKey}`}</Message>;
   return (
     <>
@@ -282,15 +330,19 @@ const CanonicalKey = observer(function CanonicalKey({ ws, project }: { ws: strin
   const target =
     !("projectKey" in route) || (route.projectKey === project.key && !moved)
       ? null
-      : route.name === "settings" || route.name === "archive" || route.name === "history" || route.name === "cycles" || route.name === "projectHome"
+      : route.name === "settings" ||
+          route.name === "archive" ||
+          route.name === "history" ||
+          route.name === "cycles" ||
+          route.name === "projectHome"
         ? paths[route.name](ws, project.key)
         : route.name === "cycle"
           ? paths.cycle(ws, project.key, route.cycle)
-        : route.name === "browse"
-          ? numbered && paths.browse(ws, store.issueKey(open!))
-          : route.name === "listIssue"
-            ? numbered && paths.listIssue(ws, project.key, store.issueKey(open!))
-            : paths.issues(ws, project.key);
+          : route.name === "browse"
+            ? numbered && paths.browse(ws, store.issueKey(open!))
+            : route.name === "listIssue"
+              ? numbered && paths.listIssue(ws, project.key, store.issueKey(open!))
+              : paths.issues(ws, project.key);
   useEffect(() => {
     if (target) router.replace(target + location.search + location.hash);
   }, [target]);
@@ -304,7 +356,14 @@ const CanonicalKey = observer(function CanonicalKey({ ws, project }: { ws: strin
 const Home = observer(function Home({ ws }: { ws: string }) {
   const start = uiChoice().start;
   const first = store.projectList()[0];
-  const target = start === "myWork" ? paths.myWork(ws) : start === "inbox" ? paths.inbox(ws) : first ? paths.issues(ws, first.key) : null;
+  const target =
+    start === "myWork"
+      ? paths.myWork(ws)
+      : start === "inbox"
+        ? paths.inbox(ws)
+        : first
+          ? paths.issues(ws, first.key)
+          : null;
   useEffect(() => {
     if (target) router.replace(target);
   }, [target]);
@@ -319,7 +378,10 @@ const WorkspaceNotFound = observer(function WorkspaceNotFound({ ws }: { ws: stri
   // its page and opens that workspace beside it.
   const first = router.route.ws === null ? list?.[0] : undefined;
   useEffect(() => {
-    if (first) router.replace(isAccountRoute(router.route) ? paths.accountIn(first.slug, router.path) : workspacePath(first.slug));
+    if (first)
+      router.replace(
+        isAccountRoute(router.route) ? paths.accountIn(first.slug, router.path) : workspacePath(first.slug),
+      );
   }, [first]);
   return (
     <Alone>
@@ -377,7 +439,9 @@ function WaitingForSignIn({ n, someoneElse }: { n: number; someoneElse: boolean 
   const waits = n === 1 ? "1 change waits" : `${n} changes wait`;
   return (
     <p className="mb-4 text-label text-ink-2">
-      {someoneElse ? `${waits} in this tab only: someone else signed in in this browser. Sign in here as the same person to send them; closing this tab loses them.` : `${waits} on this device. Sign in as the same person to send them.`}
+      {someoneElse
+        ? `${waits} in this tab only: someone else signed in in this browser. Sign in here as the same person to send them; closing this tab loses them.`
+        : `${waits} on this device. Sign in as the same person to send them.`}
     </p>
   );
 }

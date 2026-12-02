@@ -19,8 +19,11 @@ if (!before || Number.isNaN(before.getTime()) || !/[zZ]|[+-]\d\d:?\d\d$/.test(va
 await migrateDb();
 try {
   const found = await relink({ before, ...(values.as ? { as: values.as } : {}) });
-  for (const f of found) console.log([values.as ? "rewritten" : "rewrite", f.ws, f.key, f.id.slice(0, 8), `${f.url} → ${f.to}`].join("\t"));
-  console.log(`${values.as ? "written" : "dry run"}: ${found.length} links in ${new Set(found.map((f) => f.ws)).size} workspaces ${values.as ? "rewritten" : "to rewrite"}`);
+  for (const f of found)
+    console.log([values.as ? "rewritten" : "rewrite", f.ws, f.key, f.id.slice(0, 8), `${f.url} → ${f.to}`].join("\t"));
+  console.log(
+    `${values.as ? "written" : "dry run"}: ${found.length} links in ${new Set(found.map((f) => f.ws)).size} workspaces ${values.as ? "rewritten" : "to rewrite"}`,
+  );
 } catch (e) {
   console.error(e instanceof Error ? e.message : e);
   process.exitCode = 2;

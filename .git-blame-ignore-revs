@@ -1,0 +1,4 @@
+# Commits that only reformat code. `git blame` skips them: `bun install` sets blame.ignoreRevsFile to this file (the
+# prepare script), and GitHub reads it by itself.
+# bun fmt over the whole repository (RSVA-666)
+979a6831d8dc38ee9dac8e4ad25661b2d2a2dddb

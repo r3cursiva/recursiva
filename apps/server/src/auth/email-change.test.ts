@@ -1,9 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import type { DeltaFrame, TerminalCode } from "@rsva/protocol";
+import type { TerminalCode } from "@rsva/protocol";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, schema, sql } from "../db.ts";
-import { addMember, agedSession, asToken, asUser, Client, delay, fetchAs, importFixture, startServer, type Fixture } from "../test/helpers.ts";
+import {
+  addMember,
+  agedSession,
+  asToken,
+  asUser,
+  delay,
+  fetchAs,
+  importFixture,
+  ownersOf,
+  startServer,
+  userSet,
+  type Fixture,
+} from "../test/helpers.ts";
 import type { Mail } from "./mail.ts";
 import { sha256 } from "./secret.ts";
 import { setTokenGrants } from "./tokens.ts";
@@ -15,12 +27,20 @@ let server: Awaited<ReturnType<typeof startServer>>;
 let a: Fixture;
 let b: Fixture;
 beforeAll(async () => {
-  [server, a, b] = await Promise.all([startServer({ mailer: async (m) => void mails.push(m) }), importFixture(), importFixture()]);
+  [server, a, b] = await Promise.all([
+    startServer({ mailer: async (m) => void mails.push(m) }),
+    importFixture(),
+    importFixture(),
+  ]);
 });
 afterAll(() => server.close());
 
 const post = (headers: Record<string, string>, path: string, body: unknown) =>
-  fetchAs(headers)(`${server.url}${path}`, { method: "POST", headers: { "content-type": "application/json", origin: "http://127.0.0.1" }, body: JSON.stringify(body) });
+  fetchAs(headers)(`${server.url}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "http://127.0.0.1" },
+    body: JSON.stringify(body),
+  });
 const error = async (r: Response) => ((await r.json()) as { error: string }).error;
 const newAddress = () => `new-${randomUUID().slice(0, 8)}@example.test`;
 
@@ -50,7 +70,9 @@ async function emailOf(id: string): Promise<string> {
 /** Asks for the change and types the code; returns the mail to the old address. */
 async function change(p: { email: string; headers: Record<string, string> }, to: string): Promise<Mail> {
   expect((await post(p.headers, "/auth/email", { email: to })).status).toBe(204);
-  const r = await post(p.headers, "/auth/email/confirm", { code: codeIn(await mailTo(to.toLowerCase(), /confirms your new recursiva email/)) });
+  const r = await post(p.headers, "/auth/email/confirm", {
+    code: codeIn(await mailTo(to.toLowerCase(), /confirms your new recursiva email/)),
+  });
   expect(r.status).toBe(200);
   return mailTo(p.email, /email was changed$/);
 }
@@ -68,13 +90,15 @@ test("only a fresh session asks for a change; a token, a stale session and the s
 test("the code to the new address changes it in every workspace, live, and the old one hears of it", async () => {
   const p = await person();
   const to = newAddress();
-  const [ca, cb] = await Promise.all([(await Client.open(server.url, await asUser(a.ownerId))).subscribe(a), (await Client.open(server.url, await asUser(b.ownerId))).subscribe(b)]);
-  const changed = (f: { t: string }) => f.t === "d" && (f as DeltaFrame).a.some((x) => x.m === "User" && x.mid === p.id && x.d?.email === to);
+  const [ca, cb] = await ownersOf(server.url, a, b);
+  const changed = userSet(p.id, "email", to);
   const seen = [ca.next(changed), cb.next(changed)];
 
   expect((await post(p.headers, "/auth/email", { email: to.toUpperCase() })).status).toBe(204);
   const code = codeIn(await mailTo(to, /confirms your new recursiva email/));
-  expect(await error(await post(p.headers, "/auth/email/confirm", { code: code === "000000" ? "000001" : "000000" }))).toBe("invalid_code");
+  expect(
+    await error(await post(p.headers, "/auth/email/confirm", { code: code === "000000" ? "000001" : "000000" })),
+  ).toBe("invalid_code");
   expect(await emailOf(p.id)).toBe(p.email);
 
   const r = await post(p.headers, "/auth/email/confirm", { code });
@@ -100,7 +124,8 @@ test("an address with an account gets a notice instead of a code, and the answer
   const notice = await mailTo(other.email, /was not changed/);
   expect(notice.text).not.toMatch(/\d{6}/);
   expect(notice.text).not.toMatch(new RegExp(p.email));
-  for (const code of ["000000", "123456"]) expect(await error(await post(p.headers, "/auth/email/confirm", { code }))).toBe("invalid_code");
+  for (const code of ["000000", "123456"])
+    expect(await error(await post(p.headers, "/auth/email/confirm", { code }))).toBe("invalid_code");
   expect(await emailOf(p.id)).toBe(p.email);
 });
 
@@ -110,7 +135,8 @@ test("five wrong codes end the change", async () => {
   await post(p.headers, "/auth/email", { email: to });
   const code = codeIn(await mailTo(to, /confirms/));
   const wrong = code === "000000" ? "000001" : "000000";
-  for (let i = 0; i < 5; i++) expect(await error(await post(p.headers, "/auth/email/confirm", { code: wrong }))).toBe("invalid_code");
+  for (let i = 0; i < 5; i++)
+    expect(await error(await post(p.headers, "/auth/email/confirm", { code: wrong }))).toBe("invalid_code");
   expect(await error(await post(p.headers, "/auth/email/confirm", { code }))).toBe("expired_code");
   expect(await emailOf(p.id)).toBe(p.email);
 });
@@ -120,13 +146,28 @@ test("open invites move to the new address; one the new address has already stay
   const headers = await asUser(p.id);
   const to = newAddress();
   const third = await importFixture();
-  const row = (workspaceId: string, email: string) => ({ workspaceId, email, role: "member", hash: randomUUID(), invitedById: a.ownerId, expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
-  await db.insert(invite).values([row(b.workspaceId, p.email), row(third.workspaceId, p.email), row(third.workspaceId, to)]);
+  const row = (workspaceId: string, email: string) => ({
+    workspaceId,
+    email,
+    role: "member",
+    hash: randomUUID(),
+    invitedById: a.ownerId,
+    expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+  });
+  await db
+    .insert(invite)
+    .values([row(b.workspaceId, p.email), row(third.workspaceId, p.email), row(third.workspaceId, to)]);
 
   await change({ email: p.email, headers }, to);
-  const open = await db.select({ ws: invite.workspaceId, email: invite.email }).from(invite).where(and(eq(invite.email, to), isNull(invite.revokedAt), isNull(invite.acceptedAt)));
+  const open = await db
+    .select({ ws: invite.workspaceId, email: invite.email })
+    .from(invite)
+    .where(and(eq(invite.email, to), isNull(invite.revokedAt), isNull(invite.acceptedAt)));
   expect(open.map((i) => i.ws).sort()).toStrictEqual([b.workspaceId, third.workspaceId].sort());
-  const left = await db.select({ id: invite.id }).from(invite).where(and(eq(invite.email, p.email), isNull(invite.revokedAt)));
+  const left = await db
+    .select({ id: invite.id })
+    .from(invite)
+    .where(and(eq(invite.email, p.email), isNull(invite.revokedAt)));
   expect(left.length).toBe(0);
 });
 
@@ -158,7 +199,10 @@ test("a link back to an address that has another account now is refused and keep
   const p = await person();
   const to = newAddress();
   const secret = revertIn(await change(p, to));
-  const [squatter] = await db.insert(user).values({ email: p.email.toUpperCase(), name: "x" }).returning({ id: user.id });
+  const [squatter] = await db
+    .insert(user)
+    .values({ email: p.email.toUpperCase(), name: "x" })
+    .returning({ id: user.id });
   expect(await error(await post({}, "/auth/email/revert", { secret }))).toBe("email_taken");
   expect(await emailOf(p.id)).toBe(to);
   await db.delete(user).where(eq(user.id, squatter!.id));
@@ -182,16 +226,29 @@ test("a later link used first does not void an earlier one: whoever changed the 
 test("the link back removes the passkeys, tokens and Telegram links made or widened since the change's sign-in, and keeps older ones", async () => {
   const p = await person();
   const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
-  const key = (id: string, createdAt: string) => ({ id, userId: p.id, publicKey: "x", algorithm: -7, name: id, createdAt });
+  const key = (id: string, createdAt: string) => ({
+    id,
+    userId: p.id,
+    publicKey: "x",
+    algorithm: -7,
+    name: id,
+    createdAt,
+  });
   const [oldKey, newKey] = [randomUUID(), randomUUID()];
   await db.insert(schema.passkey).values([key(oldKey, ago(60)), key(newKey, ago(1))]);
   const oldToken = await asToken(a.workspaceId, p.id);
-  await db.update(schema.apiToken).set({ createdAt: ago(60) }).where(eq(schema.apiToken.userId, p.id));
+  await db
+    .update(schema.apiToken)
+    .set({ createdAt: ago(60) })
+    .where(eq(schema.apiToken.userId, p.id));
 
   // An agent's tokens made an hour ago by someone else: one the person widened an hour ago, one they widen after the change.
   const agentToken = async (grantedAt: string) => {
     const t = await asToken(a.workspaceId, a.agentId);
-    await db.update(schema.apiToken).set({ createdAt: ago(60), scope: "custom", grants: ["issues.write"], grantedById: p.id, grantedAt }).where(eq(schema.apiToken.hash, sha256(t.authorization!.slice(7))));
+    await db
+      .update(schema.apiToken)
+      .set({ createdAt: ago(60), scope: "custom", grants: ["issues.write"], grantedById: p.id, grantedAt })
+      .where(eq(schema.apiToken.hash, sha256(t.authorization!.slice(7))));
     return t;
   };
   const keptAgent = await agentToken(ago(60));
@@ -202,8 +259,14 @@ test("the link back removes the passkeys, tokens and Telegram links made or wide
   // Read to write is a widening too: whoever changed the access is recorded whatever the scope.
   const readOne = await asToken(a.workspaceId, a.agentId, "read");
   const readHash = sha256(readOne.authorization!.slice(7));
-  await db.update(schema.apiToken).set({ createdAt: ago(60) }).where(eq(schema.apiToken.hash, readHash));
-  const [row] = await db.select({ id: schema.apiToken.id }).from(schema.apiToken).where(eq(schema.apiToken.hash, readHash));
+  await db
+    .update(schema.apiToken)
+    .set({ createdAt: ago(60) })
+    .where(eq(schema.apiToken.hash, readHash));
+  const [row] = await db
+    .select({ id: schema.apiToken.id })
+    .from(schema.apiToken)
+    .where(eq(schema.apiToken.hash, readHash));
   expect(await setTokenGrants(a.workspaceId, row!.id, "write", [], p.id)).toBeTruthy();
   const issues = (h: Record<string, string>) => fetchAs(h)(`${server.url}/api/v1/workspaces/${a.slug}/issues?limit=1`);
   expect((await issues(newToken)).status).toBe(200);

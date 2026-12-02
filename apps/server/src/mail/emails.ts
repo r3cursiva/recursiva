@@ -3,14 +3,33 @@
 // before they reach either part; `html` escapes them again for the HTML.
 import { mailText, type Mail } from "../auth/mail.ts";
 import { clipped, headline, noticeItem } from "../notify/words.ts";
-import { button, codeCells, heading, html, issueList, ledger, linkInstead, mono, page, para, quote, strong, when, whenParts, type Html, type Part } from "./template.ts";
+import {
+  button,
+  codeCells,
+  heading,
+  html,
+  issueList,
+  ledger,
+  linkInstead,
+  mono,
+  page,
+  para,
+  quote,
+  strong,
+  when,
+  whenParts,
+  type Html,
+  type Part,
+} from "./template.ts";
 
 const clock = (d: Date) => whenParts(d).clock;
 /** A day as an invite's end or a token's expiry shows it: "Nov 9, 2026". */
-const day = (d: Date) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(d);
+const day = (d: Date) =>
+  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(d);
 
 /** The end of a sign-in code, in the mail and in Telegram (telegram/sign-in.ts). */
-export const NOT_YOU = "Didn’t ask for a code? Someone typed your address. Without the code they can’t get in, so you can ignore this. We never ask for the code by phone or chat.";
+export const NOT_YOU =
+  "Didn’t ask for a code? Someone typed your address. Without the code they can’t get in, so you can ignore this. We never ask for the code by phone or chat.";
 
 export function signInCodeMail(to: string, code: string, expiresAt: Date, origin: string, now = new Date()): Mail {
   const expires = clock(expiresAt);
@@ -27,7 +46,15 @@ export function signInCodeMail(to: string, code: string, expiresAt: Date, origin
       preheader: "Expires in 10 minutes.",
       overline: "Sign-in code",
       title: "Your sign-in code",
-      blocks: [codeCells(code), para(["Type it in the tab where you asked for it. It works once and expires at ", strong(expires), ", in 10 minutes."]), ledger([["Requested", when(now)]])],
+      blocks: [
+        codeCells(code),
+        para([
+          "Type it in the tab where you asked for it. It works once and expires at ",
+          strong(expires),
+          ", in 10 minutes.",
+        ]),
+        ledger([["Requested", when(now)]]),
+      ],
       footer: NOT_YOU,
     }),
   };
@@ -46,7 +73,11 @@ export function signInLinkMail(to: string, link: string, origin: string, now = n
       preheader: "It works once, for 10 minutes.",
       overline: "Sign-in link",
       title: "Sign in to recursiva",
-      blocks: [para(["The link works once, for ", strong("10 minutes"), `. ${why}`]), button(link, "Sign in"), linkInstead("Or open this link:", link)],
+      blocks: [
+        para(["The link works once, for ", strong("10 minutes"), `. ${why}`]),
+        button(link, "Sign in"),
+        linkInstead("Or open this link:", link),
+      ],
       footer: ignore,
     }),
   };
@@ -125,7 +156,19 @@ const NOTHING_TO_DO = "If it was you, there is nothing to do.";
  * A mail that tells the person about a change to their account (a passkey, a chat, a sign-in, their address): the
  * text part, then the card with what happened, its details and what to do if it was not them. `then` follows that.
  */
-function securityMail(m: { to: string; subject: string; text: string; origin: string; now: Date; title: string; workspace?: string; lead: string; rows: [string, string][]; notYou: string; then?: Html[] }): Mail {
+function securityMail(m: {
+  to: string;
+  subject: string;
+  text: string;
+  origin: string;
+  now: Date;
+  title: string;
+  workspace?: string;
+  lead: string;
+  rows: [string, string][];
+  notYou: string;
+  then?: Html[];
+}): Mail {
   return {
     to: m.to,
     subject: m.subject,
@@ -155,7 +198,8 @@ export interface PasskeyNotice {
 export function passkeyMail(n: PasskeyNotice, now = new Date()): Mail {
   const name = `"${mailText(n.passkeyName)}"`;
   const browser = mailText(n.userAgent);
-  const notYou = "If it was not, someone else may be signed in as you: sign out your other devices in Settings › Security and tell the admin of your workspace right away.";
+  const notYou =
+    "If it was not, someone else may be signed in as you: sign out your other devices in Settings › Security and tell the admin of your workspace right away.";
   return securityMail({
     to: n.to,
     subject: "A passkey was added to your recursiva account",
@@ -164,7 +208,12 @@ export function passkeyMail(n: PasskeyNotice, now = new Date()): Mail {
     now,
     title: "A passkey was added to your account",
     lead: NOTHING_TO_DO,
-    rows: [["Passkey", name], ["When", when(now)], ["Site", n.host], ...(browser ? ([["Browser", browser]] as [string, string][]) : [])],
+    rows: [
+      ["Passkey", name],
+      ["When", when(now)],
+      ["Site", n.host],
+      ...(browser ? ([["Browser", browser]] as [string, string][]) : []),
+    ],
     notYou,
   });
 }
@@ -188,8 +237,10 @@ export interface TokenMade {
 }
 
 /** A token's access as a sentence ("read access and issues.write") and as a ledger row ("Read, issues.write"). */
-const accessWords = (scope: TokenMade["scope"], grants: readonly string[]) => (scope === "custom" ? `read access and ${grants.join(", ")}` : `${scope} access`);
-const accessRow = (scope: TokenMade["scope"], grants: readonly string[]) => (scope === "custom" ? `Read, ${grants.join(", ")}` : scope === "read" ? "Read" : "Write");
+const accessWords = (scope: TokenMade["scope"], grants: readonly string[]) =>
+  scope === "custom" ? `read access and ${grants.join(", ")}` : `${scope} access`;
+const accessRow = (scope: TokenMade["scope"], grants: readonly string[]) =>
+  scope === "custom" ? `Read, ${grants.join(", ")}` : scope === "read" ? "Read" : "Write";
 
 /**
  * A new API token (RSVA-188, after the MailSecurity artboard's block B), or one whose access was widened (RSVA-507, with
@@ -222,7 +273,13 @@ export function tokenMadeMail(n: TokenMade, now = new Date()): Mail {
     : n.holder.agent
       ? `An API token was made for ${holder} in "${name}"`
       : `An API token was made for your recursiva account in "${name}"`;
-  const title = widened ? (n.holder.agent ? "An agent's API token was widened" : "Your API token was widened") : n.holder.agent ? "An agent got an API token" : "An API token was made for you";
+  const title = widened
+    ? n.holder.agent
+      ? "An agent's API token was widened"
+      : "Your API token was widened"
+    : n.holder.agent
+      ? "An agent got an API token"
+      : "An API token was made for you";
   return securityMail({
     to: n.to,
     subject,
@@ -263,7 +320,8 @@ function telegramFacts(n: TelegramLinked, now: Date) {
 /** A personal chat linked to the account (PLNR-223): sign-in codes go there too (PLNR-215), so the owner hears of it. */
 export function telegramLinkedMail(n: TelegramLinked, now = new Date()): Mail {
   const { who, on, rows } = telegramFacts(n, now);
-  const notYou = "If it was not, someone else may be signed in as you: disconnect it in Settings › Notifications › Telegram, sign out your other devices in Settings › Security, and tell the admin of your workspace right away.";
+  const notYou =
+    "If it was not, someone else may be signed in as you: disconnect it in Settings › Notifications › Telegram, sign out your other devices in Settings › Security, and tell the admin of your workspace right away.";
   return securityMail({
     to: n.to,
     subject: "Telegram was connected to your recursiva account",
@@ -283,7 +341,8 @@ export function telegramLinkedMail(n: TelegramLinked, now = new Date()): Mail {
  */
 export function telegramActionsMail(n: TelegramLinked, now = new Date()): Mail {
   const { who, on, rows } = telegramFacts(n, now);
-  const notYou = "If it was not, someone else may be signed in as you: turn Actions off or disconnect the chat in Settings › Notifications › Telegram, sign out your other devices in Settings › Security, and tell the admin of your workspace right away.";
+  const notYou =
+    "If it was not, someone else may be signed in as you: turn Actions off or disconnect the chat in Settings › Notifications › Telegram, sign out your other devices in Settings › Security, and tell the admin of your workspace right away.";
   return securityMail({
     to: n.to,
     subject: "Telegram can now act for your recursiva account",
@@ -317,7 +376,11 @@ export function telegramGroupLinkedMail(n: TelegramGroupLinked, now = new Date()
   const what = "Everyone in the group sees the notifications picked for it, as far as you may read them.";
   const notYou =
     "If it was not, remove the group in Settings › Notifications › Telegram, sign out your other devices in Settings › Security, and tell the admin of your workspace right away.";
-  const rows: [string, string][] = [["Group", group], ["Workspace", name], ["When", when(now)]];
+  const rows: [string, string][] = [
+    ["Group", group],
+    ["Workspace", name],
+    ["When", when(now)],
+  ];
   if (host) rows.push(["Site", host]);
   return securityMail({
     to: n.to,
@@ -352,8 +415,14 @@ export function newSignInMail(n: NewSignIn, now = new Date()): Mail {
   const host = n.origin ? new URL(n.origin).host : null;
   const notYou =
     "If it was not, sign that session out in Settings › Security, and tell the admin of your workspace right away." +
-    (n.method === "code" ? " Whoever it was got the sign-in code from this address: a new browser’s code goes nowhere else. Secure it too." : "");
-  const rows: [string, string][] = [["Browser", device], ["Signed in with", BY[n.method]], ["When", when(now)]];
+    (n.method === "code"
+      ? " Whoever it was got the sign-in code from this address: a new browser’s code goes nowhere else. Secure it too."
+      : "");
+  const rows: [string, string][] = [
+    ["Browser", device],
+    ["Signed in with", BY[n.method]],
+    ["When", when(now)],
+  ];
   if (ip) rows.push(["IP address", ip]);
   if (host) rows.push(["Site", host]);
   return securityMail({
@@ -374,7 +443,8 @@ export function newSignInMail(n: NewSignIn, now = new Date()): Mail {
 /** The code that confirms a new sign-in address (PLNR-197): it goes to that address, before the account takes it. */
 export function emailCodeMail(to: string, code: string, expiresAt: Date, origin: string, now = new Date()): Mail {
   const expires = clock(expiresAt);
-  const notYou = "Didn’t ask for this? Someone typed your address as their new one. Without the code it doesn’t become theirs, so you can ignore this.";
+  const notYou =
+    "Didn’t ask for this? Someone typed your address as their new one. Without the code it doesn’t become theirs, so you can ignore this.";
   return {
     to,
     subject: `${code} confirms your new recursiva email`,
@@ -385,7 +455,16 @@ export function emailCodeMail(to: string, code: string, expiresAt: Date, origin:
       preheader: "Expires in 10 minutes.",
       overline: "New email",
       title: "Confirm your new email",
-      blocks: [codeCells(code), para(["Type it in Settings › Profile to make ", strong(to), " your sign-in email. It works once and expires at ", strong(expires), ", in 10 minutes."])],
+      blocks: [
+        codeCells(code),
+        para([
+          "Type it in Settings › Profile to make ",
+          strong(to),
+          " your sign-in email. It works once and expires at ",
+          strong(expires),
+          ", in 10 minutes.",
+        ]),
+      ],
       footer: notYou,
     }),
   };
@@ -396,13 +475,22 @@ export function emailCodeMail(to: string, code: string, expiresAt: Date, origin:
  * it learns nothing they could not have learned from a sign-in form.
  */
 export function emailTakenMail(to: string, origin: string, now = new Date()): Mail {
-  const what = "Someone asked to make this address the sign-in email of another recursiva account. It already has an account of its own, so nothing changed.";
+  const what =
+    "Someone asked to make this address the sign-in email of another recursiva account. It already has an account of its own, so nothing changed.";
   const next = "If it was you, sign in with this address instead. If not, you can ignore this.";
   return {
     to,
     subject: "Your recursiva email was not changed",
     text: `${what}\n\n${next}`,
-    html: page({ origin, sent: now, preheader: "Nothing changed.", overline: "Security", title: "This address already has an account", blocks: [para(what), para(next)], footer: SECURITY_FOOTER }),
+    html: page({
+      origin,
+      sent: now,
+      preheader: "Nothing changed.",
+      overline: "Security",
+      title: "This address already has an account",
+      blocks: [para(what), para(next)],
+      footer: SECURITY_FOOTER,
+    }),
   };
 }
 
@@ -419,7 +507,8 @@ export interface EmailChanged {
 /** To the address an account left (PLNR-197): what changed, and the link back for 7 days. */
 export function emailChangedMail(n: EmailChanged, now = new Date()): Mail {
   const browser = mailText(n.userAgent);
-  const notYou = "If it was not you, change it back: the link puts this address back, signs out every device and removes the passkeys, API tokens and Telegram links added since the change. Then sign in with this address. The link works for 7 days.";
+  const notYou =
+    "If it was not you, change it back: the link puts this address back, signs out every device and removes the passkeys, API tokens and Telegram links added since the change. Then sign in with this address. The link works for 7 days.";
   return securityMail({
     to: n.to,
     subject: "Your recursiva email was changed",
@@ -430,7 +519,12 @@ export function emailChangedMail(n: EmailChanged, now = new Date()): Mail {
     now,
     title: "Your email was changed",
     lead: NOTHING_TO_DO,
-    rows: [["From", n.to], ["To", n.newEmail], ["When", when(now)], ...(browser ? ([["Browser", browser]] as [string, string][]) : [])],
+    rows: [
+      ["From", n.to],
+      ["To", n.newEmail],
+      ["When", when(now)],
+      ...(browser ? ([["Browser", browser]] as [string, string][]) : []),
+    ],
     notYou,
     then: [button(n.revert, "Change it back"), linkInstead("Or open this link:", n.revert)],
   });
@@ -444,7 +538,15 @@ export function emailRevertedMail(to: string, restored: string, origin: string, 
     to,
     subject: "Your recursiva email was changed back",
     text: `${what}\n\n${next}`,
-    html: page({ origin, sent: now, preheader: "Every device was signed out.", overline: "Security", title: "Your email was changed back", blocks: [para(what), para(next)], footer: SECURITY_FOOTER }),
+    html: page({
+      origin,
+      sent: now,
+      preheader: "Every device was signed out.",
+      overline: "Security",
+      title: "Your email was changed back",
+      blocks: [para(what), para(next)],
+      footer: SECURITY_FOOTER,
+    }),
   };
 }
 
@@ -484,7 +586,12 @@ export const REPLY_LINE = "Reply above this line";
 function notifyFooter(why: string, settings: string, unsubscribe: string): { text: string; html: Part } {
   return {
     text: `${why} Change what reaches you by email: ${settings}\nUnsubscribe from notification emails: ${unsubscribe}`,
-    html: [`${why} `, html`<a href="${settings}" style="color:inherit">Change what reaches you by email</a>`, " · ", html`<a href="${unsubscribe}" style="color:inherit">Unsubscribe</a>`],
+    html: [
+      `${why} `,
+      html`<a href="${settings}" style="color:inherit">Change what reaches you by email</a>`,
+      " · ",
+      html`<a href="${unsubscribe}" style="color:inherit">Unsubscribe</a>`,
+    ],
   };
 }
 
@@ -492,7 +599,13 @@ export function issueMail(n: IssueNotice, now = new Date()): Mail {
   const { overline, title, why } = headline(n);
   const key = n.issueKey;
   const { comment, title: issueTitle } = clipped(n);
-  const footer = notifyFooter(n.instead ? `You get this by email because ${why} and Telegram stopped delivering to your chat.` : `You get this because ${why}.`, n.settings, n.unsubscribe);
+  const footer = notifyFooter(
+    n.instead
+      ? `You get this by email because ${why} and Telegram stopped delivering to your chat.`
+      : `You get this because ${why}.`,
+    n.settings,
+    n.unsubscribe,
+  );
   return {
     to: n.to,
     // The same subject for every notification of an issue: mail clients that thread by subject keep them together.
@@ -513,7 +626,11 @@ export function issueMail(n: IssueNotice, now = new Date()): Mail {
       overline,
       title,
       workspace: mailText(n.workspace),
-      blocks: [para([mono(key), " ", strong(issueTitle)]), ...(comment === undefined ? [] : [quote(comment)]), button(n.link, `Open ${key}`)],
+      blocks: [
+        para([mono(key), " ", strong(issueTitle)]),
+        ...(comment === undefined ? [] : [quote(comment)]),
+        button(n.link, `Open ${key}`),
+      ],
       footer: footer.html,
       ...(n.replyTo ? { above: above(key) } : {}),
     }),
@@ -547,7 +664,9 @@ export function replyRefusedMail(n: ReplyRefused, now = new Date()): Mail {
       overline: "Reply by email",
       title: `Your reply was not posted${where}`,
       blocks: [para(n.why), ...(n.link && n.issueKey ? [button(n.link, `Open ${n.issueKey}`)] : [])],
-      footer: n.stale ? "Nothing was posted. Reply to the newest notification of the issue, or comment in recursiva." : "Nothing was posted.",
+      footer: n.stale
+        ? "Nothing was posted. Reply to the newest notification of the issue, or comment in recursiva."
+        : "Nothing was posted.",
     }),
   };
 }
@@ -558,12 +677,24 @@ export function bundleMail(items: IssueNotice[], now = new Date()): Mail {
   const keys = [...new Set(items.map((n) => n.issueKey))];
   const title = `${items.length} updates on ${keys.length === 1 ? keys[0] : `${keys.length} issues`}`;
   const rows = items.map(noticeItem);
-  const footer = notifyFooter("You get these every 30 minutes, as you chose on the Email page.", first.settings, first.unsubscribe);
+  const footer = notifyFooter(
+    "You get these every 30 minutes, as you chose on the Email page.",
+    first.settings,
+    first.unsubscribe,
+  );
   return {
     to: first.to,
     subject: `${title}: ${keys.slice(0, 3).join(", ")}${keys.length > 3 ? "…" : ""}`,
     text: `${title}\n\n${rows.map((r) => `${r.line}\n${r.key} ${r.title}\n${r.link}`).join("\n\n")}\n\n${footer.text}`,
-    html: page({ origin: first.origin, sent: now, preheader: rows[0]!.line, overline: "Updates", title, blocks: [issueList(rows)], footer: footer.html }),
+    html: page({
+      origin: first.origin,
+      sent: now,
+      preheader: rows[0]!.line,
+      overline: "Updates",
+      title,
+      blocks: [issueList(rows)],
+      footer: footer.html,
+    }),
   };
 }
 
@@ -596,12 +727,18 @@ export interface Digest extends Addressed {
 }
 
 const sectionText = (name: string, items: DigestItem[]) =>
-  items.length ? `${name}\n${items.map((i) => `- ${i.key} ${i.title}${i.line ? ` (${i.line})` : ""}\n  ${i.link}`).join("\n")}\n\n` : "";
+  items.length
+    ? `${name}\n${items.map((i) => `- ${i.key} ${i.title}${i.line ? ` (${i.line})` : ""}\n  ${i.link}`).join("\n")}\n\n`
+    : "";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** A mail of the day in sections of issues and cycles, empty ones left out: the digest and the morning mail. */
-function sectionsMail(a: Addressed, s: { title: string; counts: string; empty: string; why: string; parts: [string, DigestItem[]][] }, now: Date): Mail {
+function sectionsMail(
+  a: Addressed,
+  s: { title: string; counts: string; empty: string; why: string; parts: [string, DigestItem[]][] },
+  now: Date,
+): Mail {
   const footer = notifyFooter(s.why, a.settings, a.unsubscribe);
   const none = s.parts.every(([, i]) => !i.length);
   return {
@@ -614,7 +751,9 @@ function sectionsMail(a: Addressed, s: { title: string; counts: string; empty: s
       preheader: s.counts || "Nothing waits on you today.",
       overline: a.day,
       title: s.title,
-      blocks: s.parts.flatMap(([n, items]) => (items.length ? [heading(n), issueList(items)] : [])).concat(none ? [para("Nothing new.")] : []),
+      blocks: s.parts
+        .flatMap(([n, items]) => (items.length ? [heading(n), issueList(items)] : []))
+        .concat(none ? [para("Nothing new.")] : []),
       footer: footer.html,
     }),
   };
@@ -622,7 +761,9 @@ function sectionsMail(a: Addressed, s: { title: string; counts: string; empty: s
 
 /** The morning digest (PLNR-201): what waits on the person, what is due today, what agents finished, and the rest. */
 export function digestMail(d: Digest, now = new Date()): Mail {
-  const counts = [d.waiting.length && `${d.waiting.length} waiting on you`, d.due.length && `${d.due.length} due today`].filter(Boolean).join(", ");
+  const counts = [d.waiting.length && `${d.waiting.length} waiting on you`, d.due.length && `${d.due.length} due today`]
+    .filter(Boolean)
+    .join(", ");
   const parts: [string, DigestItem[]][] = [
     ["Waiting on you", d.waiting],
     ["Due today", d.due],
@@ -630,7 +771,17 @@ export function digestMail(d: Digest, now = new Date()): Mail {
     ["Agents finished", d.finished],
     ["Since the last digest", d.updates],
   ];
-  return sectionsMail(d, { title: counts ? `Good morning: ${counts}` : "Good morning", counts, empty: "your digest", why: "The morning digest, on the days you chose.", parts }, now);
+  return sectionsMail(
+    d,
+    {
+      title: counts ? `Good morning: ${counts}` : "Good morning",
+      counts,
+      empty: "your digest",
+      why: "The morning digest, on the days you chose.",
+      parts,
+    },
+    now,
+  );
 }
 
 export interface Morning extends Addressed {
@@ -640,13 +791,22 @@ export interface Morning extends Addressed {
 
 /** What is due today and the cycles of the day (PLNR-206), at the digest time, for the rows set to Instantly by email. */
 export function morningMail(m: Morning, now = new Date()): Mail {
-  const counts = [m.due.length && `${count(m.due.length, "issue", "issues")} due today`, m.cycles.length && `${count(m.cycles.length, "cycle", "cycles")} starting or ending`].filter(Boolean).join(", ");
+  const counts = [
+    m.due.length && `${count(m.due.length, "issue", "issues")} due today`,
+    m.cycles.length && `${count(m.cycles.length, "cycle", "cycles")} starting or ending`,
+  ]
+    .filter(Boolean)
+    .join(", ");
   const parts: [string, DigestItem[]][] = [
     ["Due today", m.due],
     ["Cycles", m.cycles],
   ];
   const title = counts.charAt(0).toUpperCase() + counts.slice(1);
-  return sectionsMail(m, { title, counts, empty: "today", why: "You set due today or cycles to Instantly by email.", parts }, now);
+  return sectionsMail(
+    m,
+    { title, counts, empty: "today", why: "You set due today or cycles to Instantly by email.", parts },
+    now,
+  );
 }
 
 export interface WeeklySummary {
@@ -667,7 +827,10 @@ export function weeklyMail(w: WeeklySummary, now = new Date()): Mail {
   const done = w.projects.reduce((n, p) => n + p.done, 0);
   const title = `${done} ${done === 1 ? "issue" : "issues"} done this week`;
   const footer = notifyFooter("The weekly summary, on Mondays.", w.settings, w.unsubscribe);
-  const cycles = w.cycles.map((c): [string, string] => [`${c.project} · ${mailText(c.name)}`, `${c.done} done, ${c.open} carried over`]);
+  const cycles = w.cycles.map((c): [string, string] => [
+    `${c.project} · ${mailText(c.name)}`,
+    `${c.done} done, ${c.open} carried over`,
+  ]);
   const projects = w.projects.map((p): [string, string] => [`${p.key} ${mailText(p.name)}`, `${p.done} done`]);
   const lines = (rows: [string, string][]) => rows.map(([a, b]) => `- ${a}: ${b}`).join("\n");
   return {

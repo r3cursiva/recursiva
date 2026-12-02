@@ -3,11 +3,26 @@ import type { Cycle } from "@rsva/schema/models";
 import { clashWith, freeStart, monthGrid, monthOf, nextCycleName, shifted, suggestDates } from "./cycle-calendar.ts";
 
 const cycle = (number: number, startDate: string | null, endDate: string | null): Cycle => ({
-  id: `c${number}`, projectId: "p", number, name: `Cycle ${number}`, description: "", startDate, endDate, leadId: null,
-  createdById: null, createdAt: "", completedAt: null, summary: null,
+  id: `c${number}`,
+  projectId: "p",
+  number,
+  name: `Cycle ${number}`,
+  description: "",
+  startDate,
+  endDate,
+  leadId: null,
+  createdById: null,
+  createdAt: "",
+  completedAt: null,
+  summary: null,
 });
 // As on the artboards: two-week cycles from Tuesdays.
-const C = [cycle(12, "2026-10-27", "2026-11-09"), cycle(13, "2026-11-10", "2026-11-23"), cycle(14, "2026-11-24", "2026-12-07"), cycle(15, null, null)];
+const C = [
+  cycle(12, "2026-10-27", "2026-11-09"),
+  cycle(13, "2026-11-10", "2026-11-23"),
+  cycle(14, "2026-11-24", "2026-12-07"),
+  cycle(15, null, null),
+];
 
 test("a month's page runs Monday to Sunday", () => {
   const nov = monthGrid(2026, 10);

@@ -20,7 +20,12 @@ export function userKind(email: string, isBot = false): "human" | "agent" {
   return isBot || email.startsWith("bot@") ? "agent" : "human";
 }
 
-export function displayName(u: { email: string; displayName?: string | null; firstName?: string | null; lastName?: string | null }): string {
+export function displayName(u: {
+  email: string;
+  displayName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+}): string {
   return u.displayName || [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email;
 }
 
@@ -54,14 +59,21 @@ export interface HtmlStats {
   attachmentsDropped: number;
 }
 
-export const emptyHtmlStats = (): HtmlStats => ({ mentions: 0, mentionsAsText: 0, images: 0, imagesDropped: 0, attachmentsDropped: 0 });
+export const emptyHtmlStats = (): HtmlStats => ({
+  mentions: 0,
+  mentionsAsText: 0,
+  images: 0,
+  imagesDropped: 0,
+  attachmentsDropped: 0,
+});
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 function attrsOf(raw: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const a of raw.matchAll(/([^\s=/>]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) out[a[1]!.toLowerCase()] = a[3] ?? a[4] ?? "";
+  for (const a of raw.matchAll(/([^\s=/>]+)\s*=\s*("([^"]*)"|'([^']*)')/g))
+    out[a[1]!.toLowerCase()] = a[3] ?? a[4] ?? "";
   return out;
 }
 
@@ -79,7 +91,8 @@ export function planeHtml(html: string, ctx: HtmlContext = {}, stats: HtmlStats 
   return html
     .replace(/<mention-component\b([^>]*)>(?:\s*<\/mention-component>)?/gi, (_, raw: string) => {
       const a = attrsOf(raw);
-      const person = (a.entity_name ?? "user_mention") === "user_mention" && a.entity_identifier ? a.entity_identifier : null;
+      const person =
+        (a.entity_name ?? "user_mention") === "user_mention" && a.entity_identifier ? a.entity_identifier : null;
       const known = person ? ctx.userName?.(person) : undefined;
       if (known) stats.mentions++;
       else stats.mentionsAsText++;

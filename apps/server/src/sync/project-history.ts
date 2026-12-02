@@ -60,24 +60,47 @@ const issuesOf = (projectId: string) => db.select({ id: issue.id }).from(issue).
 /** Log entries of the scope's issues that the level shows: creation and archiving (not at outcomes), changes of its fields and what GitHub did. */
 function entriesOf({ workspaceId, projectId }: Scope, level: HistoryLevel): SQL {
   const fields = LEVEL_FIELDS[level].filter((f) => f !== DESCRIPTION_FIELD);
-  const verbs = dsql.join(LEVEL_GITHUB[level].map((v) => dsql`${v}`), dsql`, `);
+  const verbs = dsql.join(
+    LEVEL_GITHUB[level].map((v) => dsql`${v}`),
+    dsql`, `,
+  );
   const changes = and(
     eq(syncAction.model, "Issue"),
     eq(syncAction.action, "U"),
-    or(dsql`${syncAction.data} ?| array[${dsql.join(fields.map((f) => dsql`${f}`), dsql`, `)}]::text[]`, dsql`${syncAction.data} -> 'gh' ->> 'verb' in (${verbs})`),
+    or(
+      dsql`${syncAction.data} ?| array[${dsql.join(
+        fields.map((f) => dsql`${f}`),
+        dsql`, `,
+      )}]::text[]`,
+      dsql`${syncAction.data} -> 'gh' ->> 'verb' in (${verbs})`,
+    ),
   );
   // The project's issues now, and its moves out (PLNR-448): an issue moved away leaves the line of its move behind, its
   // story before that goes with it.
-  const movedOut = projectId !== null && LEVEL_FIELDS[level].includes("projectId")
-    ? and(eq(syncAction.model, "Issue"), eq(syncAction.action, "U"), dsql`${syncAction.prev} ? 'projectId'`, dsql`(${syncAction.prev} ->> 'projectId') = ${projectId}`)
-    : undefined;
+  const movedOut =
+    projectId !== null && LEVEL_FIELDS[level].includes("projectId")
+      ? and(
+          eq(syncAction.model, "Issue"),
+          eq(syncAction.action, "U"),
+          dsql`${syncAction.prev} ? 'projectId'`,
+          dsql`(${syncAction.prev} ->> 'projectId') = ${projectId}`,
+        )
+      : undefined;
   return and(
     eq(syncAction.workspaceId, workspaceId),
-    or(and(projectId === null ? undefined : inArray(syncAction.modelId, issuesOf(projectId)), or(
-      changes,
-      level === "outcomes" ? undefined : and(eq(syncAction.model, "Issue"), inArray(syncAction.action, ["I", "A"])),
-      LEVEL_FIELDS[level].includes(DESCRIPTION_FIELD) ? and(eq(syncAction.model, "Document"), eq(syncAction.action, "U")) : undefined,
-    )), movedOut),
+    or(
+      and(
+        projectId === null ? undefined : inArray(syncAction.modelId, issuesOf(projectId)),
+        or(
+          changes,
+          level === "outcomes" ? undefined : and(eq(syncAction.model, "Issue"), inArray(syncAction.action, ["I", "A"])),
+          LEVEL_FIELDS[level].includes(DESCRIPTION_FIELD)
+            ? and(eq(syncAction.model, "Document"), eq(syncAction.action, "U"))
+            : undefined,
+        ),
+      ),
+      movedOut,
+    ),
   )!;
 }
 
@@ -90,7 +113,10 @@ const SETTING_MODELS = ["Label", "WorkflowState"];
  */
 function settingsOf({ workspaceId, projectId }: Scope): SQL {
   const settings = and(eq(syncAction.workspaceId, workspaceId), inArray(syncAction.model, SETTING_MODELS));
-  const fields = dsql.join(SETTING_FIELDS.map((f) => dsql`${f}`), dsql`, `);
+  const fields = dsql.join(
+    SETTING_FIELDS.map((f) => dsql`${f}`),
+    dsql`, `,
+  );
   const said = or(ne(syncAction.action, "U"), dsql`${syncAction.data} ?| array[${fields}]::text[]`);
   if (projectId === null) return and(settings, said)!;
   const ids = dsql`select ${label.id} from ${label} where ${label.projectId} = ${projectId}
@@ -101,15 +127,25 @@ function settingsOf({ workspaceId, projectId }: Scope): SQL {
 
 /** Live comments on the scope's issues (a deleted one leaves only a tombstone, which says nothing). */
 const commentsOf = ({ workspaceId, projectId }: Scope) =>
-  and(projectId === null ? eq(comment.workspaceId, workspaceId) : inArray(comment.issueId, issuesOf(projectId)), isNull(comment.deletedAt));
+  and(
+    projectId === null ? eq(comment.workspaceId, workspaceId) : inArray(comment.issueId, issuesOf(projectId)),
+    isNull(comment.deletedAt),
+  );
 
 /** Every item of the scope's history at the level with its size, for pageStart. */
 function items(scope: Scope, level: HistoryLevel, upTo: (at: PgColumn) => SQL): SQL {
-  const parts = [dsql`select ${syncAction.createdAt} as at, ${ITEM_BYTES}::int as n from ${syncAction} where ${entriesOf(scope, level)} and ${upTo(syncAction.createdAt)}`];
+  const parts = [
+    dsql`select ${syncAction.createdAt} as at, ${ITEM_BYTES}::int as n from ${syncAction} where ${entriesOf(scope, level)} and ${upTo(syncAction.createdAt)}`,
+  ];
   if (levelComments(level)) {
-    parts.push(dsql`select ${comment.createdAt}, least(octet_length(${comment.body}), ${COMMENT_EXCERPT * 4}) + ${ITEM_BYTES} from ${comment} where ${commentsOf(scope)} and ${upTo(comment.createdAt)}`);
+    parts.push(
+      dsql`select ${comment.createdAt}, least(octet_length(${comment.body}), ${COMMENT_EXCERPT * 4}) + ${ITEM_BYTES} from ${comment} where ${commentsOf(scope)} and ${upTo(comment.createdAt)}`,
+    );
   }
-  if (levelSettings(level)) parts.push(dsql`select ${syncAction.createdAt}, ${ITEM_BYTES} from ${syncAction} where ${settingsOf(scope)} and ${upTo(syncAction.createdAt)}`);
+  if (levelSettings(level))
+    parts.push(
+      dsql`select ${syncAction.createdAt}, ${ITEM_BYTES} from ${syncAction} where ${settingsOf(scope)} and ${upTo(syncAction.createdAt)}`,
+    );
   return dsql.join(parts, dsql` union all `);
 }
 
@@ -127,7 +163,11 @@ export function readProjectHistory(
 }
 
 /** The newest page of the scope's history at the level, at or before `until`; null when there is no such project or workspace. */
-async function projectHistory(of: { projectId: string } | { workspaceId: string }, level: HistoryLevel, until?: string): Promise<ProjectHistory | null> {
+async function projectHistory(
+  of: { projectId: string } | { workspaceId: string },
+  level: HistoryLevel,
+  until?: string,
+): Promise<ProjectHistory | null> {
   return db.transaction(
     async (tx) => {
       const [row] =
@@ -137,7 +177,10 @@ async function projectHistory(of: { projectId: string } | { workspaceId: string 
               .from(project)
               .innerJoin(workspace, eq(workspace.id, project.workspaceId))
               .where(eq(project.id, of.projectId))
-          : await tx.select({ s: workspace.lastSyncId, workspaceId: workspace.id }).from(workspace).where(eq(workspace.id, of.workspaceId));
+          : await tx
+              .select({ s: workspace.lastSyncId, workspaceId: workspace.id })
+              .from(workspace)
+              .where(eq(workspace.id, of.workspaceId));
       if (!row) return null;
       const scope: Scope = { workspaceId: row.workspaceId, projectId: "projectId" in of ? of.projectId : null };
       const { from, older } = await pageStart(tx, (upTo) => items(scope, level, upTo), until, PROJECT_PAGE_BYTES);
@@ -145,20 +188,45 @@ async function projectHistory(of: { projectId: string } | { workspaceId: string 
       const [log, comments, settings] = await Promise.all([
         tx
           // A description's own text stays out: an entry only says it changed.
-          .select({ id: syncAction.id, m: syncAction.model, i: syncAction.modelId, a: syncAction.action, by: syncAction.actorId, at: syncAction.createdAt, d: dsql<unknown>`${syncAction.data} - 'doc'`, p: syncAction.prev })
+          .select({
+            id: syncAction.id,
+            m: syncAction.model,
+            i: syncAction.modelId,
+            a: syncAction.action,
+            by: syncAction.actorId,
+            at: syncAction.createdAt,
+            d: dsql<unknown>`${syncAction.data} - 'doc'`,
+            p: syncAction.prev,
+          })
           .from(syncAction)
           .where(and(entriesOf(scope, level), page(syncAction.createdAt)))
           .orderBy(asc(syncAction.id)),
         levelComments(level)
           ? tx
-              .select({ id: comment.id, i: comment.issueId, by: comment.authorId, at: comment.createdAt, x: dsql<string>`left(${comment.body}, ${COMMENT_EXCERPT})`, r: comment.parentId })
+              .select({
+                id: comment.id,
+                i: comment.issueId,
+                by: comment.authorId,
+                at: comment.createdAt,
+                x: dsql<string>`left(${comment.body}, ${COMMENT_EXCERPT})`,
+                r: comment.parentId,
+              })
               .from(comment)
               .where(and(commentsOf(scope), page(comment.createdAt)))
               .orderBy(asc(comment.createdAt))
           : Promise.resolve([]),
         levelSettings(level)
           ? tx
-              .select({ id: syncAction.id, m: syncAction.model, mid: syncAction.modelId, a: syncAction.action, by: syncAction.actorId, at: syncAction.createdAt, d: syncAction.data, p: syncAction.prev })
+              .select({
+                id: syncAction.id,
+                m: syncAction.model,
+                mid: syncAction.modelId,
+                a: syncAction.action,
+                by: syncAction.actorId,
+                at: syncAction.createdAt,
+                d: syncAction.data,
+                p: syncAction.prev,
+              })
               .from(syncAction)
               .where(and(settingsOf(scope), page(syncAction.createdAt)))
               .orderBy(asc(syncAction.id))
@@ -171,7 +239,20 @@ async function projectHistory(of: { projectId: string } | { workspaceId: string 
             ? { ...descriptionEntry(e.id, e.by, e.at), i: e.i }
             : e.a === "I"
               ? atLevel({ id: e.id, i: e.i, a: "I", by: e.by, at: e.at, d: createdFields(e.d), p: {} }, level)
-              : atLevel({ id: e.id, i: e.i, a: e.a as ProjectHistoryEntry["a"], by: e.by, at: e.at, d: historyFields(e.d), p: historyFields(e.p), ...githubOf(e.d), ...movedFrom(e.d) }, level);
+              : atLevel(
+                  {
+                    id: e.id,
+                    i: e.i,
+                    a: e.a as ProjectHistoryEntry["a"],
+                    by: e.by,
+                    at: e.at,
+                    d: historyFields(e.d),
+                    p: historyFields(e.p),
+                    ...githubOf(e.d),
+                    ...movedFrom(e.d),
+                  },
+                  level,
+                );
         if (entry) history.push(entry);
       }
       const changes: ProjectSettingEntry[] = settings.map((e) => ({

@@ -7,7 +7,15 @@ import { emptyDoc, withoutSections, type DocNode } from "../doc.ts";
 import type { IssueHref } from "../issue-ref.ts";
 import { schema } from "../schema.ts";
 import { commandFor, isActive, linkAt, setLink, type Cmd } from "./commands.ts";
-import { applyBlock, caretQuery, dismissQuery, insertIssueKey, insertMention, type CaretQuery, type Trigger } from "./caret-query.ts";
+import {
+  applyBlock,
+  caretQuery,
+  dismissQuery,
+  insertIssueKey,
+  insertMention,
+  type CaretQuery,
+  type Trigger,
+} from "./caret-query.ts";
 import type { OpenIssue } from "./issue-ref.ts";
 import { nodeViews, plugins } from "./plugins.ts";
 import { upload, uploadPlugin, type FileHandler } from "./upload.ts";
@@ -99,15 +107,18 @@ export function createEditor(mount: HTMLElement, o: EditorOptions): EditorHandle
   const make = (doc: DocNode | null) =>
     EditorState.create({
       doc: toNode(doc),
-      plugins: [...(o.onFiles ? [uploadPlugin(o.onFiles)] : []), ...plugins({
-        ...(o.placeholder ? { placeholder: o.placeholder } : {}),
-        ...(o.menus ? { menus: { triggers: o.menus, keys: (e: KeyboardEvent) => menuKeys?.(e) ?? false } } : {}),
-        ...(o.issueHref ? { issueHref: o.issueHref } : {}),
-        ...(o.openIssue ? { openIssue: o.openIssue } : {}),
-        ...(o.onSubmit ? { submit: o.onSubmit } : {}),
-        ...(o.enterSends ? { enterSends: true } : {}),
-        ...(o.onLink ? { link: o.onLink } : {}),
-      })],
+      plugins: [
+        ...(o.onFiles ? [uploadPlugin(o.onFiles)] : []),
+        ...plugins({
+          ...(o.placeholder ? { placeholder: o.placeholder } : {}),
+          ...(o.menus ? { menus: { triggers: o.menus, keys: (e: KeyboardEvent) => menuKeys?.(e) ?? false } } : {}),
+          ...(o.issueHref ? { issueHref: o.issueHref } : {}),
+          ...(o.openIssue ? { openIssue: o.openIssue } : {}),
+          ...(o.onSubmit ? { submit: o.onSubmit } : {}),
+          ...(o.enterSends ? { enterSends: true } : {}),
+          ...(o.onLink ? { link: o.onLink } : {}),
+        }),
+      ],
     });
   const view: EditorView = new EditorView(mount, {
     state: make(o.doc),

@@ -13,7 +13,15 @@ export function notifyFixture() {
   /** A fresh issue, so no test sees another's events. */
   async function newIssue(creator: string, set: Record<string, unknown> = {}): Promise<string> {
     const id = crypto.randomUUID();
-    await tx(creator, [{ op: "create", m: "Issue", id, projectId: f.refs.project.id, set: { title: "Rotate the edge nodes", stateId: f.refs.states[0]!.id, ...set } } as Op]);
+    await tx(creator, [
+      {
+        op: "create",
+        m: "Issue",
+        id,
+        projectId: f.refs.project.id,
+        set: { title: "Rotate the edge nodes", stateId: f.refs.states[0]!.id, ...set },
+      } as Op,
+    ]);
     return id;
   }
   /**
@@ -22,14 +30,24 @@ export function notifyFixture() {
    */
   async function person(prefs: Partial<NotifyPrefs>, timeZone: string | null = "UTC") {
     const me = await addMember(f.ws.workspaceId, "member");
-    await db.insert(schema.accountSettings).values({ userId: me.id, timeZone, notifications: { ...NOTIFY_DEFAULTS, seen: false, quiet: null, ...prefs } });
-    await db.insert(schema.notifyDigest).values(["daily", "weekly", "morning"].map((kind) => ({ userId: me.id, kind, sentOn: "2026-10-01" })));
+    await db
+      .insert(schema.accountSettings)
+      .values({ userId: me.id, timeZone, notifications: { ...NOTIFY_DEFAULTS, seen: false, quiet: null, ...prefs } });
+    await db
+      .insert(schema.notifyDigest)
+      .values(["daily", "weekly", "morning"].map((kind) => ({ userId: me.id, kind, sentOn: "2026-10-01" })));
     return me;
   }
   /** A cycle in the project, numbered far from any other test's; its key as the digest writes it ("ENG C12345"). */
   async function newCycle(set: Partial<typeof schema.cycle.$inferInsert>): Promise<string> {
     const number = 10_000 + Math.floor(Math.random() * 1_000_000);
-    await db.insert(schema.cycle).values({ workspaceId: f.ws.workspaceId, projectId: f.refs.project.id, number, name: `Sprint ${number}`, ...set });
+    await db.insert(schema.cycle).values({
+      workspaceId: f.ws.workspaceId,
+      projectId: f.refs.project.id,
+      number,
+      name: `Sprint ${number}`,
+      ...set,
+    });
     return `${f.refs.project.key} C${number}`;
   }
   /** A fresh issue with a thread in which a comment mentions the person, and the notifier's pass over it. */
@@ -37,7 +55,14 @@ export function notifyFixture() {
     const id = await newIssue(f.ws.ownerId);
     const root = crypto.randomUUID();
     await tx(f.ws.ownerId, [{ op: "create", m: "Comment", id: root, set: { issueId: id, body: "Ready?" } }]);
-    await tx(f.ws.ownerId, [{ op: "create", m: "Comment", id: crypto.randomUUID(), set: { issueId: id, parentId: root, body: `Have a look [@x](mention:${userId})` } }]);
+    await tx(f.ws.ownerId, [
+      {
+        op: "create",
+        m: "Comment",
+        id: crypto.randomUUID(),
+        set: { issueId: id, parentId: root, body: `Have a look [@x](mention:${userId})` },
+      },
+    ]);
     const now = new Date();
     await follow(f.ws.workspaceId, now, telegram);
     return { id, root, now };
@@ -47,7 +72,10 @@ export function notifyFixture() {
 
 /** A person's notification settings and time zone, as the settings page saves them. */
 export const setPrefs = (userId: string, notifications: NotifyPrefs, timeZone: string | null = null) =>
-  db.insert(schema.accountSettings).values({ userId, notifications, timeZone }).onConflictDoUpdate({ target: schema.accountSettings.userId, set: { notifications, timeZone } });
+  db
+    .insert(schema.accountSettings)
+    .values({ userId, notifications, timeZone })
+    .onConflictDoUpdate({ target: schema.accountSettings.userId, set: { notifications, timeZone } });
 
 /**
  * Quiet hours, in UTC, that hold `now`: all day long but the minute before it. Unlike a fixed "00:00"–"23:59", which

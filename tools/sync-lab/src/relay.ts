@@ -19,7 +19,13 @@ interface Pair {
   up: End;
 }
 
-const makeEnd = (socket: Socket<End> | undefined, fromServer: boolean, other?: End): End => ({ socket, other, queue: [], fromServer, closed: false });
+const makeEnd = (socket: Socket<End> | undefined, fromServer: boolean, other?: End): End => ({
+  socket,
+  other,
+  queue: [],
+  fromServer,
+  closed: false,
+});
 
 /**
  * Writes what the socket takes now and keeps a copy of the rest, in order, for its drain: a chunk Bun hands to `data`
@@ -62,7 +68,11 @@ export class Relay {
   }
 
   listen(): Promise<number> {
-    this.server = Bun.listen<End>({ hostname: "127.0.0.1", port: 0, socket: this.handlers((down) => this.accept(down)) });
+    this.server = Bun.listen<End>({
+      hostname: "127.0.0.1",
+      port: 0,
+      socket: this.handlers((down) => this.accept(down)),
+    });
     return Promise.resolve(this.server.port);
   }
 

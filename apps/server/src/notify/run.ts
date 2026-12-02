@@ -27,7 +27,15 @@ export function notifyChanged(): void {
 }
 
 /** One pass: every workspace's new actions classified, then everything due sent. */
-async function notifyPass(mailer: Mailer, origin: string, log: Log, tg: TelegramApi | null, replyDomain: string | null, push: PushApi | null, blobs: BlobStore | null): Promise<void> {
+async function notifyPass(
+  mailer: Mailer,
+  origin: string,
+  log: Log,
+  tg: TelegramApi | null,
+  replyDomain: string | null,
+  push: PushApi | null,
+  blobs: BlobStore | null,
+): Promise<void> {
   // One workspace that fails (its cursor stays, the next pass tries again) does not stop the others or the sending.
   for (const ws of await behind()) {
     try {
@@ -55,7 +63,15 @@ type Log = { error: (e: unknown, msg: string) => void };
  * Starts the loop; the function it returns stops it and resolves once a pass under way has finished. With `replyDomain`
  * (the server takes replies, mail/inbound.ts) a single notification email gets its own reply address.
  */
-export function startNotifier(mailer: Mailer, origin: string, log: Log, tg: TelegramApi | null = null, replyDomain: string | null = null, push: PushApi | null = null, blobs: BlobStore | null = null): () => Promise<void> {
+export function startNotifier(
+  mailer: Mailer,
+  origin: string,
+  log: Log,
+  tg: TelegramApi | null = null,
+  replyDomain: string | null = null,
+  push: PushApi | null = null,
+  blobs: BlobStore | null = null,
+): () => Promise<void> {
   let running: Promise<void> | null = null;
   let again = false;
   let soon: ReturnType<typeof setTimeout> | undefined;

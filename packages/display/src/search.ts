@@ -21,7 +21,11 @@ export interface SearchDoc<T> {
   title: string;
 }
 
-export function buildIndex<T>(items: Iterable<T>, key: (item: T) => string, title: (item: T) => string): SearchDoc<T>[] {
+export function buildIndex<T>(
+  items: Iterable<T>,
+  key: (item: T) => string,
+  title: (item: T) => string,
+): SearchDoc<T>[] {
   const out: SearchDoc<T>[] = [];
   for (const item of items) {
     const k = key(item);

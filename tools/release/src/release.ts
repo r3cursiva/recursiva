@@ -1,7 +1,20 @@
 // The order of a release. Every step goes through the ports below, so each way a release can end is tested without a
 // host (release.test.ts); repo.ts and host.ts are the real ones.
 import { journalEntry, type Outcome, type ReleaseRecord } from "./journal.ts";
-import { compareCounts, formatPlan, lineDiff, planOf, toTag, type Change, type Counts, type Drift, type LiveState, type PerfState, type Plan, type PlanOptions } from "./plan.ts";
+import {
+  compareCounts,
+  formatPlan,
+  lineDiff,
+  planOf,
+  toTag,
+  type Change,
+  type Counts,
+  type Drift,
+  type LiveState,
+  type PerfState,
+  type Plan,
+  type PlanOptions,
+} from "./plan.ts";
 
 export interface Repo {
   fetchMain(): Promise<string>;
@@ -83,7 +96,11 @@ const sha256 = (s: string) => new Bun.CryptoHasher("sha256").update(s).digest("h
 async function driftOf(p: Ports, liveTag: string, sha: string): Promise<HostFile[]> {
   const drift = await Promise.all(
     HOST_FILES.map(async ([path, hostPath]): Promise<HostFile | null> => {
-      const [target, host, live] = await Promise.all([p.repo.fileAt(sha, path), p.host.file(hostPath), p.repo.fileAt(liveTag, path).catch(() => null)]);
+      const [target, host, live] = await Promise.all([
+        p.repo.fileAt(sha, path),
+        p.host.file(hostPath),
+        p.repo.fileAt(liveTag, path).catch(() => null),
+      ]);
       if (host === target) return null;
       if (host === null) return { path, hostPath, target, hostHash: "", put: false, lines: [`${hostPath} is missing`] };
       return { path, hostPath, target, hostHash: sha256(host), put: host === live, lines: lineDiff(host, target) };
@@ -100,7 +117,8 @@ async function putFiles(p: Ports, plan: Plan): Promise<{ path: string; backup: s
     const backup = `${d.hostPath}.bak-${day}-${plan.tag}`;
     p.log(`Putting ${d.path} on the host (copy: ${backup})`);
     await p.host.putFile(d.hostPath, d.target, d.hostHash, backup);
-    if ((await p.host.file(d.hostPath)) !== d.target) throw new Error(`${d.hostPath} on the host is not main's version after putting it`);
+    if ((await p.host.file(d.hostPath)) !== d.target)
+      throw new Error(`${d.hostPath} on the host is not main's version after putting it`);
     put.push({ path: d.hostPath, backup });
   }
   return put;
@@ -138,7 +156,10 @@ async function verify(p: Ports, tag: string, before: Counts, since: string, sche
   if (image !== `rsva:${tag}`) failures.push(`running ${image}, not rsva:${tag}`);
   if (!healthy) failures.push("public /healthz does not answer 200");
   if (!served || served !== built) failures.push(`public site serves ${served}, the image has ${built}`);
-  if (errors.length) (errors.length >= ERROR_LIMIT ? failures : warnings).push(`${errors.length} errors in the server log, the first: ${errors[0]}`);
+  if (errors.length)
+    (errors.length >= ERROR_LIMIT ? failures : warnings).push(
+      `${errors.length} errors in the server log, the first: ${errors[0]}`,
+    );
   warnings.push(...neighbours.map((n) => `neighbour ${n}`));
   return { failures, warnings, counts };
 }
@@ -186,7 +207,9 @@ async function ship(p: Ports, plan: Plan): Promise<number> {
   }
   if (migrations.length) {
     await finish(p, tag, "left-failing", record);
-    p.log(`Not rolled back: this release applied migrations, and the older image has not seen them. Decide by hand: bun run release --rollback, or fix forward. Dump: ${dump}`);
+    p.log(
+      `Not rolled back: this release applied migrations, and the older image has not seen them. Decide by hand: bun run release --rollback, or fix forward. Dump: ${dump}`,
+    );
     return 1;
   }
   p.log(`Rolling back to ${live.tag}`);
@@ -241,7 +264,10 @@ export async function rollback(p: Ports, o: Pick<Options, "dryRun">): Promise<nu
   const change = await p.repo.changes(target, live.tag);
   p.log(`Live ${live.tag} -> back to ${target}`);
   for (const c of change?.commits ?? []) p.log(`  undoes: ${c}`);
-  if (change?.migrations.length) p.log(`Warning: the schema stays as it is. ${target} runs against migrations it has not seen: ${change.migrations.map((m) => m.file).join(", ")}`);
+  if (change?.migrations.length)
+    p.log(
+      `Warning: the schema stays as it is. ${target} runs against migrations it has not seen: ${change.migrations.map((m) => m.file).join(", ")}`,
+    );
   if (o.dryRun) return 0;
   if (!(await p.confirm(`Roll back to ${target}?`))) return 1;
   return locked(p, live.tag, async () => {
@@ -249,11 +275,21 @@ export async function rollback(p: Ports, o: Pick<Options, "dryRun">): Promise<nu
     const since = await p.host.now();
     const base = { from: live.tag, to: target, commits: [], migrations: [], dump: null, files: [] };
     if (!(await p.host.rollback())) {
-      await finish(p, target, "manual-rollback", { ...base, counts: null, failures: ["rsva-deploy --rollback failed"], warnings: [] });
+      await finish(p, target, "manual-rollback", {
+        ...base,
+        counts: null,
+        failures: ["rsva-deploy --rollback failed"],
+        warnings: [],
+      });
       return 1;
     }
     const v = await verify(p, target, before, since, before.migrations);
-    await finish(p, target, "manual-rollback", { ...base, counts: v.counts, failures: v.failures, warnings: v.warnings });
+    await finish(p, target, "manual-rollback", {
+      ...base,
+      counts: v.counts,
+      failures: v.failures,
+      warnings: v.warnings,
+    });
     return v.failures.length ? 1 : 0;
   });
 }
@@ -264,6 +300,9 @@ export async function status(p: Ports): Promise<number> {
   p.log(`Live ${live.tag}, previous ${live.previous ?? "none"}, ${live.healthy ? "healthy" : "NOT healthy"}`);
   const tag = toTag(sha);
   if (tag === live.tag) p.log("Main is live.");
-  else p.log(`Main ${tag}: ${change ? `${change.commits.length} commits ahead, ${change.migrations.length} migrations` : "the live tag is not known here"}`);
+  else
+    p.log(
+      `Main ${tag}: ${change ? `${change.commits.length} commits ahead, ${change.migrations.length} migrations` : "the live tag is not known here"}`,
+    );
   return live.healthy ? 0 : 1;
 }

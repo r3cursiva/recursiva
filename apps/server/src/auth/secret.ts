@@ -2,7 +2,8 @@
 import { timingSafeEqual } from "node:crypto";
 
 /** Random bytes as base64url; 32 by default: 256 bits, nothing to guess. */
-export const randomSecret = (bytes = 32): string => Buffer.from(crypto.getRandomValues(new Uint8Array(bytes))).toString("base64url");
+export const randomSecret = (bytes = 32): string =>
+  Buffer.from(crypto.getRandomValues(new Uint8Array(bytes))).toString("base64url");
 
 export const sha256 = (s: string | Buffer): string => Bun.CryptoHasher.hash("sha256", s, "base64url");
 

@@ -6,7 +6,9 @@ import { listView } from "./list-view.ts";
 /** The issues of the list or board `el` is in, in the order they are on screen. */
 export function orderOnScreen(el: Element): string[] {
   const box = el.closest("[data-slot=issue-list], [data-slot=board]") ?? document;
-  return [...box.querySelectorAll<HTMLElement>("[data-issue]")].filter((e) => e.checkVisibility()).map((e) => e.dataset.issue!);
+  return [...box.querySelectorAll<HTMLElement>("[data-issue]")]
+    .filter((e) => e.checkVisibility())
+    .map((e) => e.dataset.issue!);
 }
 
 /**

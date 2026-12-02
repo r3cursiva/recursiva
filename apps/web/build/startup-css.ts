@@ -35,7 +35,8 @@ export function startupCss(): Plugin {
         const entry = Object.values(bundle).find((f): f is OutputChunk => f.type === "chunk" && f.isEntry);
         if (!entry) throw new Error("rsva-startup-css: no entry chunk");
         const imported = [...(entry.viteMetadata?.importedCss ?? [])];
-        if (imported.length !== 1) throw new Error(`rsva-startup-css: the entry should import one stylesheet, not ${imported.length}`);
+        if (imported.length !== 1)
+          throw new Error(`rsva-startup-css: the entry should import one stylesheet, not ${imported.length}`);
         const fullName = imported[0]!;
         const css = bundle[fullName];
         const html = bundle["index.html"];
@@ -55,7 +56,9 @@ export function startupCss(): Plugin {
         const href = `/${fullName}`;
         const page = String(html.source);
         if (!page.includes(`href="${href}"`)) throw new Error(`rsva-startup-css: index.html does not link ${href}`);
-        html.source = page.replace(`href="${href}"`, `href="/${name}"`).replace("</head>", `  <meta name="${FULL_CSS_META}" content="${href}" />\n  </head>`);
+        html.source = page
+          .replace(`href="${href}"`, `href="/${name}"`)
+          .replace("</head>", `  <meta name="${FULL_CSS_META}" content="${href}" />\n  </head>`);
 
         const m = JSON.parse(String(manifest.source)) as Record<string, { isEntry?: boolean; css?: string[] }>;
         for (const c of Object.values(m)) if (c.isEntry) c.css = [name];
@@ -73,7 +76,8 @@ function startupText(bundle: OutputBundle, entry: OutputChunk): string {
     if (seen.has(chunk.fileName)) return;
     seen.add(chunk.fileName);
     for (const id of chunk.moduleIds) {
-      if (id.includes("/node_modules/") || id.startsWith("\0") || NOT_SOURCES.test(id) || !/\.[cm]?[jt]sx?$/.test(id)) continue;
+      if (id.includes("/node_modules/") || id.startsWith("\0") || NOT_SOURCES.test(id) || !/\.[cm]?[jt]sx?$/.test(id))
+        continue;
       parts.push(readFileSync(id, "utf8"));
     }
     for (const i of chunk.imports) {

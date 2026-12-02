@@ -40,7 +40,11 @@ import { fmt, printTable, ROOT, runCount } from "./report.ts";
 const RUNS = runCount("PERF_RUNS", 5);
 const SLOW_RUNS = runCount("PERF_SLOW_RUNS", 3, 0);
 // The data the runs touch belongs to the workspace being measured, so it has no defaults.
-const need = (name: string) => process.env[name] ?? (() => { throw new Error(`set ${name}`); })();
+const need = (name: string) =>
+  process.env[name] ??
+  (() => {
+    throw new Error(`set ${name}`);
+  })();
 const LIST = need("PERF_LIST");
 const OTHER = need("PERF_OTHER");
 const ISSUE = need("PERF_ISSUE");
@@ -111,9 +115,14 @@ async function plane(): Promise<App> {
   );
   const key = file(need("PLANE_KEY_FILE"));
   const api = (path: string, init: RequestInit = {}) =>
-    fetch(`${origin}/api/v1/workspaces/${ws}${path}`, { ...init, headers: { "x-api-key": key, "content-type": "application/json", ...init.headers } });
+    fetch(`${origin}/api/v1/workspaces/${ws}${path}`, {
+      ...init,
+      headers: { "x-api-key": key, "content-type": "application/json", ...init.headers },
+    });
   const projects = new Map<string, string>();
-  for (const p of ((await (await api("/projects/")).json()) as { results: { id: string; identifier: string }[] }).results) projects.set(p.identifier, p.id);
+  for (const p of ((await (await api("/projects/")).json()) as { results: { id: string; identifier: string }[] })
+    .results)
+    projects.set(p.identifier, p.id);
   const issueIds = new Map<string, string>();
   const issueId = async (k: string) => {
     if (!issueIds.has(k)) issueIds.set(k, ((await (await api(`/work-items/${k}/`)).json()) as { id: string }).id);
@@ -134,7 +143,10 @@ async function plane(): Promise<App> {
       await page.fill('input[type="password"]', creds.PASSWORD!);
       // The stand's WEB_URL may name another host, so the redirect after the form is not followed: the session cookie
       // is set on this origin by the form's own response.
-      await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/auth/sign-in")), page.keyboard.press("Enter")]);
+      await Promise.all([
+        page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/auth/sign-in")),
+        page.keyboard.press("Enter"),
+      ]);
       // The failed redirect may still be under way: wait for it to give up, then open the workspace, with a retry.
       for (let i = 0; i < 3 && !page.url().startsWith(`${origin}/${ws}`); i++) {
         await page.waitForTimeout(1500);
@@ -158,12 +170,19 @@ async function plane(): Promise<App> {
 
   // Plane keeps the layout, grouping and filters of a project's list on the account. A board leaves the grouping by
   // state behind, a run cut short may leave the board or the filter: this puts the list back as it opens by default.
-  const cookie = storageState.cookies.filter((c) => origin.includes(c.domain.replace(/^\./, ""))).map((c) => `${c.name}=${c.value}`).join("; ");
+  const cookie = storageState.cookies
+    .filter((c) => origin.includes(c.domain.replace(/^\./, "")))
+    .map((c) => `${c.name}=${c.value}`)
+    .join("; ");
   const resetView = async () => {
     const url = `${origin}/api/workspaces/${ws}/projects/${projects.get(LIST)}/user-properties/`;
     const headers = { cookie, referer: `${origin}/`, origin, "content-type": "application/json" };
     const before = (await (await fetch(url, { headers })).json()) as { display_filters: object; filters: object };
-    const body = JSON.stringify({ display_filters: { ...before.display_filters, layout: "list", group_by: null }, filters: { ...before.filters, labels: null }, rich_filters: {} });
+    const body = JSON.stringify({
+      display_filters: { ...before.display_filters, layout: "list", group_by: null },
+      filters: { ...before.filters, labels: null },
+      rich_filters: {},
+    });
     const res = await fetch(url, { method: "PATCH", headers, body });
     if (!res.ok) throw new Error(`plane: resetting the list's view answered ${res.status}`);
   };
@@ -171,10 +190,17 @@ async function plane(): Promise<App> {
   const filterButton = async (page: Page) => {
     // The filter is an icon button between the layout switch and Display.
     const at = await page.evaluate(() => {
-      const display = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Display")!.getBoundingClientRect();
+      const display = [...document.querySelectorAll("button")]
+        .find((b) => b.textContent?.trim() === "Display")!
+        .getBoundingClientRect();
       const b = [...document.querySelectorAll("button")]
         .map((e) => e.getBoundingClientRect())
-        .filter((r) => Math.abs(r.y + r.height / 2 - (display.y + display.height / 2)) < 6 && r.right <= display.left && r.width > 20)
+        .filter(
+          (r) =>
+            Math.abs(r.y + r.height / 2 - (display.y + display.height / 2)) < 6 &&
+            r.right <= display.left &&
+            r.width > 20,
+        )
         .sort((a, b) => b.right - a.right)[0]!;
       return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     });
@@ -194,7 +220,11 @@ async function plane(): Promise<App> {
     // A project in Plane's sidebar expands on click; its list is the "Work items" link inside. Expanding is not timed.
     async switchTo(page, k) {
       const item = page.locator(`a[href$="/projects/${projects.get(k)}/issues/"]`, { hasText: /^Work items$/ });
-      if (!(await item.first().isVisible())) await page.locator(`a[href$="/projects/${projects.get(k)}/issues"]`).first().click();
+      if (!(await item.first().isVisible()))
+        await page
+          .locator(`a[href$="/projects/${projects.get(k)}/issues"]`)
+          .first()
+          .click();
       await item.first().waitFor();
       return () => item.first().click();
     },
@@ -226,30 +256,51 @@ async function plane(): Promise<App> {
       await page.getByRole("button", { name: "Add work item" }).click();
       await page.locator("input#name").fill(title);
       const saved = answered(page, "POST", /\/issues\/$/);
-      return timedWrite(page, () => page.locator('button[type="submit"]').last().click(), () => rowWith(page, 'a[href*="/browse/"]', title), async () => (await saved()).at);
+      return timedWrite(
+        page,
+        () => page.locator('button[type="submit"]').last().click(),
+        () => rowWith(page, 'a[href*="/browse/"]', title),
+        async () => (await saved()).at,
+      );
     },
     async comment(page, text) {
       await page.locator('.ProseMirror:has(p[data-placeholder="Add comment"])').click();
       await page.keyboard.insertText(text);
       const saved = answered(page, "POST", /\/comments\/$/);
       const issue = await issueId(COMMENT_ISSUE);
-      return timedWrite(page, () => page.locator('button[type="submit"]', { hasText: "Comment" }).first().click(), () => shownOutsideEditor(page, text), async () => {
-        const s = await saved();
-        comments.push({ issue, id: ((await s.response.json()) as { id: string }).id });
-        return s.at;
-      });
+      return timedWrite(
+        page,
+        () => page.locator('button[type="submit"]', { hasText: "Comment" }).first().click(),
+        () => shownOutsideEditor(page, text),
+        async () => {
+          const s = await saved();
+          comments.push({ issue, id: ((await s.response.json()) as { id: string }).id });
+          return s.at;
+        },
+      );
     },
     async cleanup(prefix) {
       let n = 0;
-      for (const c of comments.splice(0)) n += Number((await api(`/projects/${project(COMMENT_ISSUE)}/work-items/${c.issue}/comments/${c.id}/`, { method: "DELETE" })).ok);
+      for (const c of comments.splice(0))
+        n += Number(
+          (
+            await api(`/projects/${project(COMMENT_ISSUE)}/work-items/${c.issue}/comments/${c.id}/`, {
+              method: "DELETE",
+            })
+          ).ok,
+        );
       const pid = projects.get(LIST)!;
-      for (let cursor: string | undefined, more = true; more; ) {
-        const page = (await (await api(`/projects/${pid}/work-items/?per_page=100${cursor ? `&cursor=${cursor}` : ""}`)).json()) as {
+      for (let cursor: string | undefined, more = true; more;) {
+        const page = (await (
+          await api(`/projects/${pid}/work-items/?per_page=100${cursor ? `&cursor=${cursor}` : ""}`)
+        ).json()) as {
           results: { id: string; name: string }[];
           next_cursor: string;
           next_page_results: boolean;
         };
-        for (const i of page.results) if (i.name.startsWith(prefix)) n += Number((await api(`/projects/${pid}/work-items/${i.id}/`, { method: "DELETE" })).ok);
+        for (const i of page.results)
+          if (i.name.startsWith(prefix))
+            n += Number((await api(`/projects/${pid}/work-items/${i.id}/`, { method: "DELETE" })).ok);
         ({ next_cursor: cursor, next_page_results: more } = page);
       }
       return n;
@@ -257,7 +308,11 @@ async function plane(): Promise<App> {
     rest: {
       get: (k) => api(`/work-items/${k}/`),
       list: (p) => api(`/projects/${projects.get(p)}/work-items/?per_page=100`),
-      rename: async (k, name) => api(`/projects/${project(k)}/work-items/${await issueId(k)}/`, { method: "PATCH", body: JSON.stringify({ name }) }),
+      rename: async (k, name) =>
+        api(`/projects/${project(k)}/work-items/${await issueId(k)}/`, {
+          method: "PATCH",
+          body: JSON.stringify({ name }),
+        }),
       title: (b) => b.name,
     },
   };
@@ -275,8 +330,8 @@ async function acks(page: Page): Promise<{ after(t0: number): Promise<number>; d
   cdp.on("Network.webSocketClosed", () => void seen.push("ws closed"));
   cdp.on("Network.webSocketFrameReceived", (e) => void seen.push(`< ${e.response.payloadData.slice(0, 120)}`));
   cdp.on("Network.webSocketFrameReceived", (e) => {
-    if (e.response.payloadData.includes('"t":"ack"')) at.push(Date.now()), wake();
-    if (e.response.payloadData.includes('"t":"rej"')) (rejected = e.response.payloadData.slice(0, 300)), wake();
+    if (e.response.payloadData.includes('"t":"ack"')) (at.push(Date.now()), wake());
+    if (e.response.payloadData.includes('"t":"rej"')) ((rejected = e.response.payloadData.slice(0, 300)), wake());
   });
   return {
     async after(t0) {
@@ -302,7 +357,10 @@ function rsva(name: string, origin: string, tokenFile: string): App {
   const token = file(tokenFile);
   const auth = { authorization: `Bearer ${token}` };
   const api = (path: string, init: RequestInit = {}) =>
-    fetch(`${origin}/api/v1/workspaces/${ws}${path}`, { ...init, headers: { ...auth, "content-type": "application/json", ...init.headers } });
+    fetch(`${origin}/api/v1/workspaces/${ws}${path}`, {
+      ...init,
+      headers: { ...auth, "content-type": "application/json", ...init.headers },
+    });
   const listUrl = (k: string) => `${origin}/${ws}/projects/${k}/issues`;
   const confirmed = async (page: Page, act: () => Promise<void>, shown: () => Promise<number>) => {
     const a = await acks(page);
@@ -351,21 +409,35 @@ function rsva(name: string, origin: string, tokenFile: string): App {
     list: (page) => page.getByText("List", { exact: true }).first().click(),
     async create(page, title) {
       // The header's button, as in Plane: after the List / Board switch the focus sits in its radio, where `c` is typed.
-      await page.getByRole("button", { name: /^New work item/ }).first().click();
+      await page
+        .getByRole("button", { name: /^New work item/ })
+        .first()
+        .click();
       await page.locator("[role=dialog] textarea").first().waitFor();
       await page.keyboard.insertText(title);
-      return confirmed(page, () => page.keyboard.press("Meta+Enter"), () => rowWith(page, "[data-issue]", title));
+      return confirmed(
+        page,
+        () => page.keyboard.press("Meta+Enter"),
+        () => rowWith(page, "[data-issue]", title),
+      );
     },
     async comment(page, text) {
       await page.locator('[contenteditable=true][aria-label^="Leave a comment"]').click();
       await page.keyboard.insertText(text);
-      return confirmed(page, () => page.keyboard.press("Meta+Enter"), () => shownOutsideEditor(page, text));
+      return confirmed(
+        page,
+        () => page.keyboard.press("Meta+Enter"),
+        () => shownOutsideEditor(page, text),
+      );
     },
     prepare: async () => {},
     async cleanup(prefix) {
-      const found = (await (await api(`/issues?project=${LIST}&limit=500`)).json()) as { issues: { key: string; title: string }[] };
+      const found = (await (await api(`/issues?project=${LIST}&limit=500`)).json()) as {
+        issues: { key: string; title: string }[];
+      };
       let n = 0;
-      for (const i of found.issues) if (i.title.startsWith(prefix)) n += Number((await api(`/issues/${i.key}`, { method: "DELETE" })).ok);
+      for (const i of found.issues)
+        if (i.title.startsWith(prefix)) n += Number((await api(`/issues/${i.key}`, { method: "DELETE" })).ok);
       return n;
     },
     rest: {
@@ -386,7 +458,8 @@ async function rowsReady(page: Page, sel: string, key: string, n: number): Promi
   const h = await page.waitForFunction(
     ({ sel, key, n }) => {
       let c = 0;
-      for (const el of document.querySelectorAll(sel)) if (el.textContent?.includes(`${key}-`) && ++c >= n) return performance.now();
+      for (const el of document.querySelectorAll(sel))
+        if (el.textContent?.includes(`${key}-`) && ++c >= n) return performance.now();
       return false;
     },
     { sel, key, n },
@@ -437,28 +510,54 @@ async function boardReady(page: Page, sel: string, key: string, n: number): Prom
 
 /** Columns the rows of `key` stand in: 1 for a list. */
 const columns = (page: Page, sel: string, key: string) =>
-  page.evaluate(({ sel, key }) => new Set([...document.querySelectorAll(sel)].filter((e) => e.textContent?.includes(`${key}-`)).map((e) => Math.round(e.getBoundingClientRect().x))).size, { sel, key });
+  page.evaluate(
+    ({ sel, key }) =>
+      new Set(
+        [...document.querySelectorAll(sel)]
+          .filter((e) => e.textContent?.includes(`${key}-`))
+          .map((e) => Math.round(e.getBoundingClientRect().x)),
+      ).size,
+    { sel, key },
+  );
 
 /** Keys of `key` rows on the page. */
 const keysOnPage = (page: Page, sel: string, key: string) =>
-  page.evaluate(({ sel, key }) => [...document.querySelectorAll(sel)].map((e) => e.textContent?.match(new RegExp(`${key}-\\d+`))?.[0]).filter(Boolean) as string[], { sel, key });
+  page.evaluate(
+    ({ sel, key }) =>
+      [...document.querySelectorAll(sel)]
+        .map((e) => e.textContent?.match(new RegExp(`${key}-\\d+`))?.[0])
+        .filter(Boolean) as string[],
+    { sel, key },
+  );
 
 /** ms since navigation start when every fragment is on the page. */
 async function textReady(page: Page, fragments: string[]): Promise<number> {
-  const h = await page.waitForFunction((fs) => fs.every((f) => document.body?.textContent?.includes(f)) && performance.now(), fragments, raf);
+  const h = await page.waitForFunction(
+    (fs) => fs.every((f) => document.body?.textContent?.includes(f)) && performance.now(),
+    fragments,
+    raf,
+  );
   return (await h.jsonValue()) as number;
 }
 
 /** ms when a row or card carries `title`. */
 async function rowWith(page: Page, sel: string, title: string): Promise<number> {
-  const h = await page.waitForFunction(({ sel, title }) => [...document.querySelectorAll(sel)].some((e) => e.textContent?.includes(title)) && performance.now(), { sel, title }, raf);
+  const h = await page.waitForFunction(
+    ({ sel, title }) =>
+      [...document.querySelectorAll(sel)].some((e) => e.textContent?.includes(title)) && performance.now(),
+    { sel, title },
+    raf,
+  );
   return (await h.jsonValue()) as number;
 }
 
 /** ms when `text` is on the page outside an editor (a posted comment, not the one being typed). */
 async function shownOutsideEditor(page: Page, text: string): Promise<number> {
   const h = await page.waitForFunction(
-    (text) => [...document.querySelectorAll("p, span, div")].some((e) => e.textContent?.trim() === text && !e.closest('[contenteditable="true"]')) && performance.now(),
+    (text) =>
+      [...document.querySelectorAll("p, span, div")].some(
+        (e) => e.textContent?.trim() === text && !e.closest('[contenteditable="true"]'),
+      ) && performance.now(),
     text,
     raf,
   );
@@ -466,7 +565,12 @@ async function shownOutsideEditor(page: Page, text: string): Promise<number> {
 }
 
 /** Times a write from `act`: until `shown` holds on the page and until `saved` (a Date.now() stamp) arrives. */
-async function timedWrite(page: Page, act: () => Promise<void>, shown: () => Promise<number>, saved: (t0: number) => Promise<number>): Promise<Write> {
+async function timedWrite(
+  page: Page,
+  act: () => Promise<void>,
+  shown: () => Promise<number>,
+  saved: (t0: number) => Promise<number>,
+): Promise<Write> {
   const p0 = (await page.evaluate(() => performance.now())) as number;
   const t0 = Date.now();
   await act();
@@ -479,15 +583,32 @@ async function timedWrite(page: Page, act: () => Promise<void>, shown: () => Pro
  * common ground, since the planner's picker commits on a typed match): until the trigger shows the new state (`shown`)
  * and until `saved` (the server's confirmation, a Date.now() timestamp) arrives.
  */
-async function pickState(page: Page, sel: string, from: string, to: string, saved: (t0: number) => Promise<number>): Promise<Write> {
+async function pickState(
+  page: Page,
+  sel: string,
+  from: string,
+  to: string,
+  saved: (t0: number) => Promise<number>,
+): Promise<Write> {
   // The trigger is found by its text, before and after: the planner re-renders it when the picker opens.
-  const showing = (s: string) => page.evaluate(({ sel, s }) => [...document.querySelectorAll(sel)].some((e) => e.textContent?.trim() === s), { sel, s });
+  const showing = (s: string) =>
+    page.evaluate(({ sel, s }) => [...document.querySelectorAll(sel)].some((e) => e.textContent?.trim() === s), {
+      sel,
+      s,
+    });
   if (await showing(to)) throw new Error(`a ${sel} reads "${to}" before the change`);
-  await page.locator(sel, { hasText: new RegExp(`^${from}$`) }).first().click();
+  await page
+    .locator(sel, { hasText: new RegExp(`^${from}$`) })
+    .first()
+    .click();
   const option = page.getByRole("option", { name: to, exact: true });
   await option.waitFor();
   await page.waitForTimeout(300);
-  const shownAt = page.waitForFunction(({ sel, to }) => [...document.querySelectorAll(sel)].some((e) => e.textContent?.trim() === to), { sel, to }, { polling: "raf", timeout: 10_000 });
+  const shownAt = page.waitForFunction(
+    ({ sel, to }) => [...document.querySelectorAll(sel)].some((e) => e.textContent?.trim() === to),
+    { sel, to },
+    { polling: "raf", timeout: 10_000 },
+  );
   const t0 = Date.now();
   await option.click();
   await shownAt;
@@ -525,14 +646,27 @@ async function interaction(page: Page, act: () => Promise<void>, ready: () => Pr
  * API responses come back with transferSize 0 on a warm start, and WebSocket frames are not in it at all. `slow` puts
  * the page on the slow pass's network and CPU before it loads.
  */
-async function openPage(ctx: BrowserContext, slow = false): Promise<{ page: Page; net: () => { bytes: number; requests: number } }> {
+async function openPage(
+  ctx: BrowserContext,
+  slow = false,
+): Promise<{ page: Page; net: () => { bytes: number; requests: number } }> {
   const { page, cdp } = await profiledPage(ctx, { watch: true, ...(slow ? { network: SLOW, cpu: SLOW.cpu } : {}) });
   let bytes = 0;
   let requests = 0;
   // A request counts when it went to the network: not answered by the HTTP cache or a Service Worker.
   const local = new Set<string>();
   cdp.on("Network.requestServedFromCache", (e) => void local.add(e.requestId));
-  cdp.on("Network.responseReceived", (e) => void ((e.response.fromDiskCache || e.response.fromServiceWorker || e.response.fromPrefetchCache || e.response.url.startsWith("data:")) && local.add(e.requestId)));
+  cdp.on(
+    "Network.responseReceived",
+    (e) =>
+      void (
+        (e.response.fromDiskCache ||
+          e.response.fromServiceWorker ||
+          e.response.fromPrefetchCache ||
+          e.response.url.startsWith("data:")) &&
+        local.add(e.requestId)
+      ),
+  );
   cdp.on("Network.loadingFinished", (e) => {
     bytes += e.encodedDataLength;
     if (!local.has(e.requestId)) requests++;
@@ -576,7 +710,10 @@ async function run(app: App, issue: Fixture, n: number): Promise<Run> {
   const step = async (name: string) => {
     if (!process.env.PERF_DEBUG) return;
     console.error(`  ${app.name}: ${name}`);
-    if (current) await current.screenshot({ path: join(process.env.PERF_DEBUG_DIR ?? "/tmp", `vs-plane-${app.name}.png`) }).catch(() => {});
+    if (current)
+      await current
+        .screenshot({ path: join(process.env.PERF_DEBUG_DIR ?? "/tmp", `vs-plane-${app.name}.png`) })
+        .catch(() => {});
   };
   await app.prepare();
   const browser = await chromium.launch();
@@ -592,18 +729,29 @@ async function run(app: App, issue: Fixture, n: number): Promise<Run> {
     ({ bytes: r.listColdBytes10s, requests: r.listColdRequests10s } = net());
     // A run cut short may leave Plane's layout, grouping or filter (saved on the account) behind: the list must be whole.
     if ((await columns(page, app.rows, LIST)) !== 1) throw new Error(`${app.name}: the list opens as a board`);
-    if (!(await keysOnPage(page, app.rows, LIST)).includes(issue.key)) throw new Error(`${app.name}: ${issue.key} is not on the list as it opens`);
-    if ((await keysOnPage(page, app.rows, LIST)).every((k) => issue.labelled.includes(k))) throw new Error(`${app.name}: the list opens filtered`);
+    if (!(await keysOnPage(page, app.rows, LIST)).includes(issue.key))
+      throw new Error(`${app.name}: ${issue.key} is not on the list as it opens`);
+    if ((await keysOnPage(page, app.rows, LIST)).every((k) => issue.labelled.includes(k)))
+      throw new Error(`${app.name}: the list opens filtered`);
 
     await step("issue from the list");
     // A click on the title, as a person does: in the planner a click elsewhere on the row only selects it.
-    const title = page.locator(app.rows, { hasText: issue.key }).first().getByText(issue.fragments[0]!, { exact: true });
-    r.listToIssue = await interaction(page, () => title.click(), () => textReady(page, issue.fragments));
+    const title = page
+      .locator(app.rows, { hasText: issue.key })
+      .first()
+      .getByText(issue.fragments[0]!, { exact: true });
+    r.listToIssue = await interaction(
+      page,
+      () => title.click(),
+      () => textReady(page, issue.fragments),
+    );
     await page.keyboard.press("Escape");
     await page.waitForTimeout(1000);
 
     await step("switch");
-    r.switchProject = await interaction(page, await app.switchTo(page, OTHER), () => rowsReady(page, app.rows, OTHER, Math.min(ROWS, 10)));
+    r.switchProject = await interaction(page, await app.switchTo(page, OTHER), () =>
+      rowsReady(page, app.rows, OTHER, Math.min(ROWS, 10)),
+    );
     await page.waitForTimeout(500);
     r.switchBack = await interaction(page, await app.switchTo(page, LIST), () => rowsReady(page, app.rows, LIST, ROWS));
     await page.waitForTimeout(500);
@@ -612,11 +760,26 @@ async function run(app: App, issue: Fixture, n: number): Promise<Run> {
     await page.keyboard.press("Meta+k");
     await page.waitForSelector("[role=dialog] input");
     // The palette may list recent issues before any typing; then the search would be timed as instant.
-    if (await page.evaluate((k) => [...document.querySelectorAll("[role=dialog]")].some((d) => d.textContent?.includes(k)), FOUND)) throw new Error(`${app.name}: ${FOUND} is in the palette before the search`);
+    if (
+      await page.evaluate(
+        (k) => [...document.querySelectorAll("[role=dialog]")].some((d) => d.textContent?.includes(k)),
+        FOUND,
+      )
+    )
+      throw new Error(`${app.name}: ${FOUND} is in the palette before the search`);
     r.search = await interaction(
       page,
       () => page.keyboard.insertText(SEARCH),
-      async () => (await page.waitForFunction((k) => [...document.querySelectorAll("[role=dialog]")].some((d) => d.textContent?.includes(k)) && performance.now(), FOUND, raf)).jsonValue() as Promise<number>,
+      async () =>
+        (
+          await page.waitForFunction(
+            (k) =>
+              [...document.querySelectorAll("[role=dialog]")].some((d) => d.textContent?.includes(k)) &&
+              performance.now(),
+            FOUND,
+            raf,
+          )
+        ).jsonValue() as Promise<number>,
     );
     // Plane's first Escape only clears the field; the palette closes on the next one.
     for (let i = 0; i < 3 && (await page.locator("[role=dialog] input").first().isVisible()); i++) {
@@ -626,11 +789,17 @@ async function run(app: App, issue: Fixture, n: number): Promise<Run> {
     await page.waitForTimeout(500);
 
     await step("filter");
-    r.filter = await interaction(page, await app.filter(page), () => filteredReady(page, app.rows, LIST, issue.labelled, 10));
+    r.filter = await interaction(page, await app.filter(page), () =>
+      filteredReady(page, app.rows, LIST, issue.labelled, 10),
+    );
     await page.waitForTimeout(500);
     await app.undoFilter(page);
     await page.waitForFunction(
-      ({ sel, key, keys }) => [...document.querySelectorAll(sel)].some((e) => { const k = e.textContent?.match(new RegExp(`${key}-\\d+`))?.[0]; return k && !keys.includes(k); }),
+      ({ sel, key, keys }) =>
+        [...document.querySelectorAll(sel)].some((e) => {
+          const k = e.textContent?.match(new RegExp(`${key}-\\d+`))?.[0];
+          return k && !keys.includes(k);
+        }),
       { sel: app.rows, key: LIST, keys: issue.labelled },
       { polling: 100, timeout: 30_000 },
     );
@@ -639,15 +808,24 @@ async function run(app: App, issue: Fixture, n: number): Promise<Run> {
 
     await step("board");
     setTimeout(() => void step("board, 5 s in"), 5000);
-    r.board = await interaction(page, () => app.board(page), () => boardReady(page, app.rows, LIST, 10));
+    r.board = await interaction(
+      page,
+      () => app.board(page),
+      () => boardReady(page, app.rows, LIST, 10),
+    );
     await page.waitForTimeout(500);
     await app.list(page);
     await rowsReady(page, app.rows, LIST, ROWS);
-    await page.waitForFunction(({ sel, key }) => new Set([...document.querySelectorAll(sel)].filter((e) => e.textContent?.includes(`${key}-`)).map((e) => Math.round(e.getBoundingClientRect().x))).size === 1, { sel: app.rows, key: LIST }, { polling: 100, timeout: 30_000 });
+    // Back to the list: its rows in one column again, checked every 100 ms for up to 30 s.
+    for (const end = Date.now() + 30_000; (await columns(page, app.rows, LIST)) !== 1; await page.waitForTimeout(100))
+      if (Date.now() > end) throw new Error(`${app.name}: the list does not come back from the board`);
     await page.waitForTimeout(500);
 
     await step("create");
-    ({ shown: r.createShown, saved: r.createSaved } = await app.create(page, `${PREFIX} ${app.name} ${n} ${Date.now()}`));
+    ({ shown: r.createShown, saved: r.createSaved } = await app.create(
+      page,
+      `${PREFIX} ${app.name} ${n} ${Date.now()}`,
+    ));
     // Let the Service Worker (planner) and the HTTP cache settle before the warm start.
     await page.waitForTimeout(2000);
     await page.close();
@@ -685,7 +863,10 @@ async function run(app: App, issue: Fixture, n: number): Promise<Run> {
       await again.page.goto(app.issueUrl(COMMENT_ISSUE), { waitUntil: "commit" });
       await textReady(again.page, [issue.commentTitle]);
       await again.page.waitForTimeout(1500);
-      ({ shown: r.commentShown, saved: r.commentSaved } = await app.comment(again.page, `${PREFIX} ${app.name} ${n} ${Date.now()}`));
+      ({ shown: r.commentShown, saved: r.commentSaved } = await app.comment(
+        again.page,
+        `${PREFIX} ${app.name} ${n} ${Date.now()}`,
+      ));
       await again.page.waitForTimeout(500);
     } finally {
       await b2.close();
@@ -735,10 +916,26 @@ async function fixture(app: App, tokenFile: string, ws: string): Promise<Fixture
   const i = (await get(`/issues/${ISSUE}`)) as { title: string; state: string };
   const comments = (await get(`/issues/${ISSUE}/comments`)) as { comments?: { body: string }[] };
   const first = comments.comments?.find((c) => c.body.trim());
-  const words = (s: string) => s.replace(/[`*_[\]()#>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 28).replace(/\s\S*$/, "");
-  const labelled = ((await get(`/issues?project=${LIST}&q=${encodeURIComponent(`label:${LABEL}`)}&limit=500`)) as { issues: { key: string }[] }).issues.map((x) => x.key);
+  const words = (s: string) =>
+    s
+      .replace(/[`*_[\]()#>]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 28)
+      .replace(/\s\S*$/, "");
+  const labelled = (
+    (await get(`/issues?project=${LIST}&q=${encodeURIComponent(`label:${LABEL}`)}&limit=500`)) as {
+      issues: { key: string }[];
+    }
+  ).issues.map((x) => x.key);
   const commentTitle = ((await get(`/issues/${COMMENT_ISSUE}`)) as { title: string }).title;
-  return { key: ISSUE, state: i.state, fragments: [i.title, ...(first ? [words(first.body)] : [])], labelled, commentTitle };
+  return {
+    key: ISSUE,
+    state: i.state,
+    fragments: [i.title, ...(first ? [words(first.body)] : [])],
+    labelled,
+    commentTitle,
+  };
 }
 
 async function rest(app: App): Promise<Record<string, number>> {
@@ -785,10 +982,14 @@ const med = (all: number[]) => {
 const rsvaSpecs = need("RSVA_APPS")
   .split(";")
   .map((s) => s.trim().split(/\s+/) as [string, string, string]);
-const apps = [await plane(), ...rsvaSpecs.map(([n, o, t]) => rsva(n, o, t))].filter((a) => !ONLY || ONLY.includes(a.name));
+const apps = [await plane(), ...rsvaSpecs.map(([n, o, t]) => rsva(n, o, t))].filter(
+  (a) => !ONLY || ONLY.includes(a.name),
+);
 const [, refOrigin, refToken] = rsvaSpecs.at(-1)!;
 const fx = await fixture(rsva("ref", refOrigin, refToken), refToken, process.env.RSVA_WS ?? "plane-copy");
-console.log(`Issue ${fx.key} (${fx.state}): ready when the page shows ${JSON.stringify(fx.fragments)}; ${fx.labelled.length} ${LIST} issues carry ${LABEL}`);
+console.log(
+  `Issue ${fx.key} (${fx.state}): ready when the page shows ${JSON.stringify(fx.fragments)}; ${fx.labelled.length} ${LIST} issues carry ${LABEL}`,
+);
 
 const runs: Record<string, Run[]> = Object.fromEntries(apps.map((a) => [a.name, []]));
 const slow: Record<string, Slow[]> = Object.fromEntries(apps.map((a) => [a.name, []]));
@@ -798,14 +999,18 @@ try {
     for (const app of [...apps.slice(i % apps.length), ...apps.slice(0, i % apps.length)]) {
       const r = await run(app, fx, i + 1);
       runs[app.name]!.push(r);
-      console.log(`run ${i + 1} ${app.name}: list cold ${r.listCold.toFixed(0)} ms, warm ${r.listWarm.toFixed(0)} ms, issue cold ${r.issueCold.toFixed(0)} ms, board ${r.board.toFixed(0)} ms`);
+      console.log(
+        `run ${i + 1} ${app.name}: list cold ${r.listCold.toFixed(0)} ms, warm ${r.listWarm.toFixed(0)} ms, issue cold ${r.issueCold.toFixed(0)} ms, board ${r.board.toFixed(0)} ms`,
+      );
     }
   }
   for (let i = 0; i < SLOW_RUNS; i++) {
     for (const app of [...apps.slice(i % apps.length), ...apps.slice(0, i % apps.length)]) {
       const s = await slowRun(app, fx);
       slow[app.name]!.push(s);
-      console.log(`slow ${i + 1} ${app.name}: list cold ${s.listCold.toFixed(0)} ms, issue cold ${s.issueCold.toFixed(0)} ms`);
+      console.log(
+        `slow ${i + 1} ${app.name}: list cold ${s.listCold.toFixed(0)} ms, issue cold ${s.issueCold.toFixed(0)} ms`,
+      );
     }
   }
 } finally {
@@ -816,9 +1021,16 @@ for (const app of apps) restResults[app.name] = await rest(app);
 
 const names = apps.map((a) => a.name);
 const keys = Object.keys(runs[names[0]!]![0]!) as (keyof Run)[];
-const summary = Object.fromEntries(keys.map((k) => [k, Object.fromEntries(names.map((n) => [n, med(runs[n]!.map((r) => r[k]))]))]));
+const summary = Object.fromEntries(
+  keys.map((k) => [k, Object.fromEntries(names.map((n) => [n, med(runs[n]!.map((r) => r[k]))]))]),
+);
 const slowSummary = SLOW_RUNS
-  ? Object.fromEntries((["listCold", "issueCold"] as const).map((k) => [k, Object.fromEntries(names.map((n) => [n, med(slow[n]!.map((r) => r[k]))]))]))
+  ? Object.fromEntries(
+      (["listCold", "issueCold"] as const).map((k) => [
+        k,
+        Object.fromEntries(names.map((n) => [n, med(slow[n]!.map((r) => r[k]))])),
+      ]),
+    )
   : {};
 const rows = [
   ...keys.map((k) => [k, ...names.map((n) => summary[k]![n]!)]),
@@ -826,8 +1038,13 @@ const rows = [
   ...Object.keys(restResults[names[0]!]!).map((k) => [`rest.${k}`, ...names.map((n) => restResults[n]![k]!)]),
 ];
 const unit = (k: string) => (/Bytes|bytes/.test(k) ? "B" : /Requests|requests/.test(k) ? "n" : "ms");
-console.log(`\nMedian of ${RUNS} runs (slow pass: ${SLOW_RUNS}, REST: ${REST_RUNS}); list ${LIST}, switch to ${OTHER}, issue ${ISSUE}, search "${SEARCH}" → ${FOUND}, filter label ${LABEL}\n`);
-printTable(["metric", ...names], (rows as [string, ...number[]][]).map(([k, ...vs]) => [k, ...vs.map((v) => fmt(v, unit(k)))]));
+console.log(
+  `\nMedian of ${RUNS} runs (slow pass: ${SLOW_RUNS}, REST: ${REST_RUNS}); list ${LIST}, switch to ${OTHER}, issue ${ISSUE}, search "${SEARCH}" → ${FOUND}, filter label ${LABEL}\n`,
+);
+printTable(
+  ["metric", ...names],
+  (rows as [string, ...number[]][]).map(([k, ...vs]) => [k, ...vs.map((v) => fmt(v, unit(k)))]),
+);
 const out = process.env.PERF_OUT ?? join(ROOT, "perf/out/vs-plane.json");
 // Bun.write makes the folder.
 await Bun.write(
@@ -836,7 +1053,21 @@ await Bun.write(
     {
       date: new Date().toISOString(),
       apps: apps.map((a) => ({ name: a.name, origin: a.origin })),
-      target: { LIST, OTHER, ISSUE, COMMENT_ISSUE, SEARCH, FOUND, STATE, LABEL, ROWS, RUNS, SLOW_RUNS, REST_RUNS, SLOW },
+      target: {
+        LIST,
+        OTHER,
+        ISSUE,
+        COMMENT_ISSUE,
+        SEARCH,
+        FOUND,
+        STATE,
+        LABEL,
+        ROWS,
+        RUNS,
+        SLOW_RUNS,
+        REST_RUNS,
+        SLOW,
+      },
       fixture: { ...fx, labelled: fx.labelled.length },
       summary,
       slow: slowSummary,

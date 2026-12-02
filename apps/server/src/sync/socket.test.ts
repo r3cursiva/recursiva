@@ -7,7 +7,19 @@ import { createSession } from "../auth/sessions.ts";
 import { sha256 } from "../auth/secret.ts";
 import { createToken } from "../auth/tokens.ts";
 import { db, schema } from "../db.ts";
-import { addMember, asUser, Client, delay, importFixture, issueWithRefs, lastSyncId, ORIGIN, rawUpgrade, startServer, type Fixture } from "../test/helpers.ts";
+import {
+  addMember,
+  asUser,
+  Client,
+  delay,
+  importFixture,
+  issueWithRefs,
+  lastSyncId,
+  ORIGIN,
+  rawUpgrade,
+  startServer,
+  type Fixture,
+} from "../test/helpers.ts";
 import { reads, takeWrite } from "./limits.ts";
 import type { SyncSocket } from "./conn.ts";
 import { handleSocket } from "./socket.ts";
@@ -130,7 +142,12 @@ async function member(): Promise<Client> {
 const rejection = async (c: Client, ops: unknown) => {
   const id = randomUUID();
   c.send({ t: "tx", id, ops });
-  return (await c.next((f) => (f.t === "rej" || f.t === "ack") && f.id === id)) as { t: string; code?: string; msg?: string; wait?: number };
+  return (await c.next((f) => (f.t === "rej" || f.t === "ack") && f.id === id)) as {
+    t: string;
+    code?: string;
+    msg?: string;
+    wait?: number;
+  };
 };
 
 test("a browser session is held to the write budget too: ops and bytes a minute, refused before anything else", async () => {
@@ -176,22 +193,40 @@ test("views, inbox changes and marks are charged to the person's budgets: a sess
   await refused({ t: "inbox", at: "1970-01-01T00:00:00Z" }, "inbox");
   // Marks are writes: up to 500 rows each, held to the ops a minute that transactions are.
   expect(takeWrite(m.id, 3000, 0)).toBeTruthy();
-  await refused({ t: "mark", m: [{ issueId: refs.issue.id, readId: 1, archivedId: 0, snoozedId: 0, snoozedUntil: null }] }, "mark");
+  await refused(
+    { t: "mark", m: [{ issueId: refs.issue.id, readId: 1, archivedId: 0, snoozedId: 0, snoozedUntil: null }] },
+    "mark",
+  );
 });
 
 test("a reply to a socket that stopped reading closes it, as a delta does: the server's memory is not its buffer", () => {
   let sent = 0;
   let ended = 0;
-  const reader = { bufferedAmount: 2 ** 30, readyState: 1, OPEN: 1, CLOSING: 2, send: () => sent++, terminate: () => ended++, on: () => {}, ping: () => {} };
+  const reader = {
+    bufferedAmount: 2 ** 30,
+    readyState: 1,
+    OPEN: 1,
+    CLOSING: 2,
+    send: () => sent++,
+    terminate: () => ended++,
+    on: () => {},
+    ping: () => {},
+  };
   // The first reply is hello, sent as the socket opens.
-  handleSocket(reader as unknown as SyncSocket, { userId: ws.ownerId, via: "session", credentialId: randomUUID() }, async () => null);
+  handleSocket(
+    reader as unknown as SyncSocket,
+    { userId: ws.ownerId, via: "session", credentialId: randomUUID() },
+    async () => null,
+  );
   expect([sent, ended]).toStrictEqual([0, 1]);
 });
 
 test("a database error reaches the client as a bare 'internal', without the SQL", async () => {
   const c = await member();
   // A comment body is stored as written, and Postgres text takes no NUL (titles lose it to cleanName, PLNR-39).
-  const r = await rejection(c, [{ op: "create", m: "Comment", id: randomUUID(), set: { issueId: refs.issue.id, body: "nul \u0000 byte" } }]);
+  const r = await rejection(c, [
+    { op: "create", m: "Comment", id: randomUUID(), set: { issueId: refs.issue.id, body: "nul \u0000 byte" } },
+  ]);
   expect([r.code, r.msg]).toStrictEqual(["internal", "internal error"]);
   expect((await rejection(c, rename("after the error"))).t, "the connection stays usable").toBe("ack");
 });
@@ -201,7 +236,15 @@ test("a catch-up past the byte cap is a resync, read without loading the actions
   const body = "y".repeat(60_000);
   // 72 comments of 60 KB: 4.3 MB of log, over the 4 MiB cap.
   for (let i = 0; i < 6; i++) {
-    await applyTx(ws.workspaceId, ws.ownerId, randomUUID(), Array.from({ length: 12 }, () => ({ op: "create", m: "Comment", id: randomUUID(), set: { issueId: refs.issue.id, body } }) as Op));
+    await applyTx(
+      ws.workspaceId,
+      ws.ownerId,
+      randomUUID(),
+      Array.from(
+        { length: 12 },
+        () => ({ op: "create", m: "Comment", id: randomUUID(), set: { issueId: refs.issue.id, body } }) as Op,
+      ),
+    );
   }
   const c = await open();
   c.send({ t: "sub", ws: ws.slug, s: s0 });
@@ -237,9 +280,22 @@ test("a socket closes when its session or token reaches its expiry, not at the n
   const m = await addMember(ws.workspaceId, "member");
   const { token } = await createSession(m.id, "cli", "test");
   const soon = () => new Date(Date.now() + 1200).toISOString();
-  await db.update(schema.session).set({ expiresAt: soon() }).where(eq(schema.session.id, sha256(token)));
-  const { secret } = await createToken({ workspaceId: ws.workspaceId, userId: m.id, name: "short", scope: "write", createdById: null, expiresAt: new Date(Date.now() + 1200) });
-  const sockets = [await Client.open(server.url, { cookie: `rsva_sid=${token}`, origin: ORIGIN }), await Client.open(server.url, { authorization: `Bearer ${secret}` })];
+  await db
+    .update(schema.session)
+    .set({ expiresAt: soon() })
+    .where(eq(schema.session.id, sha256(token)));
+  const { secret } = await createToken({
+    workspaceId: ws.workspaceId,
+    userId: m.id,
+    name: "short",
+    scope: "write",
+    createdById: null,
+    expiresAt: new Date(Date.now() + 1200),
+  });
+  const sockets = [
+    await Client.open(server.url, { cookie: `rsva_sid=${token}`, origin: ORIGIN }),
+    await Client.open(server.url, { authorization: `Bearer ${secret}` }),
+  ];
   const closed = sockets.map((c) => c.closed);
   for (const c of sockets) {
     clients.push(c);
@@ -249,7 +305,6 @@ test("a socket closes when its session or token reaches its expiry, not at the n
   expect(await Promise.all(closed)).toStrictEqual([CLOSE_UNAUTHORIZED, CLOSE_UNAUTHORIZED]);
   expect(Date.now() - started < 3000, "within moments of the expiry").toBeTruthy();
 });
-
 
 /** The server still answers: an unhandled socket error would have ended the process, and this file with it. */
 async function serverAlive(): Promise<void> {

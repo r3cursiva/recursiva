@@ -48,7 +48,8 @@ const CPU = Number(process.env.PERF_CPU ?? 1);
 const REMOTE = process.env.PERF_URL?.replace(/\/+$/, "");
 const ORIGIN = REMOTE ?? `http://127.0.0.1:${PORT}`;
 const EDIT = !REMOTE || process.env.PERF_EDIT === "1";
-const cli = (...args: string[]) => exec([process.execPath, join(ROOT, "apps/server/src/cli/auth.ts"), ...args, "--ws", WS]).trim();
+const cli = (...args: string[]) =>
+  exec([process.execPath, join(ROOT, "apps/server/src/cli/auth.ts"), ...args, "--ws", WS]).trim();
 if (REMOTE && !process.env.PERF_TOKEN) throw new Error("PERF_URL needs PERF_TOKEN, an API token of the workspace");
 if (REMOTE && process.argv.includes("--update")) throw new Error("a remote measurement does not update the baseline");
 if (process.argv.includes("--update") && !process.env.CI) {
@@ -62,7 +63,9 @@ if (ownDb) process.env.DATABASE_URL = ownDb.url;
 /** The owner's session (cookie value on http) and a write token of the agent member; remotely, only the given token. */
 const SESSION = REMOTE ? "" : cli("session");
 const TOKEN = process.env.PERF_TOKEN ?? cli("token", "--name", "perf");
-const asOwner: Record<string, string> = REMOTE ? { authorization: `Bearer ${TOKEN}` } : { cookie: `rsva_sid=${SESSION}` };
+const asOwner: Record<string, string> = REMOTE
+  ? { authorization: `Bearer ${TOKEN}` }
+  : { cookie: `rsva_sid=${SESSION}` };
 
 interface Start {
   shell: number;
@@ -119,7 +122,12 @@ try {
     // real moves elsewhere.
     await ctx.addInitScript(() => {
       for (const t of ["pointerover", "pointerenter", "mouseover", "mouseenter"])
-        addEventListener(t, (e) => void ((e as MouseEvent).clientX === 0 && (e as MouseEvent).clientY === 0 && e.stopImmediatePropagation()), true);
+        addEventListener(
+          t,
+          (e) =>
+            void ((e as MouseEvent).clientX === 0 && (e as MouseEvent).clientY === 0 && e.stopImmediatePropagation()),
+          true,
+        );
     });
     await ctx.addCookies(REMOTE ? signInCookies(ORIGIN) : localCookies);
     contexts.push(ctx);
@@ -156,23 +164,83 @@ try {
     { key: "net.cold.shell", label: "cold: shell", value: m(cold, "shell"), unit: "ms", ratchet: false },
     { key: "net.cold.data", label: "cold: data ready", value: m(cold, "data"), unit: "ms", ratchet: false },
     { key: "net.cold.screen", label: "cold: list painted", value: m(cold, "screen"), unit: "ms", ratchet: false },
-    { key: "net.cold.screen.est", label: "cold: list painted + 3 RTT", value: m(cold, "screen") + setup, unit: "ms", ratchet: false },
+    {
+      key: "net.cold.screen.est",
+      label: "cold: list painted + 3 RTT",
+      value: m(cold, "screen") + setup,
+      unit: "ms",
+      ratchet: false,
+    },
     { key: "net.cold.hello", label: "cold: socket up", value: m(cold, "hello"), unit: "ms", ratchet: false },
     // Informational: Chromium serves the font from a cache shared even across launches in some runs, so the total
     // alternates by ~29 KB. What it is made of is gated exactly elsewhere: startup JS/CSS and fonts by perf:bundle, the
     // workspace snapshot just below.
-    { key: "net.cold.bytes", label: "cold: bytes over network (info)", value: m(cold, "bytes"), unit: "B", ratchet: false },
+    {
+      key: "net.cold.bytes",
+      label: "cold: bytes over network (info)",
+      value: m(cold, "bytes"),
+      unit: "B",
+      ratchet: false,
+    },
     { key: "net.snapshot.br", label: "workspace snapshot, brotli", value: snapshotBytes, unit: "B", ratchet: true },
     { key: "net.cold.requests", label: "cold: requests", value: m(cold, "requests"), unit: "n", ratchet: true },
-    { key: "net.warm.screen", label: "warm: list painted (norm.)", value: norm(m(warm, "screen")), unit: "ms", ratchet: false },
+    {
+      key: "net.warm.screen",
+      label: "warm: list painted (norm.)",
+      value: norm(m(warm, "screen")),
+      unit: "ms",
+      ratchet: false,
+    },
     { key: "net.warm.bytes", label: "warm: bytes over network", value: m(warm, "bytes"), unit: "B", ratchet: true },
-    { key: "net.fill.bytes", label: "kept activity, first fill (in the background)", value: m(cold, "fill"), unit: "B", ratchet: true },
-    issueOpen.length > 0 && { key: "net.issue", label: "issue from the list (norm.)", value: norm(med(issueOpen.map((o) => o.ms))), unit: "ms", ratchet: false },
-    issueOpen.length > 0 && { key: "net.issue.requests", label: "issue from the list: requests", value: med(issueOpen.map((o) => o.requests)), unit: "n", ratchet: true },
-    issuePage.length > 0 && { key: "net.issue.page", label: "issue page, warm (norm.)", value: norm(med(issuePage.map((o) => o.ms))), unit: "ms", ratchet: false },
-    issuePage.length > 0 && { key: "net.issue.page.requests", label: "issue page, warm: requests", value: med(issuePage.map((o) => o.requests)), unit: "n", ratchet: true },
-    nav.length > 0 && { key: "net.nav", label: "project switch (norm.)", value: norm(med(nav)), unit: "ms", ratchet: false },
-    edit.length > 0 && { key: "net.agent.edit", label: "agent edit visible", value: med(edit), unit: "ms", ratchet: false },
+    {
+      key: "net.fill.bytes",
+      label: "kept activity, first fill (in the background)",
+      value: m(cold, "fill"),
+      unit: "B",
+      ratchet: true,
+    },
+    issueOpen.length > 0 && {
+      key: "net.issue",
+      label: "issue from the list (norm.)",
+      value: norm(med(issueOpen.map((o) => o.ms))),
+      unit: "ms",
+      ratchet: false,
+    },
+    issueOpen.length > 0 && {
+      key: "net.issue.requests",
+      label: "issue from the list: requests",
+      value: med(issueOpen.map((o) => o.requests)),
+      unit: "n",
+      ratchet: true,
+    },
+    issuePage.length > 0 && {
+      key: "net.issue.page",
+      label: "issue page, warm (norm.)",
+      value: norm(med(issuePage.map((o) => o.ms))),
+      unit: "ms",
+      ratchet: false,
+    },
+    issuePage.length > 0 && {
+      key: "net.issue.page.requests",
+      label: "issue page, warm: requests",
+      value: med(issuePage.map((o) => o.requests)),
+      unit: "n",
+      ratchet: true,
+    },
+    nav.length > 0 && {
+      key: "net.nav",
+      label: "project switch (norm.)",
+      value: norm(med(nav)),
+      unit: "ms",
+      ratchet: false,
+    },
+    edit.length > 0 && {
+      key: "net.agent.edit",
+      label: "agent edit visible",
+      value: med(edit),
+      unit: "ms",
+      ratchet: false,
+    },
     !!server && { key: "server.mem", label: "server: own memory", value: mem, unit: "MB", ratchet: false },
   ];
   // Remotely nothing is ratcheted: the baseline is the local server on the fixture, a stand has other data and network.
@@ -186,7 +254,18 @@ try {
       `CPU benchmark ${cpu.ms.toFixed(0)} ms vs ${cpu.reference} ms on the reference Mac: (norm.) timings divided by ${factor.toFixed(2)}; ` +
       `raw switch ${nav.length ? `${med(nav).toFixed(0)} ms` : "—"}, raw warm ${m(warm, "screen").toFixed(0)} ms.\n`,
   );
-  check(REMOTE ? "net-remote" : "net", metrics, { origin: ORIGIN, profile: { LATENCY_MS, DOWN_BPS, UP_BPS, RUNS, CPU }, cpu: { ...cpu, factor }, target, cold, warm, nav, issueOpen, issuePage, edit });
+  check(REMOTE ? "net-remote" : "net", metrics, {
+    origin: ORIGIN,
+    profile: { LATENCY_MS, DOWN_BPS, UP_BPS, RUNS, CPU },
+    cpu: { ...cpu, factor },
+    target,
+    cold,
+    warm,
+    nav,
+    issueOpen,
+    issuePage,
+    edit,
+  });
 } finally {
   await server?.kill();
   await ownDb?.drop();
@@ -197,7 +276,9 @@ async function pickTargets() {
   const text = await (await fetch(`${ORIGIN}/sync/bootstrap?ws=${WS}`, { headers: asOwner })).text();
   const lines = parseNdjson<{ t: string; m?: string; c?: string[]; r?: unknown[][] }>(text);
   const rows = (m: string) =>
-    lines.filter((l) => l.t === "b" && l.m === m).flatMap((l) => l.r!.map((r) => Object.fromEntries(l.c!.map((c, i) => [c, r[i]])) as Record<string, any>));
+    lines
+      .filter((l) => l.t === "b" && l.m === m)
+      .flatMap((l) => l.r!.map((r) => Object.fromEntries(l.c!.map((c, i) => [c, r[i]])) as Record<string, any>));
   const projects = rows("Project");
   const issues = rows("Issue");
   const count = new Map<string, number>();
@@ -206,7 +287,10 @@ async function pickTargets() {
   if (!first || (!second && !REMOTE)) throw new Error(`workspace ${WS} needs at least two projects with issues`);
   const [issue, ...others] = issues.filter((i) => i.projectId === first.id);
   // Not the issue the edits hit: every run adds to its log, and a long enough log loads on open, not ahead.
-  const said = await firstComment(first.key as string, others.map((i) => i.number as number));
+  const said = await firstComment(
+    first.key as string,
+    others.map((i) => i.number as number),
+  );
   return {
     url: `${ORIGIN}/${WS}/projects/${first.key}/issues`,
     key: first.key as string,
@@ -233,7 +317,11 @@ async function firstComment(project: string, numbers: number[]): Promise<{ key: 
   }
   if (REMOTE || !numbers.length) throw new Error(`no issue of ${project} has a comment to wait for`);
   const text = "The first comment a perf run waits for";
-  const r = await fetch(url(numbers[0]!), { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ body: text }) });
+  const r = await fetch(url(numbers[0]!), {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify({ body: text }),
+  });
   if (!r.ok) throw new Error(`adding the comment to wait for failed: HTTP ${r.status}`);
   return { key: `${project}-${numbers[0]}`, text: text.slice(0, 24) };
 }
@@ -259,7 +347,11 @@ async function primeSnapshotCache(projectKey: string): Promise<number> {
 
 /** A new page on the owner's network profile (remotely, the real network), its Network domain on for the counts. */
 function throttled(ctx: BrowserContext) {
-  return profiledPage(ctx, { watch: true, cpu: CPU, ...(REMOTE ? {} : { network: { latency: LATENCY_MS, downloadThroughput: DOWN_BPS, uploadThroughput: UP_BPS } }) });
+  return profiledPage(ctx, {
+    watch: true,
+    cpu: CPU,
+    ...(REMOTE ? {} : { network: { latency: LATENCY_MS, downloadThroughput: DOWN_BPS, uploadThroughput: UP_BPS } }),
+  });
 }
 
 async function open(ctx: BrowserContext, url: string, isCold: boolean): Promise<{ start: Start; page: Page }> {
@@ -290,7 +382,12 @@ async function open(ctx: BrowserContext, url: string, isCold: boolean): Promise<
     // The fill comes after the first screen and apart from it (packages/sync fillFeeds), like the precache above; the
     // warm run needs it on disk.
     await mark(page, "rsva:feeds");
-    start.fill = await page.evaluate(() => (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).find((e) => e.name.includes("/sync/feeds"))?.transferSize ?? 0);
+    start.fill = await page.evaluate(
+      () =>
+        (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).find((e) =>
+          e.name.includes("/sync/feeds"),
+        )?.transferSize ?? 0,
+    );
     await page.close();
   }
   // Bytes and requests from the browser's own Resource Timing (transferSize: headers + encoded body). The CDP events
@@ -304,7 +401,12 @@ async function open(ctx: BrowserContext, url: string, isCold: boolean): Promise<
 
 /** Runs in the page: the navigation plus every resource it fetched, as the network delivered them. */
 function totals(): { bytes: number; requests: number } {
-  const entries = ([...performance.getEntriesByType("navigation"), ...performance.getEntriesByType("resource")] as PerformanceResourceTiming[]).filter((e) => !e.name.includes("/sync/feeds"));
+  const entries = (
+    [
+      ...performance.getEntriesByType("navigation"),
+      ...performance.getEntriesByType("resource"),
+    ] as PerformanceResourceTiming[]
+  ).filter((e) => !e.name.includes("/sync/feeds"));
   return { bytes: entries.reduce((n, e) => n + e.transferSize, 0), requests: entries.length };
 }
 
@@ -317,7 +419,10 @@ async function switchProject(page: Page, otherKey: string, key: string, rowKey: 
   for (const k of [otherKey, key]) {
     await page.evaluate(() => performance.clearMeasures("rsva:nav"));
     await page.click(`nav[aria-label="Sidebar"] a[href$="/projects/${k}"]`);
-    const h = await page.waitForFunction(() => performance.getEntriesByName("rsva:nav")[0]?.duration, null, { timeout: 10_000, polling: 16 });
+    const h = await page.waitForFunction(() => performance.getEntriesByName("rsva:nav")[0]?.duration, null, {
+      timeout: 10_000,
+      polling: 16,
+    });
     durations.push((await h.jsonValue()) as number);
   }
   await page.locator(`header a[href$="/projects/${key}/issues"]:visible`).first().click();
@@ -346,14 +451,19 @@ async function openIssue(page: Page, key: string, text: string): Promise<IssueOp
 }
 
 function historyRequests(page: Page): Promise<number> {
-  return page.evaluate(() => performance.getEntriesByType("resource").filter((e) => e.name.includes("/sync/history/")).length);
+  return page.evaluate(
+    () => performance.getEntriesByType("resource").filter((e) => e.name.includes("/sync/history/")).length,
+  );
 }
 
 /** Opens the issue's link in a new tab of a warm browser; the page's own clock, from navigation to its first comment. */
 async function openIssuePage(ctx: BrowserContext, key: string, text: string): Promise<IssueOpen> {
   const { page } = await throttled(ctx);
   await page.goto(`${ORIGIN}/${WS}/browse/${key}`, { waitUntil: "commit" });
-  const h = await page.waitForFunction((t) => document.body.textContent!.includes(t) && performance.now(), text, { timeout: 10_000, polling: "raf" });
+  const h = await page.waitForFunction((t) => document.body.textContent!.includes(t) && performance.now(), text, {
+    timeout: 10_000,
+    polling: "raf",
+  });
   const ms = (await h.jsonValue()) as number;
   const requests = await historyRequests(page);
   await page.close();
@@ -372,14 +482,23 @@ async function agentEdit(page: Page, issueKey: string, title: string): Promise<n
   const t0 = Date.now();
   const res = await patch(marker);
   if (!res.ok) throw new Error(`agent edit failed: ${res.status} ${await res.text()}`);
-  await page.waitForFunction((m) => document.body.textContent!.includes(m), marker, { timeout: 10_000, polling: "raf" });
+  await page.waitForFunction((m) => document.body.textContent!.includes(m), marker, {
+    timeout: 10_000,
+    polling: "raf",
+  });
   const ms = Date.now() - t0;
   await patch(title);
-  await page.waitForFunction((m) => !document.body.textContent!.includes(m), marker, { timeout: 10_000, polling: "raf" });
+  await page.waitForFunction((m) => !document.body.textContent!.includes(m), marker, {
+    timeout: 10_000,
+    polling: "raf",
+  });
   return ms;
 }
 
 async function mark(page: Page, name: string): Promise<number> {
-  const handle = await page.waitForFunction((n) => performance.getEntriesByName(n)[0]?.startTime, name, { timeout: 30_000, polling: 16 });
+  const handle = await page.waitForFunction((n) => performance.getEntriesByName(n)[0]?.startTime, name, {
+    timeout: 30_000,
+    polling: 16,
+  });
   return (await handle.jsonValue()) as number;
 }

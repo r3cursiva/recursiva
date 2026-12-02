@@ -39,7 +39,14 @@ class Account {
   onMe: ((me: AccountMe) => void) | null = null;
 
   constructor() {
-    makeAutoObservable<Account, "asked" | "known" | "sent" | "waiting" | "filled">(this, { asked: false, known: false, sent: false, waiting: false, filled: false, onMe: false });
+    makeAutoObservable<Account, "asked" | "known" | "sent" | "waiting" | "filled">(this, {
+      asked: false,
+      known: false,
+      sent: false,
+      waiting: false,
+      filled: false,
+      onMe: false,
+    });
   }
 
   private keep(s: AccountSettings): void {
@@ -51,10 +58,13 @@ class Account {
   private async take(s: AccountSettings, at: number): Promise<void> {
     this.known = true;
     // A snapshot's settings leave My work's sections out (undefined): the copy here stays.
-    if (this.sent === at && !this.waiting) runInAction(() => this.keep(s.myWork === undefined ? { ...s, myWork: this.settings.myWork ?? null } : s));
+    if (this.sent === at && !this.waiting)
+      runInAction(() => this.keep(s.myWork === undefined ? { ...s, myWork: this.settings.myWork ?? null } : s));
     if (!s.timeZone && !this.filled) {
       this.filled = true;
-      await this.update({ timeZone: deviceTimeZone() }).catch((e: unknown) => console.warn("rsva account: time zone not set:", e));
+      await this.update({ timeZone: deviceTimeZone() }).catch((e: unknown) =>
+        console.warn("rsva account: time zone not set:", e),
+      );
     }
   }
 
@@ -124,7 +134,9 @@ class Account {
    * the pool. Resolves with its hash.
    */
   async setPicture(picture: Blob | null): Promise<string | null> {
-    const r = picture ? await call<{ picture: string }>("PUT", "/auth/me/picture", picture) : await call<{ picture: null }>("DELETE", "/auth/me/picture");
+    const r = picture
+      ? await call<{ picture: string }>("PUT", "/auth/me/picture", picture)
+      : await call<{ picture: null }>("DELETE", "/auth/me/picture");
     return r.picture;
   }
 

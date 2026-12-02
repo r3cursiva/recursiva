@@ -23,13 +23,21 @@ export const THEME: Record<ThemeMode, { label: string; icon: typeof SunIcon }> =
   dark: { label: "Dark", icon: MoonIcon },
 };
 
-const footButton = "group/tip relative grid place-items-center rounded-[5px] border-0 text-ink-3 active:scale-94! strip:hidden";
+const footButton =
+  "group/tip relative grid place-items-center rounded-[5px] border-0 text-ink-3 active:scale-94! strip:hidden";
 
 /** Shows the theme in use; a click moves to the next one (system → light → dark). */
 const ThemeButton = observer(function ThemeButton() {
   const { label, icon: Icon } = THEME[theme.mode];
   return (
-    <Button type="button" variant="ghost" size="icon" aria-label={`Theme: ${label}. Switch to ${THEME[theme.next].label.toLowerCase()}`} className={footButton} onClick={() => theme.cycle()}>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={`Theme: ${label}. Switch to ${THEME[theme.next].label.toLowerCase()}`}
+      className={footButton}
+      onClick={() => theme.cycle()}
+    >
       <Icon className="size-4" />
       <Tip>Theme: {label}</Tip>
     </Button>
@@ -55,7 +63,7 @@ const AccountButton = observer(function AccountButton() {
       size="icon"
       aria-label={me ? `Account: ${me.name}` : "Account"}
       onPointerEnter={() => void loadEditChunk()}
-      className="group/tip relative grid size-[30px] place-items-center rounded-full border-0 strip:order-last hover:bg-transparent active:scale-94! aria-expanded:bg-transparent strip:h-[34px] strip:w-9 strip:rounded-[7px] strip:text-ink-2 strip:hover:bg-row-hover strip:hover:text-ink strip:data-popup-open:bg-row-hover"
+      className="group/tip relative grid size-[30px] place-items-center rounded-full border-0 hover:bg-transparent active:scale-94! aria-expanded:bg-transparent strip:order-last strip:h-[34px] strip:w-9 strip:rounded-[7px] strip:text-ink-2 strip:hover:bg-row-hover strip:hover:text-ink strip:data-popup-open:bg-row-hover"
       {...props}
     >
       <UserAvatar
@@ -84,7 +92,13 @@ const ConnectionDot = observer(function ConnectionDot() {
     <span
       className={cn(
         "size-1.5 shrink-0 rounded-full transition-transform duration-150 group-hover/tip:scale-133",
-        store.saveState === "stalled" ? "bg-warning" : store.connection === "online" ? "bg-success" : store.connection === "offline" ? "bg-warning strip:size-2 strip:shadow-[0_0_0_3px_var(--color-warning-bg)]" : "animate-pulse bg-rule-strong",
+        store.saveState === "stalled"
+          ? "bg-warning"
+          : store.connection === "online"
+            ? "bg-success"
+            : store.connection === "offline"
+              ? "bg-warning strip:size-2 strip:shadow-[0_0_0_3px_var(--color-warning-bg)]"
+              : "animate-pulse bg-rule-strong",
       )}
     />
   );
@@ -110,7 +124,10 @@ const FootStatus = observer(function FootStatus() {
       {...props}
       type="button"
       aria-label={`${label}: connection details`}
-      className={cn("group/tip relative -mr-2 flex h-7 min-w-0 flex-1 items-center justify-end gap-2 rounded-[5px] px-2 text-caption text-ink-3 outline-none focus-visible:ring-2 focus-visible:ring-ring strip:mr-0 strip:h-[26px] strip:flex-none strip:justify-center", quiet && "strip:hidden")}
+      className={cn(
+        "group/tip relative -mr-2 flex h-7 min-w-0 flex-1 items-center justify-end gap-2 rounded-[5px] px-2 text-caption text-ink-3 outline-none focus-visible:ring-2 focus-visible:ring-ring strip:mr-0 strip:h-[26px] strip:flex-none strip:justify-center",
+        quiet && "strip:hidden",
+      )}
     >
       <SyncStatus />
       <Tip>{label}</Tip>

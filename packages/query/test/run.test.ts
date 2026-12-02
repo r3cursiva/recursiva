@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { PRIORITIES, priorityName, priorityTitle } from "@rsva/schema/models";
-import { PRIORITY_KEYWORDS, PRIORITY_ORDER, runQuery, type Filter, type IssueGroup, type OrderBy } from "../src/index.ts";
+import {
+  PRIORITY_KEYWORDS,
+  PRIORITY_ORDER,
+  runQuery,
+  type Filter,
+  type IssueGroup,
+  type OrderBy,
+} from "../src/index.ts";
 import { ctx, display, issue, L, projectMap, S, U } from "./fixture.ts";
 
 const ids = (gs: IssueGroup[]) => gs.map((g) => [g.key, g.issues.map((i) => i.number)]);
@@ -8,12 +15,51 @@ const nums = (gs: IssueGroup[]) => gs.flatMap((g) => g.issues.map((i) => i.numbe
 const flat = (f: Filter, issues = ISSUES) => nums(runQuery(issues, f, display({ groupBy: "none" }), ctx()));
 
 const ISSUES = [
-  issue(1, { title: "Fix Caddy config", stateId: S.backlog.id, priority: 1, labelIds: [L.bug.id, L.security.id], assigneeIds: [U.alex.id] }),
-  issue(2, { title: "Dark mode", stateId: S.todo.id, priority: 2, labelIds: [L.bug.id], assigneeIds: [U.bot.id], dueDate: "2026-10-20" }),
-  issue(3, { title: "Backup to NAS1", stateId: S.progress.id, priority: 3, assigneeIds: [U.alex.id, U.bot.id], dueDate: "2026-11-05", startDate: "2026-10-01" }),
-  issue(4, { title: "Review the audit", stateId: S.review.id, priority: 0, dueDate: "2026-10-27", createdById: U.bot.id }),
-  issue(5, { title: "Sub-task of 3", stateId: S.done.id, priority: 4, parentId: "x", labelIds: [L.security.id], createdById: null }),
-  issue(6, { title: "Dropped", stateId: S.cancelled.id, priority: 2, labelIds: ["deleted-label"], assigneeIds: ["gone-user"] }),
+  issue(1, {
+    title: "Fix Caddy config",
+    stateId: S.backlog.id,
+    priority: 1,
+    labelIds: [L.bug.id, L.security.id],
+    assigneeIds: [U.alex.id],
+  }),
+  issue(2, {
+    title: "Dark mode",
+    stateId: S.todo.id,
+    priority: 2,
+    labelIds: [L.bug.id],
+    assigneeIds: [U.bot.id],
+    dueDate: "2026-10-20",
+  }),
+  issue(3, {
+    title: "Backup to NAS1",
+    stateId: S.progress.id,
+    priority: 3,
+    assigneeIds: [U.alex.id, U.bot.id],
+    dueDate: "2026-11-05",
+    startDate: "2026-10-01",
+  }),
+  issue(4, {
+    title: "Review the audit",
+    stateId: S.review.id,
+    priority: 0,
+    dueDate: "2026-10-27",
+    createdById: U.bot.id,
+  }),
+  issue(5, {
+    title: "Sub-task of 3",
+    stateId: S.done.id,
+    priority: 4,
+    parentId: "x",
+    labelIds: [L.security.id],
+    createdById: null,
+  }),
+  issue(6, {
+    title: "Dropped",
+    stateId: S.cancelled.id,
+    priority: 2,
+    labelIds: ["deleted-label"],
+    assigneeIds: ["gone-user"],
+  }),
 ];
 
 describe("filters", () => {
@@ -34,7 +80,10 @@ describe("filters", () => {
     expect(flat({ assignee: ["me"] })).toStrictEqual([1, 3]);
     expect(flat({ assignee: ["none"] })).toStrictEqual([4, 5]);
     expect(flat({ assignee: ["none", "me"] }), "OR within a key").toStrictEqual([1, 3, 4, 5]);
-    expect(nums(runQuery(ISSUES, { assignee: ["me"] }, display({ groupBy: "none" }), ctx({ me: null }))), "me without a user").toStrictEqual([]);
+    expect(
+      nums(runQuery(ISSUES, { assignee: ["me"] }, display({ groupBy: "none" }), ctx({ me: null }))),
+      "me without a user",
+    ).toStrictEqual([]);
   });
   test("label: ids and none", () => {
     expect(flat({ label: [L.security.id] })).toStrictEqual([1, 5]);
@@ -57,7 +106,8 @@ describe("filters", () => {
   });
   test("this-week re-resolves from the context's first day", () => {
     // today is Tuesday 2026-10-27 (fixture); due 2026-10-20 is last Tuesday, 2026-11-05 next Thursday.
-    const run = (weekStart: number) => nums(runQuery(ISSUES, { dueDate: { preset: "next-week" } }, display({ groupBy: "none" }), ctx({ weekStart })));
+    const run = (weekStart: number) =>
+      nums(runQuery(ISSUES, { dueDate: { preset: "next-week" } }, display({ groupBy: "none" }), ctx({ weekStart })));
     expect(run(1), "2026-11-02..2026-11-08").toStrictEqual([3]);
     expect(run(4), "weeks from Thursday: 2026-10-29..2026-11-04").toStrictEqual([]);
   });
@@ -82,14 +132,24 @@ describe("filters", () => {
     expect(flat({ createdAt: { from: "2026-10-27", to: "2026-10-27" } }, rows)).toStrictEqual(expected);
     if (new Date(2026, 9, 27).getTimezoneOffset() === 0) expect(expected).toStrictEqual([2, 3]);
     // In the person's zone (the server passes the Profile's): Sofia is UTC+2 after 2026-10-25, whatever the runner's zone.
-    const sofia = (f: Filter) => nums(runQuery(rows, f, display({ groupBy: "none" }), ctx({ timeZone: "Europe/Sofia" })));
-    expect(sofia({ createdAt: { from: "2026-10-27", to: "2026-10-27" } }), "[2026-10-26 22:00Z, 2026-10-27 22:00Z)").toStrictEqual([1, 2]);
+    const sofia = (f: Filter) =>
+      nums(runQuery(rows, f, display({ groupBy: "none" }), ctx({ timeZone: "Europe/Sofia" })));
+    expect(
+      sofia({ createdAt: { from: "2026-10-27", to: "2026-10-27" } }),
+      "[2026-10-26 22:00Z, 2026-10-27 22:00Z)",
+    ).toStrictEqual([1, 2]);
     expect(sofia({ createdAt: { from: "2026-10-28" } })).toStrictEqual([3, 4]);
-    expect(flat({ updatedAt: { from: "2026-10-05" } }, ISSUES).length).toStrictEqual(ISSUES.filter((i) => i.number % 27 >= 4).length);
+    expect(flat({ updatedAt: { from: "2026-10-05" } }, ISSUES).length).toStrictEqual(
+      ISSUES.filter((i) => i.number % 27 >= 4).length,
+    );
   });
   test("closed: the day it was completed on; an issue never closed is in no range, and is what none finds (RSVA-576)", () => {
     const noon = (day: string) => new Date(`${day}T12:00:00`).toISOString();
-    const rows = [issue(1, { completedAt: noon("2026-10-21") }), issue(2, { completedAt: noon("2026-10-22") }), issue(3, { completedAt: null })];
+    const rows = [
+      issue(1, { completedAt: noon("2026-10-21") }),
+      issue(2, { completedAt: noon("2026-10-22") }),
+      issue(3, { completedAt: null }),
+    ];
     expect(flat({ completedAt: { from: "2026-10-21", to: "2026-10-21" } }, rows)).toStrictEqual([1]);
     expect(flat({ completedAt: { from: "2026-10-22" } }, rows)).toStrictEqual([2]);
     expect(flat({ completedAt: { to: "2026-10-22" } }, rows)).toStrictEqual([1, 2]);
@@ -107,7 +167,9 @@ describe("filters", () => {
 
 describe("display", () => {
   test("show sub-issues off hides issues with a parent", () => {
-    expect(nums(runQuery(ISSUES, {}, display({ groupBy: "none", showSubIssues: false }), ctx()))).toStrictEqual([1, 2, 3, 4, 6]);
+    expect(nums(runQuery(ISSUES, {}, display({ groupBy: "none", showSubIssues: false }), ctx()))).toStrictEqual([
+      1, 2, 3, 4, 6,
+    ]);
   });
 
   test("group by state: Plane's group order, empty groups on demand", () => {
@@ -174,13 +236,17 @@ describe("display", () => {
       ["createdBy:none", [5]],
     ]);
     expect(ids(runQuery(ISSUES, {}, display({ groupBy: "none" }), ctx()))).toStrictEqual([["all", [1, 2, 3, 4, 5, 6]]]);
-    expect(ids(runQuery([], {}, display({ groupBy: "none", showEmptyGroups: true }), ctx()))).toStrictEqual([["all", []]]);
+    expect(ids(runQuery([], {}, display({ groupBy: "none", showEmptyGroups: true }), ctx()))).toStrictEqual([
+      ["all", []],
+    ]);
     expect(runQuery([], {}, display({ groupBy: "priority" }), ctx())).toStrictEqual([]);
   });
 
   test("group keys are stable across runs and data changes", () => {
     const a = runQuery(ISSUES, {}, display({ groupBy: "label" }), ctx()).map((g) => g.key);
-    const b = runQuery([...ISSUES].reverse(), { priority: [1, 2, 3, 4] }, display({ groupBy: "label" }), ctx()).map((g) => g.key);
+    const b = runQuery([...ISSUES].reverse(), { priority: [1, 2, 3, 4] }, display({ groupBy: "label" }), ctx()).map(
+      (g) => g.key,
+    );
     expect(b.filter((k) => a.includes(k))).toStrictEqual(b);
   });
 
@@ -197,13 +263,40 @@ describe("display", () => {
 
 describe("order", () => {
   const rows = [
-    issue(1, { sortOrder: "b", priority: 3, dueDate: null, startDate: "2026-10-03", createdAt: "2026-10-01 10:00:00+00", updatedAt: "2026-10-09T00:00:00.000Z" }),
-    issue(2, { sortOrder: "B", priority: 0, dueDate: "2026-10-10", startDate: null, createdAt: "2026-10-03T10:00:00.000Z", updatedAt: "2026-10-02 00:00:00+00" }),
-    issue(3, { sortOrder: "a", priority: 1, dueDate: "2026-10-05", startDate: "2026-10-01", createdAt: "2026-10-02 10:00:00.5+00", updatedAt: "2026-10-05 00:00:00+00" }),
-    issue(4, { sortOrder: "a0", priority: 3, dueDate: null, startDate: null, createdAt: "2026-10-02 10:00:00+00", updatedAt: "2026-10-01 00:00:00+00" }),
+    issue(1, {
+      sortOrder: "b",
+      priority: 3,
+      dueDate: null,
+      startDate: "2026-10-03",
+      createdAt: "2026-10-01 10:00:00+00",
+      updatedAt: "2026-10-09T00:00:00.000Z",
+    }),
+    issue(2, {
+      sortOrder: "B",
+      priority: 0,
+      dueDate: "2026-10-10",
+      startDate: null,
+      createdAt: "2026-10-03T10:00:00.000Z",
+      updatedAt: "2026-10-02 00:00:00+00",
+    }),
+    issue(3, {
+      sortOrder: "a",
+      priority: 1,
+      dueDate: "2026-10-05",
+      startDate: "2026-10-01",
+      createdAt: "2026-10-02 10:00:00.5+00",
+      updatedAt: "2026-10-05 00:00:00+00",
+    }),
+    issue(4, {
+      sortOrder: "a0",
+      priority: 3,
+      dueDate: null,
+      startDate: null,
+      createdAt: "2026-10-02 10:00:00+00",
+      updatedAt: "2026-10-01 00:00:00+00",
+    }),
   ];
-  const order = (orderBy: OrderBy) =>
-    nums(runQuery(rows, {}, display({ groupBy: "none", orderBy }), ctx()));
+  const order = (orderBy: OrderBy) => nums(runQuery(rows, {}, display({ groupBy: "none", orderBy }), ctx()));
 
   test("manual compares code units, not locale: uppercase before lowercase", () => {
     expect(order("manual")).toStrictEqual([2, 3, 4, 1]);

@@ -14,7 +14,7 @@ export async function calibrate(browser: Browser): Promise<{ ms: number; referen
     const run = () => {
       const t = performance.now();
       let seed = 1;
-      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const rows = Array.from({ length: 100_000 }, (_, i) => ({ id: i, key: rnd().toString(36), n: rnd() }));
       rows.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
       JSON.parse(JSON.stringify(rows.slice(0, 20_000)));
@@ -28,7 +28,6 @@ export async function calibrate(browser: Browser): Promise<{ ms: number; referen
   const budgets = (await Bun.file(join(ROOT, "perf/budgets.json")).json()) as { cpuReferenceMs?: number };
   return { ms, reference: budgets.cpuReferenceMs ?? ms };
 }
-
 
 /** Slowdown of this machine against the reference, never below 1. */
 export const slowdown = (c: { ms: number; reference: number }) => Math.max(1, c.ms / c.reference);

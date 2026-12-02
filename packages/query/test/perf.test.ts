@@ -7,7 +7,8 @@ import { assertLinear } from "@rsva/test-kit";
 import { DEFAULT_DISPLAY, parseQuery, runQuery, type DisplayOptions, type Filter } from "../src/index.ts";
 import { bigProject, ctx, L, S } from "./fixture.ts";
 
-const sorted = (n: number) => bigProject(n).sort((a, b) => (a.sortOrder < b.sortOrder ? -1 : a.sortOrder > b.sortOrder ? 1 : 0));
+const sorted = (n: number) =>
+  bigProject(n).sort((a, b) => (a.sortOrder < b.sortOrder ? -1 : a.sortOrder > b.sortOrder ? 1 : 0));
 const issues = sorted(10_000);
 const c = ctx();
 const d = (over: Partial<DisplayOptions>): DisplayOptions => ({ ...DEFAULT_DISPLAY, showEmptyGroups: true, ...over });
@@ -27,7 +28,11 @@ const CASES: [string, Filter, DisplayOptions][] = [
   ["no filter, by state", {}, d({})],
   ["state + priority", { state: [S.todo.id, S.progress.id], priority: [1, 2] }, d({})],
   ["text", { text: "deploy caddy" }, d({ groupBy: "priority" })],
-  ["labels, by labels, priority order", { label: [L.bug.id, L.security.id] }, d({ groupBy: "label", orderBy: "priority" })],
+  [
+    "labels, by labels, priority order",
+    { label: [L.bug.id, L.security.id] },
+    d({ groupBy: "label", orderBy: "priority" }),
+  ],
   ["me, by assignee, due order", { assignee: ["me"] }, d({ groupBy: "assignee", orderBy: "dueDate" })],
   ["created last 30 days, created order", { createdAt: { preset: "last-30-days" } }, d({ orderBy: "createdAt" })],
 ];
@@ -47,6 +52,7 @@ test("10k issues: groups hold every matching issue exactly once per group value"
 });
 
 test("parsing a long query is instant", () => {
-  const q = 'state:Todo,"In Review",Done assignee:me,none priority:high,urgent label:bug,security due:next-2-weeks fix "dark mode"';
+  const q =
+    'state:Todo,"In Review",Done assignee:me,none priority:high,urgent label:bug,security due:next-2-weeks fix "dark mode"';
   expect(median(() => parseQuery(q, c)) < 2).toBeTruthy();
 });

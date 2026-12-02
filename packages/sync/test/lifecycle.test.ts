@@ -16,7 +16,12 @@ test("archive moves the issue to its shelf at once; archiving it again sends not
   store.updateIssue(A, { archivedAt: "2026-10-29T11:00:00Z" });
   const sent = socket().frames("tx");
   expect(sent.length, "already archived: not a change").toBe(1);
-  socket().push({ t: "rej", id: sent[0]!.id, code: "invalid", msg: "only completed or cancelled issues can be archived" });
+  socket().push({
+    t: "rej",
+    id: sent[0]!.id,
+    code: "invalid",
+    msg: "only completed or cancelled issues can be archived",
+  });
   expect(ids(store.issuesOf(PROJECT)).includes(A)).toBeTruthy();
   expect(store.issuesOf(PROJECT, "archived")).toStrictEqual([]);
   store.dispose();
@@ -73,14 +78,30 @@ test("Delete permanently (RSVA-457): a live issue sends nothing; one in the tras
   expect(sent.at(-1)!.ops).toStrictEqual([{ op: "delete", m: "Issue", id: A }]);
   expect(store.issues.get(A)).toBe(undefined);
   expect(store.issuesOf(PROJECT, "deleted")).toStrictEqual([]);
-  socket().push({ t: "rej", id: sent.at(-1)!.id, code: "forbidden", msg: "only the issue's creator or an admin deletes it permanently" });
+  socket().push({
+    t: "rej",
+    id: sent.at(-1)!.id,
+    code: "forbidden",
+    msg: "only the issue's creator or an admin deletes it permanently",
+  });
   expect(ids(store.issuesOf(PROJECT, "deleted"))).toStrictEqual([A]);
   store.dispose();
 });
 
 test("an issue deleted for good elsewhere goes from the copy with its links", async () => {
   const { store, socket } = await online();
-  socket().push({ t: "d", a: [{ id: 11, m: "Attachment", mid: "a1", a: "I", d: { issueId: A, url: "https://example.com/a", title: "a link", kind: "link" } }] });
+  socket().push({
+    t: "d",
+    a: [
+      {
+        id: 11,
+        m: "Attachment",
+        mid: "a1",
+        a: "I",
+        d: { issueId: A, url: "https://example.com/a", title: "a link", kind: "link" },
+      },
+    ],
+  });
   expect(store.attachmentsOf(A).length).toBe(1);
   socket().push({ t: "d", a: [{ id: 12, m: "Issue", mid: A, a: "D", d: { projectId: PROJECT } }] });
   expect(store.issues.get(A)).toBe(undefined);

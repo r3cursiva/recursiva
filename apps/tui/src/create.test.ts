@@ -6,7 +6,11 @@ import { draftCard, draftOf, type Creating, type CreateSource } from "./create.t
 const P = "00000000-0000-4000-8000-000000000001";
 
 /** Another project's label of the same name, first in the map: a line of PLNR must not find it. */
-const OTHER_BUG = { ...L.bug, id: "00000000-0000-4000-8000-000000000999", projectId: "00000000-0000-4000-8000-000000000002" };
+const OTHER_BUG = {
+  ...L.bug,
+  id: "00000000-0000-4000-8000-000000000999",
+  projectId: "00000000-0000-4000-8000-000000000002",
+};
 
 function source(issues: ReturnType<typeof issue>[]): CreateSource {
   const states = Object.values(S);
@@ -31,7 +35,14 @@ function source(issues: ReturnType<typeof issue>[]): CreateSource {
   } as unknown as CreateSource;
 }
 
-const line = (text: string, over: Partial<Creating> = {}): Creating => ({ text, projectId: P, parentId: null, description: "", completion: 0, ...over });
+const line = (text: string, over: Partial<Creating> = {}): Creating => ({
+  text,
+  projectId: P,
+  parentId: null,
+  description: "",
+  completion: 0,
+  ...over,
+});
 
 test("the line's fields and title go on the draft; without a state it gets the project's default, without #KEY the issue's project", () => {
   const s = source([]);
@@ -42,15 +53,22 @@ test("the line's fields and title go on the draft; without a state it gets the p
     error: null,
   });
   expect(draftOf(s, line("Ready state:Todo")).set.stateId, "the person sets a state only people set").toBe(S.todo.id);
-  expect(draftOf(s, line("Fix +bug")).set.labelIds, "the project's own label, not another's of the same name").toStrictEqual([L.bug.id]);
-  expect(draftOf(s, line("Anything", { projectId: null })).error).toStrictEqual("Which project? Name it with #, as #web.");
+  expect(
+    draftOf(s, line("Fix +bug")).set.labelIds,
+    "the project's own label, not another's of the same name",
+  ).toStrictEqual([L.bug.id]);
+  expect(draftOf(s, line("Anything", { projectId: null })).error).toStrictEqual(
+    "Which project? Name it with #, as #web.",
+  );
 });
 
 test("a sub-issue is under its parent; a typo is the draft's error and keeps the rest", () => {
   const parent = issue(12, { title: "Parent" });
   const s = source([parent]);
   expect(draftOf(s, line("Child", { parentId: parent.id })).set.parentId).toBe(parent.id);
-  expect(draftOf(s, line("Child parent:PLNR-12")).set.parentId, "parent: in the line finds it in the copy").toBe(parent.id);
+  expect(draftOf(s, line("Child parent:PLNR-12")).set.parentId, "parent: in the line finds it in the copy").toBe(
+    parent.id,
+  );
   const typo = draftOf(s, line("Fix it !urgnt"));
   expect(typo.error!).toMatch(/Did you mean !urgent\?/);
   expect(typo.title).toBe("Fix it");
@@ -65,7 +83,9 @@ test("the card is the issue as it will be created, with open issues that look li
   expect(shown.card.title).toBe("Fix the sign in page");
   expect(shown.card.state.name).toBe("Backlog");
   expect(shown.card.priority).toBe(2);
-  expect(shown.card.description).toBe("Steps first.\n\nOpen issues that look like it:\n\n- PLNR-7 Fix the sign-in page");
+  expect(shown.card.description).toBe(
+    "Steps first.\n\nOpen issues that look like it:\n\n- PLNR-7 Fix the sign-in page",
+  );
   // Before a title: how to write the line.
   const empty = line("");
   expect(draftCard(s, empty, draftOf(s, empty), 0)!.card.description).toMatch(/^Type a title\. #project @person/);

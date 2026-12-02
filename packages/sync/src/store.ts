@@ -4,12 +4,70 @@
 // The engine (client.ts, owned by the sync engine work) implements it on top of the snapshot, IndexedDB and the
 // WebSocket log. Reads never touch the network: they come from the in-memory pool.
 import type { Role } from "@rsva/policy";
-import type { HistoryEntry, HistoryLevel, InboxEvent, InboxKind, InboxMark, ProjectComment, ProjectHistoryEntry, ProjectSettingEntry, PinRef, SavedView, SidebarGroups, ViewFields } from "@rsva/protocol";
-import type { AssignableRole, Attachment, Comment, Cycle, CyclePatch, Decision, DecisionAnswer, DocJSON, Document, GithubLink, Issue, IssuePatch, IssueUpdate, Label, LabelPatch, Project, ProjectCreate, ProjectPatch, RelationType, StateGroup, StatePatch, User, WorkflowState, WorkspaceInfo, WorkspacePatch } from "@rsva/schema/models";
+import type {
+  HistoryEntry,
+  HistoryLevel,
+  InboxEvent,
+  InboxKind,
+  InboxMark,
+  ProjectComment,
+  ProjectHistoryEntry,
+  ProjectSettingEntry,
+  PinRef,
+  SavedView,
+  SidebarGroups,
+  ViewFields,
+} from "@rsva/protocol";
+import type {
+  AssignableRole,
+  Attachment,
+  Comment,
+  Cycle,
+  CyclePatch,
+  Decision,
+  DecisionAnswer,
+  DocJSON,
+  Document,
+  GithubLink,
+  Issue,
+  IssuePatch,
+  IssueUpdate,
+  Label,
+  LabelPatch,
+  Project,
+  ProjectCreate,
+  ProjectPatch,
+  RelationType,
+  StateGroup,
+  StatePatch,
+  User,
+  WorkflowState,
+  WorkspaceInfo,
+  WorkspacePatch,
+} from "@rsva/schema/models";
 
 import type { IssueRelations, IssueShelf } from "./pool.ts";
 
-export type { Attachment, Comment, DocJSON, Document, GithubLink, HistoryEntry, HistoryLevel, InboxEvent, InboxKind, InboxMark, IssueRelations, IssueShelf, ProjectComment, ProjectHistoryEntry, ProjectSettingEntry, RelationType, SavedView, ViewFields };
+export type {
+  Attachment,
+  Comment,
+  DocJSON,
+  Document,
+  GithubLink,
+  HistoryEntry,
+  HistoryLevel,
+  InboxEvent,
+  InboxKind,
+  InboxMark,
+  IssueRelations,
+  IssueShelf,
+  ProjectComment,
+  ProjectHistoryEntry,
+  ProjectSettingEntry,
+  RelationType,
+  SavedView,
+  ViewFields,
+};
 
 /** A top-level comment with its replies, both oldest first. */
 export interface CommentThread {

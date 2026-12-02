@@ -48,7 +48,12 @@ function SignedIn({ view, secret }: { view: InviteView; secret: string }) {
       <Invite view={view} />
       {me === view.email ? (
         <div className="flex flex-col gap-2">
-          <Button type="button" size="lg" disabled={busy} onClick={() => void run(() => join(secret), { leaves: true })}>
+          <Button
+            type="button"
+            size="lg"
+            disabled={busy}
+            onClick={() => void run(() => join(secret), { leaves: true })}
+          >
             Join {view.workspace.name}
           </Button>
           <p className="m-0 text-center text-caption text-ink-3">Signed in as {me}</p>
@@ -56,15 +61,23 @@ function SignedIn({ view, secret }: { view: InviteView; secret: string }) {
       ) : (
         <div className="flex flex-col gap-3">
           <p className="m-0 text-label text-ink-2">
-            This invite is for <span className="font-mono text-ink">{view.email}</span>. You are signed in as <span className="font-mono text-ink">{me}</span>.
+            This invite is for <span className="font-mono text-ink">{view.email}</span>. You are signed in as{" "}
+            <span className="font-mono text-ink">{me}</span>.
           </p>
-          <Button type="button" size="lg" disabled={busy} onClick={() => void run(() => signOut(paths.join(secret)), { leaves: true })}>
+          <Button
+            type="button"
+            size="lg"
+            disabled={busy}
+            onClick={() => void run(() => signOut(paths.join(secret)), { leaves: true })}
+          >
             Sign out and continue as {view.email}
           </Button>
           <a href="/" className={buttonVariants({ variant: "outline", size: "lg" })}>
             Stay as {me}
           </a>
-          <p className="m-0 text-caption text-ink-3">To join with this account, ask {view.invitedBy ?? "an admin"} to invite {me}.</p>
+          <p className="m-0 text-caption text-ink-3">
+            To join with this account, ask {view.invitedBy ?? "an admin"} to invite {me}.
+          </p>
         </div>
       )}
       {error && (
@@ -86,7 +99,8 @@ function Invite({ view }: { view: InviteView }) {
         {view.invitedBy ? `${view.invitedBy} invited you to ${w.name}` : `You are invited to ${w.name}`}
       </h1>
       <p className="m-0 text-label text-ink-3">
-        {w.members} {w.members === 1 ? "member" : "members"} · you join as {view.role === "admin" ? "an admin" : "a member"}
+        {w.members} {w.members === 1 ? "member" : "members"} · you join as{" "}
+        {view.role === "admin" ? "an admin" : "a member"}
       </p>
     </div>
   );
@@ -97,7 +111,9 @@ function Dead() {
     <Frame>
       <div className="flex flex-col gap-1.5">
         <h1 className="m-0 text-title-md font-semibold">This invite link no longer works</h1>
-        <p className="m-0 text-label text-ink-2">It was revoked, already used, or ran out after 7 days. Ask the person who invited you for a new one.</p>
+        <p className="m-0 text-label text-ink-2">
+          It was revoked, already used, or ran out after 7 days. Ask the person who invited you for a new one.
+        </p>
       </div>
       <a href="/" className={buttonVariants({ variant: "outline", size: "lg" })}>
         Go to your workspaces

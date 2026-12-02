@@ -16,7 +16,17 @@ export const QueryInput = observer(function QueryInput({ view, autoFocus }: { vi
  * A query line over any text: `apply` takes each keystroke and answers with the query's errors. The View panel's ties it to
  * a list; a home widget's settings (RSVA-523) to the widget's query.
  */
-export const QueryLine = observer(function QueryLine({ text, apply, autoFocus, id }: { text: string; apply: (draft: string) => QueryError[]; autoFocus: boolean; id?: string }) {
+export const QueryLine = observer(function QueryLine({
+  text,
+  apply,
+  autoFocus,
+  id,
+}: {
+  text: string;
+  apply: (draft: string) => QueryError[];
+  autoFocus: boolean;
+  id?: string;
+}) {
   const [editing, setEditing] = useState<{ draft: string; before: string; errors: QueryError[] } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -30,7 +40,8 @@ export const QueryLine = observer(function QueryLine({ text, apply, autoFocus, i
   const errors = editing?.errors ?? [];
   const typing = errors.find((e) => e.end === draft.length && !/\s$/.test(draft));
   const problems = errors.filter((e) => e !== typing);
-  const replace = (e: QueryError, s: string) => change(`${draft.slice(0, e.start)}${s}${draft.slice(e.end)}${e === typing ? " " : ""}`);
+  const replace = (e: QueryError, s: string) =>
+    change(`${draft.slice(0, e.start)}${s}${draft.slice(e.end)}${e === typing ? " " : ""}`);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex h-8 items-center gap-2 rounded-md border border-control-border bg-field px-2 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring">
@@ -50,7 +61,8 @@ export const QueryLine = observer(function QueryLine({ text, apply, autoFocus, i
               apply(editing.before);
               setEditing(null);
               input.current?.blur();
-            } else if ((e.key === "Enter" || e.key === "Tab") && typing?.suggestions[0]) replace(typing, typing.suggestions[0]);
+            } else if ((e.key === "Enter" || e.key === "Tab") && typing?.suggestions[0])
+              replace(typing, typing.suggestions[0]);
             else if (e.key === "Enter") input.current?.blur();
             else return;
             e.preventDefault();
@@ -62,7 +74,10 @@ export const QueryLine = observer(function QueryLine({ text, apply, autoFocus, i
       </div>
       {typing && typing.suggestions.length > 0 && <Suggestions error={typing} onPick={replace} label="Complete:" />}
       {problems.map((e) => (
-        <div key={`${e.start}:${e.message}`} className="flex flex-wrap items-center gap-1.5 text-caption text-destructive">
+        <div
+          key={`${e.start}:${e.message}`}
+          className="flex flex-wrap items-center gap-1.5 text-caption text-destructive"
+        >
           <span>{e.message}.</span>
           {e.suggestions.length > 0 && <Suggestions error={e} onPick={replace} label="Did you mean" />}
         </div>
@@ -71,7 +86,15 @@ export const QueryLine = observer(function QueryLine({ text, apply, autoFocus, i
   );
 });
 
-function Suggestions({ error, onPick, label }: { error: QueryError; onPick: (e: QueryError, s: string) => void; label: string }) {
+function Suggestions({
+  error,
+  onPick,
+  label,
+}: {
+  error: QueryError;
+  onPick: (e: QueryError, s: string) => void;
+  label: string;
+}) {
   return (
     <span className="flex flex-wrap items-center gap-1 text-caption text-ink-3">
       {label}
@@ -83,7 +106,7 @@ function Suggestions({ error, onPick, label }: { error: QueryError; onPick: (e: 
           // Keep the focus in the input.
           onMouseDown={(ev) => ev.preventDefault()}
           onClick={() => onPick(error, s)}
-          className="h-auto rounded-xs px-1.5 font-mono text-[12px]/[1.4] font-normal text-ink max-md:h-auto max-md:px-1.5 max-md:text-[13px] transition-none active:scale-100!"
+          className="h-auto rounded-xs px-1.5 font-mono text-[12px]/[1.4] font-normal text-ink transition-none active:scale-100! max-md:h-auto max-md:px-1.5 max-md:text-[13px]"
         >
           {s}
         </Button>

@@ -10,13 +10,22 @@ export interface GithubDeed {
   closing: boolean;
 }
 
-const VERB: Record<GithubDeed["verb"], string> = { branch: "created", opened: "opened", ready: "marked ready", merged: "merged", pushed: "pushed" };
+const VERB: Record<GithubDeed["verb"], string> = {
+  branch: "created",
+  opened: "opened",
+  ready: "marked ready",
+  merged: "merged",
+  pushed: "pushed",
+};
 
 /**
  * The feed line of what GitHub did. The server sends an event with no state move only for a merge or a pushed commit, so
  * those are the lines besides the move: who starts the line, and the verb after what it is about.
  */
-export function githubWords(gh: GithubDeed, moved: boolean): { line: "moved" | "merged" | "pushed"; who: string | null; verb: string; stays: boolean } {
+export function githubWords(
+  gh: GithubDeed,
+  moved: boolean,
+): { line: "moved" | "merged" | "pushed"; who: string | null; verb: string; stays: boolean } {
   const verb = VERB[gh.verb];
   if (moved) return { line: "moved", who: "GitHub", verb, stays: false };
   if (gh.verb === "merged") return { line: "merged", who: null, verb, stays: !gh.closing };

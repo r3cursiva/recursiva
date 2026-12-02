@@ -82,7 +82,10 @@ export function randomCreature(random: () => number, tone: AvatarTone): Creature
 }
 
 /** The creature a name gives: the same name, the same creature, on the tone the name already had; always two eyes. */
-export const creatureOfName = (name: string): Creature => ({ ...randomCreature(seeded(hash(name)), avatarTone(name)), eyes: 2 });
+export const creatureOfName = (name: string): Creature => ({
+  ...randomCreature(seeded(hash(name)), avatarTone(name)),
+  eyes: 2,
+});
 
 /** FNV-1a: avatarTone's hash is too weak to seed nine numbers. */
 function hash(s: string): number {
@@ -118,8 +121,12 @@ export function creatureShape(c: Creature): CreatureShape {
 const shapes = new Map<string, CreatureShape>();
 
 function draw(c: Creature): CreatureShape {
-  const spike = c.spike / 100, lobes = c.lobes / 100, size = c.size / 100;
-  const n1 = towards(12, 0.2, spike), n2 = towards(15, 1.7, spike), n3 = n2 * (1 + (c.wobble / 100) * 0.7);
+  const spike = c.spike / 100,
+    lobes = c.lobes / 100,
+    size = c.size / 100;
+  const n1 = towards(12, 0.2, spike),
+    n2 = towards(15, 1.7, spike),
+    n3 = n2 * (1 + (c.wobble / 100) * 0.7);
   const radii: number[] = [];
   let max = 0;
   for (let i = 0; i < SAMPLES; i++) {
@@ -145,13 +152,34 @@ function draw(c: Creature): CreatureShape {
   const er = (c.eyes === 3 ? 6.5 : c.eyes === 1 ? 10 : 8.2) * k;
   const gx = (7 + (c.gap / 100) * 11) * k;
   const at: [number, number][] =
-    c.eyes === 1 ? [[50, cy]]
-    : c.eyes === 2 ? [[50 - gx, cy], [50 + gx, cy]]
-    : c.eyes === 3 ? [[50 - gx, cy + 3 * k], [50 + gx, cy + 3 * k], [50, cy - er * 1.5]]
-    : [];
-  const eyes = at.map(([x, y]) => ({ x: round1(x), y: round1(y), r: round1(er), px: round1(x + (c.look / 100) * er * 0.4), py: round1(y + er * 0.12), pr: round1(er * 0.52) }));
+    c.eyes === 1
+      ? [[50, cy]]
+      : c.eyes === 2
+        ? [
+            [50 - gx, cy],
+            [50 + gx, cy],
+          ]
+        : c.eyes === 3
+          ? [
+              [50 - gx, cy + 3 * k],
+              [50 + gx, cy + 3 * k],
+              [50, cy - er * 1.5],
+            ]
+          : [];
+  const eyes = at.map(([x, y]) => ({
+    x: round1(x),
+    y: round1(y),
+    r: round1(er),
+    px: round1(x + (c.look / 100) * er * 0.4),
+    py: round1(y + er * 0.12),
+    pr: round1(er * 0.52),
+  }));
 
-  const w = (c.eyes ? 7 : 11) * k, y = cy + (c.eyes ? er : 0) + 9 * k;
-  const mouth = { d: `M${round1(50 - w)} ${round1(y)}Q50 ${round1(y + (c.mood / 100) * 12 * k)} ${round1(50 + w)} ${round1(y)}`, width: round1(2.8 * k) };
+  const w = (c.eyes ? 7 : 11) * k,
+    y = cy + (c.eyes ? er : 0) + 9 * k;
+  const mouth = {
+    d: `M${round1(50 - w)} ${round1(y)}Q50 ${round1(y + (c.mood / 100) * 12 * k)} ${round1(50 + w)} ${round1(y)}`,
+    width: round1(2.8 * k),
+  };
   return { body, eyes, mouth };
 }

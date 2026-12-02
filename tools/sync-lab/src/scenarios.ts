@@ -34,12 +34,34 @@ const pendingZero = (c: Computer) => c.store.pendingCount === 0;
 /** Everything on all computers has reached the server, and each holds the same log position. */
 async function settled(lab: Lab, ...cs: Computer[]): Promise<void> {
   const ms = Math.max(lab.bound, 15_000) * 3;
-  await until(() => cs.every((c) => online(c) && pendingZero(c)), ms, `all sent: ${cs.map((c) => `${c.name} ${c.store.connection} pending ${c.store.pendingCount}`).join(", ")}`);
-  await until(() => new Set(cs.map((c) => c.store.lastSyncId)).size === 1, ms, `same position: ${cs.map((c) => c.store.lastSyncId).join(", ")}`);
+  await until(
+    () => cs.every((c) => online(c) && pendingZero(c)),
+    ms,
+    `all sent: ${cs.map((c) => `${c.name} ${c.store.connection} pending ${c.store.pendingCount}`).join(", ")}`,
+  );
+  await until(
+    () => new Set(cs.map((c) => c.store.lastSyncId)).size === 1,
+    ms,
+    `same position: ${cs.map((c) => c.store.lastSyncId).join(", ")}`,
+  );
 }
 
 /** Issue fields compared across computers. */
-const FIELDS = ["title", "stateId", "priority", "assigneeIds", "labelIds", "parentId", "blockedByIds", "relatedIds", "duplicateOfId", "sortOrder", "archivedAt", "deletedAt", "cycleId"] as const;
+const FIELDS = [
+  "title",
+  "stateId",
+  "priority",
+  "assigneeIds",
+  "labelIds",
+  "parentId",
+  "blockedByIds",
+  "relatedIds",
+  "duplicateOfId",
+  "sortOrder",
+  "archivedAt",
+  "deletedAt",
+  "cycleId",
+] as const;
 
 /** The data of a computer, in a form two computers can be compared by. */
 function fingerprint(c: Computer): string {
@@ -61,7 +83,10 @@ const stateOf = (c: Computer, group: string) => c.store.statesOf(projectOf(c).id
 /** A new issue both computers hold. */
 async function issue(lab: Lab, title = "lab issue"): Promise<Issue> {
   const { a, b } = lab;
-  const made = a.store.createIssue(projectOf(a).id, { title: `${title} ${Date.now()}`, stateId: stateOf(a, "backlog").id });
+  const made = a.store.createIssue(projectOf(a).id, {
+    title: `${title} ${Date.now()}`,
+    stateId: stateOf(a, "backlog").id,
+  });
   await until(() => pendingZero(a) && b.store.issues.has(made.id), lab.bound * 3, "the issue reaches both");
   return made;
 }
@@ -95,16 +120,22 @@ async function backInTurn(lab: Lab): Promise<void> {
   await settled(lab, a, b);
 }
 
-const doc = (text: string): DocJSON => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] }) as DocJSON;
+const doc = (text: string): DocJSON =>
+  ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] }) as DocJSON;
 /** The words: Postgres keeps a document's keys in its own order, so two equal texts may differ as JSON. */
-const docText = (c: Computer, id: string) => (JSON.stringify(c.store.description(id)?.doc ?? null).match(/"text":"[^"]*"/g) ?? []).join();
+const docText = (c: Computer, id: string) =>
+  (JSON.stringify(c.store.description(id)?.doc ?? null).match(/"text":"[^"]*"/g) ?? []).join();
 
 async function feedReady(lab: Lab, c: Computer, id: string) {
   // Ready is not complete: a kept copy known to be stale shows at once and reloads behind that (`behind`).
-  await until(() => {
-    const f = c.store.feed(id);
-    return f.status === "ready" && !f.behind;
-  }, lab.bound * 3, "the feed loads");
+  await until(
+    () => {
+      const f = c.store.feed(id);
+      return f.status === "ready" && !f.behind;
+    },
+    lab.bound * 3,
+    "the feed loads",
+  );
   return c.store.feed(id);
 }
 
@@ -185,7 +216,11 @@ export const SCENARIOS: Scenario[] = [
       const i = await issue(lab);
       a.relay.stallDown();
       a.store.updateIssue(i.id, { title: "from A, answer lost" });
-      await until(() => b.store.issues.get(i.id)!.title === "from A, answer lost", lab.bound, "the edit reached the server");
+      await until(
+        () => b.store.issues.get(i.id)!.title === "from A, answer lost",
+        lab.bound,
+        "the edit reached the server",
+      );
       b.store.updateIssue(i.id, { title: "from B, after it" });
       await until(() => pendingZero(b), lab.bound * 3, "B's edit is in");
       a.relay.heal();
@@ -221,7 +256,10 @@ export const SCENARIOS: Scenario[] = [
       await settled(lab, a, b);
       assert.equal(b.store.issues.get(i.id)!.title, "burst 7");
       const feed = await feedReady(lab, b, i.id);
-      assert.deepEqual(feed.threads.map((t) => t.comment.body), Array.from({ length: 8 }, (_, n) => `flap ${n}`));
+      assert.deepEqual(
+        feed.threads.map((t) => t.comment.body),
+        Array.from({ length: 8 }, (_, n) => `flap ${n}`),
+      );
       assertSame(a, b);
     },
   },
@@ -457,7 +495,11 @@ export const SCENARIOS: Scenario[] = [
       a.signedInAs(lab.target.tokens.b);
       a.connect();
       await until(() => a.store.errorCode !== null || (online(a) && pendingZero(a)), lab.bound * 3, "A stops or sends");
-      assert.equal(a.store.errorCode, "unauthorized", `A sent its change as B: B sees "${b.store.issues.get(i.id)!.title}"`);
+      assert.equal(
+        a.store.errorCode,
+        "unauthorized",
+        `A sent its change as B: B sees "${b.store.issues.get(i.id)!.title}"`,
+      );
       assert.equal(a.store.pendingCount, 1, "the change waits for its own person");
       await Bun.sleep(lab.bound);
       assert.notEqual(b.store.issues.get(i.id)!.title, "made by A offline", "B's credential did not carry A's change");
@@ -475,7 +517,11 @@ export const SCENARIOS: Scenario[] = [
       await feedReady(lab, a, i.id);
       a.store.updateDescription(i.id, doc("x".repeat(1_200_000)));
       a.store.updateIssue(other.id, { title: "behind the big one" });
-      await until(() => b.store.issues.get(other.id)!.title === "behind the big one", lab.bound * 2, "the edit behind the big one arrives");
+      await until(
+        () => b.store.issues.get(other.id)!.title === "behind the big one",
+        lab.bound * 2,
+        "the edit behind the big one arrives",
+      );
       await settled(lab, a, b);
       assert.ok(a.store.lastRejection, "told why");
     },
@@ -503,7 +549,11 @@ export const SCENARIOS: Scenario[] = [
         await until(() => feed.threads.length > loaded, lab.bound * 3, "an older page");
       }
       const order = feed.threads.map((t) => Number(t.comment.body.split(" ")[0]));
-      assert.deepEqual(order, order.toSorted((x, y) => x - y), "in the order they were written");
+      assert.deepEqual(
+        order,
+        order.toSorted((x, y) => x - y),
+        "in the order they were written",
+      );
       assert.equal(order.length, bodies.length);
     },
   },
@@ -524,7 +574,10 @@ export const SCENARIOS: Scenario[] = [
       }
       await settled(lab, a, b);
       const feed = await feedReady(lab, b, i.id);
-      assert.deepEqual(feed.threads.map((t) => t.comment.body), titles);
+      assert.deepEqual(
+        feed.threads.map((t) => t.comment.body),
+        titles,
+      );
     },
   },
 ];
@@ -545,7 +598,8 @@ export async function fuzz(lab: Lab, seed: number, steps: number): Promise<void>
     switch (rand(10)) {
       case 9:
         c.store.feed(id);
-        if (c.store.feed(id).status === "ready" && !c.store.feed(id).behind) c.store.updateDescription(id, doc(`d${seed}.${step}`));
+        if (c.store.feed(id).status === "ready" && !c.store.feed(id).behind)
+          c.store.updateDescription(id, doc(`d${seed}.${step}`));
         break;
       case 0:
         c.store.updateIssue(id, { title: `t${seed}.${step}` });

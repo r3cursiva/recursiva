@@ -42,9 +42,16 @@ test("bundled, two notifications go on the half hour as one mail; text only has 
   const form = new FormData();
   form.set("List-Unsubscribe", "One-Click");
   expect((await fetch(link, { method: "POST", body: form })).status).toBe(200);
-  const r = await fetch(link, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin: f.server.url }, body: "List-Unsubscribe=One-Click" });
+  const r = await fetch(link, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", origin: f.server.url },
+    body: "List-Unsubscribe=One-Click",
+  });
   expect(r.status).toBe(200);
-  const [s] = await db.select({ n: accountSettings.notifications }).from(accountSettings).where(eq(accountSettings.userId, me.id));
+  const [s] = await db
+    .select({ n: accountSettings.notifications })
+    .from(accountSettings)
+    .where(eq(accountSettings.userId, me.id));
   const p = s!.n as NotifyPrefs;
   expect(p.rules.assigned?.email).toBe("off");
   expect(p.digest.on).toBe(false);
@@ -57,9 +64,18 @@ test("the morning digest: what waits on you, what is due today and what went to 
   const started = f.refs.states.filter((s) => s.group === "started");
   await tx(f.ws.ownerId, [{ op: "update", m: "Issue", id: review, set: { stateId: started[1]!.id } }]); // into review: instant, not digest
   const due = await newIssue(f.ws.ownerId, { assigneeIds: [me.id], dueDate: "2026-11-02" });
-  await tx(f.ws.ownerId, [{ op: "create", m: "Comment", id: randomUUID(), set: { issueId: review, body: "Ready for a look" } }]); // a comment: the digest by default
+  await tx(f.ws.ownerId, [
+    { op: "create", m: "Comment", id: randomUUID(), set: { issueId: review, body: "Ready for a look" } },
+  ]); // a comment: the digest by default
   await follow(f.ws.workspaceId);
-  expect((await db.select().from(notifyOutbox).where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.channel, "digest")))).length).toBe(1);
+  expect(
+    (
+      await db
+        .select()
+        .from(notifyOutbox)
+        .where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.channel, "digest")))
+    ).length,
+  ).toBe(1);
 
   const { mails, mailer } = collect();
   expect(await sendDigests(mailer, ORIGIN, log, new Date("2026-11-02T07:59:00Z")), "not before 08:00").toBe(0);
@@ -75,7 +91,14 @@ test("the morning digest: what waits on you, what is due today and what went to 
 
   await sendDigests(mailer, ORIGIN, log, new Date("2026-11-02T12:00:00Z"));
   expect(mails.filter((m) => m.to === me.email).length, "once a day").toBe(1);
-  expect((await db.select({ s: notifyOutbox.status }).from(notifyOutbox).where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.channel, "digest")))).map((r) => r.s)).toStrictEqual(["sent"]);
+  expect(
+    (
+      await db
+        .select({ s: notifyOutbox.status })
+        .from(notifyOutbox)
+        .where(and(eq(notifyOutbox.userId, me.id), eq(notifyOutbox.channel, "digest")))
+    ).map((r) => r.s),
+  ).toStrictEqual(["sent"]);
 });
 
 test("the weekly summary goes on Monday at 09:00 to those who turned it on", async () => {
@@ -97,7 +120,14 @@ test("the weekly summary goes on Monday at 09:00 to those who turned it on", asy
 
 test("the first time the digest meets a person, today counts as sent: a deploy does not mail everyone at once", async () => {
   const me = await addMember(f.ws.workspaceId, "member");
-  await db.insert(accountSettings).values({ userId: me.id, timeZone: "UTC", notifications: { ...NOTIFY_DEFAULTS, digest: { ...NOTIFY_DEFAULTS.digest, days: [0, 1, 2, 3, 4, 5, 6], skipEmpty: false } } });
+  await db.insert(accountSettings).values({
+    userId: me.id,
+    timeZone: "UTC",
+    notifications: {
+      ...NOTIFY_DEFAULTS,
+      digest: { ...NOTIFY_DEFAULTS.digest, days: [0, 1, 2, 3, 4, 5, 6], skipEmpty: false },
+    },
+  });
   const { mails, mailer } = collect();
   await sendDigests(mailer, ORIGIN, log, new Date("2026-11-04T09:00:00Z"));
   expect(mails.filter((m) => m.to === me.email).length).toBe(0);
@@ -106,15 +136,26 @@ test("the first time the digest meets a person, today counts as sent: a deploy d
 });
 
 test("digest rows read in the app or turned off are closed, not kept for ever", async () => {
-  const me = await person({ digest: { on: true, time: "08:00", days: [0, 1, 2, 3, 4, 5, 6], skipEmpty: true }, seen: true });
+  const me = await person({
+    digest: { on: true, time: "08:00", days: [0, 1, 2, 3, 4, 5, 6], skipEmpty: true },
+    seen: true,
+  });
   const id = await newIssue(me.id);
-  const r = await tx(f.ws.ownerId, [{ op: "create", m: "Comment", id: randomUUID(), set: { issueId: id, body: "Read this in the app" } }]);
+  const r = await tx(f.ws.ownerId, [
+    { op: "create", m: "Comment", id: randomUUID(), set: { issueId: id, body: "Read this in the app" } },
+  ]);
   await follow(f.ws.workspaceId);
-  await writeMarks(f.ws.workspaceId, me.id, [{ issueId: id, readId: r.s, archivedId: 0, snoozedId: 0, snoozedUntil: null }]);
+  await writeMarks(f.ws.workspaceId, me.id, [
+    { issueId: id, readId: r.s, archivedId: 0, snoozedId: 0, snoozedUntil: null },
+  ]);
   const { mails, mailer } = collect();
   await sendDigests(mailer, ORIGIN, log, new Date("2026-11-06T08:30:00Z"));
   expect(mails.filter((m) => m.to === me.email).length, "nothing left: skipped").toBe(0);
-  expect((await db.select({ s: notifyOutbox.status }).from(notifyOutbox).where(eq(notifyOutbox.userId, me.id))).map((x) => x.s)).toStrictEqual(["seen"]);
+  expect(
+    (await db.select({ s: notifyOutbox.status }).from(notifyOutbox).where(eq(notifyOutbox.userId, me.id))).map(
+      (x) => x.s,
+    ),
+  ).toStrictEqual(["seen"]);
 });
 
 test("due today is in the digest by default, a cycle set to Digest joins it, and Off leaves due today out", async () => {

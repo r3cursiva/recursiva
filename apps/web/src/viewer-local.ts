@@ -8,7 +8,11 @@ import { store } from "./store.ts";
  * Once the viewer is known: `restore` gets what was saved under `key(viewer id)` (null when nothing was), then every
  * change of `snapshot` is saved there.
  */
-export function persistForViewer(key: (viewerId: string) => string, restore: (saved: unknown) => void, snapshot: () => unknown): void {
+export function persistForViewer(
+  key: (viewerId: string) => string,
+  restore: (saved: unknown) => void,
+  snapshot: () => unknown,
+): void {
   when(
     () => store.me !== null,
     () => {

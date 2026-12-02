@@ -26,7 +26,10 @@ test("a key alone answers with its card; several keys with a card each, in order
   expect(one.text.startsWith(`<code>${key}</code> · `), "the key leads, so a reply finds it").toBeTruthy();
   expect(one.text).toMatch(/High/);
   expect(one.text).toMatch(/Rotate &lt;the&gt; keys/);
-  expect(buttons(one).map((b) => b.callback_data ?? b.text), "Open needs a public address, which the tests have none of").toStrictEqual([`c:s:${id}`, `c:p:${id}`, `c:a:${id}`, `c:l:${id}`, `sn:${id}`]);
+  expect(
+    buttons(one).map((b) => b.callback_data ?? b.text),
+    "Open needs a public address, which the tests have none of",
+  ).toStrictEqual([`c:s:${id}`, `c:p:${id}`, `c:a:${id}`, `c:l:${id}`, `sn:${id}`]);
   for (const b of buttons(one)) expect(Buffer.byteLength(b.callback_data ?? "") <= 64).toBeTruthy();
 
   const other = await newIssue(me.id, { title: "Second" });
@@ -83,13 +86,22 @@ test("a state only people set (Todo, Approved) is not offered, by picker or /new
   const id = await newIssue(me.id, { title: "Gate" });
   const [gate] = await db
     .insert(workflowState)
-    .values({ projectId: f.refs.project.id, name: `Approved${Date.now()}`, group: "started", color: "#22c55e", position: 99, onlyPeople: true })
+    .values({
+      projectId: f.refs.project.id,
+      name: `Approved${Date.now()}`,
+      group: "started",
+      color: "#22c55e",
+      position: 99,
+      onlyPeople: true,
+    })
     .returning();
   const states = await press(chatId, `c:s:${id}`);
   expect(buttons(states).some((b) => b.text.includes(gate!.name))).toBe(false);
   expect((await press(chatId, `cs:${gate!.id.slice(-10)}:${id}`)).text.includes(gate!.name)).toBe(false);
   expect((await row(id)).stateId).not.toBe(gate!.id);
-  expect((await say(chatId, { text: `/new Shipped already state:"${gate!.name}"` })).text).toMatch(/is set in recursiva, not from Telegram\. Nothing was created/);
+  expect((await say(chatId, { text: `/new Shipped already state:"${gate!.name}"` })).text).toMatch(
+    /is set in recursiva, not from Telegram\. Nothing was created/,
+  );
   expect((await db.select().from(issue).where(eq(issue.title, "Shipped already"))).length).toBe(0);
   // Todo too: moving a proposal there is approving it (owner 2026-11-06).
   const todo = f.refs.states.find((s) => s.group === "unstarted")!;
@@ -104,7 +116,14 @@ test("a label only people set is not offered, and No labels leaves it on", async
   const [a] = f.refs.labels;
   const [proposed] = await db
     .insert(schema.label)
-    .values({ workspaceId: f.ws.workspaceId, projectId: f.refs.project.id, name: `proposed${Date.now()}`, color: "#888888", position: 99_100, onlyPeople: true })
+    .values({
+      workspaceId: f.ws.workspaceId,
+      projectId: f.refs.project.id,
+      name: `proposed${Date.now()}`,
+      color: "#888888",
+      position: 99_100,
+      onlyPeople: true,
+    })
     .returning();
   const id = await newIssue(me.id, { title: "Proposal", labelIds: [a!.id, proposed!.id] });
   expect(buttons(await press(chatId, `c:l:${id}`)).some((b) => b.text.includes(proposed!.name))).toBe(false);
@@ -112,7 +131,9 @@ test("a label only people set is not offered, and No labels leaves it on", async
   expect((await row(id)).labelIds, "a forged press takes nothing off").toStrictEqual([a!.id, proposed!.id]);
   await press(chatId, `cl:none:${id}`);
   expect((await row(id)).labelIds).toStrictEqual([proposed!.id]);
-  expect((await say(chatId, { text: `/new Add it +${proposed!.name}` })).text).toMatch(/is set in recursiva, not from Telegram\. Nothing was created/);
+  expect((await say(chatId, { text: `/new Add it +${proposed!.name}` })).text).toMatch(
+    /is set in recursiva, not from Telegram\. Nothing was created/,
+  );
 });
 
 test("Labels ▾ switches a label on and off, No labels clears them; /set is gone", async () => {
@@ -120,11 +141,18 @@ test("Labels ▾ switches a label on and off, No labels clears them; /set is gon
   const [a, b] = f.refs.labels;
   const id = await newIssue(me.id, { title: "Label me", labelIds: [a!.id] });
   const card = await say(chatId, { text: await keyOf(id) });
-  expect(buttons(card).map((x) => x.text).slice(0, 4)).toStrictEqual(["State ▾", "Priority ▾", "Assignee ▾", "Labels ▾"]);
+  expect(
+    buttons(card)
+      .map((x) => x.text)
+      .slice(0, 4),
+  ).toStrictEqual(["State ▾", "Priority ▾", "Assignee ▾", "Labels ▾"]);
 
   const picker = await press(chatId, `c:l:${id}`);
   const names = buttons(picker).map((x) => x.text);
-  expect(names.includes(`✓ ${a!.name}`) && names.includes(b!.name) && names.includes("No labels"), names.join(", ")).toBeTruthy();
+  expect(
+    names.includes(`✓ ${a!.name}`) && names.includes(b!.name) && names.includes("No labels"),
+    names.join(", "),
+  ).toBeTruthy();
   const on = await press(chatId, `cl:${b!.id.slice(-10)}:${id}`);
   expect(new Set((await row(id)).labelIds)).toStrictEqual(new Set([a!.id, b!.id]));
   expect(toast(`cl:${b!.id.slice(-10)}:${id}`)).toBe(`${b!.name} added`);
@@ -135,7 +163,9 @@ test("Labels ▾ switches a label on and off, No labels clears them; /set is gon
   expect((await row(id)).labelIds).toStrictEqual([]);
   // An other project's label is not offered, nor taken from a button.
   const theirs = f.refs.otherLabels[0]!;
-  expect(buttons(picker).some((x) => x.text.includes(theirs.name) && !f.refs.labels.some((l) => l.name === theirs.name))).toBe(false);
+  expect(
+    buttons(picker).some((x) => x.text.includes(theirs.name) && !f.refs.labels.some((l) => l.name === theirs.name)),
+  ).toBe(false);
   await press(chatId, `cl:${theirs.id.slice(-10)}:${id}`);
   expect((await row(id)).labelIds).toStrictEqual([]);
 
@@ -148,7 +178,9 @@ test("a reply to a card: text is a comment, /new is a sub-issue", async () => {
   const key = await keyOf(id);
   const card = { message_id: 91, from: { is_bot: true }, text: `${key} · Backlog · No priority\nParent` };
 
-  expect((await say(chatId, { text: "Looks good", reply_to_message: card })).text).toMatch(new RegExp(`Posted to <code>${key}</code>`));
+  expect((await say(chatId, { text: "Looks good", reply_to_message: card })).text).toMatch(
+    new RegExp(`Posted to <code>${key}</code>`),
+  );
   const [c] = await db.select().from(schema.comment).where(eq(schema.comment.issueId, id));
   expect(c!.body).toBe("Looks good");
 
@@ -177,7 +209,12 @@ test("a reply to a card in a second workspace with the same project key acts on 
   const [same] = await db.select().from(schema.project).where(eq(schema.project.id, theirs!.projectId));
   const key = `${same!.key}-${theirs!.number}`;
   // The card as Telegram sends it back: its key, and its buttons with the issue's id.
-  const card = { message_id: 93, from: { is_bot: true }, text: `${key} · Backlog\nTheirs`, reply_markup: { inline_keyboard: [[{ text: "State ▾", callback_data: `c:s:${theirs!.id}` }]] } };
+  const card = {
+    message_id: 93,
+    from: { is_bot: true },
+    text: `${key} · Backlog\nTheirs`,
+    reply_markup: { inline_keyboard: [[{ text: "State ▾", callback_data: `c:s:${theirs!.id}` }]] },
+  };
   expect((await say(chatId, { text: "On the right one", reply_to_message: card })).text).toMatch(/Posted to/);
   const [c] = await db.select().from(schema.comment).where(eq(schema.comment.body, "On the right one"));
   expect(c!.issueId).toBe(theirs!.id);
@@ -187,7 +224,13 @@ test("a proposal stays in Backlog or is cancelled from Telegram; Undo of the can
   const { me, chatId } = await person();
   const [proposed] = await db
     .insert(schema.label)
-    .values({ workspaceId: f.ws.workspaceId, projectId: f.refs.project.id, name: "proposed", color: "#888888", position: 99_200 })
+    .values({
+      workspaceId: f.ws.workspaceId,
+      projectId: f.refs.project.id,
+      name: "proposed",
+      color: "#888888",
+      position: 99_200,
+    })
     .returning();
   const backlog = f.refs.states.find((s) => s.group === "backlog")!;
   const started = f.refs.states.find((s) => s.group === "started" && !s.onlyPeople)!;
@@ -211,7 +254,14 @@ test("Undo does not move an issue back into a state only people set; a refusal r
   const id = await newIssue(me.id, { title: "Was approved" });
   const [gate] = await db
     .insert(workflowState)
-    .values({ projectId: f.refs.project.id, name: `Shipped${Date.now()}`, group: "started", color: "#22c55e", position: 98, onlyPeople: true })
+    .values({
+      projectId: f.refs.project.id,
+      name: `Shipped${Date.now()}`,
+      group: "started",
+      color: "#22c55e",
+      position: 98,
+      onlyPeople: true,
+    })
     .returning();
   await db.update(issue).set({ stateId: gate!.id }).where(eq(issue.id, id));
   const backlog = f.refs.states.find((s) => s.group === "backlog")!;
@@ -232,12 +282,26 @@ test("what is made in the chat says so: the log, a comment, the history (PLNR-36
   const { me, chatId } = await person();
   const id = await newIssue(me.id, { title: "Where from" });
   await press(chatId, `cp:2:${id}`);
-  const card = { message_id: 94, from: { is_bot: true }, text: "X-1 · Backlog", reply_markup: { inline_keyboard: [[{ text: "State ▾", callback_data: `c:s:${id}` }]] } };
+  const card = {
+    message_id: 94,
+    from: { is_bot: true },
+    text: "X-1 · Backlog",
+    reply_markup: { inline_keyboard: [[{ text: "State ▾", callback_data: `c:s:${id}` }]] },
+  };
   await say(chatId, { text: "From the phone", reply_to_message: card });
   await tx(me.id, [{ op: "update", m: "Issue", id, set: { priority: 3 } }]);
 
-  const log = await db.select({ a: schema.syncAction.action, data: schema.syncAction.data, via: schema.syncAction.via }).from(schema.syncAction).where(eq(schema.syncAction.modelId, id)).orderBy(schema.syncAction.id);
-  expect(log.filter((a) => a.a === "U" && (a.data as { priority?: number } | null)?.priority !== undefined).map((a) => a.via), "the chat's change, then the app's").toStrictEqual(["telegram", null]);
+  const log = await db
+    .select({ a: schema.syncAction.action, data: schema.syncAction.data, via: schema.syncAction.via })
+    .from(schema.syncAction)
+    .where(eq(schema.syncAction.modelId, id))
+    .orderBy(schema.syncAction.id);
+  expect(
+    log
+      .filter((a) => a.a === "U" && (a.data as { priority?: number } | null)?.priority !== undefined)
+      .map((a) => a.via),
+    "the chat's change, then the app's",
+  ).toStrictEqual(["telegram", null]);
   const [c] = await db.select().from(schema.comment).where(eq(schema.comment.issueId, id));
   expect(c!.via).toBe("telegram");
 
@@ -248,6 +312,13 @@ test("what is made in the chat says so: the log, a comment, the history (PLNR-36
 
   // The live delta carries it too, so an open tab marks the change without asking the server.
   const { writeAs } = await import("./write.ts");
-  const w = await writeAs(f.ws.workspaceId, me.id, "member", [{ op: "update", m: "Issue", id, set: { priority: 1 } }], "change it", "not changed");
+  const w = await writeAs(
+    f.ws.workspaceId,
+    me.id,
+    "member",
+    [{ op: "update", m: "Issue", id, set: { priority: 1 } }],
+    "change it",
+    "not changed",
+  );
   expect(w.ok && w.r.actions.every((a) => a.via === "telegram")).toBeTruthy();
 });

@@ -1,7 +1,15 @@
 // parent:, is: and has: over the other issues of the workspace, grouping by parent (PLNR-51, PLNR-173, RSVA-174).
 import { describe, expect, test } from "bun:test";
 import type { Issue } from "@rsva/schema/models";
-import { formatQuery, needsIssueIndex, parseQuery, runQuery, runQueryRows, type Filter, type IssueIndex } from "../src/index.ts";
+import {
+  formatQuery,
+  needsIssueIndex,
+  parseQuery,
+  runQuery,
+  runQueryRows,
+  type Filter,
+  type IssueIndex,
+} from "../src/index.ts";
 import { ctx as baseCtx, display, issue, S } from "./fixture.ts";
 
 /** An index over `rows` with the rule the pool and the API share: closed and deleted issues hold nobody up. */
@@ -24,7 +32,10 @@ const childOfOther = issue(4, { parentId: other.id });
 const free = issue(5);
 const rows = [epic, other, child, childOfOther, free];
 const ctx = baseCtx({ issues: indexOf(rows) });
-const numbers = (list: Issue[], filter: Filter) => runQueryRows(list, filter, display(), ctx).map((i) => i.number).sort((a, b) => a - b);
+const numbers = (list: Issue[], filter: Filter) =>
+  runQueryRows(list, filter, display(), ctx)
+    .map((i) => i.number)
+    .sort((a, b) => a - b);
 
 describe("parent:", () => {
   test("a key takes its direct children; none and any are the words", () => {
@@ -58,7 +69,11 @@ describe("parent:", () => {
 
   test("hiding sub-issues does not empty a list that asks for them", () => {
     const hidden = display({ showSubIssues: false });
-    expect(runQueryRows(rows, {}, hidden, ctx).map((i) => i.number).sort()).toStrictEqual([1, 2, 5]);
+    expect(
+      runQueryRows(rows, {}, hidden, ctx)
+        .map((i) => i.number)
+        .sort(),
+    ).toStrictEqual([1, 2, 5]);
     expect(runQueryRows(rows, { parent: [epic.id] }, hidden, ctx).length).toBe(1);
     expect(runQueryRows(rows, {}, { ...hidden, groupBy: "parent" }, ctx).length).toBe(5);
   });
@@ -78,7 +93,9 @@ describe("is:", () => {
   const run = (q: string, list = all) => {
     const p = parseQuery(q, c);
     expect(p.errors).toStrictEqual([]);
-    return runQueryRows(list, p.filter, display(), c).map((i) => i.number).sort((a, b) => a - b);
+    return runQueryRows(list, p.filter, display(), c)
+      .map((i) => i.number)
+      .sort((a, b) => a - b);
   };
 
   test("blocked waits on a live open issue; blocking is what an open issue waits on", () => {
@@ -106,7 +123,9 @@ describe("is:", () => {
     expect(run("-is:duplicate", list)).toStrictEqual([18, 21]);
     expect(run("is:duplicate,blocking", [...list, blocker])).toStrictEqual([11, 22]);
     const bare = baseCtx();
-    expect(runQueryRows(list, parseQuery("is:duplicate", bare).filter, display(), bare).map((i) => i.number)).toStrictEqual([22]);
+    expect(
+      runQueryRows(list, parseQuery("is:duplicate", bare).filter, display(), bare).map((i) => i.number),
+    ).toStrictEqual([22]);
   });
 });
 
@@ -123,7 +142,9 @@ describe("is:ready (RSVA-636)", () => {
   const run = (q: string) => {
     const p = parseQuery(q, c);
     expect(p.errors).toStrictEqual([]);
-    return runQueryRows(all, p.filter, display(), c).map((i) => i.number).sort((a, b) => a - b);
+    return runQueryRows(all, p.filter, display(), c)
+      .map((i) => i.number)
+      .sort((a, b) => a - b);
   };
 
   test("open, no open blocker, not waiting for review, no live run", () => {
@@ -141,7 +162,10 @@ describe("is:ready (RSVA-636)", () => {
   test("it is suggested only where an index can answer it", () => {
     const suggested = (ctx: typeof c) => parseQuery("is:rea", ctx).errors[0]!.suggestions;
     expect(suggested(c).includes("ready")).toBeTruthy();
-    expect(!suggested(baseCtx({ issues: indexOf(all) })).includes("ready"), "the browser's and the TUI's index have no runs").toBeTruthy();
+    expect(
+      !suggested(baseCtx({ issues: indexOf(all) })).includes("ready"),
+      "the browser's and the TUI's index have no runs",
+    ).toBeTruthy();
   });
 });
 
@@ -152,7 +176,9 @@ describe("has:", () => {
   const run = (q: string) => {
     const p = parseQuery(q, c);
     expect(p.errors).toStrictEqual([]);
-    return runQueryRows([linked, plain], p.filter, display(), c).map((i) => i.number).sort((a, b) => a - b);
+    return runQueryRows([linked, plain], p.filter, display(), c)
+      .map((i) => i.number)
+      .sort((a, b) => a - b);
   };
 
   test("link and its negation", () => {

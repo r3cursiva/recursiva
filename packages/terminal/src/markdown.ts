@@ -89,7 +89,8 @@ export type Span =
 const ESCAPABLE = String.raw`[\\` + "`" + String.raw`*_{}[\]()#+\-.!~<>|]`;
 // A link's text and an autolink hold no opener of their own: a failed match is not retried from every `[` or `<` inside
 // it, which was quadratic (64 KB of `[` took 1.9 s, RSVA-621). `[a [b](u)` is "[a " and a link "b", as the editor reads it.
-const LINK_CODE_ESCAPE = String.raw`(!?)\[([^[\]\n]*)\]\(([^()\s]+)\)|` + "`([^`\\n]+)`" + String.raw`|\\(${ESCAPABLE})`;
+const LINK_CODE_ESCAPE =
+  String.raw`(!?)\[([^[\]\n]*)\]\(([^()\s]+)\)|` + "`([^`\\n]+)`" + String.raw`|\\(${ESCAPABLE})`;
 /** Emphasis may hold escapes: `**a\*b**` is bold "a*b". */
 const held = (mark: string) => String.raw`((?:[^${mark}\n\\]|\\${ESCAPABLE})+)`;
 const UNESCAPE = new RegExp(String.raw`\\(${ESCAPABLE})`, "g");
@@ -114,12 +115,18 @@ export function spans(text: string, rich = true): Span[] {
     words(text.slice(at, m.index));
     const [, image, label, href, code, escaped, auto, bare, bold, struck, star, under] = m;
     if (image) out.push({ kind: "image", alt: label!, src: href! });
-    else if (href?.startsWith("mention:")) out.push({ kind: "mention", text: label!, target: href.slice("mention:".length) });
+    else if (href?.startsWith("mention:"))
+      out.push({ kind: "mention", text: label!, target: href.slice("mention:".length) });
     else if (href) out.push({ kind: "link", text: label!, href });
     else if (code) out.push({ kind: "code", text: code });
     else if (escaped) words(escaped);
     else if (auto || bare) out.push({ kind: "url", href: (auto ?? bare)! });
-    else out.push({ kind: "emphasis", style: bold ? "bold" : struck ? "strike" : "italic", text: unescape((bold ?? struck ?? star ?? under)!) });
+    else
+      out.push({
+        kind: "emphasis",
+        style: bold ? "bold" : struck ? "strike" : "italic",
+        text: unescape((bold ?? struck ?? star ?? under)!),
+      });
     at = m.index + m[0].length;
   }
   words(text.slice(at));

@@ -61,14 +61,21 @@ async function convertLegacyDescriptions(): Promise<void> {
 }
 
 /** A project with this key, or one it had before a rename: its old links and references still lead to it. */
-export const projectKeyIs = (key: string): SQL => or(eq(schema.project.key, key), dsql`${key} = any(${schema.project.formerKeys})`)!;
+export const projectKeyIs = (key: string): SQL =>
+  or(eq(schema.project.key, key), dsql`${key} = any(${schema.project.formerKeys})`)!;
 
 /**
  * Issues moved out of a project under one of these keys, "RSVA-3" (PLNR-448): a key finds them after the keys of projects,
  * so read these only for keys no project's issue answers to. Through the partial index of moved issues.
  */
 export const movedUnder = (keys: readonly string[]): SQL =>
-  and(dsql`${schema.issue.formerKeys} <> '{}'`, dsql`${schema.issue.formerKeys} && array[${dsql.join(keys.map((k) => dsql`${k}`), dsql`, `)}]::text[]`)!;
+  and(
+    dsql`${schema.issue.formerKeys} <> '{}'`,
+    dsql`${schema.issue.formerKeys} && array[${dsql.join(
+      keys.map((k) => dsql`${k}`),
+      dsql`, `,
+    )}]::text[]`,
+  )!;
 
 /** An issue row's key, "PLNR-27" (issueKey in SQL), for a query that joins the issue's project. */
 /**

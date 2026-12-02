@@ -5,7 +5,10 @@
  * Sub-issues of these issues at any depth that are not among them, live ones (`subIssuesOf` leaves out the archived and
  * deleted): a move asks whether they go too. A sub-issue left behind keeps its parent across projects.
  */
-export function subIssuesLeft<I extends { id: string }>(subIssuesOf: (id: string) => readonly I[], ids: readonly string[]): I[] {
+export function subIssuesLeft<I extends { id: string }>(
+  subIssuesOf: (id: string) => readonly I[],
+  ids: readonly string[],
+): I[] {
   const taken = new Set(ids);
   const out: I[] = [];
   const walk = (id: string) => {

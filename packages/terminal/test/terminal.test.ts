@@ -12,7 +12,8 @@ import { graphemes, graphemeWidth, NARROW, widthOf } from "../src/width.ts";
 
 test("the copy of the state groups is the schema's", () => {
   expect(STATE_GROUPS).toStrictEqual(schema.STATE_GROUPS);
-  for (const g of [...schema.STATE_GROUPS, "", null, undefined]) expect(isClosedGroup(g), String(g)).toBe(schema.isClosedGroup(g));
+  for (const g of [...schema.STATE_GROUPS, "", null, undefined])
+    expect(isClosedGroup(g), String(g)).toBe(schema.isClosedGroup(g));
 });
 
 test("plain: controls and the marks that reorder text go; tab, newline and the rest of the text stay", () => {
@@ -30,13 +31,35 @@ test("escaped: the same characters in JSON as \\u escapes, so the JSON still par
 });
 
 test("clean: every string of an answer, deep; other values as they are", () => {
-  expect(clean({ a: "x\u001b", b: ["‮y", 1, null], c: { d: true, e: "z\u0085" } })).toStrictEqual({ a: "x", b: ["y", 1, null], c: { d: true, e: "z" } });
+  expect(clean({ a: "x\u001b", b: ["‮y", 1, null], c: { d: true, e: "z\u0085" } })).toStrictEqual({
+    a: "x",
+    b: ["y", 1, null],
+    c: { d: true, e: "z" },
+  });
 });
 
 test("byState: states by group in the app's order, each state's issues as they came", () => {
-  const row = (key: string, state: string | null, stateGroup: string | null): IssueRow =>
-    ({ key, title: key, state, stateGroup, priority: "none", labels: [], assignees: [], delegate: null, parent: null, cycle: null, startDate: null, dueDate: null });
-  const rows = [row("A-1", "Done", "completed"), row("A-2", "Todo", "unstarted"), row("A-3", null, null), row("A-4", "Todo", "unstarted"), row("A-5", "Backlog", "backlog")];
+  const row = (key: string, state: string | null, stateGroup: string | null): IssueRow => ({
+    key,
+    title: key,
+    state,
+    stateGroup,
+    priority: "none",
+    labels: [],
+    assignees: [],
+    delegate: null,
+    parent: null,
+    cycle: null,
+    startDate: null,
+    dueDate: null,
+  });
+  const rows = [
+    row("A-1", "Done", "completed"),
+    row("A-2", "Todo", "unstarted"),
+    row("A-3", null, null),
+    row("A-4", "Todo", "unstarted"),
+    row("A-5", "Backlog", "backlog"),
+  ];
   expect(byState(rows).map((g) => g.map((r) => r.key))).toStrictEqual([["A-5"], ["A-2", "A-4"], ["A-1"], ["A-3"]]);
 });
 
@@ -50,7 +73,10 @@ test("pagerOf: RSVA_PAGER before PAGER, else less with LESS=FRX; cat or empty is
 });
 
 test("editorArgv: VISUAL, then EDITOR, else vi, through sh with the file as $1", () => {
-  expect(editorArgv({ VISUAL: "code --wait", EDITOR: "nano" }, "/c/a b.md")).toStrictEqual(["sh", ["-c", 'code --wait "$1"', "code --wait", "/c/a b.md"]]);
+  expect(editorArgv({ VISUAL: "code --wait", EDITOR: "nano" }, "/c/a b.md")).toStrictEqual([
+    "sh",
+    ["-c", 'code --wait "$1"', "code --wait", "/c/a b.md"],
+  ]);
   expect(editorArgv({}, "/c/x.md")).toStrictEqual(["sh", ["-c", 'vi "$1"', "vi", "/c/x.md"]]);
 });
 
@@ -58,7 +84,10 @@ test("failure: the server's message and suggestions through plain, exit 1; a mis
   const e = new ApiError("no issue \u001b]0;pwned\u0007CORE-9\u202e", 404, ["CORE-1\u001b[2J", "CORE-2"]);
   expect(failure(e)).toStrictEqual({ code: 1, text: "no issue ]0;pwnedCORE-9\ntry: CORE-1[2J, CORE-2" });
   expect(failure(new UsageError("which project?"))).toStrictEqual({ code: 2, text: "which project?" });
-  expect(failure(new NetworkError("fetch failed: ECONNREFUSED"))).toStrictEqual({ code: 1, text: "fetch failed: ECONNREFUSED" });
+  expect(failure(new NetworkError("fetch failed: ECONNREFUSED"))).toStrictEqual({
+    code: 1,
+    text: "fetch failed: ECONNREFUSED",
+  });
   expect(failure(new TypeError("x is undefined"))).toBe(null);
 });
 
@@ -106,12 +135,19 @@ test("markdown blocks: each line as what it is, a fence to the next fence, the e
     { kind: "fence", open: false, lang: "" },
     { kind: "blank" },
   ]);
-  expect(blocks("  - [x] done")[0]).toStrictEqual({ line: "  - [x] done", indent: "  ", kind: "task", done: true, text: "done" });
+  expect(blocks("  - [x] done")[0]).toStrictEqual({
+    line: "  - [x] done",
+    indent: "  ",
+    kind: "task",
+    done: true,
+    text: "done",
+  });
   expect(blocks("```\nnever closed").map((b) => b.kind)).toStrictEqual(["fence", "code"]);
 });
 
 test("markdown spans: links, mentions, images, code and escapes always; addresses and emphasis when rich", () => {
-  const md = "Ask [@Ann](mention:u1) about [the spec](https://x.dev) ![a](/files/x) `[not](a link)` \\*x\\* **a\\*b** _it_ ~~gone~~ <https://e.com/a> https://e.com/b.";
+  const md =
+    "Ask [@Ann](mention:u1) about [the spec](https://x.dev) ![a](/files/x) `[not](a link)` \\*x\\* **a\\*b** _it_ ~~gone~~ <https://e.com/a> https://e.com/b.";
   expect(spans(md)).toStrictEqual([
     { kind: "text", text: "Ask " },
     { kind: "mention", text: "@Ann", target: "u1" },
@@ -139,11 +175,20 @@ test("markdown spans: links, mentions, images, code and escapes always; addresse
   ]);
   const plainSpans = spans("**b** _i_ https://e.com", false);
   expect(plainSpans).toStrictEqual([{ kind: "text", text: "**b** _i_ https://e.com" }]);
-  expect(spans("snake_case_name and 2*3*4"), "no emphasis inside words").toStrictEqual([{ kind: "text", text: "snake_case_name and 2*3*4" }]);
+  expect(spans("snake_case_name and 2*3*4"), "no emphasis inside words").toStrictEqual([
+    { kind: "text", text: "snake_case_name and 2*3*4" },
+  ]);
 });
 
 test("widthOf: wide letters take two cells, joining marks none, a letter one", () => {
-  expect([widthOf("abc"), widthOf("一二"), widthOf(`e${String.fromCharCode(0x301)}`), widthOf("Привет — мир"), widthOf("한국어"), widthOf("")]).toStrictEqual([3, 4, 1, 12, 6, 0]);
+  expect([
+    widthOf("abc"),
+    widthOf("一二"),
+    widthOf(`e${String.fromCharCode(0x301)}`),
+    widthOf("Привет — мир"),
+    widthOf("한국어"),
+    widthOf(""),
+  ]).toStrictEqual([3, 4, 1, 12, 6, 0]);
   expect(graphemes("ab👍🏽c")).toStrictEqual(["a", "b", "👍🏽", "c"]);
   expect(graphemes("Jé").map(graphemeWidth)).toStrictEqual([1, 1]);
 });

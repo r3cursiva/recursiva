@@ -14,7 +14,12 @@ type Call = { url: string; method: string; auth: string; body?: string };
 function fakeGithub(answer: (c: Call) => unknown) {
   const calls: Call[] = [];
   const f: Fetch = async (url, init) => {
-    const c: Call = { url: String(url), method: init?.method ?? "GET", auth: (init?.headers as Record<string, string>).authorization!, ...(init?.body ? { body: String(init.body) } : {}) };
+    const c: Call = {
+      url: String(url),
+      method: init?.method ?? "GET",
+      auth: (init?.headers as Record<string, string>).authorization!,
+      ...(init?.body ? { body: String(init.body) } : {}),
+    };
     calls.push(c);
     const a = answer(c);
     return a instanceof Response ? a : Response.json(a);
@@ -52,7 +57,10 @@ test("the comment is created once, then edited in place", async () => {
   const api = githubApi({ appId: "1", privateKey }, f);
   expect(await api.writeComment(9, "a/b", 3, null, "text")).toBe(5);
   await api.writeComment(9, "a/b", 3, 5, "text");
-  expect(calls.slice(1).map((c) => [c.method, new URL(c.url).pathname])).toStrictEqual([["POST", "/repos/a/b/issues/3/comments"], ["PATCH", "/repos/a/b/issues/comments/5"]]);
+  expect(calls.slice(1).map((c) => [c.method, new URL(c.url).pathname])).toStrictEqual([
+    ["POST", "/repos/a/b/issues/3/comments"],
+    ["PATCH", "/repos/a/b/issues/comments/5"],
+  ]);
 });
 
 test("a refused request fails that call, naming no secret", async () => {

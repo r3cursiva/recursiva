@@ -22,11 +22,27 @@ import { IMAGE_TYPES, readFilePath } from "@rsva/schema/models";
 import { connect } from "./read.ts";
 import { failures } from "./verdict.ts";
 
-const { values } = parseArgs({ options: { plane: { type: "string" }, rsva: { type: "string" }, workspace: { type: "string" } } });
-if (!values.plane || !values.rsva || !values.workspace) throw new Error("usage: verify.ts --plane <url> --rsva <url> --workspace <slug>");
+const { values } = parseArgs({
+  options: { plane: { type: "string" }, rsva: { type: "string" }, workspace: { type: "string" } },
+});
+if (!values.plane || !values.rsva || !values.workspace)
+  throw new Error("usage: verify.ts --plane <url> --rsva <url> --workspace <slug>");
 const slug = values.workspace;
 
-const KINDS = ["headings", "bulletLists", "orderedLists", "taskLists", "listItems", "taskItems", "codeBlocks", "inlineCode", "quotes", "rules", "links", "images"] as const;
+const KINDS = [
+  "headings",
+  "bulletLists",
+  "orderedLists",
+  "taskLists",
+  "listItems",
+  "taskItems",
+  "codeBlocks",
+  "inlineCode",
+  "quotes",
+  "rules",
+  "links",
+  "images",
+] as const;
 type Kind = (typeof KINDS)[number];
 type Counts = Record<Kind, number>;
 const zero = (): Counts => Object.fromEntries(KINDS.map((k) => [k, 0])) as Counts;
@@ -55,8 +71,16 @@ function htmlCounts(html: string | null): Counts {
 function docCounts(doc: DocNode | null): Counts {
   const c = zero();
   const NODE: Partial<Record<DocNode["type"], Kind>> = {
-    heading: "headings", bullet_list: "bulletLists", ordered_list: "orderedLists", task_list: "taskLists", list_item: "listItems",
-    task_item: "taskItems", code_block: "codeBlocks", blockquote: "quotes", horizontal_rule: "rules", image: "images",
+    heading: "headings",
+    bullet_list: "bulletLists",
+    ordered_list: "orderedLists",
+    task_list: "taskLists",
+    list_item: "listItems",
+    task_item: "taskItems",
+    code_block: "codeBlocks",
+    blockquote: "quotes",
+    horizontal_rule: "rules",
+    image: "images",
   };
   const walk = (n: DocNode) => {
     const k = NODE[n.type];
@@ -85,7 +109,14 @@ function docCounts(doc: DocNode | null): Counts {
 
 /** An issue as each side holds it, compared field by field. */
 interface IssueFields {
-  id: string; number: number; title: string; state: string; parent: string | null; archived: boolean; assignees: string[]; labels: string[];
+  id: string;
+  number: number;
+  title: string;
+  state: string;
+  parent: string | null;
+  archived: boolean;
+  assignees: string[];
+  labels: string[];
   comments: number;
 }
 
@@ -197,7 +228,18 @@ try {
     from issue i join workflow_state s on s.id = i.state_id left join issue pi on pi.id = i.parent_id left join document d on d.id = i.id
     where i.workspace_id = ${w} and i.external_source = 'plane'`;
   const byId = new Map(ourIssues.map((r) => [r.id, r]));
-  const fieldDiffs: Record<string, number> = { missing: 0, number: 0, title: 0, state: 0, priority: 0, parent: 0, archived: 0, assignees: 0, labels: 0, comments: 0 };
+  const fieldDiffs: Record<string, number> = {
+    missing: 0,
+    number: 0,
+    title: 0,
+    state: 0,
+    priority: 0,
+    parent: 0,
+    archived: 0,
+    assignees: 0,
+    labels: 0,
+    comments: 0,
+  };
   const fmt = { plane: zero(), rsva: zero(), docsWithDiff: zero() };
   const add = (a: Counts, b: Counts) => KINDS.forEach((k) => (a[k] += b[k]));
   const compare = (html: string | null, doc: DocNode | null) => {
@@ -233,10 +275,11 @@ try {
     select c.id::text, c.comment_html as html from issue_comments c join workspaces w on w.id = c.workspace_id join issues i on i.id = c.issue_id
     where w.slug = ${slug} and c.deleted_at is null and ${moved}`;
   const ourComments = new Map(
-    (await rsva<{ id: string; body: string }[]>`select external_id as id, body from comment where workspace_id = ${w} and external_source = 'plane' and deleted_at is null`).map((r) => [
-      r.id,
-      r.body,
-    ]),
+    (
+      await rsva<
+        { id: string; body: string }[]
+      >`select external_id as id, body from comment where workspace_id = ${w} and external_source = 'plane' and deleted_at is null`
+    ).map((r) => [r.id, r.body]),
   );
   let commentsMissing = 0;
   for (const c of planeComments) {
@@ -246,25 +289,39 @@ try {
   }
 
   // Every file the text shows has its blob row; nothing is left pointing at Plane.
-  const blobs = new Map((await rsva<{ sha256: string; mime: string }[]>`select sha256, mime from blob where workspace_id = ${w}`).map((r) => [r.sha256, r.mime]));
+  const blobs = new Map(
+    (await rsva<{ sha256: string; mime: string }[]>`select sha256, mime from blob where workspace_id = ${w}`).map(
+      (r) => [r.sha256, r.mime],
+    ),
+  );
   const imagesWithoutFile = [...shown].filter((sha) => !IMAGE_TYPES.has(blobs.get(sha) ?? "")).length;
   const [{ planeLinks }] = (await rsva`
     select (select count(*) from document where workspace_id = ${w} and doc::text like '%/api/assets/v2/%')::int
-      + (select count(*) from comment where workspace_id = ${w} and body like '%/api/assets/v2/%')::int as "planeLinks"`) as unknown as [{ planeLinks: number }];
+      + (select count(*) from comment where workspace_id = ${w} and body like '%/api/assets/v2/%')::int as "planeLinks"`) as unknown as [
+    { planeLinks: number },
+  ];
 
   const rows = Object.keys(p!).map((k) => ({ model: k, plane: p![k], rsva: q![k], ok: p![k] === q![k] ? "" : "≠" }));
   console.log(`\n${slug}: Plane copy vs recursiva (rows with an id from the copy)`);
   console.table(rows);
   console.log("whole workspace in recursiva:", all);
   console.log("per-issue differences (issues):", fieldDiffs, " comments missing:", commentsMissing);
-  const table = (f: typeof fmt) => console.table(KINDS.map((k) => ({ kind: k, plane: f.plane[k], rsva: f.rsva[k], docsWithDiff: f.docsWithDiff[k] })));
+  const table = (f: typeof fmt) =>
+    console.table(KINDS.map((k) => ({ kind: k, plane: f.plane[k], rsva: f.rsva[k], docsWithDiff: f.docsWithDiff[k] })));
   console.log("formatting, descriptions:");
   table(descriptionFormat);
   console.log("formatting, comments:");
   table(fmt);
   console.log("images without an image file:", imagesWithoutFile, " text still linking to Plane's assets:", planeLinks);
   console.log("deleted in Plane, still here:", gone);
-  const failed = failures({ rows, fieldDiffs, commentsMissing, imagesWithoutFile, planeLinks, formatDiffs: [descriptionFormat, fmt].flatMap((f) => KINDS.map((k) => f.docsWithDiff[k])) });
+  const failed = failures({
+    rows,
+    fieldDiffs,
+    commentsMissing,
+    imagesWithoutFile,
+    planeLinks,
+    formatDiffs: [descriptionFormat, fmt].flatMap((f) => KINDS.map((k) => f.docsWithDiff[k])),
+  });
   if (failed.length) {
     console.error("verify failed:", failed.join("; "));
     process.exitCode = 1;

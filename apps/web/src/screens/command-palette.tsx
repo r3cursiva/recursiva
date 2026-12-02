@@ -77,7 +77,18 @@ import { currentList } from "../lib/views.ts";
 import { viewPanel } from "./view-panel-state.ts";
 import { toggleDisplay } from "./view-tabs.tsx";
 import { createIssue } from "./create-state.ts";
-import { canMove, copyBranchHint, copyIssueBranch, copyIssueKey, copyIssueLink, copyKeyHint, moveHint, moveIssues, openIssue, subIssuesLeft } from "./issue-actions.ts";
+import {
+  canMove,
+  copyBranchHint,
+  copyIssueBranch,
+  copyIssueKey,
+  copyIssueLink,
+  copyKeyHint,
+  moveHint,
+  moveIssues,
+  openIssue,
+  subIssuesLeft,
+} from "./issue-actions.ts";
 import { issueActions } from "./issue-menu.tsx";
 import { toggleLayout } from "./layout-switch.tsx";
 import { listView } from "./list-view.ts";
@@ -129,10 +140,13 @@ const SCOPE: Record<Exclude<Page, "root">, string> = {
 };
 const ISSUE_PAGES: ReadonlySet<Page> = new Set(["state", "priority", "assignee"]);
 /** A page whose chip does not read as the thing to pick. */
-const PLACEHOLDER: Partial<Record<Page, string>> = { move: "Select a project…", "move-subs": "Take the sub-issues along?" };
+const PLACEHOLDER: Partial<Record<Page, string>> = {
+  move: "Select a project…",
+  "move-subs": "Take the sub-issues along?",
+};
 
-
-const saveLook = (p: Promise<void>): void => void p.catch((e: unknown) => console.warn("rsva appearance: not saved:", e));
+const saveLook = (p: Promise<void>): void =>
+  void p.catch((e: unknown) => console.warn("rsva appearance: not saved:", e));
 
 /** The issue actions apply to: the open one, else the selected row. */
 function targetIssue(): Issue | undefined {
@@ -198,7 +212,14 @@ const Body = observer(function Body() {
     } else if (page === "priority" && issue) {
       add(
         "Change priority",
-        pick(PRIORITIES.map((p) => ({ id: `priority:${p.code}`, label: p.name, icon: <PriorityIcon priority={p.code} />, run: () => store.updateIssue(issue.id, { priority: p.code }) }))),
+        pick(
+          PRIORITIES.map((p) => ({
+            id: `priority:${p.code}`,
+            label: p.name,
+            icon: <PriorityIcon priority={p.code} />,
+            run: () => store.updateIssue(issue.id, { priority: p.code }),
+          })),
+        ),
       );
     } else if (page === "assignee" && issue) {
       add(
@@ -246,8 +267,19 @@ const Body = observer(function Body() {
       add(
         `Sub-issues to ${moveTo.name}`,
         pick([
-          { id: "subs:with", label: `Move with ${plural(n, "sub-issue")}`, icon: <TreeStructureIcon />, run: () => moveIssues(moving, moveTo.id, true) },
-          { id: "subs:without", label: "Move without sub-issues", icon: <ArrowSquareRightIcon />, keywords: "only alone", run: () => moveIssues(moving, moveTo.id, false) },
+          {
+            id: "subs:with",
+            label: `Move with ${plural(n, "sub-issue")}`,
+            icon: <TreeStructureIcon />,
+            run: () => moveIssues(moving, moveTo.id, true),
+          },
+          {
+            id: "subs:without",
+            label: "Move without sub-issues",
+            icon: <ArrowSquareRightIcon />,
+            keywords: "only alone",
+            run: () => moveIssues(moving, moveTo.id, false),
+          },
         ]),
       );
     } else if (page === "workspaces") {
@@ -277,9 +309,19 @@ const Body = observer(function Body() {
     } else {
       // A typed key goes first, above the commands that only mention it (PLNR-437): a project's ("plnr"; from two letters
       // its start, "pl" → PLNR, PLANE) and an issue's ("plnr-435"). They are not repeated in the groups below.
-      const projects = buildIndex(store.projectList(), (p) => p.key, (p) => p.name);
-      const keyed = { projects: q ? byKey(projects, q, q.length >= 2) : [], issue: q ? byKey(index, q, false)[0] : undefined };
-      const jumps = [...(keyed.issue ? [issueItem(keyed.issue)] : []), ...keyed.projects.map((p) => projectItem(ws, p))];
+      const projects = buildIndex(
+        store.projectList(),
+        (p) => p.key,
+        (p) => p.name,
+      );
+      const keyed = {
+        projects: q ? byKey(projects, q, q.length >= 2) : [],
+        issue: q ? byKey(index, q, false)[0] : undefined,
+      };
+      const jumps = [
+        ...(keyed.issue ? [issueItem(keyed.issue)] : []),
+        ...keyed.projects.map((p) => projectItem(ws, p)),
+      ];
       add("Top hit", jumps);
       const jumped = new Set(jumps.map((i) => i.id));
       if (issue) {
@@ -287,25 +329,63 @@ const Body = observer(function Body() {
         add(
           `Issue ${key}`,
           pick([
-            { id: "a:state", label: "Change state…", icon: <CircleHalfIcon />, hint: "S", run: go("state"), stay: true },
-            { id: "a:priority", label: "Change priority…", icon: <CellSignalHighIcon />, hint: "P", run: go("priority"), stay: true },
+            {
+              id: "a:state",
+              label: "Change state…",
+              icon: <CircleHalfIcon />,
+              hint: "S",
+              run: go("state"),
+              stay: true,
+            },
+            {
+              id: "a:priority",
+              label: "Change priority…",
+              icon: <CellSignalHighIcon />,
+              hint: "P",
+              run: go("priority"),
+              stay: true,
+            },
             { id: "a:assignee", label: "Assign to…", icon: <UsersIcon />, hint: "A", run: go("assignee"), stay: true },
             { id: "a:link", label: "Copy link", icon: <LinkIcon />, run: () => copyIssueLink(issue) },
-            { id: "a:branch", label: "Copy branch name", icon: <GitBranchIcon />, hint: copyBranchHint, run: () => copyIssueBranch(issue) },
+            {
+              id: "a:branch",
+              label: "Copy branch name",
+              icon: <GitBranchIcon />,
+              hint: copyBranchHint,
+              run: () => copyIssueBranch(issue),
+            },
             { id: "a:key", label: "Copy key", icon: <CopyIcon />, hint: copyKeyHint, run: () => copyIssueKey(issue) },
             ...(isLiveIssue(issue) && issue.number > 0 ? [pinItem(pinRef("issue", issue.id), key)] : []),
             ...(canMove(issue)
-              ? [{ id: "a:move", label: "Move to project…", icon: <ArrowSquareRightIcon />, hint: moveHint, keywords: "transfer project", run: () => (setMoving([issue.id]), go("move")()), stay: true }]
+              ? [
+                  {
+                    id: "a:move",
+                    label: "Move to project…",
+                    icon: <ArrowSquareRightIcon />,
+                    hint: moveHint,
+                    keywords: "transfer project",
+                    run: () => (setMoving([issue.id]), go("move")()),
+                    stay: true,
+                  },
+                ]
               : []),
             ...issueActions(issue)
               .filter((a) => !a.disabled)
-              .map(({ id, label, icon, hint, run }) => ({ id: `a:${id}`, label, icon, run, ...(hint ? { hint } : {}) })),
+              .map(({ id, label, icon, hint, run }) => ({
+                id: `a:${id}`,
+                label,
+                icon,
+                run,
+                ...(hint ? { hint } : {}),
+              })),
           ]),
         );
       }
       // The issues, views and cycles opened last on this device, for a jump back; the one open now is not among them.
       if (!q) add("Recent", recentItems(ws));
-      const actions: Item[] = [{ id: "a:create", label: "Create new issue", icon: <PlusIcon />, hint: "C", run: () => createIssue.show() }];
+      const actions: Item[] = [
+        { id: "a:create", label: "Create new issue", icon: <PlusIcon />, hint: "C", run: () => createIssue.show() },
+      ];
       // A view's or a cycle's page pins itself; an issue's pin is with the issue's actions above.
       const page = !issue && routePin();
       const shown = page && pinTarget(ws, page);
@@ -314,25 +394,128 @@ const Body = observer(function Body() {
         void workspaces.load();
         go("workspaces")();
       };
-      actions.push({ id: "a:workspace", label: "Switch workspace…", icon: <SwapIcon />, run: openWorkspaces, stay: true });
-      actions.push({ id: "a:ws-settings", label: "Workspace settings", icon: <GearSixIcon />, hint: "G ,", run: () => router.push(paths.workspaceSettings(ws)) });
-      actions.push({ id: "a:projects", label: "All projects", icon: <SquaresFourIcon />, hint: "G P", run: () => router.push(paths.projects(ws)) });
-      actions.push({ id: "a:projects-archived", label: "Archived projects", icon: <ArchiveIcon />, run: () => router.push(paths.projects(ws, true)) });
-      if (viewerCan("projects.write")) actions.push({ id: "a:project-new", label: "Create new project", icon: <PlusIcon />, hint: "N P", run: () => newProject.show() });
-      if (!isPhone()) actions.push({ id: "a:keys", label: "Keyboard shortcuts", icon: <KeyboardIcon />, keywords: "keys hotkeys help", hint: "?", run: () => shortcutSheet.show() });
-      if (!isPhone()) actions.push({ id: "a:sidebar", label: sidebar.strip ? "Expand sidebar" : "Collapse sidebar", icon: <SidebarSimpleIcon />, hint: keys("mod", "\\"), run: () => sidebar.toggle() });
-      actions.push({ id: "a:ws-members", label: "Workspace members", icon: <UsersIcon />, run: () => router.push(paths.workspaceMembers(ws)) });
+      actions.push({
+        id: "a:workspace",
+        label: "Switch workspace…",
+        icon: <SwapIcon />,
+        run: openWorkspaces,
+        stay: true,
+      });
+      actions.push({
+        id: "a:ws-settings",
+        label: "Workspace settings",
+        icon: <GearSixIcon />,
+        hint: "G ,",
+        run: () => router.push(paths.workspaceSettings(ws)),
+      });
+      actions.push({
+        id: "a:projects",
+        label: "All projects",
+        icon: <SquaresFourIcon />,
+        hint: "G P",
+        run: () => router.push(paths.projects(ws)),
+      });
+      actions.push({
+        id: "a:projects-archived",
+        label: "Archived projects",
+        icon: <ArchiveIcon />,
+        run: () => router.push(paths.projects(ws, true)),
+      });
+      if (viewerCan("projects.write"))
+        actions.push({
+          id: "a:project-new",
+          label: "Create new project",
+          icon: <PlusIcon />,
+          hint: "N P",
+          run: () => newProject.show(),
+        });
+      if (!isPhone())
+        actions.push({
+          id: "a:keys",
+          label: "Keyboard shortcuts",
+          icon: <KeyboardIcon />,
+          keywords: "keys hotkeys help",
+          hint: "?",
+          run: () => shortcutSheet.show(),
+        });
+      if (!isPhone())
+        actions.push({
+          id: "a:sidebar",
+          label: sidebar.strip ? "Expand sidebar" : "Collapse sidebar",
+          icon: <SidebarSimpleIcon />,
+          hint: keys("mod", "\\"),
+          run: () => sidebar.toggle(),
+        });
+      actions.push({
+        id: "a:ws-members",
+        label: "Workspace members",
+        icon: <UsersIcon />,
+        run: () => router.push(paths.workspaceMembers(ws)),
+      });
       if (viewerCan("members.manage"))
-        actions.push({ id: "a:invite", label: "Invite people", icon: <UserPlusIcon />, run: () => router.push(`${paths.workspaceMembers(ws)}?invite`) });
-      actions.push({ id: "a:tokens", label: "API tokens", icon: <KeyIcon />, run: () => router.push(paths.workspaceTokens(ws)) });
-      actions.push({ id: "a:email", label: "Email notification settings", icon: <EnvelopeSimpleIcon />, run: () => router.push(paths.accountEmail()) });
-      actions.push({ id: "a:telegram", label: "Telegram notification settings", icon: <TelegramLogoIcon />, run: () => router.push(paths.accountTelegram()) });
-      actions.push({ id: "a:notifications", label: "Notification settings", icon: <BellIcon />, run: () => router.push(paths.accountNotifications()) });
-      actions.push({ id: "a:profile", label: "Profile", icon: <UserCircleIcon />, run: () => router.push(paths.accountProfile()) });
-      actions.push({ id: "a:preferences", label: "Preferences", icon: <SlidersHorizontalIcon />, keywords: "time zone week", run: () => router.push(paths.accountPreferences()) });
-      actions.push({ id: "a:appearance", label: "Appearance", icon: <PaintBrushIcon />, keywords: "panes density layout", run: () => router.push(paths.accountAppearance()) });
-      actions.push({ id: "a:theme", label: "Change theme…", icon: <PaletteIcon />, keywords: "appearance color", run: go("theme"), stay: true });
-      for (const [m, name] of [["system", "Auto"], ["light", "Light"], ["dark", "Dark"]] as const) {
+        actions.push({
+          id: "a:invite",
+          label: "Invite people",
+          icon: <UserPlusIcon />,
+          run: () => router.push(`${paths.workspaceMembers(ws)}?invite`),
+        });
+      actions.push({
+        id: "a:tokens",
+        label: "API tokens",
+        icon: <KeyIcon />,
+        run: () => router.push(paths.workspaceTokens(ws)),
+      });
+      actions.push({
+        id: "a:email",
+        label: "Email notification settings",
+        icon: <EnvelopeSimpleIcon />,
+        run: () => router.push(paths.accountEmail()),
+      });
+      actions.push({
+        id: "a:telegram",
+        label: "Telegram notification settings",
+        icon: <TelegramLogoIcon />,
+        run: () => router.push(paths.accountTelegram()),
+      });
+      actions.push({
+        id: "a:notifications",
+        label: "Notification settings",
+        icon: <BellIcon />,
+        run: () => router.push(paths.accountNotifications()),
+      });
+      actions.push({
+        id: "a:profile",
+        label: "Profile",
+        icon: <UserCircleIcon />,
+        run: () => router.push(paths.accountProfile()),
+      });
+      actions.push({
+        id: "a:preferences",
+        label: "Preferences",
+        icon: <SlidersHorizontalIcon />,
+        keywords: "time zone week",
+        run: () => router.push(paths.accountPreferences()),
+      });
+      actions.push({
+        id: "a:appearance",
+        label: "Appearance",
+        icon: <PaintBrushIcon />,
+        keywords: "panes density layout",
+        run: () => router.push(paths.accountAppearance()),
+      });
+      actions.push({
+        id: "a:theme",
+        label: "Change theme…",
+        icon: <PaletteIcon />,
+        keywords: "appearance color",
+        run: go("theme"),
+        stay: true,
+      });
+      for (const [m, name] of [
+        ["system", "Auto"],
+        ["light", "Light"],
+        ["dark", "Dark"],
+      ] as const) {
         const Icon = THEME[m].icon;
         actions.push({
           id: `a:mode-${m}`,
@@ -346,16 +529,48 @@ const Body = observer(function Body() {
       // The layout, as in Settings › Appearance › Layout: the pane style and the density.
       const ui = uiChoice();
       for (const o of PANES)
-        actions.push({ id: `a:panes-${o.value}`, label: `${o.label} panes`, icon: o.icon, keywords: "layout appearance frame style", run: () => saveLook(setUi({ panes: o.value })), checked: ui.panes === o.value });
+        actions.push({
+          id: `a:panes-${o.value}`,
+          label: `${o.label} panes`,
+          icon: o.icon,
+          keywords: "layout appearance frame style",
+          run: () => saveLook(setUi({ panes: o.value })),
+          checked: ui.panes === o.value,
+        });
       for (const o of DENSITY)
-        actions.push({ id: `a:density-${o.value}`, label: `${o.label} density`, icon: o.icon, keywords: "layout appearance rows spacing", run: () => saveLook(setUi({ density: o.value })), checked: ui.density === o.value });
-      actions.push({ id: "a:security", label: "Security", icon: <ShieldCheckIcon />, keywords: "sessions passkeys", run: () => router.push(paths.accountSecurity()) });
+        actions.push({
+          id: `a:density-${o.value}`,
+          label: `${o.label} density`,
+          icon: o.icon,
+          keywords: "layout appearance rows spacing",
+          run: () => saveLook(setUi({ density: o.value })),
+          checked: ui.density === o.value,
+        });
+      actions.push({
+        id: "a:security",
+        label: "Security",
+        icon: <ShieldCheckIcon />,
+        keywords: "sessions passkeys",
+        run: () => router.push(paths.accountSecurity()),
+      });
       const join = workspaces.mayCreate ? "Create or join a workspace" : "Join a workspace";
       actions.push({ id: "a:ws-new", label: join, icon: <PlusIcon />, run: () => router.push(paths.newWorkspace()) });
       if (project) {
         // The project's pages, as its items in the sidebar (PLNR-63).
-        actions.push({ id: "a:cycles", label: `${project.name} cycles`, icon: <ArrowsClockwiseIcon />, hint: "G C", run: () => router.push(paths.cycles(ws, project.key)) });
-        actions.push({ id: "a:history", label: `${project.name} history`, icon: <ClockCounterClockwiseIcon />, hint: "G H", run: () => router.push(paths.history(ws, project.key)) });
+        actions.push({
+          id: "a:cycles",
+          label: `${project.name} cycles`,
+          icon: <ArrowsClockwiseIcon />,
+          hint: "G C",
+          run: () => router.push(paths.cycles(ws, project.key)),
+        });
+        actions.push({
+          id: "a:history",
+          label: `${project.name} history`,
+          icon: <ClockCounterClockwiseIcon />,
+          hint: "G H",
+          run: () => router.push(paths.history(ws, project.key)),
+        });
         // The list's view is saved in the View panel (PLNR-74), Display has a popover (ADR 0045); list or board is the
         // viewer's own (PLNR-78).
         const list = currentList(project.id);
@@ -373,12 +588,29 @@ const Body = observer(function Body() {
           icon: <FunnelSimpleIcon />,
           run: () => viewPanel.edit(list, project),
         });
-        actions.push({ id: "a:settings", label: "Project settings", icon: <GearSixIcon />, hint: ",", run: () => router.push(paths.settings(ws, project.key)) });
-        actions.push({ id: "a:archive-page", label: "Archived issues and trash", icon: <TrashIcon />, run: () => router.push(paths.archive(ws, project.key)) });
+        actions.push({
+          id: "a:settings",
+          label: "Project settings",
+          icon: <GearSixIcon />,
+          hint: ",",
+          run: () => router.push(paths.settings(ws, project.key)),
+        });
+        actions.push({
+          id: "a:archive-page",
+          label: "Archived issues and trash",
+          icon: <TrashIcon />,
+          run: () => router.push(paths.archive(ws, project.key)),
+        });
       }
       // Where the list's tools are on screen: a project's issues and a view's own page.
       if (router.route.name === "issues" || router.route.name === "view")
-        actions.push({ id: "a:display", label: "Display: group, order, properties", hint: keys("shift", "V"), icon: <SlidersHorizontalIcon />, run: toggleDisplay });
+        actions.push({
+          id: "a:display",
+          label: "Display: group, order, properties",
+          hint: keys("shift", "V"),
+          icon: <SlidersHorizontalIcon />,
+          run: toggleDisplay,
+        });
       add("Actions", pick(actions));
       // Matching commands first, then issues: "prio" means the command, and an issue key never matches a command.
       if (q) {
@@ -395,7 +627,20 @@ const Body = observer(function Body() {
     performance.measure("rsva:palette-search", { start: t });
     return out;
     // `issue` and `project` are read from MobX inside render; the memo only needs to follow what the user typed.
-  }, [query, page, index, issue, project, ws, workspaces.list, workspaces.mayCreate, theme.choice, theme.dark, moving, moveTo]);
+  }, [
+    query,
+    page,
+    index,
+    issue,
+    project,
+    ws,
+    workspaces.list,
+    workspaces.mayCreate,
+    theme.choice,
+    theme.dark,
+    moving,
+    moveTo,
+  ]);
 
   // Closed while trying a theme: the saved one returns.
   useEffect(() => () => theme.preview(null), []);
@@ -407,21 +652,31 @@ const Body = observer(function Body() {
       onValueChange={(v, details) => {
         if (details.reason !== "item-press") setQuery(v);
       }}
-      onItemHighlighted={(item, { reason }) => theme.preview((reason === "keyboard" && (item as Item | undefined)?.preview) || null)}
+      onItemHighlighted={(item, { reason }) =>
+        theme.preview((reason === "keyboard" && (item as Item | undefined)?.preview) || null)
+      }
     >
       <CommandInputRow>
         {page === "root" ? (
           <MagnifyingGlassIcon />
         ) : (
           <CommandScope aria-label="Back to all commands" onClick={go("root")}>
-            {issue && ISSUE_PAGES.has(page) && <span className="font-mono font-normal text-muted-foreground">{store.issueKey(issue)}</span>}
-            {(page === "move" || page === "move-subs") && <span className="font-mono font-normal text-muted-foreground">{movingLabel(moving)}</span>}
+            {issue && ISSUE_PAGES.has(page) && (
+              <span className="font-mono font-normal text-muted-foreground">{store.issueKey(issue)}</span>
+            )}
+            {(page === "move" || page === "move-subs") && (
+              <span className="font-mono font-normal text-muted-foreground">{movingLabel(moving)}</span>
+            )}
             {SCOPE[page]}
           </CommandScope>
         )}
         <CommandInput
           aria-label="Search issues and commands"
-          placeholder={page === "root" ? "Type a command or search…" : (PLACEHOLDER[page] ?? `Select ${SCOPE[page].toLowerCase()}…`)}
+          placeholder={
+            page === "root"
+              ? "Type a command or search…"
+              : (PLACEHOLDER[page] ?? `Select ${SCOPE[page].toLowerCase()}…`)
+          }
           onKeyDown={(e) => {
             // Backspace on an empty field goes back, as in Plane.
             if (e.key === "Backspace" && !query && page !== "root") go("root")();
@@ -445,7 +700,13 @@ const Body = observer(function Body() {
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {item.checked && <CheckIcon aria-label="In use" className="ml-auto" />}
                 {/* A shortcut means nothing on a touch screen; a key or a project's place does. */}
-                {item.hint && <CommandShortcut className={/^(issue|project|workspace|recent):/.test(item.id) ? undefined : "pointer-coarse:hidden"}>{item.hint}</CommandShortcut>}
+                {item.hint && (
+                  <CommandShortcut
+                    className={/^(issue|project|workspace|recent):/.test(item.id) ? undefined : "pointer-coarse:hidden"}
+                  >
+                    {item.hint}
+                  </CommandShortcut>
+                )}
               </CommandItem>
             )}
           </CommandGroup>
@@ -478,7 +739,13 @@ function workspaceItems(ws: string): Item[] {
 }
 
 function pinItem(ref: PinRef, name: string): Item {
-  return { id: "a:pin", label: pinLabel(ref), icon: <StarIcon />, keywords: "favorite star pin sidebar", run: () => togglePin(ref, name) };
+  return {
+    id: "a:pin",
+    label: pinLabel(ref),
+    icon: <StarIcon />,
+    keywords: "favorite star pin sidebar",
+    run: () => togglePin(ref, name),
+  };
 }
 
 const RECENT_SHOWN = 5;
@@ -489,10 +756,17 @@ function recentItems(ws: string): Item[] {
     .filter((r) => r !== open)
     .flatMap((r) => pinTarget(ws, r) ?? [])
     .slice(0, RECENT_SHOWN)
-    .map((t) => ({ id: `recent:${t.ref}`, label: t.label, icon: <PinIcon pin={t} />, hint: recentHint(t), run: () => (t.kind === "issue" ? openIssue(t.issue) : router.push(t.href)) }));
+    .map((t) => ({
+      id: `recent:${t.ref}`,
+      label: t.label,
+      icon: <PinIcon pin={t} />,
+      hint: recentHint(t),
+      run: () => (t.kind === "issue" ? openIssue(t.issue) : router.push(t.href)),
+    }));
 }
 
-const recentHint = (t: PinTarget): string => (t.kind === "issue" ? t.key : t.kind === "cycle" ? `${t.project.key} · ${cycleShort(t.cycle)}` : "View");
+const recentHint = (t: PinTarget): string =>
+  t.kind === "issue" ? t.key : t.kind === "cycle" ? `${t.project.key} · ${cycleShort(t.cycle)}` : "View";
 
 function projectItem(ws: string, p: Project): Item {
   return {
@@ -507,5 +781,11 @@ function projectItem(ws: string, p: Project): Item {
 
 function issueItem(i: Issue): Item {
   const s = store.states.get(i.stateId);
-  return { id: `issue:${i.id}`, label: i.title, hint: store.issueKey(i), icon: s && <StateGlyph state={s} />, run: () => openIssue(i) };
+  return {
+    id: `issue:${i.id}`,
+    label: i.title,
+    hint: store.issueKey(i),
+    icon: s && <StateGlyph state={s} />,
+    run: () => openIssue(i),
+  };
 }

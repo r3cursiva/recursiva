@@ -20,7 +20,11 @@ test("a refused copy names what failed and hands over the name", async () => {
   stubClipboard(() => Promise.reject(new Error("blocked")));
   await copyName("infra-246-rotate", "Branch name", "Press and hold the name to copy it.");
   expect(notice.text).toBe("Couldn’t copy the branch name");
-  expect(notice.failed).toStrictEqual({ detail: "Press and hold the name to copy it.", label: "Branch name", value: "infra-246-rotate" });
+  expect(notice.failed).toStrictEqual({
+    detail: "Press and hold the name to copy it.",
+    label: "Branch name",
+    value: "infra-246-rotate",
+  });
   expect(notice.code).toBe(null);
 });
 

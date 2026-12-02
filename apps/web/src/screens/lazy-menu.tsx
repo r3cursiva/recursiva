@@ -10,7 +10,10 @@ export interface MenuProps {
 }
 
 /** A menu opened by its trigger, or with none at a point (a right click where no trigger shows). */
-export type MenuOrAnchor = Omit<MenuProps, "trigger"> & { trigger?: ReactElement; anchor?: { getBoundingClientRect(): DOMRect } };
+export type MenuOrAnchor = Omit<MenuProps, "trigger"> & {
+  trigger?: ReactElement;
+  anchor?: { getBoundingClientRect(): DOMRect };
+};
 
 /** `props` go to the menu as they are: what it is about (a project), beside the open state and the trigger. */
 export function LazyMenu<P extends object = object>({

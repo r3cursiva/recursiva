@@ -42,7 +42,9 @@ test("text one side took from a third and typed next to merges with the third's"
 });
 
 test("an edit wins over a deletion of the same paragraph", () => {
-  expect(merge("Keep\n\nGone\n\nEnd", "Keep\n\nEnd", "Keep\n\nGone, edited\n\nEnd")).toBe("Keep\n\nGone, edited\n\nEnd");
+  expect(merge("Keep\n\nGone\n\nEnd", "Keep\n\nEnd", "Keep\n\nGone, edited\n\nEnd")).toBe(
+    "Keep\n\nGone, edited\n\nEnd",
+  );
 });
 
 test("a deletion and an edit elsewhere both happen", () => {
@@ -63,7 +65,9 @@ test("a checkbox ticked on one side and its text edited on the other", () => {
 
 test("table cells edited on both sides", () => {
   const base = "| A | B |\n| --- | --- |\n| 1 | 2 |";
-  expect(merge(base, base.replace("1", "one"), base.replace("2", "two"))).toBe("| A | B |\n| --- | --- |\n| one | two |");
+  expect(merge(base, base.replace("1", "one"), base.replace("2", "two"))).toBe(
+    "| A | B |\n| --- | --- |\n| one | two |",
+  );
 });
 
 test("a column added on one side and a cell edited on the other gives a valid table", () => {
@@ -91,20 +95,37 @@ test("from an empty description both texts stay", () => {
 });
 
 test("a merge that would be too long is no merge", () => {
-  const para = (text: string) => ({ type: "doc" as const, content: [{ type: "paragraph" as const, content: [{ type: "text" as const, text }] }] });
+  const para = (text: string) => ({
+    type: "doc" as const,
+    content: [{ type: "paragraph" as const, content: [{ type: "text" as const, text }] }],
+  });
   const big = "x".repeat(250_000);
   expect(mergeDocs(fromMarkdown(""), para(`${big}a`), para(`${big}b`)) === null).toBeTruthy();
 });
 
 test("merging stays linear on long and on wholly rewritten paragraphs", () => {
   const words = (n: number, w: string) => Array.from({ length: n }, (_, i) => `${w}${i % 10}`).join(" ");
-  const edited = (n: number) => [fromMarkdown(words(n, "w")), fromMarkdown(`${words(n, "w")} mine`), fromMarkdown(`theirs ${words(n, "w")}`)] as const;
-  const rewritten = (n: number) => [fromMarkdown(words(n, "a")), fromMarkdown(words(n, "b")), fromMarkdown(words(n, "c"))] as const;
+  const edited = (n: number) =>
+    [
+      fromMarkdown(words(n, "w")),
+      fromMarkdown(`${words(n, "w")} mine`),
+      fromMarkdown(`theirs ${words(n, "w")}`),
+    ] as const;
+  const rewritten = (n: number) =>
+    [fromMarkdown(words(n, "a")), fromMarkdown(words(n, "b")), fromMarkdown(words(n, "c"))] as const;
   const blocks = (n: number) => {
     const md = Array.from({ length: n }, (_, i) => `p${i}`).join("\n\n");
-    return [fromMarkdown(md), fromMarkdown(md.replace("p1\n", "p1 mine\n")), fromMarkdown(md.replace(`p${n - 2}\n`, `p${n - 2} theirs\n`))] as const;
+    return [
+      fromMarkdown(md),
+      fromMarkdown(md.replace("p1\n", "p1 mine\n")),
+      fromMarkdown(md.replace(`p${n - 2}\n`, `p${n - 2} theirs\n`)),
+    ] as const;
   };
-  for (const [name, shape, n] of [["edited", edited, 4000], ["rewritten", rewritten, 4000], ["blocks", blocks, 4000]] as const) {
+  for (const [name, shape, n] of [
+    ["edited", edited, 4000],
+    ["rewritten", rewritten, 4000],
+    ["blocks", blocks, 4000],
+  ] as const) {
     assertLinear(name, shape, ([o, a, b]) => expect(mergeDocs(o, a, b)).toBeTruthy(), n);
   }
 });

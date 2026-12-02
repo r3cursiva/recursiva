@@ -85,7 +85,8 @@ const LEGACY: Record<string, string> = {
 const MOVED: Record<string, string> = { A: "up", B: "down", C: "right", D: "left", H: "home", F: "end" };
 
 /** A modified key's name: the protocol's modifiers are 1 + a bit set, shift 1, alt 2, ctrl 4, super (⌘) 8; one prefix, the strongest. */
-const modified = (mods: number, name: string) => `${mods & 8 ? "super-" : mods & 4 ? "ctrl-" : mods & 2 ? "alt-" : mods & 1 ? "shift-" : ""}${name}`;
+const modified = (mods: number, name: string) =>
+  `${mods & 8 ? "super-" : mods & 4 ? "ctrl-" : mods & 2 ? "alt-" : mods & 1 ? "shift-" : ""}${name}`;
 
 /** Keys the protocol sends as `CSI code u` by their code. */
 const CODES: Record<number, string> = { 13: "enter", 27: "esc", 9: "tab", 127: "backspace" };
@@ -105,7 +106,9 @@ export function keyOf(data: string): string {
     // The wheel: 64 up, 65 down. Bit 32 is motion, which is not asked for; bits 4, 8, 16 are Shift, Alt, Ctrl.
     if ((button & 0b1100011) === 64) return "up";
     if ((button & 0b1100011) === 65) return "down";
-    return mouse[4] === "M" && (button & 0b1100011) === 0 ? `click:${Number(mouse[2]) - 1}:${Number(mouse[3]) - 1}` : "";
+    return mouse[4] === "M" && (button & 0b1100011) === 0
+      ? `click:${Number(mouse[2]) - 1}:${Number(mouse[3]) - 1}`
+      : "";
   }
   // A terminal without SGR sends its three bytes raw after CSI M: they are not typed.
   if (data.startsWith(`${ESC}[M`)) return "";
@@ -135,7 +138,7 @@ export function keyReader(): (data: string) => string[] {
   let paste: string | null = null;
   return (data) => {
     const out: string[] = [];
-    for (let rest = data; rest; ) {
+    for (let rest = data; rest;) {
       if (paste !== null) {
         // The closing bytes may come split across two reads: they are looked for in all the paste so far.
         const all: string = paste + rest;

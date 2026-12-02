@@ -22,7 +22,13 @@ import type { Registrar } from "../http/app.ts";
 const { pushDevice } = schema;
 
 /** The push services of the browsers that have one: Apple's, Google's (Chrome, Edge on Android), Mozilla's, Microsoft's. */
-const PUSH_HOSTS = ["push.apple.com", "fcm.googleapis.com", "android.googleapis.com", "push.services.mozilla.com", "notify.windows.com"];
+const PUSH_HOSTS = [
+  "push.apple.com",
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "push.services.mozilla.com",
+  "notify.windows.com",
+];
 const pushHost = (host: string) => PUSH_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
 /** Devices a person keeps: a new one past this replaces their oldest. */
 const DEVICES_MAX = 20;
@@ -49,7 +55,13 @@ const subscription = z
 /** The person's devices, oldest first. */
 async function devicesOf(userId: string): Promise<PushDevice[]> {
   const rows = await db
-    .select({ id: pushDevice.id, name: pushDevice.name, endpoint: pushDevice.endpoint, createdAt: pushDevice.createdAt, sentAt: pushDevice.sentAt })
+    .select({
+      id: pushDevice.id,
+      name: pushDevice.name,
+      endpoint: pushDevice.endpoint,
+      createdAt: pushDevice.createdAt,
+      sentAt: pushDevice.sentAt,
+    })
     .from(pushDevice)
     .where(eq(pushDevice.userId, userId))
     .orderBy(asc(pushDevice.createdAt));
@@ -65,18 +77,32 @@ export async function pushView(userId: string, api: PushApi | null): Promise<Pus
 function pushMessage(n: IssueFacts, issueId: string): string {
   const { comment, title } = clipped(n);
   const body = [title, comment].filter(Boolean).join("\n");
-  const msg = (text: string) => JSON.stringify({ title: `${headline(n).title}${n.urgent ? " · urgent" : ""}`, body: text, url: n.link, tag: issueId });
+  const msg = (text: string) =>
+    JSON.stringify({
+      title: `${headline(n).title}${n.urgent ? " · urgent" : ""}`,
+      body: text,
+      url: n.link,
+      tag: issueId,
+    });
   // Well inside one record; a long comment is cut further rather than not sent.
   let text = body;
-  while (Buffer.byteLength(msg(text)) > PAYLOAD_MAX - 1024) text = `${text.slice(0, Math.floor(text.length * 0.8)).trimEnd()}…`;
+  while (Buffer.byteLength(msg(text)) > PAYLOAD_MAX - 1024)
+    text = `${text.slice(0, Math.floor(text.length * 0.8)).trimEnd()}…`;
   return msg(text);
 }
 
 /** A device's push service took it (2xx), forgot it (404, 410: removed here), or did not take it now. */
-async function deliver(api: PushApi, d: PushTarget & { id: string }, payload: string): Promise<"sent" | "gone" | "refused"> {
+async function deliver(
+  api: PushApi,
+  d: PushTarget & { id: string },
+  payload: string,
+): Promise<"sent" | "gone" | "refused"> {
   const status = await api.send(d, payload);
   if (status >= 200 && status < 300) {
-    await db.update(pushDevice).set({ sentAt: dsql`now()` }).where(eq(pushDevice.id, d.id));
+    await db
+      .update(pushDevice)
+      .set({ sentAt: dsql`now()` })
+      .where(eq(pushDevice.id, d.id));
     return "sent";
   }
   if (status === 404 || status === 410) {
@@ -91,11 +117,19 @@ async function deliver(api: PushApi, d: PushTarget & { id: string }, payload: st
  * row no device took (the services down, or refusing) tries again after its lease. `workspaceId` is one workspace's rows
  * only (a test's); `null` is every workspace, which only the server's loop wants.
  */
-export async function sendPushDue(api: PushApi, origin: string, now = new Date(), workspaceId: string | null): Promise<number> {
+export async function sendPushDue(
+  api: PushApi,
+  origin: string,
+  now = new Date(),
+  workspaceId: string | null,
+): Promise<number> {
   const rows = await take(now, "push", workspaceId);
   if (!rows.length) return 0;
   const people = [...new Set(rows.map((r) => r.userId))];
-  const [prefs, devices] = await Promise.all([prefsOf(people), db.select().from(pushDevice).where(inArray(pushDevice.userId, people))]);
+  const [prefs, devices] = await Promise.all([
+    prefsOf(people),
+    db.select().from(pushDevice).where(inArray(pushDevice.userId, people)),
+  ]);
   for (const r of rows) {
     try {
       const mine = devices.filter((d) => d.userId === r.userId);
@@ -135,15 +169,28 @@ export function registerPush(app: Registrar, api: PushApi | null): void {
     const push = ready();
     const sub = parse(subscription, req.body);
     const { userId, credentialId } = req.actor!;
-    const set = { userId, sessionId: credentialId, p256dh: sub.keys.p256dh, auth: sub.keys.auth, name: deviceName(req.headers["user-agent"]) };
+    const set = {
+      userId,
+      sessionId: credentialId,
+      p256dh: sub.keys.p256dh,
+      auth: sub.keys.auth,
+      name: deviceName(req.headers["user-agent"]),
+    };
     await db.transaction(async (tx) => {
       const [{ id }] = (await tx
         .insert(pushDevice)
         .values({ ...set, endpoint: sub.endpoint })
         .onConflictDoUpdate({ target: pushDevice.endpoint, set: { ...set, createdAt: dsql`now()`, sentAt: null } })
         .returning({ id: pushDevice.id })) as [{ id: string }];
-      const keep = await tx.select({ id: pushDevice.id }).from(pushDevice).where(eq(pushDevice.userId, userId)).orderBy(dsql`${pushDevice.createdAt} desc`).limit(DEVICES_MAX);
-      await tx.delete(pushDevice).where(and(eq(pushDevice.userId, userId), notInArray(pushDevice.id, [id, ...keep.map((k) => k.id)])));
+      const keep = await tx
+        .select({ id: pushDevice.id })
+        .from(pushDevice)
+        .where(eq(pushDevice.userId, userId))
+        .orderBy(dsql`${pushDevice.createdAt} desc`)
+        .limit(DEVICES_MAX);
+      await tx
+        .delete(pushDevice)
+        .where(and(eq(pushDevice.userId, userId), notInArray(pushDevice.id, [id, ...keep.map((k) => k.id)])));
     });
     return pushView(userId, push);
   });
@@ -151,18 +198,33 @@ export function registerPush(app: Registrar, api: PushApi | null): void {
   app.delete<{ Params: { id: string } }>("/auth/push/:id", session, async (req): Promise<PushView> => {
     const push = ready();
     const userId = req.actor!.userId;
-    if (z.uuid().safeParse(req.params.id).success) await db.delete(pushDevice).where(and(eq(pushDevice.id, req.params.id), eq(pushDevice.userId, userId)));
+    if (z.uuid().safeParse(req.params.id).success)
+      await db.delete(pushDevice).where(and(eq(pushDevice.id, req.params.id), eq(pushDevice.userId, userId)));
     return pushView(userId, push);
   });
 
   // Send a test: to one of the person's devices, now, whatever the rules say.
-  app.post<{ Params: { id: string } }>("/auth/push/:id/test", session, async (req): Promise<{ sent: boolean; view: PushView }> => {
-    const push = ready();
-    const userId = req.actor!.userId;
-    const [d] = z.uuid().safeParse(req.params.id).success ? await db.select().from(pushDevice).where(and(eq(pushDevice.id, req.params.id), eq(pushDevice.userId, userId))) : [];
-    if (!d) throw new HttpError(404, "not_found", "no such device");
-    const payload = JSON.stringify({ title: "Push works", body: `recursiva will notify ${d.name} here, as you set in Notifications.`, url: "/", tag: "test" });
-    const sent = (await deliver(push, d, payload)) === "sent";
-    return { sent, view: await pushView(userId, push) };
-  });
+  app.post<{ Params: { id: string } }>(
+    "/auth/push/:id/test",
+    session,
+    async (req): Promise<{ sent: boolean; view: PushView }> => {
+      const push = ready();
+      const userId = req.actor!.userId;
+      const [d] = z.uuid().safeParse(req.params.id).success
+        ? await db
+            .select()
+            .from(pushDevice)
+            .where(and(eq(pushDevice.id, req.params.id), eq(pushDevice.userId, userId)))
+        : [];
+      if (!d) throw new HttpError(404, "not_found", "no such device");
+      const payload = JSON.stringify({
+        title: "Push works",
+        body: `recursiva will notify ${d.name} here, as you set in Notifications.`,
+        url: "/",
+        tag: "test",
+      });
+      const sent = (await deliver(push, d, payload)) === "sent";
+      return { sent, view: await pushView(userId, push) };
+    },
+  );
 }

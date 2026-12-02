@@ -7,7 +7,16 @@
 // classifies the catch-up deltas itself and asks only for marks changed since its last, so a warm start receives
 // nothing new (net.warm.bytes stays 19 B).
 import { mayManage } from "@rsva/policy";
-import { INBOX_DAYS, INBOX_MAX, inboxEvent, isReviewer, type Action, type InboxEvent, type InboxFrame, type InboxMark } from "@rsva/protocol";
+import {
+  INBOX_DAYS,
+  INBOX_MAX,
+  inboxEvent,
+  isReviewer,
+  type Action,
+  type InboxEvent,
+  type InboxFrame,
+  type InboxMark,
+} from "@rsva/protocol";
 import { startedStage, type StartedStage } from "@rsva/schema/models";
 import { and, asc, desc, eq, gt, inArray, or, sql as dsql } from "drizzle-orm";
 import { z } from "zod";
@@ -34,14 +43,22 @@ export const markColumns = {
   subscribedId: inboxMark.subscribedId,
 };
 
-type MarkRow = Omit<InboxMark, "subscribed" | "subscribedId"> & { subscribed: boolean | null; subscribedId: number; updatedAt: string };
+type MarkRow = Omit<InboxMark, "subscribed" | "subscribedId"> & {
+  subscribed: boolean | null;
+  subscribedId: number;
+  updatedAt: string;
+};
 
 /**
  * A row as the wire has it: the subscription only when the viewer chose one, and `snoozedUntil` in ISO 8601. Postgres
  * gives the column back as `2026-11-06 15:31:24.325+00`; sent back by the client in its next mark, that form failed
  * `marksSchema`, and the refusal made the client drop the mark and re-read the inbox: the unread dot came back (RSVA-565).
  */
-export function toMark({ subscribed, subscribedId, ...m }: Omit<MarkRow, "updatedAt"> & { updatedAt?: string }): InboxMark {
+export function toMark({
+  subscribed,
+  subscribedId,
+  ...m
+}: Omit<MarkRow, "updatedAt"> & { updatedAt?: string }): InboxMark {
   delete m.updatedAt;
   const mark = m.snoozedUntil === null ? m : { ...m, snoozedUntil: new Date(m.snoozedUntil).toISOString() };
   return subscribed === null ? mark : { ...mark, subscribed, subscribedId };
@@ -63,11 +80,15 @@ export const logFields = {
   issueId: dsql<string | null>`${syncAction.data}->>'issueId'`,
   parentId: dsql<string | null>`${syncAction.data}->>'parentId'`,
   // A move to another project (PLNR-448) maps the state it had: no state change to tell anyone about (protocol inboxEvent).
-  stateId: dsql<string | null>`case when ${syncAction.data} ? 'projectId' then null else ${syncAction.data}->>'stateId' end`,
+  stateId: dsql<
+    string | null
+  >`case when ${syncAction.data} ? 'projectId' then null else ${syncAction.data}->>'stateId' end`,
   assigneeIds: dsql<string[] | null>`${syncAction.data}->'assigneeIds'`,
   mentionIds: dsql<string[] | null>`${syncAction.data}->'mentionIds'`,
   // The comment as it reads now, not as the action wrote it: an agent's comment is made empty and filled by an edit.
-  body: dsql<string | null>`case when ${syncAction.model} = 'Comment' then (select left(${comment.body}, ${BODY_START}) from ${comment} where ${comment.id} = ${syncAction.modelId}) end`,
+  body: dsql<
+    string | null
+  >`case when ${syncAction.model} = 'Comment' then (select left(${comment.body}, ${BODY_START}) from ${comment} where ${comment.id} = ${syncAction.modelId}) end`,
   before: dsql<string[] | null>`${syncAction.prev}->'assigneeIds'`,
   // The state the issue was in: Done out of a review is classified apart from Done out of the blue (RSVA-574).
   beforeState: dsql<string | null>`${syncAction.prev}->>'stateId'`,
@@ -107,9 +128,17 @@ export function toAction(r: LogRow): Action {
 export const notifiable = () =>
   or(
     and(eq(syncAction.model, "Comment"), eq(syncAction.action, "I")),
-    and(inArray(syncAction.model, ["Comment", "Document"]), eq(syncAction.action, "U"), dsql`${syncAction.data} ? 'mentionIds'`),
+    and(
+      inArray(syncAction.model, ["Comment", "Document"]),
+      eq(syncAction.action, "U"),
+      dsql`${syncAction.data} ? 'mentionIds'`,
+    ),
     and(eq(syncAction.model, "Issue"), eq(syncAction.action, "I")),
-    and(eq(syncAction.model, "Issue"), eq(syncAction.action, "U"), dsql`(${syncAction.data} ? 'stateId' or ${syncAction.data} ? 'assigneeIds')`),
+    and(
+      eq(syncAction.model, "Issue"),
+      eq(syncAction.action, "U"),
+      dsql`(${syncAction.data} ? 'stateId' or ${syncAction.data} ? 'assigneeIds')`,
+    ),
   );
 
 /** The whole inbox, cut at one log number in one REPEATABLE READ transaction (the same cut as the snapshot). */
@@ -148,13 +177,24 @@ export async function readInbox(workspaceId: string, me: string): Promise<InboxF
       ]);
       const issueIds = [...new Set(log.map((a) => (a.m === "Comment" ? a.issueId! : a.mid)))];
       const issues = issueIds.length
-        ? await tx.select({ id: issue.id, createdById: issue.createdById, assigneeIds: issue.assigneeIds }).from(issue).where(inArray(issue.id, issueIds))
+        ? await tx
+            .select({ id: issue.id, createdById: issue.createdById, assigneeIds: issue.assigneeIds })
+            .from(issue)
+            .where(inArray(issue.id, issueIds))
         : [];
       // Who reviews an issue (isReviewer): its creator, or for an agent's issue whoever manages the workspace.
       const authors = [...new Set(issues.flatMap((i) => (i.createdById ? [i.createdById] : [])))];
       const [[mine_], agents] = await Promise.all([
-        tx.select({ role: member.role }).from(member).where(and(eq(member.workspaceId, workspaceId), eq(member.userId, me))),
-        authors.length ? tx.select({ id: user.id }).from(user).where(and(inArray(user.id, authors), eq(user.kind, "agent"))) : [],
+        tx
+          .select({ role: member.role })
+          .from(member)
+          .where(and(eq(member.workspaceId, workspaceId), eq(member.userId, me))),
+        authors.length
+          ? tx
+              .select({ id: user.id })
+              .from(user)
+              .where(and(inArray(user.id, authors), eq(user.kind, "agent")))
+          : [],
       ]);
       const manages = mayManage(mine_?.role);
       const agent = new Set(agents.map((a) => a.id));
@@ -172,7 +212,8 @@ export async function readInbox(workspaceId: string, me: string): Promise<InboxF
       const commentsIn = count(mine.map((c) => c.root));
       const ctx = {
         me,
-        issue: (id: string) => (creators.has(id) ? { createdById: creators.get(id)!, assigneeIds: assignees.get(id) ?? [] } : undefined),
+        issue: (id: string) =>
+          creators.has(id) ? { createdById: creators.get(id)!, assigneeIds: assignees.get(id) ?? [] } : undefined,
         stage: (id: string) => stages.get(id),
         group: (id: string) => groups.get(id),
         reviews: (id: string) => isReviewer(me, manages, creators.get(id) ?? null, agent.has(creators.get(id) ?? "")),
@@ -207,7 +248,11 @@ export async function readInbox(workspaceId: string, me: string): Promise<InboxF
 }
 
 /** Marks the viewer changed after `at` (another tab or device), with the latest change's time; null when none. */
-export async function marksSince(workspaceId: string, me: string, at: string): Promise<{ m: InboxMark[]; at: string } | null> {
+export async function marksSince(
+  workspaceId: string,
+  me: string,
+  at: string,
+): Promise<{ m: InboxMark[]; at: string } | null> {
   const rows = await db
     .select({ ...markColumns, updatedAt: exactTime(inboxMark.updatedAt) })
     .from(inboxMark)
@@ -231,24 +276,42 @@ const marksSchema = z
         subscribedId: logNumber.optional(),
       })
       .strict()
-      .refine((m) => (m.subscribed === undefined) === (m.subscribedId === undefined), "subscribed and subscribedId come together"),
+      .refine(
+        (m) => (m.subscribed === undefined) === (m.subscribedId === undefined),
+        "subscribed and subscribedId come together",
+      ),
   )
   .min(1)
   .max(MARKS_MAX);
 
 /** Stores the viewer's marks; issues outside the workspace are refused. Returns them with the time they were stored. */
-export async function writeMarks(workspaceId: string, me: string, raw: unknown): Promise<{ m: InboxMark[]; at: string }> {
+export async function writeMarks(
+  workspaceId: string,
+  me: string,
+  raw: unknown,
+): Promise<{ m: InboxMark[]; at: string }> {
   const parsed = marksSchema.safeParse(raw);
   if (!parsed.success) throw new MarkError(z.prettifyError(parsed.error));
   const marks = parsed.data;
   const ids = [...new Set(marks.map((m) => m.issueId))];
   // One upsert cannot change a row twice: a client never sends that, so it is refused rather than guessed at.
   if (ids.length !== marks.length) throw new MarkError("an issue is marked twice");
-  const found = await db.select({ id: issue.id }).from(issue).where(and(eq(issue.workspaceId, workspaceId), inArray(issue.id, ids)));
+  const found = await db
+    .select({ id: issue.id })
+    .from(issue)
+    .where(and(eq(issue.workspaceId, workspaceId), inArray(issue.id, ids)));
   if (found.length !== ids.length) throw new MarkError("issue is not in the workspace");
   const rows = await db
     .insert(inboxMark)
-    .values(marks.map((m) => ({ ...m, subscribed: m.subscribed ?? null, subscribedId: m.subscribedId ?? 0, userId: me, workspaceId })))
+    .values(
+      marks.map((m) => ({
+        ...m,
+        subscribed: m.subscribed ?? null,
+        subscribedId: m.subscribedId ?? 0,
+        userId: me,
+        workspaceId,
+      })),
+    )
     .onConflictDoUpdate({
       target: [inboxMark.userId, inboxMark.issueId],
       set: {

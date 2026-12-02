@@ -26,7 +26,8 @@ export interface Moved {
 }
 
 /** The new address of a link to the old repository, or null for any other. The match is case-blind, as GitHub's. */
-export const moveLink = (url: string): string | null => (url.toLowerCase().startsWith(OLD_PREFIX) ? NEW_PREFIX + url.slice(OLD_PREFIX.length) : null);
+export const moveLink = (url: string): string | null =>
+  url.toLowerCase().startsWith(OLD_PREFIX) ? NEW_PREFIX + url.slice(OLD_PREFIX.length) : null;
 
 export interface RelinkOptions {
   /** Only attachments created before this moment: the ones made after the switch mean the new repository. */
@@ -38,7 +39,13 @@ export interface RelinkOptions {
 /** The attachments to move, live issues only. */
 function find(tx: Pick<typeof db, "select">, before: Date, ids?: string[]) {
   return tx
-    .select({ workspaceId: attachment.workspaceId, ws: workspace.slug, key: issueKeySql, id: attachment.id, url: attachment.url })
+    .select({
+      workspaceId: attachment.workspaceId,
+      ws: workspace.slug,
+      key: issueKeySql,
+      id: attachment.id,
+      url: attachment.url,
+    })
     .from(attachment)
     .innerJoin(issue, eq(issue.id, attachment.issueId))
     .innerJoin(project, eq(project.id, issue.projectId))
@@ -55,7 +62,10 @@ function find(tx: Pick<typeof db, "select">, before: Date, ids?: string[]) {
     .orderBy(workspace.slug, attachment.createdAt);
 }
 
-const report = ({ workspaceId: _, ...r }: Awaited<ReturnType<typeof find>>[number]): Moved => ({ ...r, to: moveLink(r.url)! });
+const report = ({ workspaceId: _, ...r }: Awaited<ReturnType<typeof find>>[number]): Moved => ({
+  ...r,
+  to: moveLink(r.url)!,
+});
 
 /** Counts and, given `as`, rewrites: each workspace in one transaction that reads its links again, so an edit made since the report is not lost. */
 export async function relink(o: RelinkOptions): Promise<Moved[]> {

@@ -5,7 +5,23 @@ import type { Issue, IssuePatch, StateGroup, WorkflowState } from "@rsva/schema/
 import { compactAge, formatDate } from "@rsva/display/time";
 import { daysBetween } from "@rsva/schema/days";
 
-export { ASK_LABELS, asksViewer, canTriage, collect, GROUPS, isIdle, forTriage, proposedLabels, reviewAsk, sortGroup, toTriage, waitsOnReview, type GroupId, type WorkItem, type WorkSource } from "@rsva/protocol/my-work";
+export {
+  ASK_LABELS,
+  asksViewer,
+  canTriage,
+  collect,
+  GROUPS,
+  isIdle,
+  forTriage,
+  proposedLabels,
+  reviewAsk,
+  sortGroup,
+  toTriage,
+  waitsOnReview,
+  type GroupId,
+  type WorkItem,
+  type WorkSource,
+} from "@rsva/protocol/my-work";
 
 // ── Scope: every workspace, one, or one project ────────────────────────────────────────────────────────────
 
@@ -40,10 +56,22 @@ const firstOf = (states: readonly WorkflowState[], group: StateGroup) => states.
  * Later (read, nothing else changes) or unassign, a mention or a reply its answer, an issue
  * not started (up next or later) its start. An action whose state the project lacks is left out.
  */
-export function actionsFor(x: WorkItem, states: readonly WorkflowState[], me: string, proposedIds: ReadonlySet<string>): WorkAction[] {
+export function actionsFor(
+  x: WorkItem,
+  states: readonly WorkflowState[],
+  me: string,
+  proposedIds: ReadonlySet<string>,
+): WorkAction[] {
   const started = states.filter((s) => s.group === "started");
   const out: WorkAction[] = [];
-  const add = (id: ActionId, label: string, key: string, primary: boolean, state?: WorkflowState, patch: IssuePatch = {}) => {
+  const add = (
+    id: ActionId,
+    label: string,
+    key: string,
+    primary: boolean,
+    state?: WorkflowState,
+    patch: IssuePatch = {},
+  ) => {
     if (id === "reply" || id === "review" || id === "later") out.push({ id, label, key, primary });
     else if (state) out.push({ id, label, key, primary, patch: { stateId: state.id, ...patch } });
   };
@@ -59,7 +87,13 @@ export function actionsFor(x: WorkItem, states: readonly WorkflowState[], me: st
     add("start", "Start", "S", false, started[0]);
     add("todo", "Todo", "T", true, firstOf(states, "unstarted"));
     add("later", "Later", "L", false);
-    out.push({ id: "drop", label: "Unassign", key: "U", primary: false, patch: { assigneeIds: x.issue.assigneeIds.filter((id) => id !== me) } });
+    out.push({
+      id: "drop",
+      label: "Unassign",
+      key: "U",
+      primary: false,
+      patch: { assigneeIds: x.issue.assigneeIds.filter((id) => id !== me) },
+    });
   } else if (x.ask === "mention" || x.ask === "reply") {
     add("reply", "Reply", "R", true);
   } else if (x.group === "next" || x.group === "later") {
@@ -90,7 +124,16 @@ export function applyAction(e: Edits, x: WorkItem, a: WorkAction): { text: strin
   const prev = before(x.issue, patch);
   const state = patch.stateId ? e.states.get(patch.stateId)?.name : undefined;
   e.updateIssue(x.issue.id, patch);
-  const text = { accept: `${key} accepted, now in ${state}`, decline: `${key} declined`, start: `${key} → ${state}`, todo: `${key} → ${state}`, drop: `${key} unassigned`, review: "", reply: "", later: "" }[a.id];
+  const text = {
+    accept: `${key} accepted, now in ${state}`,
+    decline: `${key} declined`,
+    start: `${key} → ${state}`,
+    todo: `${key} → ${state}`,
+    drop: `${key} unassigned`,
+    review: "",
+    reply: "",
+    later: "",
+  }[a.id];
   return { text, undo: () => e.updateIssue(x.issue.id, prev) };
 }
 
@@ -114,4 +157,5 @@ export function dueText(due: string | null, today: string): { text: string; over
 }
 
 /** A past local day: "Mon" within the week, "Oct 21" before. */
-export const shortDay = (day: string, today: string): string => (daysBetween(day, today) < 7 ? weekday.format(dayMs(day)) : formatDate(day));
+export const shortDay = (day: string, today: string): string =>
+  daysBetween(day, today) < 7 ? weekday.format(dayMs(day)) : formatDate(day);

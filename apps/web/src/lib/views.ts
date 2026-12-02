@@ -6,7 +6,16 @@ import { parseQuery, runQueryRows } from "@rsva/query";
 import { computed, type IComputedValue } from "mobx";
 import { paths } from "../router.ts";
 import { currentWs, perEngine, store } from "../store.ts";
-import { activeTab, displayOf, listIssues, projectView, queryContext, viewState, WS_SCOPE, type ProjectView } from "../view-state.ts";
+import {
+  activeTab,
+  displayOf,
+  listIssues,
+  projectView,
+  queryContext,
+  viewState,
+  WS_SCOPE,
+  type ProjectView,
+} from "../view-state.ts";
 
 const parsed = perEngine(() => new Map<string, IComputedValue<ReturnType<typeof parseQuery>["filter"]>>());
 
@@ -14,7 +23,9 @@ const parsed = perEngine(() => new Map<string, IComputedValue<ReturnType<typeof 
 function savedFilter(id: string) {
   let c = parsed().get(id);
   if (!c) {
-    c = computed(() => parseQuery(store.views.get(id)?.query ?? "", queryContext(WS_SCOPE)).filter, { keepAlive: true });
+    c = computed(() => parseQuery(store.views.get(id)?.query ?? "", queryContext(WS_SCOPE)).filter, {
+      keepAlive: true,
+    });
     parsed().set(id, c);
   }
   return c.get();
@@ -48,7 +59,12 @@ export function viewCount(id: string, projectId: string | null = null): number {
       () => {
         const view = store.views.get(id);
         if (!view) return 0;
-        return runQueryRows(listIssues(projectId), savedFilter(id), displayOf(view.display), queryContext(projectId ?? WS_SCOPE)).length;
+        return runQueryRows(
+          listIssues(projectId),
+          savedFilter(id),
+          displayOf(view.display),
+          queryContext(projectId ?? WS_SCOPE),
+        ).length;
       },
       { keepAlive: true },
     );
@@ -61,7 +77,8 @@ export function viewCount(id: string, projectId: string | null = null): number {
 export const viewPath = (ws: string, view: Pick<SavedView, "id">): string => paths.view(ws, view.id);
 
 /** A view's tab in a project. */
-const tabPath = (ws: string, projectKey: string, view: Pick<SavedView, "id">): string => `${paths.issues(ws, projectKey)}?view=${view.id}`;
+const tabPath = (ws: string, projectKey: string, view: Pick<SavedView, "id">): string =>
+  `${paths.issues(ws, projectKey)}?view=${view.id}`;
 
 /** The address to share: its tab in `project`, else its own page. */
 export const viewLink = (view: Pick<SavedView, "id">, project: { key: string } | null): string =>

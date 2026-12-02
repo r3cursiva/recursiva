@@ -34,8 +34,15 @@ const LIMIT = 6;
 export function assertLinear<T>(name: string, size: (n: number) => T, run: (input: T) => unknown, n: number): number {
   const small = size(Math.round(n / K));
   const large = size(n);
-  const g = growth(() => run(small), () => run(large), K);
-  expect(g < LIMIT, `${name}: ${g.toFixed(1)}× per unit of input from ${n / K} to ${n} (linear is about 1, quadratic ${K})`).toBeTruthy();
+  const g = growth(
+    () => run(small),
+    () => run(large),
+    K,
+  );
+  expect(
+    g < LIMIT,
+    `${name}: ${g.toFixed(1)}× per unit of input from ${n / K} to ${n} (linear is about 1, quadratic ${K})`,
+  ).toBeTruthy();
   return g;
 }
 

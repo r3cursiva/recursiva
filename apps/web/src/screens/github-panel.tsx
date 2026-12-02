@@ -14,7 +14,15 @@ import {
   WarningCircleIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
-import { commitUrl, pullUrl, SHA_SHOWN, type GithubLink, type Issue, type PullChecks, type PullReview } from "@rsva/schema/models";
+import {
+  commitUrl,
+  pullUrl,
+  SHA_SHOWN,
+  type GithubLink,
+  type Issue,
+  type PullChecks,
+  type PullReview,
+} from "@rsva/schema/models";
 import { Button } from "@rsva/ui/components/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@rsva/ui/components/collapsible";
 import { Spinner } from "@rsva/ui/components/spinner";
@@ -38,7 +46,8 @@ const BLOCK = "max-md:px-4 max-md:pt-5";
 
 const count = (n: number, what: string) => ({ text: String(n), title: plural(n, what) });
 
-const row = "relative -mx-2 grid grid-cols-[16px_minmax(0,1fr)] gap-x-[9px] rounded-md px-2 text-ink no-underline outline-none transition-colors duration-120 hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring";
+const row =
+  "relative -mx-2 grid grid-cols-[16px_minmax(0,1fr)] gap-x-[9px] rounded-md px-2 text-ink no-underline outline-none transition-colors duration-120 hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring";
 
 export const GithubPanel = observer(function GithubPanel({ issue }: { issue: Issue }) {
   const { pulls, commits } = githubRows(store.githubOf(issue.id));
@@ -62,12 +71,21 @@ export const GithubPanel = observer(function GithubPanel({ issue }: { issue: Iss
   const rest = pulls.length - SHOWN;
   const Caret = open ? CaretDownIcon : CaretRightIcon;
   return (
-    <PanelSection label="Pull requests" className={BLOCK} count={count(pulls.length, "pull request")} action={<SearchGithub issueKey={key} />}>
+    <PanelSection
+      label="Pull requests"
+      className={BLOCK}
+      count={count(pulls.length, "pull request")}
+      action={<SearchGithub issueKey={key} />}
+    >
       {(more ? pulls : pulls.slice(0, SHOWN)).map((p) => (
         <PullRow key={p.id} pull={p} label={pullLabel(p, pulls)} now={now} issueKey={key} />
       ))}
       {!more && rest > 0 && (
-        <Button variant="ghost" onClick={() => setMore(true)} className="-ml-2 mt-0.5 gap-1.5 self-start rounded-[5px] border-0 px-2 font-normal max-md:h-11 max-md:rounded-[5px] max-md:px-2 max-md:text-[13.5px]">
+        <Button
+          variant="ghost"
+          onClick={() => setMore(true)}
+          className="mt-0.5 -ml-2 gap-1.5 self-start rounded-[5px] border-0 px-2 font-normal max-md:h-11 max-md:rounded-[5px] max-md:px-2 max-md:text-[13.5px]"
+        >
           <CaretDownIcon className="size-3" />
           Show {rest} more
         </Button>
@@ -80,7 +98,7 @@ export const GithubPanel = observer(function GithubPanel({ issue }: { issue: Iss
             <span className="font-mono text-[11px] font-normal text-ink-3">{commits.length}</span>
           </CollapsibleTrigger>
           {/* animation-duration, not duration-300: a transition duration would make the panel a transition to Base UI. */}
-          <CollapsibleContent className="flex flex-col animate-in fade-in-0 slide-in-from-bottom-1 animation-duration-300">
+          <CollapsibleContent className="flex animate-in flex-col animation-duration-300 fade-in-0 slide-in-from-bottom-1">
             {commits.map((c) => (
               <CommitRow key={c.id} commit={c} now={now} issueKey={key} />
             ))}
@@ -100,7 +118,9 @@ function SearchGithub({ issueKey }: { issueKey: string }) {
         size="icon-sm"
         nativeButton={false}
         role="link"
-        render={<a href={`https://github.com/pulls?q=${encodeURIComponent(issueKey)}`} target="_blank" rel="noopener" />}
+        render={
+          <a href={`https://github.com/pulls?q=${encodeURIComponent(issueKey)}`} target="_blank" rel="noopener" />
+        }
         aria-label={`Search ${issueKey} on GitHub`}
         className="grid place-items-center rounded-[5px] border-0 hover:text-ink-2 max-md:-mr-1.5 max-md:size-11 max-md:rounded-[5px]"
       >
@@ -110,16 +130,32 @@ function SearchGithub({ issueKey }: { issueKey: string }) {
   );
 }
 
-const PullRow = observer(function PullRow({ pull: p, label, now, issueKey }: { pull: GithubLink; label: string; now: number; issueKey: string }) {
+const PullRow = observer(function PullRow({
+  pull: p,
+  label,
+  now,
+  issueKey,
+}: {
+  pull: GithubLink;
+  label: string;
+  now: number;
+  issueKey: string;
+}) {
   const state = p.state ?? "open";
   return (
-    <a href={pullUrl(p)} target="_blank" rel="noopener" title={`${STATE_NAME[state]} · opens on GitHub`} className={cn(row, "group/pr pt-2 pb-[9px] max-md:pt-2.5 max-md:pb-[11px]")}>
+    <a
+      href={pullUrl(p)}
+      target="_blank"
+      rel="noopener"
+      title={`${STATE_NAME[state]} · opens on GitHub`}
+      className={cn(row, "group/pr pt-2 pb-[9px] max-md:pt-2.5 max-md:pb-[11px]")}
+    >
       <span className="grid justify-items-center pt-px">
         <PullStateIcon state={state} className="size-[15px]" />
       </span>
       {/* A pane wide enough has the verdicts beside the title and the branch on a line of its own; a narrow one and a phone, under them. */}
       <span className="min-w-0 md:@2xl:grid md:@2xl:grid-cols-[minmax(0,1fr)_auto] md:@2xl:gap-x-4 md:@2xl:pr-5">
-        <span className="line-clamp-2 pr-4 text-[13px] leading-[1.35] max-md:text-[14px] md:@2xl:pr-0">{p.title}</span>
+        <span className="line-clamp-2 pr-4 text-[13px] leading-[1.35] md:@2xl:pr-0 max-md:text-[14px]">{p.title}</span>
         <span className="mt-[3px] flex min-w-0 items-center gap-1.5 font-mono text-[11px] whitespace-nowrap text-ink-3 md:@2xl:col-span-2 md:@2xl:row-start-2">
           <span>{label}</span>
           <span className="min-w-0 truncate">
@@ -127,7 +163,7 @@ const PullRow = observer(function PullRow({ pull: p, label, now, issueKey }: { p
           </span>
           {!p.closing && <LinkedTag title={`Linked: merging it will not close ${issueKey}`} />}
         </span>
-        <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-ink-2 max-md:text-[12px] md:@2xl:col-start-2 md:@2xl:row-start-1 md:@2xl:mt-0 md:@2xl:flex-nowrap md:@2xl:self-start">
+        <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-ink-2 md:@2xl:col-start-2 md:@2xl:row-start-1 md:@2xl:mt-0 md:@2xl:flex-nowrap md:@2xl:self-start max-md:text-[12px]">
           <PullVerdicts pull={p} />
           <span className="ml-auto inline-flex items-center gap-[5px] whitespace-nowrap text-ink-3">
             <Author link={p} />
@@ -175,7 +211,9 @@ function Author({ link }: { link: GithubLink }) {
   );
 }
 
-const Badge = ({ color, children }: { color: string; children: ReactNode }) => <span className={cn("inline-flex items-center gap-1 whitespace-nowrap [&_svg]:size-3", color)}>{children}</span>;
+const Badge = ({ color, children }: { color: string; children: ReactNode }) => (
+  <span className={cn("inline-flex items-center gap-1 whitespace-nowrap [&_svg]:size-3", color)}>{children}</span>
+);
 
 /** What a pull request still has to say: its review and checks while it is live; once merged or closed, only that, in words. */
 export function PullVerdicts({ pull: p }: { pull: GithubLink }) {
@@ -202,7 +240,13 @@ function Checks({ checks, failing }: { checks: PullChecks; failing: number }) {
   const { full, short } = checksName(checks, failing);
   return (
     <Badge color={checks === "pass" ? "text-success" : checks === "fail" ? "text-error" : "text-ink-3"}>
-      {checks === "pass" ? <CheckIcon /> : checks === "fail" ? <XCircleIcon /> : <Spinner aria-hidden className="motion-reduce:animate-none" />}
+      {checks === "pass" ? (
+        <CheckIcon />
+      ) : checks === "fail" ? (
+        <XCircleIcon />
+      ) : (
+        <Spinner aria-hidden className="motion-reduce:animate-none" />
+      )}
       <span className="max-md:hidden">{full}</span>
       <span className="md:hidden">{short}</span>
     </Badge>

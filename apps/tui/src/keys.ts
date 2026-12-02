@@ -57,7 +57,8 @@ export const hintsOf = <C>(table: readonly Binding<C>[], narrow = false, c?: C):
   table.filter((b) => b.hint && (c === undefined || on(b, c)) && !(narrow && b.wide)).map((b) => [...b.hint!]);
 
 /** The ? sheet: every key of the screen. */
-export const helpOf = <C>(table: readonly Binding<C>[]): HomeView["keys"] => table.flatMap((b) => (b.help ? [[...b.help] as Hint] : []));
+export const helpOf = <C>(table: readonly Binding<C>[]): HomeView["keys"] =>
+  table.flatMap((b) => (b.help ? [[...b.help] as Hint] : []));
 
 /**
  * A list's cursor (the palette's, a picker's, the query's completions): `at:N` (a click on row N), ↑ and ↓, and j and k
@@ -89,33 +90,88 @@ const withIssue = (run: (app: App, issue: Issue) => void): Pick<Binding, "run"> 
 });
 
 // The web's keys for an issue where a terminal sends them: S P A L (PLNR-439); ⌘ it cannot send, so ⌘. is Y.
-const STATE: Binding = { keys: ["s"], hint: ["s", "state"], help: ["s", "change the state"], ...withIssue((app, i) => app.pickState(i)) };
-const PRIORITY: Binding = { keys: ["p"], hint: ["p", "priority"], wide: true, help: ["p", "change the priority"], ...withIssue((app, i) => app.page(i, "priority")) };
-const ASSIGN: Binding = { keys: ["a"], hint: ["a", "assign"], wide: true, help: ["a", "change the assignees"], ...withIssue((app, i) => app.page(i, "assignees")) };
-const LABELS: Binding = { keys: ["l"], help: ["l", "change the labels"], ...withIssue((app, i) => app.page(i, "labels")) };
+const STATE: Binding = {
+  keys: ["s"],
+  hint: ["s", "state"],
+  help: ["s", "change the state"],
+  ...withIssue((app, i) => app.pickState(i)),
+};
+const PRIORITY: Binding = {
+  keys: ["p"],
+  hint: ["p", "priority"],
+  wide: true,
+  help: ["p", "change the priority"],
+  ...withIssue((app, i) => app.page(i, "priority")),
+};
+const ASSIGN: Binding = {
+  keys: ["a"],
+  hint: ["a", "assign"],
+  wide: true,
+  help: ["a", "change the assignees"],
+  ...withIssue((app, i) => app.page(i, "assignees")),
+};
+const LABELS: Binding = {
+  keys: ["l"],
+  help: ["l", "change the labels"],
+  ...withIssue((app, i) => app.page(i, "labels")),
+};
 /** Everything that acts on the issue, each with its key; the rare ones (cycle, dates, parent, relations, archive) only here. */
 /** The same key without its place in the keys line: on the list the line keeps the artboard's; the sheet and the menu have them. */
 const quiet = ({ hint: _, wide: __, ...b }: Binding): Binding => b;
-const MENU: Binding = { keys: ["."], hint: [".", "more"], help: [".", "the issue's menu: all it can do"], ...withIssue((app, i) => app.page(i, "actions")) };
-const DISPATCH: Binding = { keys: ["d"], hint: ["d", "dispatch"], help: ["d", "dispatch to an agent"], ...withIssue((app, i) => app.dispatch(i)) };
+const MENU: Binding = {
+  keys: ["."],
+  hint: [".", "more"],
+  help: [".", "the issue's menu: all it can do"],
+  ...withIssue((app, i) => app.page(i, "actions")),
+};
+const DISPATCH: Binding = {
+  keys: ["d"],
+  hint: ["d", "dispatch"],
+  help: ["d", "dispatch to an agent"],
+  ...withIssue((app, i) => app.dispatch(i)),
+};
 const BROWSER: Binding = { keys: ["o"], help: ["o", "open in the browser"], ...withIssue((app, i) => app.browse(i)) };
-const EDIT: Binding = { keys: ["e"], help: ["e", "edit the description in $EDITOR"], ...withIssue((app, i) => app.editDescription(i)) };
+const EDIT: Binding = {
+  keys: ["e"],
+  help: ["e", "edit the description in $EDITOR"],
+  ...withIssue((app, i) => app.editDescription(i)),
+};
 const COPY: Binding = { keys: ["y"], help: ["y", "copy the link"], ...withIssue((app, i) => app.copy(i, "link")) };
 const COPY_KEY: Binding = { keys: ["Y"], help: ["Y", "copy the key"], ...withIssue((app, i) => app.copy(i, "key")) };
-const MOVE: Binding = { keys: ["m"], help: ["m", "move to another project"], ...withIssue((app, i) => app.page(i, "move")) };
+const MOVE: Binding = {
+  keys: ["m"],
+  help: ["m", "move to another project"],
+  ...withIssue((app, i) => app.page(i, "move")),
+};
 /** A new issue, and a sub-issue of the issue the keys act on (PLNR-438). */
-const NEW: Binding = { keys: ["c"], help: ["c", "a new issue: #project @person !priority +label title"], run: (app) => app.newIssue(false) };
+const NEW: Binding = {
+  keys: ["c"],
+  help: ["c", "a new issue: #project @person !priority +label title"],
+  run: (app) => app.newIssue(false),
+};
 const NEW_SUB: Binding = { keys: ["C"], help: ["C", "a sub-issue of this issue"], run: (app) => app.newIssue(true) };
 /** A comment on the issue (PLNR-334): from the list, its screen opens with the reply under the activity. */
-const REPLY: Binding = { keys: ["r"], hint: ["r", "reply"], help: ["r", "reply: a comment on the issue"], ...withIssue((app, i) => app.reply(i)) };
+const REPLY: Binding = {
+  keys: ["r"],
+  hint: ["r", "reply"],
+  help: ["r", "reply: a comment on the issue"],
+  ...withIssue((app, i) => app.reply(i)),
+};
 /**
  * To the trash after a yes (PLNR-451, RSVA-456), and back with u (PLNR-440). D, not ⌫: a key the hand finds by chance
  * deleted in one stroke; x stays free for the web's mark-a-row. Archive is in the menu (.): A is the web's assignees.
  */
-const DELETE: Binding = { keys: ["D"], help: ["D", "move to the trash, after a yes; u brings it back"], ...withIssue((app, i) => app.remove(i)) };
+const DELETE: Binding = {
+  keys: ["D"],
+  help: ["D", "move to the trash, after a yes; u brings it back"],
+  ...withIssue((app, i) => app.remove(i)),
+};
 const UNDO: Binding = { keys: ["u"], help: ["u", "undo the last change made here"], run: (app) => app.undo() };
 /** What a click on an issue's text and properties does (RSVA-479): the list's card and the issue screen. */
-const CLICK_CARD: Binding<never> = { keys: [], help: ["click", "a link, a pull request: the browser; an issue's key: it; a property: its picker"] };
+const CLICK_CARD: Binding<never> = {
+  keys: [],
+  help: ["click", "a link, a pull request: the browser; an issue's key: it; a property: its picker"],
+};
 /** Lines of every screen's sheet: the terminal's own selection, and q, which the run takes before any screen. */
 export const DRAG: Binding<never> = { keys: [], help: ["⇧ drag", "select text: the mouse is the TUI's"] };
 export const QUIT: Binding<never> = { keys: [], help: ["q  ⌃C", "quit"] };
@@ -126,13 +182,27 @@ export const QUIT: Binding<never> = { keys: [], help: ["q  ⌃C", "quit"] };
 const pageOf = (app: App) => Math.max(1, app.listRows() - 1);
 
 export const LIST_KEYS: readonly Binding[] = [
-  { keys: ["j", "down"], hint: ["j/k", "move"], help: ["j k  ↑ ↓", "move"], run: (app) => app.selectRow(app.ui.selected + 1) },
+  {
+    keys: ["j", "down"],
+    hint: ["j/k", "move"],
+    help: ["j k  ↑ ↓", "move"],
+    run: (app) => app.selectRow(app.ui.selected + 1),
+  },
   { keys: ["k", "up"], run: (app) => app.selectRow(app.ui.selected - 1) },
-  { keys: ["pagedown"], help: ["PgUp PgDn", "a page up, down (fn ↑ ↓)"], run: (app) => app.selectRow(app.ui.selected + pageOf(app)) },
+  {
+    keys: ["pagedown"],
+    help: ["PgUp PgDn", "a page up, down (fn ↑ ↓)"],
+    run: (app) => app.selectRow(app.ui.selected + pageOf(app)),
+  },
   { keys: ["pageup"], run: (app) => app.selectRow(app.ui.selected - pageOf(app)) },
   { keys: ["home"], help: ["Home End", "the first, the last issue (fn ← →)"], run: (app) => app.selectRow(0) },
   { keys: ["end"], run: (app) => app.selectRow(app.items().length - 1) },
-  { keys: ["enter"], hint: ["↵", "open"], help: ["↵", "open the issue"], ...withIssue((app, i) => app.read(i.id, "list")) },
+  {
+    keys: ["enter"],
+    hint: ["↵", "open"],
+    help: ["↵", "open the issue"],
+    ...withIssue((app, i) => app.read(i.id, "list")),
+  },
   { keys: ["f"], hint: ["f", "filter"], help: ["f", "filter with a query"], run: (app) => app.openQuery() },
   NEW,
   NEW_SUB,
@@ -142,7 +212,13 @@ export const LIST_KEYS: readonly Binding[] = [
   LABELS,
   DISPATCH,
   MENU,
-  { keys: ["g q"], hint: ["g q", "queue"], wide: true, help: ["g q", "a queue through this list"], run: (app) => app.startQueue() },
+  {
+    keys: ["g q"],
+    hint: ["g q", "queue"],
+    wide: true,
+    help: ["g q", "a queue through this list"],
+    run: (app) => app.startQueue(),
+  },
   { keys: ["g a"], help: ["g a", "the activity: the latest across every project"], run: (app) => app.openActivity() },
   { ...BROWSER, hint: ["o", "browser"], wide: true },
   EDIT,
@@ -176,19 +252,37 @@ export const ISSUE_KEYS: readonly Binding[] = [
   { keys: ["down"], run: scroll((top) => top + 1) },
   // → and ← as j and k: ↑ and ↓ scroll here. From the queue they stay quiet, as there they approve and skip; [ and ] as
   // the head shows them.
-  { keys: ["j", "]", "right"], hint: ["j/k ←→", "next"], help: ["j k  → ←  ] [", "the next, the previous issue of the list"], when: fromList, run: (app) => app.step(1) },
+  {
+    keys: ["j", "]", "right"],
+    hint: ["j/k ←→", "next"],
+    help: ["j k  → ←  ] [", "the next, the previous issue of the list"],
+    when: fromList,
+    run: (app) => app.step(1),
+  },
   { keys: ["k", "[", "left"], when: fromList, run: (app) => app.step(-1) },
   // Tab to the next heading below the top, Shift+Tab to the one above it; past the last, the end. The keys line has the
   // issue's actions instead (PLNR-439); the ? sheet has Tab.
-  { keys: ["tab"], help: ["Tab  ⇧Tab", "the next, the previous heading: sub-issues, activity"], run: scroll((top, _, heads) => heads.find((l) => l > top) ?? END) },
+  {
+    keys: ["tab"],
+    help: ["Tab  ⇧Tab", "the next, the previous heading: sub-issues, activity"],
+    run: scroll((top, _, heads) => heads.find((l) => l > top) ?? END),
+  },
   { keys: ["shift-tab"], run: scroll((top, _, heads) => [...heads].reverse().find((l) => l < top) ?? 0) },
-  { keys: [" ", "pagedown"], help: ["Space  b", "a page down, up (PgDn, PgUp)"], run: scroll((top, page) => top + page) },
+  {
+    keys: [" ", "pagedown"],
+    help: ["Space  b", "a page down, up (PgDn, PgUp)"],
+    run: scroll((top, page) => top + page),
+  },
   { keys: ["b", "pageup"], run: scroll((top, page) => top - page) },
   { keys: ["G"], help: ["G", "to the end, the newest activity"], run: scroll(() => END) },
   { keys: ["home"], help: ["Home End", "to the top, to the end (fn ← →)"], run: scroll(() => 0) },
   { keys: ["end"], run: scroll(() => END) },
   { keys: ["g g"], help: ["g g", "to the top"], run: scroll(() => 0) },
-  { keys: ["i"], help: ["i", "the properties, under 120 columns"], run: (app) => (app.ui.properties = !app.ui.properties) },
+  {
+    keys: ["i"],
+    help: ["i", "the properties, under 120 columns"],
+    run: (app) => (app.ui.properties = !app.ui.properties),
+  },
   STATE,
   PRIORITY,
   ASSIGN,
@@ -232,11 +326,20 @@ const activity = (to: (at: number, page: number, app: App) => number) => (app: A
 export const ACTIVITY_KEYS: readonly Binding[] = [
   { keys: ["j", "down"], hint: ["j/k", "move"], help: ["j k  ↑ ↓", "move"], run: activity((at) => at + 1) },
   { keys: ["k", "up"], run: activity((at) => at - 1) },
-  { keys: ["pagedown", " "], help: ["PgUp PgDn", "a page up, down (fn ↑ ↓, Space)"], run: activity((at, page) => at + page) },
+  {
+    keys: ["pagedown", " "],
+    help: ["PgUp PgDn", "a page up, down (fn ↑ ↓, Space)"],
+    run: activity((at, page) => at + page),
+  },
   { keys: ["pageup", "b"], run: activity((at, page) => at - page) },
   { keys: ["home", "g g"], help: ["Home End", "the newest, the oldest loaded (g g, G)"], run: activity(() => 0) },
   { keys: ["end", "G"], run: activity(() => Number.MAX_SAFE_INTEGER) },
-  { keys: ["enter"], hint: ["↵", "open"], help: ["↵", "open the issue"], ...withIssue((app, i) => app.read(i.id, "activity")) },
+  {
+    keys: ["enter"],
+    hint: ["↵", "open"],
+    help: ["↵", "open the issue"],
+    ...withIssue((app, i) => app.read(i.id, "activity")),
+  },
   STATE,
   MENU,
   { ...BROWSER, hint: ["o", "browser"], wide: true },

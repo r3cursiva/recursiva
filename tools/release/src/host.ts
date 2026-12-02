@@ -108,17 +108,26 @@ export const sshHost: Host = {
     return bundleOf(await ssh("docker exec rsva-app-1 cat apps/web/dist/index.html"));
   },
   async errorsSince(since) {
-    const out = await ssh(`docker logs --since ${since} rsva-app-1 2>&1 | grep -E '"level":(50|60)|"statusCode":5[0-9][0-9]' | cut -c1-300 || true`);
+    const out = await ssh(
+      `docker logs --since ${since} rsva-app-1 2>&1 | grep -E '"level":(50|60)|"statusCode":5[0-9][0-9]' | cut -c1-300 || true`,
+    );
     return out.split("\n").filter(Boolean);
   },
 };
 
 const get = (url: string) => fetch(url, { signal: AbortSignal.timeout(10_000), redirect: "manual" });
-const statusOf = (url: string) => get(url).then((r) => r.status, () => 0);
+const statusOf = (url: string) =>
+  get(url).then(
+    (r) => r.status,
+    () => 0,
+  );
 
 export const publicSite: Site = {
   healthy: async () => (await statusOf(`${ORIGIN}/healthz`)) === 200,
-  bundle: () => get(`${ORIGIN}/`).then((r) => r.text()).then(bundleOf, () => null),
+  bundle: () =>
+    get(`${ORIGIN}/`)
+      .then((r) => r.text())
+      .then(bundleOf, () => null),
   async brokenNeighbours() {
     const answers = await Promise.all(NEIGHBOURS.map(async (url) => ({ url, code: await statusOf(url) })));
     return answers.filter((a) => a.code !== 200).map((a) => `${a.url} ${a.code}`);

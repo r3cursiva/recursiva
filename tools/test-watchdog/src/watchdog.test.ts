@@ -25,18 +25,26 @@ function run(name: string, sources: string[], extra: string[] = []): Promise<Run
   });
   const started = Date.now();
   const args = ["test", "--isolate", "--timeout=60000", `--preload=${watchdog}`, ...extra, ...files];
-  const child = spawn(process.execPath, args, { cwd: dir, env: { ...process.env, TEST_STALL_S: "2" }, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, args, {
+    cwd: dir,
+    env: { ...process.env, TEST_STALL_S: "2" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   let out = "";
   child.stdout.on("data", (d) => (out += d));
   child.stderr.on("data", (d) => (out += d));
-  return new Promise((resolve) => child.on("close", (status) => resolve({ status, out, seconds: (Date.now() - started) / 1000 })));
+  return new Promise((resolve) =>
+    child.on("close", (status) => resolve({ status, out, seconds: (Date.now() - started) / 1000 })),
+  );
 }
 
 describe.concurrent("the watchdog", () => {
   test("names a blocked event loop by its file and test, and the run ends", async () => {
     const r = await run("blocked", [`test("fine", () => {});\ntest("spins", () => {\n  while (true);\n});\n`]);
     expect(r.status).not.toBe(0);
-    expect(r.out).toMatch(/blocked\.test\.ts is stuck in its test number 2, the one after the last test reported, no new test for 2 s/);
+    expect(r.out).toMatch(
+      /blocked\.test\.ts is stuck in its test number 2, the one after the last test reported, no new test for 2 s/,
+    );
   });
 
   test("names promises that never yield to a timer", async () => {
@@ -46,7 +54,9 @@ describe.concurrent("the watchdog", () => {
   });
 
   test("names a file that never reaches its first test", async () => {
-    const r = await run("import", [`setInterval(() => {}, 1000);\nawait new Promise(() => {});\ntest("never", () => {});\n`]);
+    const r = await run("import", [
+      `setInterval(() => {}, 1000);\nawait new Promise(() => {});\ntest("never", () => {});\n`,
+    ]);
     expect(r.status).not.toBe(0);
     expect(r.out).toMatch(/import\.test\.ts is stuck before its first test/);
   });
@@ -72,10 +82,17 @@ describe.concurrent("the watchdog", () => {
     const pidFile = join(dir, "orphan.pid");
     const stuck = join(dir, "orphan.test.ts");
     const fine = join(dir, "orphan1.test.ts");
-    writeFileSync(stuck, `import { writeFileSync } from "node:fs";\nimport { test } from "bun:test";\ntest("spins", () => {\n  writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));\n  while (true);\n});\n`);
+    writeFileSync(
+      stuck,
+      `import { writeFileSync } from "node:fs";\nimport { test } from "bun:test";\ntest("spins", () => {\n  writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));\n  while (true);\n});\n`,
+    );
     writeFileSync(fine, `import { test } from "bun:test";\ntest("fine", () => {});\n`);
     const args = ["test", "--isolate", "--parallel=2", "--parallel-delay=0", `--preload=${watchdog}`, stuck, fine];
-    const runner = spawn(process.execPath, args, { cwd: dir, env: { ...process.env, TEST_STALL_S: "2" }, stdio: "ignore" });
+    const runner = spawn(process.execPath, args, {
+      cwd: dir,
+      env: { ...process.env, TEST_STALL_S: "2" },
+      stdio: "ignore",
+    });
     const alive = (pid: number) => {
       try {
         return process.kill(pid, 0);
@@ -86,7 +103,11 @@ describe.concurrent("the watchdog", () => {
     let pid = 0;
     for (let i = 0; i < 100 && !pid; i++) {
       await Bun.sleep(100);
-      pid = Number(await Bun.file(pidFile).text().catch(() => "0"));
+      pid = Number(
+        await Bun.file(pidFile)
+          .text()
+          .catch(() => "0"),
+      );
     }
     expect(pid, "the stuck test started").toBeTruthy();
     runner.kill("SIGKILL");
@@ -99,7 +120,11 @@ describe.concurrent("the watchdog", () => {
   });
 
   test("names the stuck file under --parallel too", async () => {
-    const r = await run("parallel", [`test("fine", () => {});\n`, `test("spins", () => {\n  while (true);\n});\n`], ["--parallel=2", "--parallel-delay=0"]);
+    const r = await run(
+      "parallel",
+      [`test("fine", () => {});\n`, `test("spins", () => {\n  while (true);\n});\n`],
+      ["--parallel=2", "--parallel-delay=0"],
+    );
     expect(r.status).not.toBe(0);
     expect(r.out).toMatch(/parallel1\.test\.ts is stuck in its test number 1/);
   });

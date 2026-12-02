@@ -1,5 +1,5 @@
-import type { CSSProperties, ReactNode } from "react"
-import { cn } from "../lib/utils.ts"
+import type { CSSProperties, ReactNode } from "react";
+import { cn } from "../lib/utils.ts";
 
 /**
  * A list and the item opened from it, side by side, as in mail clients (PLNR-34). Nothing is laid over the list: with
@@ -20,17 +20,21 @@ function SplitView({
   label,
   listClassName,
 }: {
-  list: ReactNode
-  detail: ReactNode
-  open: boolean
-  fill?: boolean
-  width?: string
-  label: string
-  listClassName?: string
+  list: ReactNode;
+  detail: ReactNode;
+  open: boolean;
+  fill?: boolean;
+  width?: string;
+  label: string;
+  listClassName?: string;
 }) {
-  const listWidth = fill && !open ? "100%" : width
+  const listWidth = fill && !open ? "100%" : width;
   return (
-    <div data-slot="split-view" data-split={open || undefined} className="flex min-h-0 min-w-0 flex-1 gap-(--pane-gap) max-md:gap-0">
+    <div
+      data-slot="split-view"
+      data-split={open || undefined}
+      className="flex min-h-0 min-w-0 flex-1 gap-(--pane-gap) max-md:gap-0"
+    >
       <section
         data-slot="split-list"
         data-region
@@ -39,7 +43,7 @@ function SplitView({
         className={cn(
           "pane flex w-(--split-list) shrink-0 flex-col overflow-hidden max-md:w-full",
           open && "max-md:hidden",
-          listClassName
+          listClassName,
         )}
       >
         {list}
@@ -47,12 +51,16 @@ function SplitView({
       {(open || !fill) && (
         // With `fill` the pane mounts when an item opens and stays while the next ones replace its content. On the
         // ground as the list is (the Framed* artboards), so the cards in it stand out; a phone's sheet is the panel.
-        <div data-slot="split-detail" data-region className={cn("pane flex min-w-0 flex-1 flex-col max-md:bg-panel", !open && "max-md:hidden")}>
+        <div
+          data-slot="split-detail"
+          data-region
+          className={cn("pane flex min-w-0 flex-1 flex-col max-md:bg-panel", !open && "max-md:hidden")}
+        >
           {detail}
         </div>
       )}
     </div>
-  )
+  );
 }
 
-export { SplitView }
+export { SplitView };

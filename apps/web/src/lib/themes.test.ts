@@ -12,7 +12,17 @@ const blocks = new Map([...css.matchAll(/^\[data-theme="([\w-]+)"\] \{([\s\S]*?)
 
 const SURFACES = ["ground", "panel", "sidebar", "group", "row-hover", "row-selected", "field"];
 const TEXT_SURFACES = ["ground", "panel", "sidebar", "group", "field"];
-const GLYPHS = ["status-backlog", "status-todo", "status-progress", "status-review", "status-approved", "status-done", "status-canceled", "priority-level", "signal"];
+const GLYPHS = [
+  "status-backlog",
+  "status-todo",
+  "status-progress",
+  "status-review",
+  "status-approved",
+  "status-done",
+  "status-canceled",
+  "priority-level",
+  "signal",
+];
 
 /** [foreground, background, least contrast]. Ledger's own pairs set the floor where it is under 4.5. */
 const PAIRS: [string, string, number][] = [
@@ -22,7 +32,9 @@ const PAIRS: [string, string, number][] = [
   // Ledger: 4.49. A selected row's meta text.
   ["ink-3", "row-selected", 4.4],
   ...GLYPHS.flatMap((f) => SURFACES.map((b): [string, string, number] => [f, b, 3])),
-  ...["success", "warning", "error"].flatMap((f) => ["ground", "panel", "field"].map((b): [string, string, number] => [f, b, 4.5])),
+  ...["success", "warning", "error"].flatMap((f) =>
+    ["ground", "panel", "field"].map((b): [string, string, number] => [f, b, 4.5]),
+  ),
   ["signal-text", "panel", 4.5],
   ["signal-text", "ground", 4.5],
   // Ledger: 4.34, white on vermilion. Bold text only (the Urgent badge, the unread count).
@@ -40,11 +52,17 @@ test("each theme the protocol names has a block, and only those", () => {
 });
 
 test("themes come in pairs: one family name over a light and a dark side", () => {
-  expect<unknown>(THEME_PAIRS.map((p) => [p.light.id, p.dark.id])).toStrictEqual(LIGHT_THEMES.map((id, i) => [id, DARK_THEMES[i]]));
+  expect<unknown>(THEME_PAIRS.map((p) => [p.light.id, p.dark.id])).toStrictEqual(
+    LIGHT_THEMES.map((id, i) => [id, DARK_THEMES[i]]),
+  );
   for (const p of THEME_PAIRS) {
     expect(p.light.dark).toBe(false);
     expect(p.dark.dark).toBe(true);
-    for (const side of [p.light, p.dark]) expect(side.name === p.name || side.name.startsWith(`${p.name} `), `${side.id}: "${side.name}" is not of the ${p.name} pair`).toBeTruthy();
+    for (const side of [p.light, p.dark])
+      expect(
+        side.name === p.name || side.name.startsWith(`${p.name} `),
+        `${side.id}: "${side.name}" is not of the ${p.name} pair`,
+      ).toBeTruthy();
   }
   expect(new Set(THEME_PAIRS.map((p) => p.name)).size).toBe(THEME_PAIRS.length);
 });
@@ -57,7 +75,8 @@ test("the pair shown as chosen is the one of the side on screen, when the two si
 
 test("a theme sets only tokens its base has", () => {
   for (const [id, body] of blocks) {
-    for (const [, name] of body.matchAll(/--ql-([\w-]+):/g)) expect(name! in ledger, `${id}: --ql-${name} is not a base token`).toBeTruthy();
+    for (const [, name] of body.matchAll(/--ql-([\w-]+):/g))
+      expect(name! in ledger, `${id}: --ql-${name} is not a base token`).toBeTruthy();
   }
 });
 
@@ -68,9 +87,12 @@ for (const [ids, dark] of [
   for (const id of ids) {
     test(`${id}: text and glyphs keep their contrast`, () => {
       const t = themeTokens(css, id, dark);
-      const fails = PAIRS.filter(([f, b, min]) => contrast(t[f]!, t[b]!) < min).map(([f, b, min]) => `${f} on ${b}: ${contrast(t[f]!, t[b]!).toFixed(2)} < ${min}`);
+      const fails = PAIRS.filter(([f, b, min]) => contrast(t[f]!, t[b]!) < min).map(
+        ([f, b, min]) => `${f} on ${b}: ${contrast(t[f]!, t[b]!).toFixed(2)} < ${min}`,
+      );
       // A delete button: white on its fill.
-      if (contrast("#ffffff", t.danger!) < 4.5) fails.push(`white on danger: ${contrast("#ffffff", t.danger!).toFixed(2)}`);
+      if (contrast("#ffffff", t.danger!) < 4.5)
+        fails.push(`white on danger: ${contrast("#ffffff", t.danger!).toFixed(2)}`);
       expect(fails).toStrictEqual([]);
     });
   }

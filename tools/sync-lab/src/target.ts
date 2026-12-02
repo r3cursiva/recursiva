@@ -27,12 +27,18 @@ export async function localTarget(ws = "sync-lab", webDist = "/nonexistent"): Pr
   const db = await fixtureDatabase(DB, "lab", ws);
   const env = { ...process.env, DATABASE_URL: db.url };
   const auth = (...args: string[]) => {
-    const r = Bun.spawnSync([process.execPath, join(SERVER, "cli/auth.ts"), ...args, "--ws", ws], { env, stderr: "ignore" });
+    const r = Bun.spawnSync([process.execPath, join(SERVER, "cli/auth.ts"), ...args, "--ws", ws], {
+      env,
+      stderr: "ignore",
+    });
     if (!r.success) throw new Error(`auth ${args[0]} exited with ${r.exitCode}`);
     return r.stdout.toString().trim();
   };
   const people = { a: `owner@${ws}.test`, b: `user1@${ws}.test` };
-  const tokens = { a: auth("token", "--user", people.a, "--name", "sync-lab"), b: auth("token", "--user", people.b, "--name", "sync-lab") };
+  const tokens = {
+    a: auth("token", "--user", people.a, "--name", "sync-lab"),
+    b: auth("token", "--user", people.b, "--name", "sync-lab"),
+  };
 
   // Only stderr, and only with LAB_VERBOSE.
   const server = await localServer({
@@ -56,6 +62,7 @@ export async function localTarget(ws = "sync-lab", webDist = "/nonexistent"): Pr
 
 /** Production, only in a lab workspace (its slug starts with sync-lab): no flag can point a chaos run at real work. */
 export function prodTarget(url: string, ws: string, tokens: { a: string; b: string }): Target {
-  if (!ws.startsWith("sync-lab")) throw new Error(`the lab runs only in a workspace whose slug starts with sync-lab, not ${ws}`);
+  if (!ws.startsWith("sync-lab"))
+    throw new Error(`the lab runs only in a workspace whose slug starts with sync-lab, not ${ws}`);
   return { name: "prod", url, ws, tokens, async stop() {} };
 }

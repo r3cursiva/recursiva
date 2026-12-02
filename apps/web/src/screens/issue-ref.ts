@@ -55,7 +55,8 @@ export function releaseIssueCard(): void {
   closeTimer = setTimeout(() => issueRefHover.close(), CLOSE_DELAY_MS);
 }
 
-const keyAt = (t: EventTarget | null) => (t instanceof Element ? t.closest<HTMLElement>(".rich-text [data-issue]") : null);
+const keyAt = (t: EventTarget | null) =>
+  t instanceof Element ? t.closest<HTMLElement>(".rich-text [data-issue]") : null;
 
 function onOver(e: PointerEvent): void {
   if (e.pointerType === "touch") return;
@@ -91,7 +92,8 @@ const onKey = (e: KeyboardEvent) => {
 
 /** A plain click on a key in read-only text opens the issue here; modified clicks keep the browser's behaviour. */
 function onClick(e: MouseEvent): void {
-  const a = !e.defaultPrevented && e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a.issue-ref") : null;
+  const a =
+    !e.defaultPrevented && e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a.issue-ref") : null;
   if (a) navigateOnClick(e, a.pathname, closeNow);
 }
 
@@ -101,7 +103,10 @@ export function watchIssueRefs(): () => void {
   document.addEventListener("pointerout", onOut);
   document.addEventListener("click", onClick);
   window.addEventListener("keydown", onKey, true);
-  const offRoute = reaction(() => [router.path, createIssue.open, palette.open, rowPopup.current, viewPanel.open], closeNow);
+  const offRoute = reaction(
+    () => [router.path, createIssue.open, palette.open, rowPopup.current, viewPanel.open],
+    closeNow,
+  );
   return () => {
     document.removeEventListener("pointerover", onOver);
     document.removeEventListener("pointerout", onOut);

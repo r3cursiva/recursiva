@@ -177,27 +177,69 @@ observe(router, "path", () => {
  * the engine without a facade 34-38 ms). `implements` keeps it complete when the interface grows.
  */
 class Facade implements SyncStore {
-  get status() { return current.status; }
-  get error() { return current.error; }
-  get errorCode() { return current.errorCode; }
-  get connection() { return current.connection; }
-  get lastSyncId() { return current.lastSyncId; }
-  get link() { return current.link; }
-  get pendingCount() { return current.pendingCount; }
-  get saveState() { return current.saveState; }
-  get unsafe() { return current.unsafe; }
-  get workspace() { return current.workspace; }
-  get me() { return current.me; }
-  get role() { return current.role; }
-  get users() { return current.users; }
-  get projects() { return current.projects; }
-  get states() { return current.states; }
-  get labels() { return current.labels; }
-  get cycles() { return current.cycles; }
-  get issues() { return current.issues; }
-  get decisions() { return current.decisions; }
-  get inbox() { return current.inbox; }
-  get views() { return current.views; }
+  get status() {
+    return current.status;
+  }
+  get error() {
+    return current.error;
+  }
+  get errorCode() {
+    return current.errorCode;
+  }
+  get connection() {
+    return current.connection;
+  }
+  get lastSyncId() {
+    return current.lastSyncId;
+  }
+  get link() {
+    return current.link;
+  }
+  get pendingCount() {
+    return current.pendingCount;
+  }
+  get saveState() {
+    return current.saveState;
+  }
+  get unsafe() {
+    return current.unsafe;
+  }
+  get workspace() {
+    return current.workspace;
+  }
+  get me() {
+    return current.me;
+  }
+  get role() {
+    return current.role;
+  }
+  get users() {
+    return current.users;
+  }
+  get projects() {
+    return current.projects;
+  }
+  get states() {
+    return current.states;
+  }
+  get labels() {
+    return current.labels;
+  }
+  get cycles() {
+    return current.cycles;
+  }
+  get issues() {
+    return current.issues;
+  }
+  get decisions() {
+    return current.decisions;
+  }
+  get inbox() {
+    return current.inbox;
+  }
+  get views() {
+    return current.views;
+  }
   // Any open engine's: one sending a queue in the background has nobody else to tell.
   get lastRejection() {
     for (const e of [current, ...engines.values()]) if (e.lastRejection) return e.lastRejection;
@@ -239,14 +281,16 @@ class Facade implements SyncStore {
   moveIssues: SyncStore["moveIssues"] = (ids, projectId) => current.moveIssues(ids, projectId);
   createIssue: SyncStore["createIssue"] = (projectId, set, doc) => current.createIssue(projectId, set, doc);
   description: SyncStore["description"] = (issueId) => current.description(issueId);
-  updateDescription: SyncStore["updateDescription"] = (issueId, doc, seen) => current.updateDescription(issueId, doc, seen);
+  updateDescription: SyncStore["updateDescription"] = (issueId, doc, seen) =>
+    current.updateDescription(issueId, doc, seen);
   feed: SyncStore["feed"] = (issueId) => current.feed(issueId);
   projectHistory: SyncStore["projectHistory"] = (projectId, level) => current.projectHistory(projectId, level);
   addComment: SyncStore["addComment"] = (issueId, body, parentId) => current.addComment(issueId, body, parentId);
   answerDecision: SyncStore["answerDecision"] = (id, set) => current.answerDecision(id, set);
   editComment: SyncStore["editComment"] = (id, body) => current.editComment(id, body);
   deleteComment: SyncStore["deleteComment"] = (id) => current.deleteComment(id);
-  toggleReaction: SyncStore["toggleReaction"] = (issueId, commentId, emoji) => current.toggleReaction(issueId, commentId, emoji);
+  toggleReaction: SyncStore["toggleReaction"] = (issueId, commentId, emoji) =>
+    current.toggleReaction(issueId, commentId, emoji);
   clearRejection: SyncStore["clearRejection"] = () => {
     for (const e of [current, ...engines.values()]) e.clearRejection();
   };
@@ -277,7 +321,9 @@ export const currentEngine = (): SyncEngine => current;
 /** Changes unsent on this device, in every workspace: what signing out would delete. */
 export async function unsentChanges(): Promise<number> {
   const dbs = await indexedDB.databases?.().catch(() => []);
-  const closed = new Set((dbs ?? []).map((d) => copySlug(d.name)).filter((slug) => slug !== null && !engines.has(slug)));
+  const closed = new Set(
+    (dbs ?? []).map((d) => copySlug(d.name)).filter((slug) => slug !== null && !engines.has(slug)),
+  );
   const counts = await Promise.all([...closed].map((slug) => queued(indexedDB, slug!).catch(() => 0)));
   return [...engines.values()].reduce((n, e) => n + e.pendingCount, 0) + counts.reduce((a, b) => a + b, 0);
 }

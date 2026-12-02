@@ -1,13 +1,30 @@
 // The commands: each is a thin call of the agent API (docs/agents-api.md). Names, keys and refusals are the server's, so
 // nothing here knows a state, a label or a rule. A value of "none" clears a field, as `cycle:none` means no cycle.
 import { basename, extname } from "node:path";
-import { ApiError, Client, failure, NetworkError, SESSION_SERVICE, UsageError, type Query } from "@rsva/terminal/client";
+import {
+  ApiError,
+  Client,
+  failure,
+  NetworkError,
+  SESSION_SERVICE,
+  UsageError,
+  type Query,
+} from "@rsva/terminal/client";
 import { MY_WORK, STATE_GROUPS, type IssueRow } from "@rsva/terminal/issues";
 import { scratchFile } from "@rsva/terminal/programs";
 import { DECISION_KINDS } from "@rsva/schema/models";
 import { plural } from "@rsva/schema/util";
 import { clean, escaped, plain } from "@rsva/terminal/text";
-import { MOVE_WORDS, ORDER_WORDS, PRIORITY_WORDS, quoted, RELATION_WORDS, RUN_STAGES, zsh, type Completable } from "./completion.ts";
+import {
+  MOVE_WORDS,
+  ORDER_WORDS,
+  PRIORITY_WORDS,
+  quoted,
+  RELATION_WORDS,
+  RUN_STAGES,
+  zsh,
+  type Completable,
+} from "./completion.ts";
 import {
   commentList,
   cycleCard,
@@ -65,7 +82,13 @@ export interface Io {
   /** A line typed at the terminal after the prompt; missing when stdin is not a terminal. */
   ask?: ((prompt: string) => Promise<string>) | undefined;
   /** Where `rsva login` keeps the session: the macOS Keychain, the secret service on Linux. Missing elsewhere. `read` is null when it keeps none. */
-  keychain?: { read(service: string): Promise<string | null>; write(service: string, account: string, secret: string): Promise<void>; remove(service: string): Promise<boolean> } | undefined;
+  keychain?:
+    | {
+        read(service: string): Promise<string | null>;
+        write(service: string, account: string, secret: string): Promise<void>;
+        remove(service: string): Promise<boolean>;
+      }
+    | undefined;
   /** Deletes the TUI's copies made with a credential (copies.ts), at `rsva logout`. */
   copies?: ((authorization: string) => Promise<void>) | undefined;
 }
@@ -139,7 +162,13 @@ const FLAGS = {
 } as const satisfies Record<string, FlagSpec>;
 
 type Flag = keyof typeof FLAGS;
-type Values = { [K in Flag]?: (typeof FLAGS)[K] extends { multiple: true } ? string[] : (typeof FLAGS)[K] extends { boolean: true } ? boolean : string };
+type Values = {
+  [K in Flag]?: (typeof FLAGS)[K] extends { multiple: true }
+    ? string[]
+    : (typeof FLAGS)[K] extends { boolean: true }
+      ? boolean
+      : string;
+};
 
 interface Ctx {
   /** Made on first use: help, completion and a mistake in the call need no server. */
@@ -220,7 +249,13 @@ async function issueBody(c: Ctx): Promise<Record<string, unknown>> {
 
 async function cycleBody(c: Ctx): Promise<Record<string, unknown>> {
   const { v } = c;
-  return given({ name: v.name, startDate: clearable(v.start), endDate: clearable(v.end), lead: clearable(v.lead), description: await description(c) });
+  return given({
+    name: v.name,
+    startDate: clearable(v.start),
+    endDate: clearable(v.end),
+    lead: clearable(v.lead),
+    description: await description(c),
+  });
 }
 
 const key = (c: Ctx, i = 0) => c.args[i]!.toUpperCase();
@@ -238,13 +273,15 @@ const json = (c: Ctx, data: unknown) => escaped(JSON.stringify(data, null, c.sty
  * A command's answer: --json as it came, otherwise the text. In colour the data is cleaned before it is drawn, since the
  * colour itself must reach the terminal; plain text is cleaned whole, as before.
  */
-const shown = <T>(c: Ctx, data: T, render: (d: T) => string) => (c.v.json ? json(c, data) : c.style.on ? render(clean(data)) : plain(render(data)));
+const shown = <T>(c: Ctx, data: T, render: (d: T) => string) =>
+  c.v.json ? json(c, data) : c.style.on ? render(clean(data)) : plain(render(data));
 
 /** A write that went through. In colour, a tick before it; the words come from the call, so they are cleaned here. */
 const done = (c: Ctx, text: string) => (c.style.on ? `${c.style.green("✓")} ${plain(text)}` : text);
 
 /** A write: the answer as JSON with --json, else the words that say it went through, from the answer when they need it. */
-const wrote = async <T>(c: Ctx, answer: T | Promise<T>, says: string | ((d: T) => string)) => shown(c, await answer, (d) => done(c, typeof says === "string" ? says : says(d)));
+const wrote = async <T>(c: Ctx, answer: T | Promise<T>, says: string | ((d: T) => string)) =>
+  shown(c, await answer, (d) => done(c, typeof says === "string" ? says : says(d)));
 
 const links = (c: Ctx): Links => ({ issue: (k) => c.api.browse(k), url: (h) => c.api.resolve(h) });
 
@@ -254,7 +291,8 @@ interface IssueList {
 }
 
 const limit = (v: string | undefined) => {
-  if (v !== undefined && !(/^\d+$/.test(v) && +v >= 1 && +v <= LIMIT_MAX)) throw new UsageError(`--limit: a whole number from 1 to ${LIMIT_MAX}`);
+  if (v !== undefined && !(/^\d+$/.test(v) && +v >= 1 && +v <= LIMIT_MAX))
+    throw new UsageError(`--limit: a whole number from 1 to ${LIMIT_MAX}`);
   return v;
 };
 
@@ -264,7 +302,9 @@ async function issueQuery(c: Ctx, base?: string) {
   // `my` is every project unless -p says otherwise: RSVA_PROJECT would narrow it without a word.
   const p = c.v.project ?? (base ? undefined : c.io.env.RSVA_PROJECT);
   const q = [base, ...c.args].filter(Boolean).join(" ") || undefined;
-  const data = await c.api.request<IssueList>("GET", "/issues", { query: { project: p, q, view, order, limit: limit(c.v.limit) } });
+  const data = await c.api.request<IssueList>("GET", "/issues", {
+    query: { project: p, q, view, order, limit: limit(c.v.limit) },
+  });
   const more = data.issues.length < LIMIT_MAX ? "more with --limit" : `${LIMIT_MAX} at most: narrow the query`;
   return shown(c, data, (d) => issueList(d.issues, d.total, c.style, links(c), more));
 }
@@ -274,7 +314,8 @@ async function issueQuery(c: Ctx, base?: string) {
  * app or by an agent, is not overwritten, and the person's text stays in the file.
  */
 async function editDescription(c: Ctx): Promise<string> {
-  if (!c.io.edit || !c.io.terminal) throw new UsageError("edit needs a terminal; update KEY -d - takes the text on stdin");
+  if (!c.io.edit || !c.io.terminal)
+    throw new UsageError("edit needs a terminal; update KEY -d - takes the text on stdin");
   const read = async () => (await c.api.request<IssueFull>("GET", issuePath(c))).description;
   const before = await read();
   const file = scratchFile(key(c).replace(/[^A-Z0-9-]/g, "_"), before ? `${before}\n` : "", c.io.env);
@@ -285,7 +326,11 @@ async function editDescription(c: Ctx): Promise<string> {
     await Bun.file(file).delete();
     return done(c, `no change to ${key(c)}`);
   }
-  if ((await read()) !== before) throw new ApiError(`the description of ${key(c)} changed while you edited: nothing saved, your text is in ${file}`, 409);
+  if ((await read()) !== before)
+    throw new ApiError(
+      `the description of ${key(c)} changed while you edited: nothing saved, your text is in ${file}`,
+      409,
+    );
   await c.api.request("PATCH", issuePath(c), { body: { description: after } });
   await Bun.file(file).delete();
   return done(c, `updated the description of ${key(c)}`);
@@ -296,24 +341,37 @@ async function commentOf(c: Ctx, ref: string, what: string): Promise<string> {
   if (UUID.test(ref)) return ref;
   const { comments } = await c.api.request<{ comments: CommentRow[] }>("GET", issuePath(c, "/comments"));
   const hits = comments.filter((x) => handle(x.id) === ref.toLowerCase());
-  if (hits.length !== 1) throw new UsageError(`${what} ${ref}: ${hits.length ? "more than one comment" : "no comment"} with that handle on the newest page of ${key(c)}; the full id is in rsva comments ${key(c)} --json`);
+  if (hits.length !== 1)
+    throw new UsageError(
+      `${what} ${ref}: ${hits.length ? "more than one comment" : "no comment"} with that handle on the newest page of ${key(c)}; the full id is in rsva comments ${key(c)} --json`,
+    );
   return hits[0]!.id;
 }
 
 /** The newest page of an issue's comments, or the one before `--until`. */
-const commentPage = (c: Ctx) => c.api.request<{ comments: CommentRow[]; older: string | null }>("GET", issuePath(c, "/comments"), { query: { until: c.v.until } });
+const commentPage = (c: Ctx) =>
+  c.api.request<{ comments: CommentRow[]; older: string | null }>("GET", issuePath(c, "/comments"), {
+    query: { until: c.v.until },
+  });
 
 /** How to read the page before, when there is one: from the cleaned answer, quoted for the shell, a command to paste. */
-const olderPage = (c: Ctx, older: string | null) => (older ? `rsva comments ${plain(key(c))} --until ${quoted(older)}` : undefined);
+const olderPage = (c: Ctx, older: string | null) =>
+  older ? `rsva comments ${plain(key(c))} --until ${quoted(older)}` : undefined;
 
 /** `unlink` and `detach`: a link's or file's id, or what `show` prints of it: a link's address, a file's name. */
 async function attachmentOf(c: Ctx, kind: "links" | "files"): Promise<string> {
   const target = c.args[1]!;
   if (UUID.test(target)) return target;
   const issue = await c.api.request<IssueFull>("GET", issuePath(c));
-  const hits = kind === "links" ? issue.links.filter((l) => l.url === target) : issue.files.filter((f) => f.name === target);
+  const hits =
+    kind === "links" ? issue.links.filter((l) => l.url === target) : issue.files.filter((f) => f.name === target);
   const one = kind === "links" ? "link" : "file";
-  if (hits.length !== 1) throw new UsageError(hits.length ? `${hits.length} ${kind} ${target} on ${key(c)}: give the id, from rsva show ${key(c)} --json` : `no ${one} ${target} on ${key(c)}`);
+  if (hits.length !== 1)
+    throw new UsageError(
+      hits.length
+        ? `${hits.length} ${kind} ${target} on ${key(c)}: give the id, from rsva show ${key(c)} --json`
+        : `no ${one} ${target} on ${key(c)}`,
+    );
   return hits[0]!.id;
 }
 
@@ -339,17 +397,26 @@ async function attach(c: Ctx): Promise<string> {
   const sha256 = new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
   const name = c.v.name ?? basename(path);
   await c.api.upload(sha256, bytes, FILE_TYPES[extname(path).toLowerCase()] ?? "application/octet-stream");
-  return wrote(c, c.api.request("POST", issuePath(c, "/files"), { body: { sha256, name } }), `attached ${name} to ${key(c)}`);
+  return wrote(
+    c,
+    c.api.request("POST", issuePath(c, "/files"), { body: { sha256, name } }),
+    `attached ${name} to ${key(c)}`,
+  );
 }
 
 /** A 409 "similar" (PLNR-295) says which issues the new one looks like and how to create it anyway; any other error goes on. */
 function refusedAsSimilar(e: unknown): never {
-  const similar = e instanceof ApiError && e.status === 409 ? (e.body as { error?: string; similar?: SimilarRow[] } | null) : null;
+  const similar =
+    e instanceof ApiError && e.status === 409 ? (e.body as { error?: string; similar?: SimilarRow[] } | null) : null;
   if (!similar || similar.error !== "similar" || !similar.similar?.length) throw e;
-  throw new ApiError(`not created: it looks like an open issue\n${similar.similar.map(similarLine).join("\n")}\nRerun with --force to create it anyway.`, 409);
+  throw new ApiError(
+    `not created: it looks like an open issue\n${similar.similar.map(similarLine).join("\n")}\nRerun with --force to create it anyway.`,
+    409,
+  );
 }
 
-const ISSUE_FLAGS = "[-s STATE] [--priority P] [--label L]... [--assignee A]... [--delegate A] [--parent KEY] [--cycle C] [--start D] [--due D] [-d TEXT|-]";
+const ISSUE_FLAGS =
+  "[-s STATE] [--priority P] [--label L]... [--assignee A]... [--delegate A] [--parent KEY] [--cycle C] [--start D] [--due D] [-d TEXT|-]";
 
 const issueCommands: Record<string, Command> = {
   issues: {
@@ -361,7 +428,8 @@ const issueCommands: Record<string, Command> = {
   my: {
     args: "[query...]",
     flags: "[-p KEY] [--order FIELD] [--limit N]",
-    about: "open issues assigned to the token's person, every project; a query narrows it. The agent token's person is the agent: yours need your own token",
+    about:
+      "open issues assigned to the token's person, every project; a query narrows it. The agent token's person is the agent: yours need your own token",
     run: (c) => issueQuery(c, MY_WORK),
   },
   show: {
@@ -375,7 +443,11 @@ const issueCommands: Record<string, Command> = {
       const issue = await c.api.request<IssueFull>("GET", issuePath(c));
       const { comments: rows, older } = await comments;
       return shown(c, { ...issue, comments: rows, olderComments: older }, (d) =>
-        [issueCard(d, c.style, links(c)).trimEnd(), c.style.on ? c.style.bold("Comments") : "comments:", commentList(d.comments, olderPage(c, d.olderComments), c.style, links(c))].join("\n\n"),
+        [
+          issueCard(d, c.style, links(c)).trimEnd(),
+          c.style.on ? c.style.bold("Comments") : "comments:",
+          commentList(d.comments, olderPage(c, d.olderComments), c.style, links(c)),
+        ].join("\n\n"),
       );
     },
   },
@@ -391,7 +463,8 @@ const issueCommands: Record<string, Command> = {
   },
   edit: {
     args: "<key>",
-    about: "the description in $VISUAL or $EDITOR, saved when it changed; refused if it changed on the server meanwhile",
+    about:
+      "the description in $VISUAL or $EDITOR, saved when it changed; refused if it changed on the server meanwhile",
     json: false,
     run: editDescription,
   },
@@ -400,12 +473,21 @@ const issueCommands: Record<string, Command> = {
     flags: `[-p KEY] ${ISSUE_FLAGS} [--force]`,
     about: "new issue; open issues that look like it go to stderr, and a strong match refuses it unless --force",
     async run(c) {
-      const body = { ...(await issueBody(c)), project: project(c), title: c.args[0], ...(c.v.force ? { force: true } : {}) };
-      const r = await c.api.request<{ key: string; similar?: SimilarRow[] }>("POST", "/issues", { body }).catch(refusedAsSimilar);
+      const body = {
+        ...(await issueBody(c)),
+        project: project(c),
+        title: c.args[0],
+        ...(c.v.force ? { force: true } : {}),
+      };
+      const r = await c.api
+        .request<{ key: string; similar?: SimilarRow[] }>("POST", "/issues", { body })
+        .catch(refusedAsSimilar);
       // stdout stays the key, which scripts read; the matches are for whoever is watching. --json carries them in the answer.
       if (!c.v.json) for (const m of r.similar ?? []) c.io.err(plain(similarLine(m)));
       const s = c.style;
-      return shown(c, r, (d) => (s.on ? `${s.green("✓")} created ${s.link(c.api.browse(d.key), d.key)}  ${s.gray(plain(c.args[0]!))}` : d.key));
+      return shown(c, r, (d) =>
+        s.on ? `${s.green("✓")} created ${s.link(c.api.browse(d.key), d.key)}  ${s.gray(plain(c.args[0]!))}` : d.key,
+      );
     },
   },
   update: {
@@ -415,52 +497,98 @@ const issueCommands: Record<string, Command> = {
       "change the fields given, on one issue or many in one call; none clears a field, --label and --assignee replace the list, --add-… and --remove-… change each issue's own; -p moves one issue to that project, with -s, --label and --cycle of that project",
     async run(c) {
       const { v } = c;
-      const lists = given({ addLabels: v["add-label"], removeLabels: v["remove-label"], addAssignees: v["add-assignee"], removeAssignees: v["remove-assignee"] });
+      const lists = given({
+        addLabels: v["add-label"],
+        removeLabels: v["remove-label"],
+        addAssignees: v["add-assignee"],
+        removeAssignees: v["remove-assignee"],
+      });
       if (c.args.length === 1 && !Object.keys(lists).length) {
         // Only a -p given here moves the issue: RSVA_PROJECT is where new issues go, not a change.
         const body = changes({ ...(await issueBody(c)), ...given({ project: v.project }) }, "update");
-        return wrote(c, c.api.request<{ key?: string }>("PATCH", issuePath(c), { body }), (d) => d.key ? `moved ${key(c)} to ${d.key}` : `updated ${key(c)}`);
+        return wrote(c, c.api.request<{ key?: string }>("PATCH", issuePath(c), { body }), (d) =>
+          d.key ? `moved ${key(c)} to ${d.key}` : `updated ${key(c)}`,
+        );
       }
-      if (v.project !== undefined) throw new UsageError("update: -p moves one issue; rsva move KEY... --to P moves many");
-      const body = { keys: c.args.map((_, i) => key(c, i)), ...changes({ ...(await issueBody(c)), ...lists }, "update") };
+      if (v.project !== undefined)
+        throw new UsageError("update: -p moves one issue; rsva move KEY... --to P moves many");
+      const body = {
+        keys: c.args.map((_, i) => key(c, i)),
+        ...changes({ ...(await issueBody(c)), ...lists }, "update"),
+      };
       const r = await c.api.request<{ changed: number }>("PATCH", "/issues", { body });
-      return wrote(c, r, (d) => d.changed ? `updated ${plural(d.changed, "issue")}` : "nothing to change: the issues have it already");
+      return wrote(c, r, (d) =>
+        d.changed ? `updated ${plural(d.changed, "issue")}` : "nothing to change: the issues have it already",
+      );
     },
   },
   move: {
     args: "<key...>",
     flags: "--to KEY [--sub-issues]",
-    about: "to another project in one change, keeping history, comments, links and pull requests; each gets the next number there and its old key still finds it. State and labels go by name; the cycle is cleared. --sub-issues takes their sub-issues too",
+    about:
+      "to another project in one change, keeping history, comments, links and pull requests; each gets the next number there and its old key still finds it. State and labels go by name; the cycle is cleared. --sub-issues takes their sub-issues too",
     async run(c) {
       if (!c.v.to) throw new UsageError("move: which project? --to KEY");
-      const body = { issues: c.args.map((a) => a.toUpperCase()), project: c.v.to, ...(c.v["sub-issues"] ? { subIssues: true } : {}) };
+      const body = {
+        issues: c.args.map((a) => a.toUpperCase()),
+        project: c.v.to,
+        ...(c.v["sub-issues"] ? { subIssues: true } : {}),
+      };
       const r = await c.api.request<{ moved: { key: string; was: string }[] }>("POST", "/issues/move", { body });
-      return shown(c, r, (d) => (d.moved.length ? d.moved.map((m) => done(c, `${m.was} → ${m.key}`)).join("\n") : done(c, `nothing to move: already in ${c.v.to!.toUpperCase()}`)));
+      return shown(c, r, (d) =>
+        d.moved.length
+          ? d.moved.map((m) => done(c, `${m.was} → ${m.key}`)).join("\n")
+          : done(c, `nothing to move: already in ${c.v.to!.toUpperCase()}`),
+      );
     },
   },
-  archive: { args: "<key>", about: "to the archive; only finished or cancelled issues", run: async (c) => wrote(c, c.api.request("PATCH", issuePath(c), { body: { archived: true } }), `archived ${key(c)}`) },
-  delete: { args: "<key>", about: "to the project's trash", run: async (c) => wrote(c, c.api.request("DELETE", issuePath(c)), `deleted ${key(c)}`) },
-  restore: { args: "<key>", about: "out of the trash", run: async (c) => wrote(c, c.api.request("PATCH", issuePath(c), { body: { deleted: false } }), `restored ${key(c)}`) },
+  archive: {
+    args: "<key>",
+    about: "to the archive; only finished or cancelled issues",
+    run: async (c) =>
+      wrote(c, c.api.request("PATCH", issuePath(c), { body: { archived: true } }), `archived ${key(c)}`),
+  },
+  delete: {
+    args: "<key>",
+    about: "to the project's trash",
+    run: async (c) => wrote(c, c.api.request("DELETE", issuePath(c)), `deleted ${key(c)}`),
+  },
+  restore: {
+    args: "<key>",
+    about: "out of the trash",
+    run: async (c) =>
+      wrote(c, c.api.request("PATCH", issuePath(c), { body: { deleted: false } }), `restored ${key(c)}`),
+  },
   comments: {
     args: "<key>",
     flags: "[--until T]",
     about: "the newest page of comments, a reply under its comment; the last line says how to read the page before",
-    run: async (c) => shown(c, await commentPage(c), (x) => commentList(x.comments, olderPage(c, x.older), c.style, links(c))),
+    run: async (c) =>
+      shown(c, await commentPage(c), (x) => commentList(x.comments, olderPage(c, x.older), c.style, links(c))),
   },
   comment: {
     args: "<key> <text>",
     flags: "[--reply-to ID] [--edit ID]",
-    about: "add a comment in Markdown; - reads it from stdin; --reply-to answers a comment, --edit replaces your own, by the handle comments shows",
+    about:
+      "add a comment in Markdown; - reads it from stdin; --reply-to answers a comment, --edit replaces your own, by the handle comments shows",
     async run(c) {
       const { "reply-to": to, edit } = c.v;
       if (to !== undefined && edit !== undefined) throw new UsageError("comment: --reply-to or --edit, not both");
       const body = await text(c, c.args[1]);
       if (edit !== undefined) {
         const id = await commentOf(c, edit, "--edit");
-        return wrote(c, c.api.request("PATCH", issuePath(c, `/comments/${id}`), { body: { body } }), `edited the comment on ${key(c)}`);
+        return wrote(
+          c,
+          c.api.request("PATCH", issuePath(c, `/comments/${id}`), { body: { body } }),
+          `edited the comment on ${key(c)}`,
+        );
       }
       const parentId = to === undefined ? undefined : await commentOf(c, to, "--reply-to");
-      return wrote(c, c.api.request("POST", issuePath(c, "/comments"), { body: given({ body, parentId }) }), `commented on ${key(c)}`);
+      return wrote(
+        c,
+        c.api.request("POST", issuePath(c, "/comments"), { body: given({ body, parentId }) }),
+        `commented on ${key(c)}`,
+      );
     },
   },
   uncomment: {
@@ -475,26 +603,60 @@ const issueCommands: Record<string, Command> = {
     args: "<key> <url>",
     flags: "[--title T]",
     about: "attach a link; a GitHub PR or commit is recognised",
-    run: async (c) => wrote(c, c.api.request("POST", issuePath(c, "/links"), { body: given({ url: c.args[1], title: c.v.title }) }), `linked ${key(c)}`),
+    run: async (c) =>
+      wrote(
+        c,
+        c.api.request("POST", issuePath(c, "/links"), { body: given({ url: c.args[1], title: c.v.title }) }),
+        `linked ${key(c)}`,
+      ),
   },
   unlink: {
     args: "<key> <url|id>",
     about: "remove a link, by its address as show prints it",
-    run: async (c) => wrote(c, c.api.request("DELETE", issuePath(c, `/links/${encodeURIComponent(await attachmentOf(c, "links"))}`)), `unlinked ${key(c)}`),
+    run: async (c) =>
+      wrote(
+        c,
+        c.api.request("DELETE", issuePath(c, `/links/${encodeURIComponent(await attachmentOf(c, "links"))}`)),
+        `unlinked ${key(c)}`,
+      ),
   },
-  attach: { args: "<key> <file>", flags: "[--name N]", about: "upload a file, 25 MiB at most, and attach it; --name is the name it shows", run: attach },
+  attach: {
+    args: "<key> <file>",
+    flags: "[--name N]",
+    about: "upload a file, 25 MiB at most, and attach it; --name is the name it shows",
+    run: attach,
+  },
   detach: {
     args: "<key> <name|id>",
     about: "remove a file, by its name as show prints it; its bytes stay for a picture in the text",
-    run: async (c) => wrote(c, c.api.request("DELETE", issuePath(c, `/files/${encodeURIComponent(await attachmentOf(c, "files"))}`)), `detached ${c.args[1]} from ${key(c)}`),
+    run: async (c) =>
+      wrote(
+        c,
+        c.api.request("DELETE", issuePath(c, `/files/${encodeURIComponent(await attachmentOf(c, "files"))}`)),
+        `detached ${c.args[1]} from ${key(c)}`,
+      ),
   },
   relate: {
     args: "<key> <type> <other>",
     about: `${RELATION_WORDS.slice(0, -1).join(", ")} or ${RELATION_WORDS.at(-1)}`,
     complete: [undefined, RELATION_WORDS],
-    run: async (c) => wrote(c, c.api.request("POST", issuePath(c, "/relations"), { body: { type: c.args[1], issue: key(c, 2) } }), `${key(c)} ${c.args[1]} ${key(c, 2)}`),
+    run: async (c) =>
+      wrote(
+        c,
+        c.api.request("POST", issuePath(c, "/relations"), { body: { type: c.args[1], issue: key(c, 2) } }),
+        `${key(c)} ${c.args[1]} ${key(c, 2)}`,
+      ),
   },
-  unrelate: { args: "<key> <other>", about: "remove the link between two issues", run: async (c) => wrote(c, c.api.request("DELETE", issuePath(c, `/relations/${encodeURIComponent(key(c, 1))}`)), `unrelated ${key(c)} ${key(c, 1)}`) },
+  unrelate: {
+    args: "<key> <other>",
+    about: "remove the link between two issues",
+    run: async (c) =>
+      wrote(
+        c,
+        c.api.request("DELETE", issuePath(c, `/relations/${encodeURIComponent(key(c, 1))}`)),
+        `unrelated ${key(c)} ${key(c, 1)}`,
+      ),
+  },
 };
 
 const cycleCommands: Record<string, Command> = {
@@ -507,8 +669,12 @@ const cycleCommands: Record<string, Command> = {
       // opening, so asking both at once saved nothing (ADR 0015, 2026-11-04).
       const query = inProject(c);
       const cycle = await c.api.request<CycleRow>("GET", cyclePath(c), { query });
-      const issues = await c.api.request<IssueList>("GET", "/issues", { query: { ...query, q: `cycle:${cycle.short}`, order: "priority", limit: String(LIMIT_MAX) } });
-      return shown(c, { cycle, issues }, (d) => cycleCard(d.cycle, issueList(d.issues.issues, d.issues.total, c.style, links(c)), c.style, links(c)));
+      const issues = await c.api.request<IssueList>("GET", "/issues", {
+        query: { ...query, q: `cycle:${cycle.short}`, order: "priority", limit: String(LIMIT_MAX) },
+      });
+      return shown(c, { cycle, issues }, (d) =>
+        cycleCard(d.cycle, issueList(d.issues.issues, d.issues.total, c.style, links(c)), c.style, links(c)),
+      );
     },
   },
   create: {
@@ -516,7 +682,9 @@ const cycleCommands: Record<string, Command> = {
     flags: "[-p KEY] [--start D --end D] [--lead A] [-d TEXT|-]",
     about: "new cycle; no dates makes a draft",
     async run(c) {
-      const r = await c.api.request<{ short: string; name: string }>("POST", "/cycles", { body: { ...(await cycleBody(c)), project: project(c), name: c.args[0] } });
+      const r = await c.api.request<{ short: string; name: string }>("POST", "/cycles", {
+        body: { ...(await cycleBody(c)), project: project(c), name: c.args[0] },
+      });
       return wrote(c, r, (d) => `${d.short}  ${d.name}`);
     },
   },
@@ -524,7 +692,15 @@ const cycleCommands: Record<string, Command> = {
     args: "<cycle>",
     flags: "[-p KEY] [--name N] [--start D] [--end D] [--lead A] [-d TEXT|-]",
     about: "change the fields given; none clears a field",
-    run: async (c) => wrote(c, c.api.request("PATCH", cyclePath(c), { query: inProject(c), body: changes(await cycleBody(c), "cycle update") }), `updated ${c.args[0]}`),
+    run: async (c) =>
+      wrote(
+        c,
+        c.api.request("PATCH", cyclePath(c), {
+          query: inProject(c),
+          body: changes(await cycleBody(c), "cycle update"),
+        }),
+        `updated ${c.args[0]}`,
+      ),
   },
   complete: {
     args: "<cycle>",
@@ -532,8 +708,12 @@ const cycleCommands: Record<string, Command> = {
     about: "complete it and move its open issues on; --keep leaves an issue in the completed cycle",
     completeFlags: { "move-to": MOVE_WORDS },
     async run(c) {
-      if (c.v["move-to"] === undefined) throw new UsageError("where do the open issues go? --move-to <cycle|next|none>");
-      const r = await c.api.request<{ moved: number; kept: number }>("POST", cyclePath(c, "/complete"), { query: inProject(c), body: given({ moveTo: clearable(c.v["move-to"]), keep: c.v.keep?.map((k) => k.toUpperCase()) }) });
+      if (c.v["move-to"] === undefined)
+        throw new UsageError("where do the open issues go? --move-to <cycle|next|none>");
+      const r = await c.api.request<{ moved: number; kept: number }>("POST", cyclePath(c, "/complete"), {
+        query: inProject(c),
+        body: given({ moveTo: clearable(c.v["move-to"]), keep: c.v.keep?.map((k) => k.toUpperCase()) }),
+      });
       return wrote(c, r, (d) => `completed ${c.args[0]}: ${d.moved} moved, ${d.kept} kept`);
     },
   },
@@ -553,17 +733,23 @@ const MARK = ["read", "unread", "archive"] as const;
 const inbox: Command = {
   args: "[read|unread|archive] [key...]",
   flags: "[--all]",
-  about: "the token's person's notifications, newest first; read, unread or archive the keys given, or --all; --all lists the snoozed too",
+  about:
+    "the token's person's notifications, newest first; read, unread or archive the keys given, or --all; --all lists the snoozed too",
   complete: [MARK],
   async run(c) {
     const [what, ...keys] = c.args;
     if (what === undefined) {
-      const data = await c.api.request<{ unread: number; lines: InboxLine[] }>("GET", "/inbox", { query: { all: c.v.all ? "1" : undefined } });
+      const data = await c.api.request<{ unread: number; lines: InboxLine[] }>("GET", "/inbox", {
+        query: { all: c.v.all ? "1" : undefined },
+      });
       return shown(c, data, (d) => inboxList(d.lines, d.unread, c.style, links(c)));
     }
-    if (!(MARK as readonly string[]).includes(what)) throw new UsageError(`inbox what? ${MARK.join(", ")}, or nothing for the list`);
+    if (!(MARK as readonly string[]).includes(what))
+      throw new UsageError(`inbox what? ${MARK.join(", ")}, or nothing for the list`);
     if (!keys.length === !c.v.all) throw new UsageError(`inbox ${what}: the issue keys, or --all`);
-    const r = await c.api.request<{ marked: number }>("POST", "/inbox", { body: { [what]: c.v.all ? "all" : keys.map((k) => k.toUpperCase()) } });
+    const r = await c.api.request<{ marked: number }>("POST", "/inbox", {
+      body: { [what]: c.v.all ? "all" : keys.map((k) => k.toUpperCase()) },
+    });
     return wrote(c, r, (d) => `${what === "archive" ? "archived" : `marked ${what}`}: ${d.marked}`);
   },
 };
@@ -594,20 +780,41 @@ interface RunAnswer {
 const ranLine = (c: Ctx, says: string) => (d: RunAnswer) =>
   [
     done(c, `${says} ${runLine(d.run)}`),
-    ...(d.stop ? [`stopped the ${d.run.stage} loop: ${d.stop.reason}${d.stop.movedTo ? `; moved to ${d.stop.movedTo}` : ""}${d.stop.written ? "" : `; not written: ${d.stop.refused}`}`] : []),
-    ...(d.review ? [d.review.moved ? `${d.run.issue} now in ${d.review.movedTo}` : `${d.run.issue} stays where it was: the move to ${d.review.movedTo} was refused: ${d.review.refused}`] : []),
-    ...(d.comment ? [d.comment.written ? `commented the evidence for ${plural(d.run.evidence?.length ?? 0, "criterion", "criteria")}` : `the evidence comment was not written: ${d.comment.refused}`] : []),
+    ...(d.stop
+      ? [
+          `stopped the ${d.run.stage} loop: ${d.stop.reason}${d.stop.movedTo ? `; moved to ${d.stop.movedTo}` : ""}${d.stop.written ? "" : `; not written: ${d.stop.refused}`}`,
+        ]
+      : []),
+    ...(d.review
+      ? [
+          d.review.moved
+            ? `${d.run.issue} now in ${d.review.movedTo}`
+            : `${d.run.issue} stays where it was: the move to ${d.review.movedTo} was refused: ${d.review.refused}`,
+        ]
+      : []),
+    ...(d.comment
+      ? [
+          d.comment.written
+            ? `commented the evidence for ${plural(d.run.evidence?.length ?? 0, "criterion", "criteria")}`
+            : `the evidence comment was not written: ${d.comment.refused}`,
+        ]
+      : []),
   ].join("\n");
 
 /** `--evidence T` once per criterion, in order; one of them may be `-`, the text on stdin. */
 async function evidence(c: Ctx): Promise<string[] | undefined> {
   const given = c.v.evidence;
   if (!given) return undefined;
-  if (given.filter((e) => e === "-").length > 1) throw new UsageError("--evidence: only one of them can be -, the text on stdin");
+  if (given.filter((e) => e === "-").length > 1)
+    throw new UsageError("--evidence: only one of them can be -, the text on stdin");
   return Promise.all(given.map(async (e) => (await text(c, e))!));
 }
 
-const runsOf = (c: Ctx) => c.api.request<{ runs: RunRow[]; more?: boolean; criteria: string[]; moreCriteria?: number }>("GET", issuePath(c, "/runs"));
+const runsOf = (c: Ctx) =>
+  c.api.request<{ runs: RunRow[]; more?: boolean; criteria: string[]; moreCriteria?: number }>(
+    "GET",
+    issuePath(c, "/runs"),
+  );
 
 const runCall = (c: Ctx, tail: string, body: Record<string, unknown>, says: string) =>
   wrote(c, c.api.request<RunAnswer>("POST", issuePath(c, `/runs${tail}`), { body: given(body) }), ranLine(c, says));
@@ -619,20 +826,32 @@ const runCommands: Record<string, Command> = {
     about: `take a stage of the issue (${RUN_STAGES.join(", ")}; work when left out) with a lease, an hour by default; refused while another run is live, or after the stage's loop stopped until a person moves the issue out of review`,
     run: (c) => runCall(c, "", { stage: c.v.stage, lease: lease(c.v.lease) }, "claimed"),
   },
-  renew: { args: "<key>", flags: "[--lease 1h]", about: "extend your live run's lease from now", run: (c) => runCall(c, "/renew", { lease: lease(c.v.lease) }, "renewed") },
+  renew: {
+    args: "<key>",
+    flags: "[--lease 1h]",
+    about: "extend your live run's lease from now",
+    run: (c) => runCall(c, "/renew", { lease: lease(c.v.lease) }, "renewed"),
+  },
   complete: {
     args: "<key>",
     flags: "[--evidence T]... [--note T]",
-    about: "end your live run as done; on work and verify, an issue with a Done when list needs --evidence for each criterion, in order (run criteria lists them); - reads one from stdin. Done work moves an open issue to its project's review state",
+    about:
+      "end your live run as done; on work and verify, an issue with a Done when list needs --evidence for each criterion, in order (run criteria lists them); - reads one from stdin. Done work moves an open issue to its project's review state",
     run: async (c) => runCall(c, "/complete", { note: c.v.note, evidence: await evidence(c) }, "completed"),
   },
   fail: {
     args: "<key>",
     flags: "--error T [--note T] [--env]",
-    about: "end your live run as failed; three failed attempts in a day, or the same error twice in a row, stop the loop: the issue goes to review with a comment of what was tried. --env when the cause is outside the code (no push access, the network, a missing tool): recorded as blocked, not counted as your attempt; three of those in a day stop the loop too. The error (its first 500 characters are kept) is visible to everyone in the workspace: no secrets in it",
+    about:
+      "end your live run as failed; three failed attempts in a day, or the same error twice in a row, stop the loop: the issue goes to review with a comment of what was tried. --env when the cause is outside the code (no push access, the network, a missing tool): recorded as blocked, not counted as your attempt; three of those in a day stop the loop too. The error (its first 500 characters are kept) is visible to everyone in the workspace: no secrets in it",
     async run(c) {
       if (c.v.error === undefined) throw new UsageError("fail: what failed? --error TEXT, - reads it from stdin");
-      return runCall(c, "/fail", { error: await text(c, c.v.error), note: c.v.note, env: c.v.env || undefined }, c.v.env ? "blocked" : "failed");
+      return runCall(
+        c,
+        "/fail",
+        { error: await text(c, c.v.error), note: c.v.note, env: c.v.env || undefined },
+        c.v.env ? "blocked" : "failed",
+      );
     },
   },
   criteria: {
@@ -661,29 +880,46 @@ interface DecisionRow {
 const decisionLines = (d: DecisionRow) =>
   [
     `${d.key ?? "?"}  ${d.question}${d.topic ? `  [${d.topic}]` : ""}`,
-    d.status === "answered" ? `  answered${d.byRule ? " by a rule" : ""}: ${d.answer}` : `  ${d.options.map((o, i) => `${i + 1}. ${o.label}${i + 1 === d.recommended ? " (recommended)" : ""}`).join("   ")}`,
+    d.status === "answered"
+      ? `  answered${d.byRule ? " by a rule" : ""}: ${d.answer}`
+      : `  ${d.options.map((o, i) => `${i + 1}. ${o.label}${i + 1 === d.recommended ? " (recommended)" : ""}`).join("   ")}`,
   ].join("\n");
 
 const ask: Command = {
   args: "<key>",
-  flags: '--question T --option "label — what it means"... --recommend N [--why T] [--evidence T]... [--topic T] [--kind close --as done|canceled] [--kind handoff --criterion T...]',
+  flags:
+    '--question T --option "label — what it means"... --recommend N [--why T] [--evidence T]... [--topic T] [--kind close --as done|canceled] [--kind handoff --criterion T...]',
   about:
     "ask a person a decision that is theirs, with 2 to 4 options and the one you recommend. A question (the default kind) is asked from your live run on the issue and ends it (not an attempt); the issue can be claimed again once it is answered. --kind close or handoff needs no run. A close proposal's first option is the close: --as says where it takes the issue (the project's done or canceled state), and answering it moves the issue. A hand-off's first option is the hand-over: its --criterion lines become the issue's Done when if it has none, and the issue is delegated to you. One open question per issue. A rule for the same kind and --topic in the project answers at once when its answer is one of your options (rules lists them). Read answers with decisions --all",
   async run(c) {
     if (c.v.question === undefined) throw new UsageError("ask: --question TEXT");
     const opts = c.v.option ?? [];
-    if (opts.length < 2 || opts.length > 4) throw new UsageError("ask: 2 to 4 --option, each `label` or `label — what it means`");
+    if (opts.length < 2 || opts.length > 4)
+      throw new UsageError("ask: 2 to 4 --option, each `label` or `label — what it means`");
     const recommend = Number(c.v.recommend);
-    if (!Number.isInteger(recommend) || recommend < 1 || recommend > opts.length) throw new UsageError(`ask: --recommend N, the number of one of the ${opts.length} options`);
+    if (!Number.isInteger(recommend) || recommend < 1 || recommend > opts.length)
+      throw new UsageError(`ask: --recommend N, the number of one of the ${opts.length} options`);
     const options = opts.map((o, i) => {
       const [label, ...rest] = o.split(" — ");
       return { label: label!.trim(), detail: rest.join(" — ").trim(), why: i + 1 === recommend ? (c.v.why ?? "") : "" };
     });
-    const body = given({ question: await text(c, c.v.question), options, recommend, evidence: c.v.evidence, topic: c.v.topic, kind: c.v.kind, criteria: c.v.criterion, as: c.v.as });
-    return wrote(c, c.api.request<{ decision: DecisionRow; runEnded: boolean }>("POST", issuePath(c, "/decisions"), { body }), (d) =>
-      d.decision.status === "answered"
-        ? `${key(c)}: answered at once by a rule: ${d.decision.answer}; your run did not end, go on`
-        : `asked on ${key(c)}; ${d.runEnded ? "your run ended: end here, the issue waits for the answer" : "no run ended"}`,
+    const body = given({
+      question: await text(c, c.v.question),
+      options,
+      recommend,
+      evidence: c.v.evidence,
+      topic: c.v.topic,
+      kind: c.v.kind,
+      criteria: c.v.criterion,
+      as: c.v.as,
+    });
+    return wrote(
+      c,
+      c.api.request<{ decision: DecisionRow; runEnded: boolean }>("POST", issuePath(c, "/decisions"), { body }),
+      (d) =>
+        d.decision.status === "answered"
+          ? `${key(c)}: answered at once by a rule: ${d.decision.answer}; your run did not end, go on`
+          : `asked on ${key(c)}; ${d.runEnded ? "your run ended: end here, the issue waits for the answer" : "no run ended"}`,
     );
   },
 };
@@ -691,23 +927,43 @@ const ask: Command = {
 const decisions: Command = {
   args: "[key]",
   flags: "[--all]",
-  about: "the open questions to people in the workspace, newest first; --all with the answered ones and their answers. With an issue's key, every decision on it with its answer: where an agent reads what was decided",
+  about:
+    "the open questions to people in the workspace, newest first; --all with the answered ones and their answers. With an issue's key, every decision on it with its answer: where an agent reads what was decided",
   run: async (c) =>
     c.args[0]
-      ? shown(c, await c.api.request<{ decisions: DecisionRow[] }>("GET", issuePath(c, "/decisions")), (d) => d.decisions.map(decisionLines).join("\n") || `no decisions on ${key(c)}`)
-      : shown(c, await c.api.request<{ decisions: DecisionRow[] }>("GET", "/decisions", { query: { status: c.v.all ? "all" : "open" } }), (d) => d.decisions.map(decisionLines).join("\n") || "no open questions"),
+      ? shown(
+          c,
+          await c.api.request<{ decisions: DecisionRow[] }>("GET", issuePath(c, "/decisions")),
+          (d) => d.decisions.map(decisionLines).join("\n") || `no decisions on ${key(c)}`,
+        )
+      : shown(
+          c,
+          await c.api.request<{ decisions: DecisionRow[] }>("GET", "/decisions", {
+            query: { status: c.v.all ? "all" : "open" },
+          }),
+          (d) => d.decisions.map(decisionLines).join("\n") || "no open questions",
+        ),
 };
 
 const rules: Command = {
   args: "",
-  about: "the answers people saved for a topic of a project: ask with the same --topic there and the rule answers at once; read them before asking",
+  about:
+    "the answers people saved for a topic of a project: ask with the same --topic there and the rule answers at once; read them before asking",
   run: async (c) =>
-    shown(c, await c.api.request<{ rules: { project: string; topic: string; answer: string; by: string }[] }>("GET", "/decision-rules"), (d) => d.rules.map((r) => `${r.project}  ${r.topic}: ${r.answer}  (${r.by})`).join("\n") || "no rules"),
+    shown(
+      c,
+      await c.api.request<{ rules: { project: string; topic: string; answer: string; by: string }[] }>(
+        "GET",
+        "/decision-rules",
+      ),
+      (d) => d.rules.map((r) => `${r.project}  ${r.topic}: ${r.answer}  (${r.by})`).join("\n") || "no rules",
+    ),
 };
 
 const runs: Command = {
   args: "<key>",
-  about: "an issue's agent runs, newest first: attempt, stage, outcome (blocked: the environment failed, not the agent), agent, when, note",
+  about:
+    "an issue's agent runs, newest first: attempt, stage, outcome (blocked: the environment failed, not the agent), agent, when, note",
   run: async (c) => shown(c, await runsOf(c), (d) => runList(d.runs, c.style, d.more)),
 };
 
@@ -715,7 +971,8 @@ const cycles: Command = {
   args: "",
   flags: "[-p KEY]",
   about: "a project's cycles in time order",
-  run: async (c) => shown(c, await c.api.request<CycleRow[]>("GET", "/cycles", { query: inProject(c) }), (d) => cycleList(d, c.style)),
+  run: async (c) =>
+    shown(c, await c.api.request<CycleRow[]>("GET", "/cycles", { query: inProject(c) }), (d) => cycleList(d, c.style)),
 };
 
 // ── The workspace's settings (PLNR-239) ─────────────────────────────────────────────────────────────────────────
@@ -729,24 +986,51 @@ const labelPath = (c: Ctx) => `/labels/${encodeURIComponent(c.args[0]!)}`;
 const placed = (c: Ctx) => given({ before: c.v.before, after: c.v.after });
 
 const projectCommands: Record<string, Command> = {
-  show: { args: "<key>", about: "a project with its states and labels", run: async (c) => shown(c, await c.api.request<ProjectFull>("GET", projectPath(c)), (d) => projectCard(d, c.style)) },
+  show: {
+    args: "<key>",
+    about: "a project with its states and labels",
+    run: async (c) => shown(c, await c.api.request<ProjectFull>("GET", projectPath(c)), (d) => projectCard(d, c.style)),
+  },
   create: {
     args: "<key> <name>",
     flags: "[--hue C]",
     about: "new project with the app's workflow: Backlog, Todo, In Progress, Done, Cancelled; --hue is its tile color",
     async run(c) {
-      const r = await c.api.request<{ key: string }>("POST", "/projects", { body: given({ key: c.args[0], name: c.args[1], color: c.v.hue }) });
+      const r = await c.api.request<{ key: string }>("POST", "/projects", {
+        body: given({ key: c.args[0], name: c.args[1], color: c.v.hue }),
+      });
       return wrote(c, r, (d) => `created ${d.key}`);
     },
   },
   update: {
     args: "<key>",
     flags: "[--key K] [--name N] [--hue C] [--rollover on|off]",
-    about: "change the fields given; the old key stays an alias, --hue none clears the color; --rollover on: a cycle that is over completes itself and its open issues move to the next",
-    run: async (c) => wrote(c, c.api.request("PATCH", projectPath(c), { body: changes(given({ key: c.v.key, name: c.v.name, color: clearable(c.v.hue), rollover: onOff(c.v.rollover) }), "project update") }), `updated ${key(c)}`),
+    about:
+      "change the fields given; the old key stays an alias, --hue none clears the color; --rollover on: a cycle that is over completes itself and its open issues move to the next",
+    run: async (c) =>
+      wrote(
+        c,
+        c.api.request("PATCH", projectPath(c), {
+          body: changes(
+            given({ key: c.v.key, name: c.v.name, color: clearable(c.v.hue), rollover: onOff(c.v.rollover) }),
+            "project update",
+          ),
+        }),
+        `updated ${key(c)}`,
+      ),
   },
-  archive: { args: "<key>", about: "to the archive", run: async (c) => wrote(c, c.api.request("PATCH", projectPath(c), { body: { archived: true } }), `archived ${key(c)}`) },
-  unarchive: { args: "<key>", about: "back from the archive", run: async (c) => wrote(c, c.api.request("PATCH", projectPath(c), { body: { archived: false } }), `unarchived ${key(c)}`) },
+  archive: {
+    args: "<key>",
+    about: "to the archive",
+    run: async (c) =>
+      wrote(c, c.api.request("PATCH", projectPath(c), { body: { archived: true } }), `archived ${key(c)}`),
+  },
+  unarchive: {
+    args: "<key>",
+    about: "back from the archive",
+    run: async (c) =>
+      wrote(c, c.api.request("PATCH", projectPath(c), { body: { archived: false } }), `unarchived ${key(c)}`),
+  },
 };
 
 const stateCommands: Record<string, Command> = {
@@ -756,26 +1040,39 @@ const stateCommands: Record<string, Command> = {
     about: "new state; last in its group unless placed",
     async run(c) {
       if (c.v.group === undefined) throw new UsageError(`which group? --group ${STATE_GROUPS.join("|")}`);
-      const r = await c.api.request<{ name: string }>("POST", "/states", { body: { project: project(c), name: c.args[0], group: c.v.group, ...placed(c) } });
+      const r = await c.api.request<{ name: string }>("POST", "/states", {
+        body: { project: project(c), name: c.args[0], group: c.v.group, ...placed(c) },
+      });
       return wrote(c, r, (d) => `created ${d.name}`);
     },
   },
   update: {
     args: "<state>",
     flags: "[--name N] [--group G] [--before S] [--after S] [--default] [-p KEY]",
-    about: "change the fields given; a new group puts it last there unless placed; --default makes it the project's default",
+    about:
+      "change the fields given; a new group puts it last there unless placed; --default makes it the project's default",
     async run(c) {
-      const body = changes(given({ name: c.v.name, group: c.v.group, ...placed(c), default: c.v.default || undefined }), "state update");
+      const body = changes(
+        given({ name: c.v.name, group: c.v.group, ...placed(c), default: c.v.default || undefined }),
+        "state update",
+      );
       return wrote(c, c.api.request("PATCH", statePath(c), { query: inProject(c), body }), `updated ${c.args[0]}`);
     },
   },
   delete: {
     args: "<state>",
     flags: "[--move-to S] [-p KEY]",
-    about: "delete it; its issues, archived ones too, move to --move-to first, which becomes the default if this one was",
+    about:
+      "delete it; its issues, archived ones too, move to --move-to first, which becomes the default if this one was",
     async run(c) {
-      const r = await c.api.request<{ moved: number }>("DELETE", statePath(c), { query: { ...inProject(c), moveTo: c.v["move-to"] } });
-      return wrote(c, r, (d) => `deleted ${c.args[0]}${d.moved ? `: ${d.moved} issues moved to ${c.v["move-to"]}` : ""}`);
+      const r = await c.api.request<{ moved: number }>("DELETE", statePath(c), {
+        query: { ...inProject(c), moveTo: c.v["move-to"] },
+      });
+      return wrote(
+        c,
+        r,
+        (d) => `deleted ${c.args[0]}${d.moved ? `: ${d.moved} issues moved to ${c.v["move-to"]}` : ""}`,
+      );
     },
   },
 };
@@ -786,7 +1083,9 @@ const labelCommands: Record<string, Command> = {
     flags: "[--hue C] [--parent L] [-p KEY]",
     about: "new label; --hue is #rrggbb or one of the app's colors by name (red, blue…), else the app's next",
     async run(c) {
-      const r = await c.api.request<{ name: string; color: string }>("POST", "/labels", { body: given({ project: project(c), name: c.args[0], color: c.v.hue, parent: c.v.parent }) });
+      const r = await c.api.request<{ name: string; color: string }>("POST", "/labels", {
+        body: given({ project: project(c), name: c.args[0], color: c.v.hue, parent: c.v.parent }),
+      });
       return wrote(c, r, (d) => `created ${d.name} ${d.color}`);
     },
   },
@@ -811,12 +1110,24 @@ const labelCommands: Record<string, Command> = {
 };
 
 const workspaceCommands: Record<string, Command> = {
-  show: { args: "", about: "the workspace, and whose token this is: its person, role, scope and what it may change", run: async (c) => shown(c, await c.api.request<WorkspaceInfo>("GET", "/workspace"), (d) => workspaceCard(d, c.style)) },
+  show: {
+    args: "",
+    about: "the workspace, and whose token this is: its person, role, scope and what it may change",
+    run: async (c) =>
+      shown(c, await c.api.request<WorkspaceInfo>("GET", "/workspace"), (d) => workspaceCard(d, c.style)),
+  },
   update: {
     args: "",
     flags: "[--name N] [--hue C]",
     about: "change the fields given; --hue none clears the color",
-    run: async (c) => wrote(c, c.api.request("PATCH", "/workspace", { body: changes(given({ name: c.v.name, color: clearable(c.v.hue) }), "workspace update") }), "updated the workspace"),
+    run: async (c) =>
+      wrote(
+        c,
+        c.api.request("PATCH", "/workspace", {
+          body: changes(given({ name: c.v.name, color: clearable(c.v.hue) }), "workspace update"),
+        }),
+        "updated the workspace",
+      ),
   },
 };
 
@@ -825,17 +1136,32 @@ const listOf = <T>(path: string, about: string, render: (d: T, s: Style) => stri
   args: "",
   ...(perProject ? { flags: "[-p KEY]" } : {}),
   about,
-  run: async (c) => shown(c, await c.api.request<T>("GET", path, perProject ? { query: inProject(c) } : {}), (d) => render(d, c.style)),
+  run: async (c) =>
+    shown(c, await c.api.request<T>("GET", path, perProject ? { query: inProject(c) } : {}), (d) => render(d, c.style)),
 });
 
 const settingsCommands: Record<string, Command | Group> = {
   projects: listOf<ProjectRow[]>("/projects", "the workspace's projects, archived ones too", projectList),
   project: { about: "a project: show, create, update, archive, unarchive", commands: projectCommands },
-  states: listOf<StateRow[]>("/states", "a project's workflow states in the app's order, with their issues", stateList, true),
+  states: listOf<StateRow[]>(
+    "/states",
+    "a project's workflow states in the app's order, with their issues",
+    stateList,
+    true,
+  ),
   state: { about: "a workflow state: create, update, delete", commands: stateCommands },
-  labels: listOf<LabelRow[]>("/labels", "the labels a project's issues can use, as a tree, with their issues", labelList, true),
+  labels: listOf<LabelRow[]>(
+    "/labels",
+    "the labels a project's issues can use, as a tree, with their issues",
+    labelList,
+    true,
+  ),
   label: { about: "a label: create, update, delete", commands: labelCommands },
-  members: listOf<MemberRow[]>("/members", "the workspace's people and agents, by role: the emails --assignee and mentions take", memberList),
+  members: listOf<MemberRow[]>(
+    "/members",
+    "the workspace's people and agents, by role: the emails --assignee and mentions take",
+    memberList,
+  ),
   views: listOf<ViewRow[]>("/views", "saved views you see, shared and your own: the names --view takes", viewList),
   workspace: { about: "the workspace: show, update", commands: workspaceCommands },
 };
@@ -845,12 +1171,14 @@ const METHODS = ["GET", "POST", "PATCH", "PUT", "DELETE"] as const;
 /** `rsva api`: any call of the agent API, for what has no command; `rsva api` from a script. */
 const api: Command = {
   args: "<method> <path> [arg...]",
-  about: "any call of the agent API, the answer as JSON; the path is under /api/v1/workspaces/:ws, name=value goes in its query, a JSON body (- reads it from stdin) in the request",
+  about:
+    "any call of the agent API, the answer as JSON; the path is under /api/v1/workspaces/:ws, name=value goes in its query, a JSON body (- reads it from stdin) in the request",
   json: false,
   complete: [METHODS],
   async run(c) {
     const method = c.args[0]!.toUpperCase();
-    if (!(METHODS as readonly string[]).includes(method)) throw new UsageError(`api: the method is one of ${METHODS.join(", ")}`);
+    if (!(METHODS as readonly string[]).includes(method))
+      throw new UsageError(`api: the method is one of ${METHODS.join(", ")}`);
     const path = c.args[1]!;
     if (!path.startsWith("/")) throw new UsageError("api: the path starts with /, as /issues/PLNR-9");
     const query: Query = {};
@@ -885,11 +1213,22 @@ const completion: Command = {
     const of = (name: string, cmd: Command | Group): Completable =>
       isGroup(cmd)
         ? { name, about: cmd.about, flags: [], query: false, values: [], flagValues: {} }
-        : { name, about: cmd.about, flags: [...flagsOf(cmd), ...globalsOf(cmd)], query: cmd.args.includes("query"), values: cmd.complete ?? [], flagValues: cmd.completeFlags ?? {} };
+        : {
+            name,
+            about: cmd.about,
+            flags: [...flagsOf(cmd), ...globalsOf(cmd)],
+            query: cmd.args.includes("query"),
+            values: cmd.complete ?? [],
+            flagValues: cmd.completeFlags ?? {},
+          };
     const flagSpecs = Object.entries(FLAGS) as [Flag, FlagSpec][];
     return zsh({
       commands: Object.entries(COMMANDS).map(([n, cmd]) => of(n, cmd)),
-      groups: Object.fromEntries(Object.entries(COMMANDS).flatMap(([n, cmd]) => (isGroup(cmd) ? [[n, Object.entries(cmd.commands).map(([sub, x]) => of(sub, x))]] : []))),
+      groups: Object.fromEntries(
+        Object.entries(COMMANDS).flatMap(([n, cmd]) =>
+          isGroup(cmd) ? [[n, Object.entries(cmd.commands).map(([sub, x]) => of(sub, x))]] : [],
+        ),
+      ),
       shorts: Object.fromEntries(flagSpecs.flatMap(([name, f]) => (f.short ? [[name, f.short]] : []))),
       valued: flagSpecs.filter(([, f]) => !f.boolean).map(([name]) => name),
       flagValues: Object.fromEntries(flagSpecs.flatMap(([name, f]) => (f.values ? [[name, f.values]] : []))),
@@ -899,7 +1238,8 @@ const completion: Command = {
 
 const tui: Command = {
   args: "",
-  about: "the live app in the terminal (apps/tui): your work from a copy on this Mac; tui dispatch KEY starts Claude on an issue (--model, --effort, --executor, --context, --dry-run), tui agents lists them",
+  about:
+    "the live app in the terminal (apps/tui): your work from a copy on this Mac; tui dispatch KEY starts Claude on an issue (--model, --effort, --executor, --context, --dry-run), tui agents lists them",
   json: false,
   async run(c) {
     if (!c.io.tui || !c.io.terminal) throw new UsageError("tui needs a terminal");
@@ -913,7 +1253,8 @@ const tui: Command = {
 // keep the token, as agents and scripts run them.
 const login: Command = {
   args: "",
-  about: "sign this Mac's terminal in as you, for rsva tui: a code from Settings › Security, pasted here (or on stdin); agents and scripts keep their token",
+  about:
+    "sign this Mac's terminal in as you, for rsva tui: a code from Settings › Security, pasted here (or on stdin); agents and scripts keep their token",
   json: false,
   async run(c) {
     const keychain = c.io.keychain;
@@ -965,7 +1306,8 @@ async function endSession(c: Ctx, client: Client): Promise<string> {
   let away = "";
   const authorization = await client.authorization().catch(() => null);
   await client.signOut().catch((e: unknown) => {
-    if (e instanceof NetworkError) away = `; the server was not reached (${e.message}): end the session in Settings › Security`;
+    if (e instanceof NetworkError)
+      away = `; the server was not reached (${e.message}): end the session in Settings › Security`;
     else if (!(e instanceof ApiError)) throw e;
   });
   if (authorization) await c.io.copies?.(authorization);
@@ -988,29 +1330,66 @@ const help: Command = {
 };
 
 /** Every command, in the order the help lists them. */
-const COMMANDS: Record<string, Command | Group> = { ...issueCommands, inbox, run: { about: "an agent's run on an issue: claim, renew, complete, fail, criteria", commands: runCommands }, runs, ask, decisions, rules, cycles, cycle: cycleGroup, ...settingsCommands, tui, login, logout, completion, api, help };
+const COMMANDS: Record<string, Command | Group> = {
+  ...issueCommands,
+  inbox,
+  run: { about: "an agent's run on an issue: claim, renew, complete, fail, criteria", commands: runCommands },
+  runs,
+  ask,
+  decisions,
+  rules,
+  cycles,
+  cycle: cycleGroup,
+  ...settingsCommands,
+  tui,
+  login,
+  logout,
+  completion,
+  api,
+  help,
+};
 
 const isGroup = (x: Command | Group): x is Group => "commands" in x;
 
-const line = (name: string, c: Command, s: Style) => `  ${[s.bold(name), c.args, s.gray(c.flags ?? "")].filter(Boolean).join(" ")}\n      ${c.about}`;
-const groupText = (name: string, g: Group, s: Style) => Object.entries(g.commands).map(([n, c]) => line(`${name} ${n}`, c, s)).join("\n");
+const line = (name: string, c: Command, s: Style) =>
+  `  ${[s.bold(name), c.args, s.gray(c.flags ?? "")].filter(Boolean).join(" ")}\n      ${c.about}`;
+const groupText = (name: string, g: Group, s: Style) =>
+  Object.entries(g.commands)
+    .map(([n, c]) => line(`${name} ${n}`, c, s))
+    .join("\n");
 
 const ENV: [string, string][] = [
   ["RSVA_URL", "server (default https://app.rsva.dev)"],
   ["RSVA_WS", "workspace (default the token's own, asked once a run; setting it saves the request)"],
   ["RSVA_PROJECT", "project when -p is left out"],
-  ["RSVA_TOKEN", "token; otherwise the macOS Keychain or the Linux secret service, service RSVA_KEYCHAIN (default rsva-bot)"],
-  ["RSVA_PAGER", "pager for a person's long output, the tui's too (default $PAGER, else less); cat or empty: none, less in the tui"],
+  [
+    "RSVA_TOKEN",
+    "token; otherwise the macOS Keychain or the Linux secret service, service RSVA_KEYCHAIN (default rsva-bot)",
+  ],
+  [
+    "RSVA_PAGER",
+    "pager for a person's long output, the tui's too (default $PAGER, else less); cat or empty: none, less in the tui",
+  ],
   ["RSVA_SESSION", "tui: your session; otherwise the one rsva login keeps in the Keychain (service rsva-session)"],
-  ["RSVA_OWN_KEYCHAIN", "tui without rsva login: the Keychain service of your own token (default rsva-own); without one the TUI runs on rsva-bot's"],
-  ["RSVA_TUI_IMAGES", "tui: 1 draws images, 0 shows their captions (default: drawn in Rex, Ghostty and kitty, not inside tmux)"],
+  [
+    "RSVA_OWN_KEYCHAIN",
+    "tui without rsva login: the Keychain service of your own token (default rsva-own); without one the TUI runs on rsva-bot's",
+  ],
+  [
+    "RSVA_TUI_IMAGES",
+    "tui: 1 draws images, 0 shows their captions (default: drawn in Rex, Ghostty and kitty, not inside tmux)",
+  ],
   ["RSVA_AGENT", "tui dispatch: the agent's email issues are delegated to (default the workspace's one agent)"],
   ["NO_COLOR", "plain text at a terminal too; FORCE_COLOR: colour into a pipe"],
 ];
 
-const helpText = (s: Style) => `rsva: recursiva from a terminal, for people and agents (https://rsva.dev/docs/agents/api)
+const helpText = (
+  s: Style,
+) => `rsva: recursiva from a terminal, for people and agents (https://rsva.dev/docs/agents/api)
 
-${Object.entries(COMMANDS).map(([n, c]) => (isGroup(c) ? groupText(n, c, s) : line(n, c, s))).join("\n")}
+${Object.entries(COMMANDS)
+  .map(([n, c]) => (isGroup(c) ? groupText(n, c, s) : line(n, c, s)))
+  .join("\n")}
 
 Every command that asks the server takes --json: its answer, in one line for a pipe or an agent; cycle show gives both
 of its answers, {cycle, issues}. After -- everything is an argument: rsva comment KEY -- -x. At a terminal the output
@@ -1019,13 +1398,20 @@ text. --plain and --color choose. A GET the server is too busy for is asked once
 
 ${ENV.map(([k, v]) => `${s.bold(k.padEnd(16))} ${v}`).join("\n")}`;
 
-const shortFlags = Object.fromEntries((Object.entries(FLAGS) as [Flag, FlagSpec][]).flatMap(([name, f]) => (f.short ? [[f.short, name]] : []))) as Record<string, Flag>;
+const shortFlags = Object.fromEntries(
+  (Object.entries(FLAGS) as [Flag, FlagSpec][]).flatMap(([name, f]) => (f.short ? [[f.short, name]] : [])),
+) as Record<string, Flag>;
 
 /** What a command takes besides its own flags: all of them --help, --plain and --color, and --json when there is an answer. */
 const globalsOf = (c: Command) => new Set<string>(["help", "plain", "color", ...(c.json === false ? [] : ["json"])]);
 
 /** The flags in a command's help: the one list of what it takes. */
-const flagsOf = (c: Command) => new Set<string>([...(c.flags ?? "").matchAll(/(?<![\w-])--([a-z-]+)|(?<![\w-])-([a-zA-Z])(?![\w-])/g)].map((m) => m[1] ?? shortFlags[m[2]!]!));
+const flagsOf = (c: Command) =>
+  new Set<string>(
+    [...(c.flags ?? "").matchAll(/(?<![\w-])--([a-z-]+)|(?<![\w-])-([a-zA-Z])(?![\w-])/g)].map(
+      (m) => m[1] ?? shortFlags[m[2]!]!,
+    ),
+  );
 
 /**
  * A word that is a flag: `--word`, `--word=value`, `-x` or `-x=value`, known or not, so that a typo is refused rather than
@@ -1053,7 +1439,8 @@ function parse(cmd: Command, argv: string[]): { v: Values; args: string[] } {
       continue;
     }
     const name = (m[1] ?? shortFlags[m[2]!]) as Flag | undefined;
-    if (!name || !known.has(name)) throw new UsageError(`${word}: not a flag of this command; after -- it is an argument`);
+    if (!name || !known.has(name))
+      throw new UsageError(`${word}: not a flag of this command; after -- it is an argument`);
     const flag: FlagSpec = FLAGS[name];
     if (flag.boolean) {
       v[name] = true;
@@ -1070,13 +1457,17 @@ function parse(cmd: Command, argv: string[]): { v: Values; args: string[] } {
 /** How many arguments a command takes, from its `<x>`s and `[x]`s; `...` takes any number. */
 function arity(c: Command): [number, number] {
   const slots = c.args.match(/<[^>]*>|\[[^\]]*\]/g) ?? [];
-  return [slots.filter((s) => s.startsWith("<")).length, slots.some((s) => s.includes("...")) ? Infinity : slots.length];
+  return [
+    slots.filter((s) => s.startsWith("<")).length,
+    slots.some((s) => s.includes("...")) ? Infinity : slots.length,
+  ];
 }
 
 /** The entry of that name: `constructor` is not one. */
 const own = <T>(table: Record<string, T>, name: string) => (Object.hasOwn(table, name) ? table[name] : undefined);
 
-const isHelp = (word: string | undefined) => word === undefined || word === "help" || word === "--help" || word === "-h";
+const isHelp = (word: string | undefined) =>
+  word === undefined || word === "help" || word === "--help" || word === "-h";
 
 /** The command the words name, and the words after it; a group without a command of its own, for its help. */
 function find(argv: readonly string[]): { cmd: Command | Group; name: string; rest: string[] } {
@@ -1095,7 +1486,10 @@ async function dispatch(argv: string[], io: Io, style: Style): Promise<string> {
   const { v, args } = parse(cmd, rest);
   if (v.help) return line(name, cmd, style);
   const [min, max] = arity(cmd);
-  if (args.length < min || args.length > max) throw new UsageError(`usage: rsva ${[name, cmd.args, cmd.flags].filter(Boolean).join(" ")}${args.length > max ? "\nquote text with spaces" : ""}`);
+  if (args.length < min || args.length > max)
+    throw new UsageError(
+      `usage: rsva ${[name, cmd.args, cmd.flags].filter(Boolean).join(" ")}${args.length > max ? "\nquote text with spaces" : ""}`,
+    );
   let client: Client | undefined;
   return cmd.run({
     get api() {

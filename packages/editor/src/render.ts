@@ -2,7 +2,15 @@
 // parsing: elements are created one by one and text goes in as text nodes, so there is nothing to sanitize. The tags
 // match the editor's (schema.ts toDOM and node views), so swapping the editor in does not move the text.
 import { readFilePath } from "@rsva/schema/models";
-import { CELL_ALIGNS, MAX_NODE_DEPTH, readFileLink, safeHref, withoutSections, type CellAlign, type DocNode } from "./doc.ts";
+import {
+  CELL_ALIGNS,
+  MAX_NODE_DEPTH,
+  readFileLink,
+  safeHref,
+  withoutSections,
+  type CellAlign,
+  type DocNode,
+} from "./doc.ts";
 import { issueRefs, type IssueHref } from "./issue-ref.ts";
 import { plural } from "@rsva/schema/util";
 
@@ -35,7 +43,8 @@ export interface RenderOptions {
 const CODE_LINES = 7;
 
 /** A paragraph of one bold run, the first of a longer quote: who is quoted. */
-const isQuoteAuthor = (n: DocNode | undefined): boolean => n?.type === "paragraph" && n.content?.length === 1 && !!n.content[0]!.marks?.some((m) => m.type === "bold");
+const isQuoteAuthor = (n: DocNode | undefined): boolean =>
+  n?.type === "paragraph" && n.content?.length === 1 && !!n.content[0]!.marks?.some((m) => m.type === "bold");
 
 /** The file a paragraph is, when it holds nothing but a link to one. */
 function fileOf(n: DocNode): { href: string; name: string; size: number } | null {
@@ -76,7 +85,11 @@ function foldedCode(pre: HTMLElement, lines: number, d: Document): HTMLElement {
   return box;
 }
 
-export function renderDoc(doc: DocNode, opts: RenderOptions = {}, document: Document = globalThis.document): DocumentFragment {
+export function renderDoc(
+  doc: DocNode,
+  opts: RenderOptions = {},
+  document: Document = globalThis.document,
+): DocumentFragment {
   const frag = document.createDocumentFragment();
   for (const c of withoutSections(doc).content ?? []) renderNode(c, frag, document, 0, opts);
   return frag;
@@ -86,7 +99,8 @@ function renderNode(n: DocNode, parent: Node, d: Document, depth: number, opts: 
   if (n.type === "mention") {
     const id = String(n.attrs?.id ?? "");
     let target: Node = parent;
-    for (const m of n.marks ?? []) if (m.type in MARK_TAG) target = target.appendChild(d.createElement(MARK_TAG[m.type as keyof typeof MARK_TAG]));
+    for (const m of n.marks ?? [])
+      if (m.type in MARK_TAG) target = target.appendChild(d.createElement(MARK_TAG[m.type as keyof typeof MARK_TAG]));
     const el = d.createElement("span");
     el.className = "mention";
     el.dataset.mention = id;
@@ -185,7 +199,8 @@ function renderNode(n: DocNode, parent: Node, d: Document, depth: number, opts: 
   }
   // A code block holds only text, and its keys stay text.
   for (const c of n.content ?? []) renderNode(c, inner, d, depth + 1, n.type === "code_block" ? {} : opts);
-  if (n.type === "blockquote" && (n.content?.length ?? 0) > 1 && isQuoteAuthor(n.content![0])) inner.firstElementChild?.classList.add("quote-author");
+  if (n.type === "blockquote" && (n.content?.length ?? 0) > 1 && isQuoteAuthor(n.content![0]))
+    inner.firstElementChild?.classList.add("quote-author");
   const lines = n.type === "code_block" && opts.foldCode ? textOf(n).split("\n").length : 0;
   parent.appendChild(lines > CODE_LINES ? foldedCode(el, lines, d) : el);
 }

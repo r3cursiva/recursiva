@@ -2,7 +2,12 @@
 // "+" to create one with the parent preset or to adopt an existing issue of the project.
 import { isClosedGroup, type Issue } from "@rsva/schema/models";
 import { Button } from "@rsva/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@rsva/ui/components/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@rsva/ui/components/dropdown-menu";
 import { observer } from "mobx-react-lite";
 import { useRef, useState, type ReactElement } from "react";
 import { lineage } from "../lib/issue-tree.ts";
@@ -16,7 +21,15 @@ import { IssuePicker } from "./pickers.tsx";
 const PHONE_SHOWN = 2;
 
 /** "Create new" or "Add existing" under `trigger`, wherever that stands; the picker opens at it. */
-export function AddSubIssue({ issue, trigger, align }: { issue: Issue; trigger: ReactElement; align: "start" | "end" }) {
+export function AddSubIssue({
+  issue,
+  trigger,
+  align,
+}: {
+  issue: Issue;
+  trigger: ReactElement;
+  align: "start" | "end";
+}) {
   const [adding, setAdding] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   return (
@@ -24,7 +37,9 @@ export function AddSubIssue({ issue, trigger, align }: { issue: Issue; trigger: 
       <DropdownMenu>
         <DropdownMenuTrigger ref={anchor} render={trigger} />
         <DropdownMenuContent align={align} className="w-44">
-          <DropdownMenuItem onClick={() => createIssue.show({ parentId: issue.id }, issue.projectId)}>Create new</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => createIssue.show({ parentId: issue.id }, issue.projectId)}>
+            Create new
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setAdding(true)}>Add existing</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -36,7 +51,12 @@ export function AddSubIssue({ issue, trigger, align }: { issue: Issue; trigger: 
           anchor={anchor}
           projectId={issue.projectId}
           // Not the issue, its parents (a loop) or the ones already under it.
-          exclude={() => new Set([...lineage(issue.id, (id) => store.issues.get(id)), ...store.subIssuesOf(issue.id).map((s) => s.id)])}
+          exclude={() =>
+            new Set([
+              ...lineage(issue.id, (id) => store.issues.get(id)),
+              ...store.subIssuesOf(issue.id).map((s) => s.id),
+            ])
+          }
           value={null}
           onChange={(id) => {
             store.updateIssue(id, { parentId: issue.id });
@@ -79,7 +99,9 @@ export const SubIssues = observer(function SubIssues({ issue }: { issue: Issue }
               removeLabel={(key) => `Remove ${key} from the sub-issues`}
               onRemove={() => {
                 store.updateIssue(s.id, { parentId: null });
-                notice.show(`${store.issueKey(s)} removed from the sub-issues`, () => store.updateIssue(s.id, { parentId: issue.id }));
+                notice.show(`${store.issueKey(s)} removed from the sub-issues`, () =>
+                  store.updateIssue(s.id, { parentId: issue.id }),
+                );
               }}
               className={folded && i >= PHONE_SHOWN ? "max-md:hidden" : undefined}
             />
@@ -87,7 +109,12 @@ export const SubIssues = observer(function SubIssues({ issue }: { issue: Issue }
         </PanelList>
       )}
       {folded > 0 && (
-        <Button type="button" variant="ghost" className="self-start border-0 font-normal text-ink-3 max-md:h-8 max-md:px-0 max-md:text-[13px] md:hidden" onClick={() => setAll(true)}>
+        <Button
+          type="button"
+          variant="ghost"
+          className="self-start border-0 font-normal text-ink-3 md:hidden max-md:h-8 max-md:px-0 max-md:text-[13px]"
+          onClick={() => setAll(true)}
+        >
           {folded} more
         </Button>
       )}

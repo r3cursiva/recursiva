@@ -46,7 +46,9 @@ export const NoWorkspace = observer(function NoWorkspace() {
       <main className="flex flex-1 justify-center px-4 pt-16 pb-12">
         <div className="flex w-[560px] max-w-full flex-col gap-7">
           <div className="flex flex-col gap-1.5">
-            <h1 className="m-0 text-[26px] leading-[1.15] font-semibold tracking-[-0.02em]">{me ? `Welcome, ${me.name.split(" ")[0]}` : "Welcome"}</h1>
+            <h1 className="m-0 text-[26px] leading-[1.15] font-semibold tracking-[-0.02em]">
+              {me ? `Welcome, ${me.name.split(" ")[0]}` : "Welcome"}
+            </h1>
             <p className="m-0 text-[13.5px] text-ink-2">
               {createFirst
                 ? "You are not in a workspace yet. Start your own, or join one you were invited to."
@@ -76,9 +78,12 @@ function CreateCard({ first }: { first: boolean }) {
       </div>
       <Link
         href={create}
-        className="flex items-center gap-3.5 rounded-[10px] border bg-panel p-4 outline-none transition-colors duration-200 hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex items-center gap-3.5 rounded-[10px] border bg-panel p-4 transition-colors duration-200 outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[10px] border-[1.5px] border-dashed border-faint text-ink-3">
+        <span
+          aria-hidden
+          className="grid size-10 shrink-0 place-items-center rounded-[10px] border-[1.5px] border-dashed border-faint text-ink-3"
+        >
           <PlusIcon className="size-3.5" />
         </span>
         <span className="flex flex-1 flex-col gap-0.5">
@@ -96,7 +101,15 @@ function CreateCard({ first }: { first: boolean }) {
  * workspace with a full load, so the sidebar and the engines start with the new membership. `quiet` leaves out the list
  * while it is empty or loading (the Welcome screen leads with creating then); `onCount` hears how many there are.
  */
-export function MyInvites({ email, quiet = false, onCount }: { email?: string | undefined; quiet?: boolean; onCount?: (n: number | null) => void }) {
+export function MyInvites({
+  email,
+  quiet = false,
+  onCount,
+}: {
+  email?: string | undefined;
+  quiet?: boolean;
+  onCount?: (n: number | null) => void;
+}) {
   const [invites, setInvites] = useState<InviteView[] | null>(null);
   const { busy, busyTag, error, run } = useAction();
   const [link, setLink] = useState("");
@@ -117,12 +130,18 @@ export function MyInvites({ email, quiet = false, onCount }: { email?: string | 
         {shown === null ? (
           <p className="m-0 text-label text-ink-3">Loading…</p>
         ) : shown.length === 0 ? (
-          <p className="m-0 rounded-lg border border-dashed p-4 text-label text-ink-3">No invites yet. Ask a teammate to invite {email ?? "your address"}, or open the link they sent you.</p>
+          <p className="m-0 rounded-lg border border-dashed p-4 text-label text-ink-3">
+            No invites yet. Ask a teammate to invite {email ?? "your address"}, or open the link they sent you.
+          </p>
         ) : (
           <div className="overflow-hidden rounded-lg border bg-panel">
             {shown.map((i) => (
               <div key={i.id} className="flex items-center gap-3 border-b px-3.5 py-3 last:border-b-0">
-                <LetterTile name={i.workspace.name} tone={workspaceTileTone(i.workspace, false)} className="size-8 rounded-lg text-[13px]" />
+                <LetterTile
+                  name={i.workspace.name}
+                  tone={workspaceTileTone(i.workspace, false)}
+                  className="size-8 rounded-lg text-[13px]"
+                />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{i.workspace.name}</span>
                   <span className="truncate text-xs text-ink-3">
@@ -135,11 +154,23 @@ export function MyInvites({ email, quiet = false, onCount }: { email?: string | 
                   disabled={busy}
                   // The list again from the server: declining the last invite without a workspace ends the session, and
                   // its 401 starts the page over on the sign-in screen (people-api.ts).
-                  onClick={() => void run(async () => setInvites((await peopleApi.decline(i.id), await peopleApi.mine())), { tag: i.id })}
+                  onClick={() =>
+                    void run(async () => setInvites((await peopleApi.decline(i.id), await peopleApi.mine())), {
+                      tag: i.id,
+                    })
+                  }
                 >
                   Decline
                 </Button>
-                <Button disabled={busy} onClick={() => void run(async () => location.assign(workspacePath((await peopleApi.accept(i.id)).slug)), { tag: i.id, leaves: true })}>
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => location.assign(workspacePath((await peopleApi.accept(i.id)).slug)), {
+                      tag: i.id,
+                      leaves: true,
+                    })
+                  }
+                >
                   {busyTag === i.id ? "Joining…" : "Join"}
                 </Button>
               </div>
@@ -165,7 +196,10 @@ export function MyInvites({ email, quiet = false, onCount }: { email?: string | 
             onChange={(e) => setLink(e.target.value)}
             placeholder={`${location.host}/join/…`}
             aria-invalid={(link.trim() !== "" && !secret) || undefined}
-            className={cn(fieldClass, "font-mono text-[12.5px] md:text-[12.5px] dark:bg-field aria-invalid:ring-0 aria-invalid:ring-ring aria-invalid:focus-visible:ring-2 dark:aria-invalid:border-signal-text dark:aria-invalid:ring-ring")}
+            className={cn(
+              fieldClass,
+              "font-mono text-[12.5px] aria-invalid:ring-0 aria-invalid:ring-ring aria-invalid:focus-visible:ring-2 md:text-[12.5px] dark:bg-field dark:aria-invalid:border-signal-text dark:aria-invalid:ring-ring",
+            )}
           />
           <Button type="submit" variant="outline" disabled={!secret}>
             Open

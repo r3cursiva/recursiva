@@ -6,7 +6,17 @@
 // Considered: the Inbox (what is addressed to the viewer, not everything), the issue's own activity across issues (a
 // request per issue), a log kept in the TUI from deltas only (nothing from before it started). The server's project
 // history read for the whole workspace gives the past in pages and the deltas the present, with the web's folding.
-import { dayTotals, foldHistory, isAgentIn, oneLine, stateKindIn, stepsOf, type Day, type Row, type Step } from "@rsva/display/project-history";
+import {
+  dayTotals,
+  foldHistory,
+  isAgentIn,
+  oneLine,
+  stateKindIn,
+  stepsOf,
+  type Day,
+  type Row,
+  type Step,
+} from "@rsva/display/project-history";
 import { createdWith, historyLines } from "@rsva/display/history";
 import { clockTime, dayLabel } from "@rsva/display/time";
 import type { Issue } from "@rsva/schema/models";
@@ -65,7 +75,16 @@ function waitingOf(s: HomeSource, issue: Issue): Seg[] | null {
   const named = blockers.slice(0, 3).flatMap((b, i): Seg[] => {
     const st = s.states.get(b.stateId);
     const m = st && stateMark(s, st);
-    return [...(i ? [[", ", QUIET] as Seg] : []), [s.issueKey(b), SAID], ...(m ? ([[` ${m.glyph} `, { fg: m.tone }], [m.name, QUIET]] as Seg[]) : [])];
+    return [
+      ...(i ? [[", ", QUIET] as Seg] : []),
+      [s.issueKey(b), SAID],
+      ...(m
+        ? ([
+            [` ${m.glyph} `, { fg: m.tone }],
+            [m.name, QUIET],
+          ] as Seg[])
+        : []),
+    ];
   });
   const more = blockers.length > 3 ? [[` +${blockers.length - 3}`, QUIET] as Seg] : [];
   return [["◌ ", { fg: "ink-3" }], ["waiting", QUIET], [" · needs ", QUIET], ...named, ...more];
@@ -79,7 +98,13 @@ function stepLine(s: HomeSource, step: Step): { mark: Seg; text: Seg[] } {
   }
   if (step.kind === "comment") {
     const line = oneLine(step.comment.x, (id) => s.users.get(id)?.email);
-    return { mark: ["“", { fg: "ink-3" }], text: [["commented ", QUIET], [plain(line), SAID]] };
+    return {
+      mark: ["“", { fg: "ink-3" }],
+      text: [
+        ["commented ", QUIET],
+        [plain(line), SAID],
+      ],
+    };
   }
   const e = step.entry;
   if (e.gh) {
@@ -89,7 +114,10 @@ function stepLine(s: HomeSource, step: Step): { mark: Seg; text: Seg[] } {
   const lines = historyLines(e);
   const first = lines[0];
   if (!first) return { mark: DOT, text: [] };
-  return { mark: markOf(s, first.icon), text: lines.flatMap((l, i) => [...(i ? [[" · ", QUIET] as Seg] : []), ...sentence(s, l.parts)]) };
+  return {
+    mark: markOf(s, first.icon),
+    text: lines.flatMap((l, i) => [...(i ? [[" · ", QUIET] as Seg] : []), ...sentence(s, l.parts)]),
+  };
 }
 
 /** A row of the folded history as a line: a story by the states it went through and how many steps; a step in its words. */
@@ -97,7 +125,13 @@ function itemOf(s: HomeSource, row: Exclude<Row, { kind: "setting" }>): Activity
   const issueId = row.kind === "story" ? row.issueId : row.step.issueId;
   const issue = s.issues.get(issueId);
   if (!issue || issue.deletedAt) return null;
-  const base = { id: row.key, issueId, key: s.issueKey(issue), title: plain(issue.title), waiting: waitingOf(s, issue) };
+  const base = {
+    id: row.key,
+    issueId,
+    key: s.issueKey(issue),
+    title: plain(issue.title),
+    waiting: waitingOf(s, issue),
+  };
   if (row.kind === "step") {
     const { mark, text } = stepLine(s, row.step);
     return { ...base, when: clockTime(row.step.at), mark, what: text, who: someone(s, row.step.by) };
@@ -129,7 +163,13 @@ function itemOf(s: HomeSource, row: Exclude<Row, { kind: "setting" }>): Activity
 /** A day of the folded history as the screen shows it; the workspace's own changes (states, labels) are not issues' and stay out. */
 function dayOf(s: HomeSource, d: Day, now: number): ActivityDay {
   const items = d.rows.flatMap((r) => (r.kind === "setting" ? [] : (itemOf(s, r) ?? [])));
-  return { label: dayLabel(`${d.key}T12:00:00`, now), totals: dayTotals(d.agents, d.people).map((t) => t.text).join(" · "), items };
+  return {
+    label: dayLabel(`${d.key}T12:00:00`, now),
+    totals: dayTotals(d.agents, d.people)
+      .map((t) => t.text)
+      .join(" · "),
+    items,
+  };
 }
 
 /** The screen's view now: the live history of the whole workspace, folded into days. Reading it asks for the history once. */
@@ -137,11 +177,19 @@ export function activityView(s: Source, workspace: string, now: number): Activit
   const feed = s.projectHistory(null, ACTIVITY_LEVEL);
   const issues = [...s.issues.values()].filter((i) => !i.deletedAt);
   const steps = stepsOf(issues, feed.entries, feed.comments, feed.older);
-  const days = foldHistory(steps, { level: ACTIVITY_LEVEL, who: "all", isAgent: (id) => isAgentIn(s, id), stateKind: (id) => stateKindIn(s, id) })
+  const days = foldHistory(steps, {
+    level: ACTIVITY_LEVEL,
+    who: "all",
+    isAgent: (id) => isAgentIn(s, id),
+    stateKind: (id) => stateKindIn(s, id),
+  })
     .map((d) => dayOf(s, d, now))
     .filter((d) => d.items.length);
   // What an issue waits on is now: said once, on its newest row.
   const said = new Set<string>();
-  for (const d of days) for (const it of d.items) if (said.has(it.issueId)) it.waiting = null; else said.add(it.issueId);
+  for (const d of days)
+    for (const it of d.items)
+      if (said.has(it.issueId)) it.waiting = null;
+      else said.add(it.issueId);
   return { workspace, status: feed.status, older: feed.hasOlder, loadingOlder: feed.loadingOlder, days };
 }

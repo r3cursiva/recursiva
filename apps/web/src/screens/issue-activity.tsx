@@ -41,7 +41,8 @@ export const IssueReactions = observer(function IssueReactions({ issueId }: { is
 });
 
 /** The issue's history as the feed's rows draw it: the shared events (packages/display history.ts) with their lines drawn. */
-const events = (issue: Issue, feed: IssueFeed): Event[] => historyEvents(issue, feed.history, !feed.hasOlder).map((e) => ({ ...e, line: drawLine(e.line) }));
+const events = (issue: Issue, feed: IssueFeed): Event[] =>
+  historyEvents(issue, feed.history, !feed.hasOlder).map((e) => ({ ...e, line: drawLine(e.line) }));
 
 const LIT = "color-mix(in srgb, var(--ql-signal) 14%, transparent)";
 /** Held, then fading. */
@@ -125,7 +126,8 @@ export const IssueActivity = observer(function IssueActivity({
   useEffect(() => {
     if (found) showLinked(`comment-${focus.comment}`, focus.quiet);
   }, [found, focus]);
-  const fetchOlder = !!focus && !found && feed.status === "ready" && feed.hasOlder && !feed.loadingOlder && !feedReaches(feed, focus.at);
+  const fetchOlder =
+    !!focus && !found && feed.status === "ready" && feed.hasOlder && !feed.loadingOlder && !feedReaches(feed, focus.at);
   // One try for what is loaded: a failed page changes nothing, so this would ask again at once, forever. The button below
   // tries again.
   const loaded = feed.history.length + feed.threads.length;
@@ -143,8 +145,16 @@ export const IssueActivity = observer(function IssueActivity({
   const filter = mixed ? picked : "all";
   const items: Item[] = filter === "comments" ? [] : [...history];
   if (filter !== "history") {
-    for (const thread of feed.threads) items.push({ kind: "thread", at: thread.comment.createdAt, by: thread.comment.authorId, key: thread.comment.id, thread });
-    for (const comment of feed.notSent) items.push({ kind: "notSent", at: comment.at, by: store.me?.id ?? null, comment });
+    for (const thread of feed.threads)
+      items.push({
+        kind: "thread",
+        at: thread.comment.createdAt,
+        by: thread.comment.authorId,
+        key: thread.comment.id,
+        thread,
+      });
+    for (const comment of feed.notSent)
+      items.push({ kind: "notSent", at: comment.at, by: store.me?.id ?? null, comment });
   }
   items.sort(byTime);
 
@@ -165,25 +175,35 @@ export const IssueActivity = observer(function IssueActivity({
           involved people go, then the counts (all three measured 2026-11-05: 409px of content for all of it, then 333, 303). */}
       <header className="@container/act mb-2.5 flex items-center gap-x-2.5 gap-y-2.5 border-b border-rule pb-1.5 max-md:flex-wrap max-md:border-b-0 max-md:pb-0">
         <h2 className="m-0 text-[15px] font-semibold max-md:text-[16px]">Activity</h2>
-        {mixed && <Segmented
-          variant="quiet"
-          fill={phone}
-          label="Show"
-          value={filter}
-          onChange={setFilter}
-          className="md:[&>button]:h-6 max-md:order-last max-md:basis-full max-md:rounded-lg"
-          countClassName="@max-[19rem]/act:hidden"
-          options={[
-            { value: "all", label: "All", count: history.length + comments },
-            { value: "comments", label: "Comments", count: comments },
-            { value: "history", label: "History", count: history.length },
-          ]}
-        />}
+        {mixed && (
+          <Segmented
+            variant="quiet"
+            fill={phone}
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            className="max-md:order-last max-md:basis-full max-md:rounded-lg md:[&>button]:h-6"
+            countClassName="@max-[19rem]/act:hidden"
+            options={[
+              { value: "all", label: "All", count: history.length + comments },
+              { value: "comments", label: "Comments", count: comments },
+              { value: "history", label: "History", count: history.length },
+            ]}
+          />
+        )}
         <div className="ml-auto flex items-center gap-2.5 max-md:hidden">
           {/* Without its word the button is a square around the bell (the button's left padding is for an icon before a word). */}
-          <SubscribeButton issue={issue} labelled wordClassName="@max-[26rem]/act:hidden" className="@max-[26rem]/act:w-6 @max-[26rem]/act:px-0!" />
+          <SubscribeButton
+            issue={issue}
+            labelled
+            wordClassName="@max-[26rem]/act:hidden"
+            className="@max-[26rem]/act:w-6 @max-[26rem]/act:px-0!"
+          />
           {involvedFaces.length > 0 && (
-            <span title={`Involved: ${involvedFaces.map((f) => f.name).join(", ")}`} className="flex @max-[21rem]/act:hidden">
+            <span
+              title={`Involved: ${involvedFaces.map((f) => f.name).join(", ")}`}
+              className="flex @max-[21rem]/act:hidden"
+            >
               <UserAvatarStack people={involvedFaces} max={4} />
             </span>
           )}
@@ -200,9 +220,19 @@ export const IssueActivity = observer(function IssueActivity({
               <OlderButton feed={feed} />
             </div>
           )}
-          {filter === "comments" && feed.status === "ready" && items.length === 0 && <p className="m-0 py-1 pl-10 text-caption text-ink-3">No comments yet. Start the discussion below.</p>}
+          {filter === "comments" && feed.status === "ready" && items.length === 0 && (
+            <p className="m-0 py-1 pl-10 text-caption text-ink-3">No comments yet. Start the discussion below.</p>
+          )}
           {unsubscribedNote(store.inbox.subscription(issue)) && <UnsubscribedNote />}
-          {composer && <CommentField issue={issue} bar={phone ? bar : null} reply={phone ? (reply?.comment ?? null) : null} quotes={phone || !reply} onReplyEnd={() => setReply(null)} />}
+          {composer && (
+            <CommentField
+              issue={issue}
+              bar={phone ? bar : null}
+              reply={phone ? (reply?.comment ?? null) : null}
+              quotes={phone || !reply}
+              onReplyEnd={() => setReply(null)}
+            />
+          )}
         </Feed>
       </div>
     </section>
@@ -210,7 +240,19 @@ export const IssueActivity = observer(function IssueActivity({
 });
 
 /** The field for a new comment: at the end of the feed, or on a phone in the bar under the scroll, where it also takes a reply. */
-function CommentField({ issue, bar, reply, quotes, onReplyEnd }: { issue: Issue; bar: HTMLElement | null | undefined; reply: Comment | null; quotes: boolean; onReplyEnd: () => void }) {
+function CommentField({
+  issue,
+  bar,
+  reply,
+  quotes,
+  onReplyEnd,
+}: {
+  issue: Issue;
+  bar: HTMLElement | null | undefined;
+  reply: Comment | null;
+  quotes: boolean;
+  onReplyEnd: () => void;
+}) {
   const field = reply ? (
     <Composer
       key={reply.id}
@@ -227,9 +269,23 @@ function CommentField({ issue, bar, reply, quotes, onReplyEnd }: { issue: Issue;
       }}
     />
   ) : (
-    <Composer key="comment" issue={issue} quotes={quotes} draftKey={`issue:${issue.id}`} placeholder={bar ? "Comment…" : "Leave a comment… / for blocks, @ to mention, # to link an issue"} submitLabel="Comment" onSubmit={(body) => store.addComment(issue.id, body)} />
+    <Composer
+      key="comment"
+      issue={issue}
+      quotes={quotes}
+      draftKey={`issue:${issue.id}`}
+      placeholder={bar ? "Comment…" : "Leave a comment… / for blocks, @ to mention, # to link an issue"}
+      submitLabel="Comment"
+      onSubmit={(body) => store.addComment(issue.id, body)}
+    />
   );
-  if (bar) return createPortal(<div className="border-t bg-panel px-2.5 pt-2 pb-[calc(8px+var(--safe-bottom))] in-[[data-keyboard]]:pb-2">{field}</div>, bar);
+  if (bar)
+    return createPortal(
+      <div className="border-t bg-panel px-2.5 pt-2 pb-[calc(8px+var(--safe-bottom))] in-[[data-keyboard]]:pb-2">
+        {field}
+      </div>,
+      bar,
+    );
   return (
     <div className="relative mt-3.5 pl-10">
       <UserAvatar {...face(store.me, "You")} className="absolute top-[7px] left-0 size-7 ring-3 ring-(--feed-ground)" />
@@ -242,7 +298,7 @@ function CommentField({ issue, bar, reply, quotes, onReplyEnd }: { issue: Issue;
 const ReplyContext = observer(function ReplyContext({ comment, onCancel }: { comment: Comment; onCancel: () => void }) {
   const name = comment.authorId ? (store.users.get(comment.authorId)?.name ?? "Unknown") : "Unknown";
   return (
-    <div className="flex items-center gap-2 pt-0.5 pr-1 pb-2 pl-1.5 text-[12.5px] text-ink-3 animate-in duration-300 fade-in-0 slide-in-from-bottom-1">
+    <div className="flex animate-in items-center gap-2 pt-0.5 pr-1 pb-2 pl-1.5 text-[12.5px] text-ink-3 duration-300 fade-in-0 slide-in-from-bottom-1">
       <ArrowBendUpLeftIcon className="size-3.5 shrink-0" />
       <span className="min-w-0 flex-1 truncate">
         Replying to <b className="font-medium text-ink-2">{name}</b>: {comment.body}

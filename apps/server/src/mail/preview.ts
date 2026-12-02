@@ -12,7 +12,10 @@ const mails = sampleMails({
 });
 // Bun.write makes the folder.
 for (const [name, mail] of Object.entries(mails)) {
-  await Bun.write(new URL(`${name}.html`, out), mail.html.replaceAll(`${SAMPLE_ORIGIN}/mail-mark`, `${logos}/mail-mark`));
+  await Bun.write(
+    new URL(`${name}.html`, out),
+    mail.html.replaceAll(`${SAMPLE_ORIGIN}/mail-mark`, `${logos}/mail-mark`),
+  );
   await Bun.write(new URL(`${name}.txt`, out), `Subject: ${mail.subject}\n\n${mail.text}\n`);
 }
 console.log(`${Object.keys(mails).length} emails in ${out.pathname}`);

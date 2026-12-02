@@ -7,7 +7,11 @@ const issues = [
   { key: "LAS-3", title: "Backup of uploads" },
   { key: "LAS-4", title: "Review caddy logs for INFRA-1 probes" },
 ];
-const docs = buildIndex(issues, (i) => i.key, (i) => i.title);
+const docs = buildIndex(
+  issues,
+  (i) => i.key,
+  (i) => i.title,
+);
 const keys = (q: string) => search(docs, q).map((i) => i.key);
 
 test("exact key first, then key prefix, then title matches", () => {
@@ -26,7 +30,14 @@ test("every word must match; empty query finds nothing", () => {
 });
 
 test("a word starts after any character that is not a letter or a digit, not only a space (RSVA-430)", () => {
-  const q = buildIndex([{ key: "Q-1", title: "Dispatch queue: project:PLNR order:due" }, { key: "Q-2", title: "Reorder projects" }], (i) => i.key, (i) => i.title);
+  const q = buildIndex(
+    [
+      { key: "Q-1", title: "Dispatch queue: project:PLNR order:due" },
+      { key: "Q-2", title: "Reorder projects" },
+    ],
+    (i) => i.key,
+    (i) => i.title,
+  );
   expect(search(q, "plnr").map((i) => i.key)).toStrictEqual(["Q-1"]);
   expect(search(q, "order").map((i) => i.key)).toStrictEqual(["Q-1", "Q-2"]);
 });

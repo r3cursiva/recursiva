@@ -46,15 +46,33 @@ export const Overlays = observer(function Overlays() {
   useEffect(watchLongPress, []);
   // Marks belong to the list they were made in: leaving the lists drops them (PLNR-294). While some are marked, every
   // row shows its box and a phone's corner button gives way to the bar ([data-marking] on the root).
-  useEffect(() => reaction(() => router.route.name, (name) => LISTS.has(name) || listView.clearMarks()), []);
-  useEffect(() => reaction(() => listView.marked.size > 0, (on) => document.documentElement.toggleAttribute("data-marking", on)), []);
+  useEffect(
+    () =>
+      reaction(
+        () => router.route.name,
+        (name) => LISTS.has(name) || listView.clearMarks(),
+      ),
+    [],
+  );
+  useEffect(
+    () =>
+      reaction(
+        () => listView.marked.size > 0,
+        (on) => document.documentElement.toggleAttribute("data-marking", on),
+      ),
+    [],
+  );
   const undoable = !!notice.undo;
   useEffect(() => {
     if (!undoable) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
       // Text fields keep their own undo.
-      if (e.target instanceof Element && e.target.closest("input, textarea, [contenteditable=true], [contenteditable='']")) return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest("input, textarea, [contenteditable=true], [contenteditable='']")
+      )
+        return;
       e.preventDefault();
       notice.runUndo();
     };
@@ -79,11 +97,17 @@ export const Overlays = observer(function Overlays() {
           title={created && isPhone() ? "created" : notice.text}
           duration={notice.undoFor?.ms ?? (notice.undo ? 5000 : notice.code || created ? 3200 : 2500)}
           onClose={clearNotice}
-          {...(notice.undo ? { action: { label: "Undo", kbd: notice.undoFor?.kbd ?? keys("mod", "Z"), onClick: undoNotice } } : {})}
+          {...(notice.undo
+            ? { action: { label: "Undo", kbd: notice.undoFor?.kbd ?? keys("mod", "Z"), onClick: undoNotice } }
+            : {})}
           {...(notice.undoFor ? { lead: notice.undoFor.lead } : {})}
           {...(notice.code ? { code: notice.code } : {})}
-          {...(created ? { lead: store.issueKey(created), action: { label: "Open", onClick: () => openCreated(created) } } : {})}
-          {...(notice.failed ? { variant: "error" as const, description: notice.failed.detail, field: notice.failed } : {})}
+          {...(created
+            ? { lead: store.issueKey(created), action: { label: "Open", onClick: () => openCreated(created) } }
+            : {})}
+          {...(notice.failed
+            ? { variant: "error" as const, description: notice.failed.detail, field: notice.failed }
+            : {})}
         />
       )}
     </Suspense>

@@ -9,7 +9,12 @@ test("the order names projects first; the rest follow by key, and no order leave
   const byKey = projects("a", "b", "c", "d");
   expect(orderProjects(byKey, [])).toBe(byKey);
   expect(ids(orderProjects(byKey, ["c", "a"]))).toStrictEqual(["c", "a", "b", "d"]);
-  expect(ids(orderProjects(byKey, ["gone", "d"])), "an id of nothing sorts nowhere").toStrictEqual(["d", "a", "b", "c"]);
+  expect(ids(orderProjects(byKey, ["gone", "d"])), "an id of nothing sorts nowhere").toStrictEqual([
+    "d",
+    "a",
+    "b",
+    "c",
+  ]);
 });
 
 test("a move lands before its new neighbour, or last", () => {

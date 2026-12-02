@@ -21,9 +21,21 @@ beforeAll(async () => {
   refs = await issueWithRefs(ws.workspaceId);
 });
 
-const update = (id: string, set: Extract<Op, { op: "update"; m: "Issue" }>["set"]): Op[] => [{ op: "update", m: "Issue", id, set }];
+const update = (id: string, set: Extract<Op, { op: "update"; m: "Issue" }>["set"]): Op[] => [
+  { op: "update", m: "Issue", id, set },
+];
 const tx = (ops: Op[] | unknown, txId = randomUUID()) => applyTx(ws.workspaceId, ws.ownerId, txId, ops);
 const actionsOf = (txId: string) => db.select().from(syncAction).where(eq(syncAction.txId, txId));
+/** Ids of the project's first `n` issues by number. */
+const firstIssues = async (n: number) =>
+  (
+    await db
+      .select({ id: issue.id })
+      .from(issue)
+      .where(eq(issue.projectId, refs.project.id))
+      .orderBy(issue.number)
+      .limit(n)
+  ).map((r) => r.id);
 
 test("50 parallel transactions from several clients get exactly s+1..s+50", async () => {
   const issues = await db.select({ id: issue.id }).from(issue).where(eq(issue.workspaceId, ws.workspaceId)).limit(50);
@@ -31,12 +43,17 @@ test("50 parallel transactions from several clients get exactly s+1..s+50", asyn
   // Five "clients", each with its own actor; every transaction changes a different issue's title.
   const actors = [ws.ownerId, ws.agentId];
   const results = await Promise.all(
-    issues.map((row, n) => applyTx(ws.workspaceId, actors[n % 2]!, randomUUID(), update(row.id, { title: `parallel ${n} ${randomUUID()}` }))),
+    issues.map((row, n) =>
+      applyTx(ws.workspaceId, actors[n % 2]!, randomUUID(), update(row.id, { title: `parallel ${n} ${randomUUID()}` })),
+    ),
   );
   const got = results.map((r) => r.s).sort((a, b) => a - b);
   expect(got).toStrictEqual(Array.from({ length: 50 }, (_, i) => s0 + 1 + i));
   const log = await db.select({ id: syncAction.id }).from(syncAction).where(eq(syncAction.workspaceId, ws.workspaceId));
-  const ids = log.map((a) => a.id).filter((id) => id > s0).sort((a, b) => a - b);
+  const ids = log
+    .map((a) => a.id)
+    .filter((id) => id > s0)
+    .sort((a, b) => a - b);
   expect(ids).toStrictEqual(got);
   expect(await lastSyncId(ws.workspaceId)).toBe(s0 + 50);
 });
@@ -44,24 +61,26 @@ test("50 parallel transactions from several clients get exactly s+1..s+50", asyn
 test("overlapping bulk edits sent in opposite orders, and a parent change racing an edit, all commit", async () => {
   // Before: rows were locked in the order of the ops, and a parent change locked the workspace row in the middle of the
   // transaction, so these pairs deadlocked and Postgres aborted one of each (40P01): that person's edit was lost.
-  const rows = await db.select({ id: issue.id }).from(issue).where(eq(issue.projectId, refs.project.id)).orderBy(issue.number).limit(12);
-  const ids = rows.map((r) => r.id);
-  const [parent, ...rest] = ids;
+  const [parent, ...rest] = await firstIssues(12);
   const runs: Promise<unknown>[] = [];
   for (let round = 0; round < 6; round++) {
     const bulk = rest.flatMap((id) => update(id, { priority: round % 4 }));
     runs.push(tx(bulk), tx([...bulk].reverse()));
     const [x, y] = [rest[round]!, rest[round + 1]!];
-    runs.push(tx([...update(x, { parentId: parent! }), ...update(y, { title: `raced ${round}` })]), tx(update(y, { title: `racer ${round}` })));
+    runs.push(
+      tx([...update(x, { parentId: parent! }), ...update(y, { title: `raced ${round}` })]),
+      tx(update(y, { title: `racer ${round}` })),
+    );
   }
   const results = await Promise.allSettled(runs);
-  const failed = results.flatMap((r) => (r.status === "rejected" ? [String((r.reason as Error).cause ?? r.reason)] : []));
+  const failed = results.flatMap((r) =>
+    r.status === "rejected" ? [String((r.reason as Error).cause ?? r.reason)] : [],
+  );
   expect(failed).toStrictEqual([]);
 });
 
 test("descriptions saved in opposite orders, and a save racing an edit of its issue, all commit", async () => {
-  const rows = await db.select({ id: issue.id }).from(issue).where(eq(issue.projectId, refs.project.id)).orderBy(issue.number).limit(2);
-  const [a, b] = rows.map((r) => r.id) as [string, string];
+  const [a, b] = (await firstIssues(2)) as [string, string];
   const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
   const save = (id: string, text: string): Op => ({ op: "update", m: "Document", id, set: { doc: doc(text) } });
   // Both documents exist first: their rows are what the saves lock.
@@ -70,21 +89,37 @@ test("descriptions saved in opposite orders, and a save racing an edit of its is
   for (let round = 0; round < 4; round++) {
     runs.push(tx([save(a, `a${round}`), save(b, `b${round}`)]), tx([save(b, `B${round}`), save(a, `A${round}`)]));
     // The save locks the document, then writes the issue; the edit had the issue, then wanted the document.
-    runs.push(tx([save(a, `alone ${round}`)]), tx([...update(a, { priority: round % 4 }), save(a, `with edit ${round}`)]));
+    runs.push(
+      tx([save(a, `alone ${round}`)]),
+      tx([...update(a, { priority: round % 4 }), save(a, `with edit ${round}`)]),
+    );
   }
   const results = await Promise.allSettled(runs);
-  expect(results.flatMap((r) => (r.status === "rejected" ? [String((r.reason as Error).cause ?? r.reason)] : []))).toStrictEqual([]);
+  expect(
+    results.flatMap((r) => (r.status === "rejected" ? [String((r.reason as Error).cause ?? r.reason)] : [])),
+  ).toStrictEqual([]);
 });
 
 test("a deadlock the lock order leaves (comments edited in opposite orders) is retried, and both edits commit", async () => {
   const [c1, c2] = [randomUUID(), randomUUID()];
-  const comment = (id: string, body: string): Op => ({ op: "create", m: "Comment", id, set: { issueId: refs.issue.id, body } });
+  const comment = (id: string, body: string): Op => ({
+    op: "create",
+    m: "Comment",
+    id,
+    set: { issueId: refs.issue.id, body },
+  });
   const edit = (id: string, body: string): Op => ({ op: "update", m: "Comment", id, set: { body } });
   await tx([comment(c1, "one"), comment(c2, "two")]);
   // A pair at a time, as two people would: Postgres aborts one of a deadlocked pair and the retry runs it again.
   for (let round = 0; round < 6; round++) {
-    const pair = await Promise.allSettled([tx([edit(c1, `x${round}`), edit(c2, `y${round}`)]), tx([edit(c2, `Y${round}`), edit(c1, `X${round}`)])]);
-    expect(pair.flatMap((r) => (r.status === "rejected" ? [String((r.reason as Error).cause ?? r.reason)] : [])), `round ${round}`).toStrictEqual([]);
+    const pair = await Promise.allSettled([
+      tx([edit(c1, `x${round}`), edit(c2, `y${round}`)]),
+      tx([edit(c2, `Y${round}`), edit(c1, `X${round}`)]),
+    ]);
+    expect(
+      pair.flatMap((r) => (r.status === "rejected" ? [String((r.reason as Error).cause ?? r.reason)] : [])),
+      `round ${round}`,
+    ).toStrictEqual([]);
   }
 });
 
@@ -106,12 +141,22 @@ test("a connection lost in the middle of a transaction: it runs again and writes
 
 for (const [name, write] of [
   ["a client transaction", () => tx(update(refs.issue.id, { title: randomUUID() }))],
-  ["a server change", () => applyServerChange(ws.workspaceId, ws.ownerId, async () => [{ m: "Issue", mid: refs.issue.id, a: "U", d: { priority: 2 } }])],
+  [
+    "a server change",
+    () =>
+      applyServerChange(ws.workspaceId, ws.ownerId, async () => [
+        { m: "Issue", mid: refs.issue.id, a: "U", d: { priority: 2 } },
+      ]),
+  ],
 ] as const) {
   test(`${name} that committed but lost the answer: the next run is a replay, and the delta still goes out`, async () => {
     const s0 = await lastSyncId(ws.workspaceId);
     const sent: string[] = [];
-    const leave = subscribe(ws.workspaceId, { ws: { send: (f: string) => sent.push(f) } as unknown as SyncSocket, userId: ws.ownerId, buffer: null });
+    const leave = subscribe(ws.workspaceId, {
+      ws: { send: (f: string) => sent.push(f) } as unknown as SyncSocket,
+      userId: ws.ownerId,
+      buffer: null,
+    });
     onTestFinished(leave);
     const real = db.transaction.bind(db);
     let runs = 0;
@@ -124,9 +169,15 @@ for (const [name, write] of [
     const r = await write();
     expect(runs).toBe(2);
     expect(r.s, "the first run's number").toBe(s0 + 1);
-    expect(r.actions.map((a) => a.id), "the first run's answer: the caller reads a new issue's number from it").toStrictEqual([s0 + 1]);
+    expect(
+      r.actions.map((a) => a.id),
+      "the first run's answer: the caller reads a new issue's number from it",
+    ).toStrictEqual([s0 + 1]);
     expect(await lastSyncId(ws.workspaceId), "written once").toBe(s0 + 1);
-    expect(sent.some((f) => (JSON.parse(f) as { a: { id: number }[] }).a.some((a) => a.id === s0 + 1)), "broadcast").toBeTruthy();
+    expect(
+      sent.some((f) => (JSON.parse(f) as { a: { id: number }[] }).a.some((a) => a.id === s0 + 1)),
+      "broadcast",
+    ).toBeTruthy();
   });
 }
 
@@ -162,12 +213,18 @@ test("a replayed txId gets the same s and writes nothing, also while the origina
   // Sent twice at once: the second waits for the first and returns its answer.
   const [a, b] = await Promise.all([tx(ops, txId), tx(ops, txId)]);
   expect(a.s).toBe(b.s);
-  expect(b.actions.map((x) => x.id), "one action, in both answers").toStrictEqual(a.actions.map((x) => x.id));
+  expect(
+    b.actions.map((x) => x.id),
+    "one action, in both answers",
+  ).toStrictEqual(a.actions.map((x) => x.id));
   expect((await actionsOf(txId)).length).toBe(1);
   const s1 = await lastSyncId(ws.workspaceId);
   const c = await tx(ops, txId);
   expect(c.s).toBe(a.s);
-  expect(c.actions.map((x) => x.id), "the first answer again").toStrictEqual([a.s]);
+  expect(
+    c.actions.map((x) => x.id),
+    "the first answer again",
+  ).toStrictEqual([a.s]);
   expect(await lastSyncId(ws.workspaceId)).toBe(s1);
   expect((await actionsOf(txId)).length).toBe(1);
 });
@@ -213,11 +270,18 @@ test("completedAt is set by completed and cancelled states, kept between them, c
 });
 
 test("leaving Backlog ends a proposal: the label goes, in the delta and the row, and only then", async () => {
-  const [id] = (await db.select({ id: issue.id }).from(issue).where(and(eq(issue.projectId, refs.project.id), sql`${issue.id} <> ${refs.issue.id}`)).limit(1)).map((r) => r.id);
+  const [id] = (
+    await db
+      .select({ id: issue.id })
+      .from(issue)
+      .where(and(eq(issue.projectId, refs.project.id), sql`${issue.id} <> ${refs.issue.id}`))
+      .limit(1)
+  ).map((r) => r.id);
   const [other, proposed] = refs.labels;
   await db.update(schema.label).set({ name: "Proposed" }).where(eq(schema.label.id, proposed!.id));
   const state = (group: string) => refs.states.find((s) => s.group === group)!.id;
-  const labels = async () => (await db.select({ labelIds: issue.labelIds }).from(issue).where(eq(issue.id, id!)))[0]!.labelIds;
+  const labels = async () =>
+    (await db.select({ labelIds: issue.labelIds }).from(issue).where(eq(issue.id, id!)))[0]!.labelIds;
   await tx(update(id!, { stateId: state("backlog"), labelIds: [other!.id, proposed!.id] }));
 
   await tx(update(id!, { title: "still a proposal" }));
@@ -226,7 +290,10 @@ test("leaving Backlog ends a proposal: the label goes, in the delta and the row,
   const txId = randomUUID();
   const left = await tx(update(id!, { stateId: state("unstarted") }), txId);
   expect(left.actions[0]!.d!.labelIds).toStrictEqual([other!.id]);
-  expect((await actionsOf(txId))[0]!.prev).toStrictEqual({ stateId: state("backlog"), labelIds: [other!.id, proposed!.id] });
+  expect((await actionsOf(txId))[0]!.prev).toStrictEqual({
+    stateId: state("backlog"),
+    labelIds: [other!.id, proposed!.id],
+  });
   expect(await labels()).toStrictEqual([other!.id]);
 
   // Back in Backlog, with the label on purpose: the undo of My work's Accept sends both.
@@ -243,32 +310,96 @@ test("leaving Backlog ends a proposal: the label goes, in the delta and the row,
 test("create assigns the next number and goes to the top of the column", async () => {
   const [p] = await db.select().from(project).where(eq(project.id, refs.project.id));
   const id = randomUUID();
-  const r = await tx([{ op: "create", m: "Issue", id, projectId: refs.project.id, set: { title: "New one", stateId: refs.states.find((s) => s.group === "completed")!.id } }]);
+  const r = await tx([
+    {
+      op: "create",
+      m: "Issue",
+      id,
+      projectId: refs.project.id,
+      set: { title: "New one", stateId: refs.states.find((s) => s.group === "completed")!.id },
+    },
+  ]);
   const d = r.actions[0]!.d as { number: number; sortOrder: string; completedAt: string | null; createdById: string };
   expect(d.number).toBe(p!.issueCounter + 1);
   expect(d.completedAt).toBeTruthy();
   expect(d.createdById).toBe(ws.ownerId);
-  const [top] = await db.select({ id: issue.id }).from(issue).where(eq(issue.projectId, refs.project.id)).orderBy(issue.sortOrder).limit(1);
+  const [top] = await db
+    .select({ id: issue.id })
+    .from(issue)
+    .where(eq(issue.projectId, refs.project.id))
+    .orderBy(issue.sortOrder)
+    .limit(1);
   expect(top!.id).toBe(id);
-  const second = await tx([{ op: "create", m: "Issue", id: randomUUID(), projectId: refs.project.id, set: { title: "Next", stateId: refs.states[0]!.id } }]);
+  const second = await tx([
+    {
+      op: "create",
+      m: "Issue",
+      id: randomUUID(),
+      projectId: refs.project.id,
+      set: { title: "Next", stateId: refs.states[0]!.id },
+    },
+  ]);
   expect((second.actions[0]!.d as { number: number }).number).toBe(p!.issueCounter + 2);
   // A state from another project is rejected before a number is taken.
-  await rejects(tx([{ op: "create", m: "Issue", id: randomUUID(), projectId: refs.project.id, set: { title: "x", stateId: refs.otherStates[0]!.id } }]), "bad_ref");
+  await rejects(
+    tx([
+      {
+        op: "create",
+        m: "Issue",
+        id: randomUUID(),
+        projectId: refs.project.id,
+        set: { title: "x", stateId: refs.otherStates[0]!.id },
+      },
+    ]),
+    "bad_ref",
+  );
   const [after] = await db.select().from(project).where(eq(project.id, refs.project.id));
   expect(after!.issueCounter).toBe(p!.issueCounter + 2);
 });
 
 test("a sort key the library can't build on is refused, so creates at the top keep working", async () => {
   const id = randomUUID();
-  await tx([{ op: "create", m: "Issue", id, projectId: refs.project.id, set: { title: "Keyed", stateId: refs.states[0]!.id } }]);
+  await tx([
+    { op: "create", m: "Issue", id, projectId: refs.project.id, set: { title: "Keyed", stateId: refs.states[0]!.id } },
+  ]);
   // "!" sorts before every real key under COLLATE "C"; stored, it would make generateKeyBetween throw on every create.
   for (const k of ["!", "A", "zz", "a10", "a0 "]) await rejects(tx(update(id, { sortOrder: k })), "invalid");
-  await rejects(tx([{ op: "create", m: "Issue", id: randomUUID(), projectId: refs.project.id, set: { title: "x", stateId: refs.states[0]!.id, sortOrder: "!" } }]), "invalid");
+  await rejects(
+    tx([
+      {
+        op: "create",
+        m: "Issue",
+        id: randomUUID(),
+        projectId: refs.project.id,
+        set: { title: "x", stateId: refs.states[0]!.id, sortOrder: "!" },
+      },
+    ]),
+    "invalid",
+  );
   // A bad key already stored (before the check) is refused by name instead of failing as an internal error.
   await db.update(issue).set({ sortOrder: "!" }).where(eq(issue.id, id));
-  await rejects(tx([{ op: "create", m: "Issue", id: randomUUID(), projectId: refs.project.id, set: { title: "y", stateId: refs.states[0]!.id } }]), "invalid");
+  await rejects(
+    tx([
+      {
+        op: "create",
+        m: "Issue",
+        id: randomUUID(),
+        projectId: refs.project.id,
+        set: { title: "y", stateId: refs.states[0]!.id },
+      },
+    ]),
+    "invalid",
+  );
   await tx(update(id, { sortOrder: "Zz" }));
-  await tx([{ op: "create", m: "Issue", id: randomUUID(), projectId: refs.project.id, set: { title: "z", stateId: refs.states[0]!.id } }]);
+  await tx([
+    {
+      op: "create",
+      m: "Issue",
+      id: randomUUID(),
+      projectId: refs.project.id,
+      set: { title: "z", stateId: refs.states[0]!.id },
+    },
+  ]);
 });
 
 test("an assignee or label listed twice is refused", async () => {
@@ -279,7 +410,15 @@ test("an assignee or label listed twice is refused", async () => {
 
 test("titles are cleaned as names are; nothing visible and past TITLE_MAX are refused", async () => {
   const id = randomUUID();
-  const r = await tx([{ op: "create", m: "Issue", id, projectId: refs.project.id, set: { title: " Fix\nlogin\u202E\u200B  page ", stateId: refs.states[0]!.id } }]);
+  const r = await tx([
+    {
+      op: "create",
+      m: "Issue",
+      id,
+      projectId: refs.project.id,
+      set: { title: " Fix\nlogin\u202E\u200B  page ", stateId: refs.states[0]!.id },
+    },
+  ]);
   expect((r.actions[0]!.d as { title: string }).title).toBe("Fix login page");
   await tx(update(id, { title: "Two\tlines\r\nhere" }));
   const [row] = await db.select({ title: issue.title }).from(issue).where(eq(issue.id, id));
@@ -300,7 +439,10 @@ test("a no-op update writes no action, no number and no updatedAt", async () => 
   const [same] = await db.select().from(issue).where(eq(issue.id, row!.id));
   expect(same!.updatedAt).toBe(row!.updatedAt);
   // Recorded, so a replay answers from the record even if the data changed meanwhile.
-  const [rec] = await db.select().from(appliedTx).where(and(eq(appliedTx.txId, txId)));
+  const [rec] = await db
+    .select()
+    .from(appliedTx)
+    .where(and(eq(appliedTx.txId, txId)));
   expect(rec!.lastSyncId).toBe(s0);
 });
 
@@ -322,13 +464,15 @@ test("the snapshot agrees with the database and is cut at lastSyncId", async () 
   expect(issueBatches[0]!.i < ready && issueBatches[1]!.i > ready).toBeTruthy();
   expect(issueBatches[0]!.r.every((r) => r[pi] === refs.project.id)).toBeTruthy();
   expect(issueBatches[1]!.r.every((r) => r[pi] !== refs.project.id)).toBeTruthy();
-  for (const m of ["User", "Project", "WorkflowState", "Label"]) expect(batches.find((b) => b.m === m)!.i < ready, m).toBeTruthy();
+  for (const m of ["User", "Project", "WorkflowState", "Label"])
+    expect(batches.find((b) => b.m === m)!.i < ready, m).toBeTruthy();
 
   const rows = await db.select().from(issue).where(eq(issue.workspaceId, ws.workspaceId));
   const snap = issueBatches.flatMap((b) => b.r.map((r) => Object.fromEntries(b.c.map((c, n) => [c, r[n]]))));
   expect(snap.length).toBe(rows.length);
   const byId = new Map(rows.map((r) => [r.id, r as Record<string, unknown>]));
-  for (const s of snap) for (const [k, v] of Object.entries(s)) expect(v, k).toStrictEqual(byId.get(s.id as string)![k]);
+  for (const s of snap)
+    for (const [k, v] of Object.entries(s)) expect(v, k).toStrictEqual(byId.get(s.id as string)![k]);
   const count = (m: string) => batches.find((b) => b.m === m)!.r.length;
   expect([count("User"), count("Project"), count("WorkflowState"), count("Label")]).toStrictEqual([2, 10, 70, 40]);
 
@@ -353,12 +497,19 @@ test("a snapshot cut during writes plus the log after its s equals the final sta
     const [id, title] = [l.c.indexOf("id"), l.c.indexOf("title")];
     for (const r of l.r) titles.set(r[id] as string, r[title]);
   }
-  const later = await db.select().from(syncAction).where(eq(syncAction.workspaceId, ws.workspaceId)).orderBy(syncAction.id);
+  const later = await db
+    .select()
+    .from(syncAction)
+    .where(eq(syncAction.workspaceId, ws.workspaceId))
+    .orderBy(syncAction.id);
   for (const a of later.filter((a) => a.id > meta.s)) {
     const d = a.data as { title?: string } | null;
     if (a.action === "U" && d?.title !== undefined) titles.set(a.modelId, d.title);
   }
-  const rows = await db.select({ id: issue.id, title: issue.title }).from(issue).where(eq(issue.workspaceId, ws.workspaceId));
+  const rows = await db
+    .select({ id: issue.id, title: issue.title })
+    .from(issue)
+    .where(eq(issue.workspaceId, ws.workspaceId));
   for (const r of rows) expect(titles.get(r.id)).toBe(r.title);
 });
 
@@ -368,7 +519,10 @@ test("a txId used in another workspace or by another actor is refused, not acked
   const txId = randomUUID();
   await tx(update(refs.issue.id, { title: `mine ${txId}` }), txId);
   const before = await lastSyncId(other.workspaceId);
-  await rejects(applyTx(other.workspaceId, other.ownerId, txId, update(otherRefs.issue.id, { title: "theirs" })), "conflict");
+  await rejects(
+    applyTx(other.workspaceId, other.ownerId, txId, update(otherRefs.issue.id, { title: "theirs" })),
+    "conflict",
+  );
   expect(await lastSyncId(other.workspaceId), "nothing was written there").toBe(before);
   await rejects(applyTx(ws.workspaceId, ws.agentId, txId, update(refs.issue.id, { title: "agent's" })), "conflict");
   // The same actor in the same workspace still gets the first answer.
@@ -379,14 +533,40 @@ test("a txId used in another workspace or by another actor is refused, not acked
 test("an admin-role agent cannot reach a state only people set: by naming another like it, renaming it, or by a person's switch", async () => {
   const f = await importFixture();
   const r = await issueWithRefs(f.workspaceId);
-  await db.update(schema.member).set({ role: "admin" }).where(and(eq(schema.member.workspaceId, f.workspaceId), eq(schema.member.userId, f.agentId)));
+  await db
+    .update(schema.member)
+    .set({ role: "admin" })
+    .where(and(eq(schema.member.workspaceId, f.workspaceId), eq(schema.member.userId, f.agentId)));
   const agent = (ops: Op[]) => applyTx(f.workspaceId, f.agentId, randomUUID(), ops);
   const people = (ops: Op[]) => applyTx(f.workspaceId, f.ownerId, randomUUID(), ops);
   const stateOf = async (id: string) =>
-    (await db.select({ name: schema.workflowState.name }).from(issue).innerJoin(schema.workflowState, eq(schema.workflowState.id, issue.stateId)).where(eq(issue.id, id)))[0]!.name;
+    (
+      await db
+        .select({ name: schema.workflowState.name })
+        .from(issue)
+        .innerJoin(schema.workflowState, eq(schema.workflowState.id, issue.stateId))
+        .where(eq(issue.id, id))
+    )[0]!.name;
   const start = await stateOf(r.issue.id);
-  const create = (id: string, name: string, onlyPeople?: boolean): Op => ({ op: "create", m: "WorkflowState", id, set: { projectId: r.project.id, name, group: "started", position: 99_000, ...(onlyPeople === undefined ? {} : { onlyPeople }) } });
-  const guardOf = async (id: string) => (await db.select({ g: schema.workflowState.onlyPeople }).from(schema.workflowState).where(eq(schema.workflowState.id, id)))[0]?.g;
+  const create = (id: string, name: string, onlyPeople?: boolean): Op => ({
+    op: "create",
+    m: "WorkflowState",
+    id,
+    set: {
+      projectId: r.project.id,
+      name,
+      group: "started",
+      position: 99_000,
+      ...(onlyPeople === undefined ? {} : { onlyPeople }),
+    },
+  });
+  const guardOf = async (id: string) =>
+    (
+      await db
+        .select({ g: schema.workflowState.onlyPeople })
+        .from(schema.workflowState)
+        .where(eq(schema.workflowState.id, id))
+    )[0]?.g;
 
   // 1. Create a state that reads as the guarded Todo (any case, a lookalike) and move into it in one transaction: it
   // comes guarded, so the move is refused; made alone it is guarded too, and an unguarded one is refused outright.
@@ -398,12 +578,36 @@ test("an admin-role agent cannot reach a state only people set: by naming anothe
     expect(await guardOf(s), name).toBe(true);
   }
   // A new guarded state the agent makes the default would take every issue people make without a state.
-  const shipIt: Op = { op: "create", m: "WorkflowState", id: randomUUID(), set: { projectId: r.project.id, name: "Ship", group: "unstarted", position: 99_500, isDefault: true, onlyPeople: true } };
-  await rejects(agent([{ op: "update", m: "WorkflowState", id: r.states.find((x) => x.isDefault)!.id, set: { isDefault: false } }, shipIt]), "forbidden");
+  const shipIt: Op = {
+    op: "create",
+    m: "WorkflowState",
+    id: randomUUID(),
+    set: {
+      projectId: r.project.id,
+      name: "Ship",
+      group: "unstarted",
+      position: 99_500,
+      isDefault: true,
+      onlyPeople: true,
+    },
+  };
+  await rejects(
+    agent([
+      { op: "update", m: "WorkflowState", id: r.states.find((x) => x.isDefault)!.id, set: { isDefault: false } },
+      shipIt,
+    ]),
+    "forbidden",
+  );
   // 2. Move into "Foo", then rename "Foo" to "Todo": in one transaction or in two.
   const foo = randomUUID();
   await agent([create(foo, "Foo")]);
-  await rejects(agent([...update(r.issue.id, { stateId: foo }), { op: "update", m: "WorkflowState", id: foo, set: { name: "Todo" } }]), "forbidden");
+  await rejects(
+    agent([
+      ...update(r.issue.id, { stateId: foo }),
+      { op: "update", m: "WorkflowState", id: foo, set: { name: "Todo" } },
+    ]),
+    "forbidden",
+  );
   await agent(update(r.issue.id, { stateId: foo }));
   await rejects(agent([{ op: "update", m: "WorkflowState", id: foo, set: { name: "todo" } }]), "forbidden");
   // 3. Rename the real Todo away, or delete it: also refused, it is a state only people set.

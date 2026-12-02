@@ -34,7 +34,8 @@ const WORKSPACE_FILES_MAX = Number(process.env.RSVA_WORKSPACE_FILES_MAX) || 10 *
 /** Cached for a year and never revalidated: the address is the content. `private`: only the member's own browser keeps it. */
 export const IMMUTABLE = "private, max-age=31536000, immutable";
 /** A file is a document of its own, with no rights in the app: no script, no plugins, no requests, no framing. */
-export const FILE_CSP = "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'";
+export const FILE_CSP =
+  "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'";
 
 /** Why a file was not stored, as the upload answers it. */
 export class StoreError extends Error {
@@ -54,14 +55,32 @@ export class StoreError extends Error {
  * budget: the browser's upload and a photo sent to the bot (PLNR-205) go this one way. A file the workspace has is not
  * read again, so it needs no length. `budgetTaken`: the caller took the upload budget before it had the bytes.
  */
-export async function storeFile(store: BlobStore, workspaceId: string, userId: string, sha: string, body: ReadableStream<Uint8Array>, length: number, contentType: string | undefined, budgetTaken = false) {
-  const [had] = await db.select({ size: blob.size, mime: blob.mime }).from(blob).where(and(eq(blob.workspaceId, workspaceId), eq(blob.sha256, sha)));
+export async function storeFile(
+  store: BlobStore,
+  workspaceId: string,
+  userId: string,
+  sha: string,
+  body: ReadableStream<Uint8Array>,
+  length: number,
+  contentType: string | undefined,
+  budgetTaken = false,
+) {
+  const [had] = await db
+    .select({ size: blob.size, mime: blob.mime })
+    .from(blob)
+    .where(and(eq(blob.workspaceId, workspaceId), eq(blob.sha256, sha)));
   if (had) return { created: false, ...had };
-  if (!Number.isSafeInteger(length) || length < 0) throw new StoreError(411, "length_required", "send the file with a Content-Length");
+  if (!Number.isSafeInteger(length) || length < 0)
+    throw new StoreError(411, "length_required", "send the file with a Content-Length");
   if (length > FILE_MAX) throw new StoreError(413, "too_large", `a file is at most ${FILE_MAX} bytes`);
-  const [used] = await db.select({ n: sum(blob.size).mapWith(Number) }).from(blob).where(eq(blob.workspaceId, workspaceId));
-  if ((used?.n ?? 0) + length > WORKSPACE_FILES_MAX) throw new StoreError(413, "quota", `the workspace's files are over ${WORKSPACE_FILES_MAX} bytes`);
-  if (!budgetTaken && !uploads.take(userId, length)) throw new StoreError(429, "rate_limited", "too many uploads", uploads.retryAfter(userId, length));
+  const [used] = await db
+    .select({ n: sum(blob.size).mapWith(Number) })
+    .from(blob)
+    .where(eq(blob.workspaceId, workspaceId));
+  if ((used?.n ?? 0) + length > WORKSPACE_FILES_MAX)
+    throw new StoreError(413, "quota", `the workspace's files are over ${WORKSPACE_FILES_MAX} bytes`);
+  if (!budgetTaken && !uploads.take(userId, length))
+    throw new StoreError(429, "rate_limited", "too many uploads", uploads.retryAfter(userId, length));
   let put: { size: number; head: Buffer };
   try {
     put = await store.put(workspaceId, sha, body, Math.min(length, FILE_MAX));
@@ -70,13 +89,20 @@ export async function storeFile(store: BlobStore, workspaceId: string, userId: s
     throw new StoreError(e.code === "too_large" ? 413 : 400, e.code, e.message);
   }
   const mime = fileType(put.head, contentType);
-  await db.insert(blob).values({ workspaceId, sha256: sha, size: put.size, mime, createdById: userId }).onConflictDoNothing();
+  await db
+    .insert(blob)
+    .values({ workspaceId, sha256: sha, size: put.size, mime, createdById: userId })
+    .onConflictDoNothing();
   return { created: true, size: put.size, mime };
 }
 
 /** `filename` for Content-Disposition: an ASCII fallback and the UTF-8 name (RFC 6266, RFC 8187). */
 export function dispositionName(raw: string): string {
-  const name = raw.replace(/[\u0000-\u001f\u007f/\\]/g, "").trim().slice(0, 255) || "file";
+  const name =
+    raw
+      .replace(/[\u0000-\u001f\u007f/\\]/g, "")
+      .trim()
+      .slice(0, 255) || "file";
   const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["%;]/g, "_");
   const utf8 = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   return `filename="${ascii}"; filename*=UTF-8''${utf8}`;
@@ -110,7 +136,10 @@ export function registerFileRoutes(root: Registrar, store: BlobStore): void {
   app.get<{ Params: Params; Querystring: { name?: string } }>("/files/:ws/:sha", async (req) => {
     const a = await member(req);
     if (a instanceof Answer) return a;
-    const [row] = await db.select({ size: blob.size, mime: blob.mime }).from(blob).where(and(eq(blob.workspaceId, a.workspaceId), eq(blob.sha256, req.params.sha)));
+    const [row] = await db
+      .select({ size: blob.size, mime: blob.mime })
+      .from(blob)
+      .where(and(eq(blob.workspaceId, a.workspaceId), eq(blob.sha256, req.params.sha)));
     if (!row) return NOT_FOUND;
     const etag = `"${req.params.sha}"`;
     const image = IMAGE_TYPES.has(row.mime);
@@ -125,7 +154,8 @@ export function registerFileRoutes(root: Registrar, store: BlobStore): void {
     const range = byteRange(req.headers.range, row.size);
     if (range === "bad") return answer(416, undefined, { ...headers, "content-range": `bytes */${row.size}` });
     if (req.method === "HEAD") return answer(200, undefined, { ...headers, "content-length": row.size });
-    if (!range) return answer(200, store.get(a.workspaceId, req.params.sha), { ...headers, "content-length": row.size });
+    if (!range)
+      return answer(200, store.get(a.workspaceId, req.params.sha), { ...headers, "content-length": row.size });
     return answer(206, store.get(a.workspaceId, req.params.sha, range), {
       ...headers,
       "content-range": `bytes ${range.start}-${range.end}/${row.size}`,
@@ -139,16 +169,34 @@ export function registerFileRoutes(root: Registrar, store: BlobStore): void {
     if (demoMode) return answer(403, NO_UPLOADS);
     // An upload attaches nothing by itself: a file goes on an issue (issues.write) or into a comment's text (comments.write).
     if (!can(a.viewer, "issues.write") && !can(a.viewer, "comments.write"))
-      return answer(403, { error: "forbidden", message: a.viewer.scope === "custom" ? `the token lacks ${GRANT_NAMES["issues.write"]} or ${GRANT_NAMES["comments.write"]}` : refusal(a.viewer, "issues.write", "upload files") });
+      return answer(403, {
+        error: "forbidden",
+        message:
+          a.viewer.scope === "custom"
+            ? `the token lacks ${GRANT_NAMES["issues.write"]} or ${GRANT_NAMES["comments.write"]}`
+            : refusal(a.viewer, "issues.write", "upload files"),
+      });
     const sha = req.params.sha;
     const length = req.headers["content-length"] ? Number(req.headers["content-length"]) : NaN;
     const body = req.body instanceof ReadableStream ? (req.body as ReadableStream<Uint8Array>) : new Blob().stream();
     try {
-      const { created, size, mime } = await storeFile(store, a.workspaceId, req.actor!.userId, sha, body, length, req.headers["content-type"]);
+      const { created, size, mime } = await storeFile(
+        store,
+        a.workspaceId,
+        req.actor!.userId,
+        sha,
+        body,
+        length,
+        req.headers["content-type"],
+      );
       return answer(created ? 201 : 200, { ok: true, sha256: sha, size, mime });
     } catch (e) {
       if (!(e instanceof StoreError)) throw e;
-      return answer(e.status, { error: e.code, message: e.message }, e.retryAfter !== undefined ? { "retry-after": String(e.retryAfter) } : {});
+      return answer(
+        e.status,
+        { error: e.code, message: e.message },
+        e.retryAfter !== undefined ? { "retry-after": String(e.retryAfter) } : {},
+      );
     }
   });
 }

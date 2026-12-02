@@ -14,9 +14,11 @@ afterAll(() => server.close());
 test("a flood of wrong credentials from one address is refused with 429, over HTTP and WebSocket; only its kind of credential is", async () => {
   const url = `${server.url}/sync/workspaces`;
   // No credential (the sign-in screen's state) is a plain 401, counted against nobody; nor are cookies of no session.
-  for (let i = 0; i < 310; i += 62) await Promise.all(Array.from({ length: 62 }, () => fetch(url, { headers: { cookie: "theme=dark" } })));
+  for (let i = 0; i < 310; i += 62)
+    await Promise.all(Array.from({ length: 62 }, () => fetch(url, { headers: { cookie: "theme=dark" } })));
   expect((await fetch(url)).status).toBe(401);
-  const wrong = (n: number) => fetch(url, { headers: { authorization: `Bearer rsva_${n.toString().padStart(43, "0")}` } });
+  const wrong = (n: number) =>
+    fetch(url, { headers: { authorization: `Bearer rsva_${n.toString().padStart(43, "0")}` } });
   // The same wrong secret again hits the cache of misses, not the database, and still counts.
   expect((await wrong(1)).status).toBe(401);
   expect((await wrong(1)).status).toBe(401);

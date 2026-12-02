@@ -152,7 +152,17 @@ export interface BundleFile {
   createdAt?: string;
 }
 
-export type BundleLine = BundleUser | BundleProject | BundleState | BundleLabel | BundleIssue | BundleComment | BundleReaction | BundleLink | BundleSubscription | BundleFile;
+export type BundleLine =
+  | BundleUser
+  | BundleProject
+  | BundleState
+  | BundleLabel
+  | BundleIssue
+  | BundleComment
+  | BundleReaction
+  | BundleLink
+  | BundleSubscription
+  | BundleFile;
 
 /** Bundle header: the first line. */
 export interface BundleHeader {

@@ -42,7 +42,8 @@ function cellsIn(doc: Node): number {
 /** Whether `more` cells still fit under TABLE_CELLS_MAX. */
 const room = (state: EditorState, more: number) => cellsIn(state.doc) + more <= TABLE_CELLS_MAX;
 
-const cellOf = (align: unknown, content?: Fragment) => N.table_cell!.create({ align: typeof align === "string" ? align : "" }, content);
+const cellOf = (align: unknown, content?: Fragment) =>
+  N.table_cell!.create({ align: typeof align === "string" ? align : "" }, content);
 /** The column's alignment, from its header cell: new cells in it take it. */
 const alignOf = (table: Node, col: number) => table.firstChild!.maybeChild(col)?.attrs.align ?? "";
 
@@ -65,7 +66,11 @@ function goTo(tr: Transaction, tablePos: number, row: number, col: number, selec
 /** A new table: the header given (or three empty columns) and one empty row, or two without a header. */
 function newTable(header: Fragment[]): Node {
   const width = header.length || 3;
-  const row = (cells: (Fragment | undefined)[]) => N.table_row!.create(null, Array.from({ length: width }, (_, k) => cellOf("", cells[k])));
+  const row = (cells: (Fragment | undefined)[]) =>
+    N.table_row!.create(
+      null,
+      Array.from({ length: width }, (_, k) => cellOf("", cells[k])),
+    );
   return N.table!.create(null, [row(header), row([]), ...(header.length ? [] : [row([])])]);
 }
 
@@ -83,7 +88,8 @@ export const insertTable: Command = (state, dispatch) => {
   return true;
 };
 
-export type TableCmd = "row_above" | "row_below" | "col_left" | "col_right" | "delete_row" | "delete_col" | "delete_table";
+export type TableCmd =
+  "row_above" | "row_below" | "col_left" | "col_right" | "delete_row" | "delete_col" | "delete_table";
 
 export function tableCommand(c: TableCmd): Command {
   return (state, dispatch) => {
@@ -96,14 +102,18 @@ export function tableCommand(c: TableCmd): Command {
     const width = table.firstChild!.childCount;
     // Within the caps the server keeps (validate.ts): a column more is a cell more in every row.
     if ((c === "row_above" || c === "row_below") && !room(state, width)) return false;
-    if ((c === "col_left" || c === "col_right") && (width >= TABLE_COLUMNS_MAX || !room(state, table.childCount))) return false;
+    if ((c === "col_left" || c === "col_right") && (width >= TABLE_COLUMNS_MAX || !room(state, table.childCount)))
+      return false;
     let to = { row, col };
     let next: Node[] | null = rows;
     switch (c) {
       case "row_above":
       case "row_below": {
         const at2 = c === "row_above" ? row : row + 1;
-        const fresh = N.table_row!.create(null, Array.from({ length: width }, (_, k) => cellOf(alignOf(table, k))));
+        const fresh = N.table_row!.create(
+          null,
+          Array.from({ length: width }, (_, k) => cellOf(alignOf(table, k))),
+        );
         next = [...rows.slice(0, at2), fresh, ...rows.slice(at2)];
         to = { row: at2, col };
         break;
@@ -160,7 +170,8 @@ export function nextCell(dir: 1 | -1): Command {
     if (i < 0) return true;
     if (!dispatch) return true;
     // At the cap no row is added and the caret stays.
-    if (i >= at.table.childCount * width) return tableCommand("row_below")(state, (tr) => dispatch(goTo(tr, at.pos, at.row + 1, 0, false))) || true;
+    if (i >= at.table.childCount * width)
+      return tableCommand("row_below")(state, (tr) => dispatch(goTo(tr, at.pos, at.row + 1, 0, false))) || true;
     dispatch(goTo(state.tr, at.pos, Math.floor(i / width), i % width, true));
     return true;
   };
@@ -217,7 +228,11 @@ export function typedTable(state: EditorState, start: number, end: number): Tran
   if (!parent.canReplaceWith(index, index + 1, N.table!)) return null;
   const before = index > 0 ? parent.child(index - 1) : null;
   const text = before?.type === N.paragraph ? before.textContent : "";
-  const header = text.includes("|") ? tableCells(text).slice(0, TABLE_COLUMNS_MAX).map((t) => (t ? Fragment.from(schema.text(t)) : Fragment.empty)) : [];
+  const header = text.includes("|")
+    ? tableCells(text)
+        .slice(0, TABLE_COLUMNS_MAX)
+        .map((t) => (t ? Fragment.from(schema.text(t)) : Fragment.empty))
+    : [];
   if (!room(state, header.length ? header.length * 2 : 9)) return null;
   const from = header.length ? $s.before() - before!.nodeSize : $s.before();
   return goTo(state.tr.replaceWith(from, $s.after(), newTable(header)), from, header.length ? 1 : 0, 0, false);

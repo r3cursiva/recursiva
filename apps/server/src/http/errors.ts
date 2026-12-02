@@ -19,12 +19,34 @@ const statusOf = (e: unknown): number => {
  * loading it costs ~5 ms at every start under Bun.
  */
 const NAMES: Record<number, string> = {
-  401: "unauthorized", 402: "payment_required", 403: "forbidden", 404: "not_found", 405: "method_not_allowed", 406: "not_acceptable",
-  407: "proxy_authentication_required", 408: "request_timeout", 409: "conflict", 410: "gone", 411: "length_required",
-  412: "precondition_failed", 413: "payload_too_large", 414: "uri_too_long", 415: "unsupported_media_type", 416: "range_not_satisfiable",
-  417: "expectation_failed", 418: "i_m_a_teapot", 421: "misdirected_request", 422: "unprocessable_entity", 423: "locked",
-  424: "failed_dependency", 425: "too_early", 426: "upgrade_required", 428: "precondition_required", 429: "too_many_requests",
-  431: "request_header_fields_too_large", 451: "unavailable_for_legal_reasons",
+  401: "unauthorized",
+  402: "payment_required",
+  403: "forbidden",
+  404: "not_found",
+  405: "method_not_allowed",
+  406: "not_acceptable",
+  407: "proxy_authentication_required",
+  408: "request_timeout",
+  409: "conflict",
+  410: "gone",
+  411: "length_required",
+  412: "precondition_failed",
+  413: "payload_too_large",
+  414: "uri_too_long",
+  415: "unsupported_media_type",
+  416: "range_not_satisfiable",
+  417: "expectation_failed",
+  418: "i_m_a_teapot",
+  421: "misdirected_request",
+  422: "unprocessable_entity",
+  423: "locked",
+  424: "failed_dependency",
+  425: "too_early",
+  426: "upgrade_required",
+  428: "precondition_required",
+  429: "too_many_requests",
+  431: "request_header_fields_too_large",
+  451: "unavailable_for_legal_reasons",
 };
 
 /** The snake_case name of a status: "payload_too_large", "not_found". */
@@ -35,9 +57,14 @@ export function errorAnswer(err: unknown, log: Log): Answer {
   // connection lost during the commit itself leaves that open), so the caller tries again.
   if (transient(err)) {
     log.error({ err }, "database unavailable");
-    return answer(503, { error: "unavailable", message: "The database is busy or restarting. Try again." }, { "retry-after": "1" });
+    return answer(
+      503,
+      { error: "unavailable", message: "The database is busy or restarting. Try again." },
+      { "retry-after": "1" },
+    );
   }
-  if (err instanceof RateLimited) return answer(429, { error: "rate_limited", message: err.message }, { "retry-after": String(err.retryAfter) });
+  if (err instanceof RateLimited)
+    return answer(429, { error: "rate_limited", message: err.message }, { "retry-after": String(err.retryAfter) });
   if (err instanceof HttpError) return answer(err.status, { error: err.error, message: err.message });
   if (err instanceof TxError) return answer(txStatus(err.code), { error: err.code, message: err.message });
   const status = statusOf(err);

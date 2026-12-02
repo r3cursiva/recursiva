@@ -58,7 +58,14 @@ test("links: the address is cleaned and typed at once; a bad one adds nothing", 
 test("has a link: a link, a pull request or a commit counts, a file does not; live as links come and go (RSVA-174)", async () => {
   const { store, socket } = await online();
   const has = (id: string) => store.hasLink(store.issues.get(id)!);
-  const at = (id: number, mid: string, issueId: string, kind: string) => ({ id, m: "Attachment", mid, a: "I", d: { issueId, url: `https://example.com/${mid}`, title: "", kind } }) satisfies Action;
+  const at = (id: number, mid: string, issueId: string, kind: string) =>
+    ({
+      id,
+      m: "Attachment",
+      mid,
+      a: "I",
+      d: { issueId, url: `https://example.com/${mid}`, title: "", kind },
+    }) satisfies Action;
   expect(!has(A)).toBeTruthy();
   socket().push({ t: "d", a: [at(11, "f1", A, "file"), at(12, "p1", B, "github_pr")] });
   expect(!has(A), "a file is not a link").toBeTruthy();

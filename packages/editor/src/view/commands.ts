@@ -33,7 +33,8 @@ const LISTS = [N.bullet_list!, N.ordered_list!, N.task_list!];
 
 function ancestor(state: EditorState, types: NodeType[]): { node: Node; depth: number } | null {
   const { $from } = state.selection;
-  for (let d = $from.depth; d > 0; d--) if (types.includes($from.node(d).type)) return { node: $from.node(d), depth: d };
+  for (let d = $from.depth; d > 0; d--)
+    if (types.includes($from.node(d).type)) return { node: $from.node(d), depth: d };
   return null;
 }
 
@@ -62,8 +63,14 @@ function toggleList(type: NodeType): Command {
       // Rebuilt whole: the list and its items change type together (the schema keeps tasks and bullets apart).
       const pos = state.selection.$from.before(cur.depth);
       const items: Node[] = [];
-      cur.node.forEach((c) => items.push(item.create(item === N.task_item ? { checked: c.attrs.checked ?? false } : null, c.content)));
-      const tr = state.tr.replaceWith(pos, pos + cur.node.nodeSize, type.create(type === N.ordered_list ? { order: 1 } : null, items));
+      cur.node.forEach((c) =>
+        items.push(item.create(item === N.task_item ? { checked: c.attrs.checked ?? false } : null, c.content)),
+      );
+      const tr = state.tr.replaceWith(
+        pos,
+        pos + cur.node.nodeSize,
+        type.create(type === N.ordered_list ? { order: 1 } : null, items),
+      );
       dispatch?.(tr.setSelection(TextSelection.create(tr.doc, state.selection.from, state.selection.to)));
       return true;
     }
@@ -96,7 +103,9 @@ export function setLink(url: string): Command {
   return (state, dispatch) => {
     const { from, to, empty } = state.selection;
     // A bare domain gets a scheme; a file of the workspace (⌘K on one) is a path and stays one.
-    const href = url.trim() ? safeHref(/^[a-z][\w+.-]*:|^\/files\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`) : null;
+    const href = url.trim()
+      ? safeHref(/^[a-z][\w+.-]*:|^\/files\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`)
+      : null;
     if (url.trim() && !href) return false;
     const tr = state.tr;
     if (empty) {
@@ -153,7 +162,9 @@ export function commandFor(c: Cmd): Command {
       return (s, d) => {
         const level = Number(c[1]);
         const p = s.selection.$from.parent;
-        return p.type === N.heading && p.attrs.level === level ? setBlockType(N.paragraph!)(s, d) : setBlockType(N.heading!, { level })(s, d);
+        return p.type === N.heading && p.attrs.level === level
+          ? setBlockType(N.paragraph!)(s, d)
+          : setBlockType(N.heading!, { level })(s, d);
       };
     case "bold":
     case "italic":

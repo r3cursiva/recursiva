@@ -42,7 +42,9 @@ function type(v: ReturnType<typeof fakeView>, text: string) {
   const rules = v.state.plugins.find((p) => p.props.handleTextInput)!;
   for (const ch of text) {
     const { from, to } = v.state.selection;
-    const handled = rules.props.handleTextInput!.call(rules, v as never, from, to, ch, () => v.state.tr.insertText(ch, from, to));
+    const handled = rules.props.handleTextInput!.call(rules, v as never, from, to, ch, () =>
+      v.state.tr.insertText(ch, from, to),
+    );
     if (!handled) v.dispatch(v.state.tr.insertText(ch, from, to));
   }
 }
@@ -82,8 +84,29 @@ const mac = /Mac|iP(hone|[oa]d)/.test(globalThis.navigator?.platform ?? "");
 
 /** Presses a key as the browser would: each plugin's handleKeyDown in order, until one takes it. */
 function press(v: ReturnType<typeof fakeView>, key: string, mods: { shift?: boolean; mod?: boolean } = {}) {
-  const e = { key, keyCode: key === "Enter" ? 13 : 0, shiftKey: !!mods.shift, metaKey: !!mods.mod && mac, ctrlKey: !!mods.mod && !mac, altKey: false };
+  const e = {
+    key,
+    keyCode: key === "Enter" ? 13 : 0,
+    shiftKey: !!mods.shift,
+    metaKey: !!mods.mod && mac,
+    ctrlKey: !!mods.mod && !mac,
+    altKey: false,
+  };
   return v.state.plugins.some((p) => p.props.handleKeyDown?.call(p, v as never, e as never));
+}
+
+/** Clicks at a position as the browser would: a plain left click on `target`, changed by `mods`. */
+function clickAt(v: ReturnType<typeof fakeView>, pos: number, target: unknown, mods: Partial<MouseEvent> = {}) {
+  const p = v.state.plugins.find((x) => x.props.handleClick)!;
+  return p.props.handleClick!.call(p, v as never, pos, {
+    button: 0,
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+    target,
+    ...mods,
+  } as MouseEvent);
 }
 
 test("comments: Enter sends, Shift+Enter makes a new line or list item; descriptions keep Enter", () => {
@@ -142,7 +165,9 @@ test("paste: messy Google Docs and Word HTML is fitted to the schema, scripts an
   doc.check();
   const out = toMarkdown(plain(doc));
   expect(out).toMatch(/^# Quarterly plan$/m);
-  expect(out).toMatch(/\*\*Bold lead\.\*\* Normal text with \*italic words\* and a \[link\]\(https:\/\/example\.com\/doc\)\./);
+  expect(out).toMatch(
+    /\*\*Bold lead\.\*\* Normal text with \*italic words\* and a \[link\]\(https:\/\/example\.com\/doc\)\./,
+  );
   expect(out).toMatch(/^- First point\n- ~~Struck point~~$/m);
   expect(out).toMatch(/Word junk/);
   expect(out).toMatch(/cell A/);
@@ -173,7 +198,9 @@ test("a URL becomes a link on Enter as on a space, and before a comment is sent 
   code.dispatch(code.state.tr.setSelection(TextSelection.atStart(code.state.doc)));
   type(code, "https://x.dev");
   press(code, "Enter");
-  expect(code.state.doc.rangeHasMark(0, code.state.doc.content.size, schema.marks.link!), "code holds no link").toBe(false);
+  expect(code.state.doc.rangeHasMark(0, code.state.doc.content.size, schema.marks.link!), "code holds no link").toBe(
+    false,
+  );
 });
 
 test("paste: bare URLs in plain text arrive as links, by the rule Markdown links them (RSVA-627)", () => {
@@ -191,7 +218,10 @@ test("paste: bare URLs in plain text arrive as links, by the rule Markdown links
   };
   const url = "https://www.figma.com/design/anPlpiWo5Kln1kxAqHlQIG/laserchat?node-id=58-2819&t=aO8V56plOO25wwvl-4";
   expect(links(parse(url))).toStrictEqual([url]);
-  expect(links(parse(`look (https://x.dev/a), then https://y.dev.\nno: xhttps://z.dev`))).toStrictEqual(["https://x.dev/a", "https://y.dev"]);
+  expect(links(parse(`look (https://x.dev/a), then https://y.dev.\nno: xhttps://z.dev`))).toStrictEqual([
+    "https://x.dev/a",
+    "https://y.dev",
+  ]);
   expect(links(parse("javascript:alert(1) and ftp://x.dev"))).toStrictEqual([]);
   expect(links(parse(url, "```\n\n```")), "in code it stays text").toStrictEqual([]);
 });
@@ -205,7 +235,22 @@ test("paste: plain text that looks like Markdown arrives formatted; other text s
 test("a collapsible section (gone since PLNR-378) opens out: a stored one in the editor, the reader and Markdown", () => {
   const stored = {
     type: "doc",
-    content: [{ type: "details", attrs: { open: false }, content: [{ type: "details_summary", content: [{ type: "text", text: "S" }, { type: "text", text: "c", marks: [{ type: "code" }] }] }, { type: "paragraph", content: [{ type: "text", text: "body" }] }] }],
+    content: [
+      {
+        type: "details",
+        attrs: { open: false },
+        content: [
+          {
+            type: "details_summary",
+            content: [
+              { type: "text", text: "S" },
+              { type: "text", text: "c", marks: [{ type: "code" }] },
+            ],
+          },
+          { type: "paragraph", content: [{ type: "text", text: "body" }] },
+        ],
+      },
+    ],
   } as unknown as DocNode;
   const want = "**S**`c`\n\nbody\n";
   expect(toMarkdown(stored)).toBe(want);
@@ -250,7 +295,9 @@ test("a comment's reading: a file is a card, a long log folds, a quote names its
   const host = document.createElement("div");
   host.append(renderDoc(doc, { foldCode: true, fileSize: (n) => `${n} B` }, document as unknown as Document) as never);
   const card = host.querySelector(".file-card");
-  expect(decodeURIComponent(card?.getAttribute("href") ?? ""), "linkedom's href setter decodes").toBe(decodeURIComponent(href));
+  expect(decodeURIComponent(card?.getAttribute("href") ?? ""), "linkedom's href setter decodes").toBe(
+    decodeURIComponent(href),
+  );
   expect(card?.textContent).toBe("du (oct30).txt2100 B");
   expect(host.querySelectorAll(".file-card").length, "a link inside a sentence stays a link").toBe(1);
   expect(host.querySelector("blockquote .quote-author")?.textContent).toBe("Mira");
@@ -275,7 +322,9 @@ test("Plane HTML: rule div, task items, mentions, images, tables, dropped tags",
       "<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>" +
       '<p><a href="javascript:alert(1)">bad</a> <a href="https://ok.dev">ok</a></p>',
   );
-  expect(toMarkdown(doc)).toBe("Hi @Robin!\n\n---\n\n- [x] done\n\n[shot](https://x.dev/i.png)\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nbad [ok](https://ok.dev/)\n");
+  expect(toMarkdown(doc)).toBe(
+    "Hi @Robin!\n\n---\n\n- [x] done\n\n[shot](https://x.dev/i.png)\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nbad [ok](https://ok.dev/)\n",
+  );
 });
 
 const ANN = "01a184e8-6f14-7a63-9060-5c74bf8f8f89";
@@ -369,7 +418,18 @@ test("/ menu: a block's name after /, the block applied and the / gone, no query
 });
 
 test("/ menu rows: the toolbar's blocks without inline code, matched by a word, the command or the name without spaces", () => {
-  expect(SLASH_BLOCKS.map((b) => b.label)).toStrictEqual(["Text", "Heading 1", "Heading 2", "Heading 3", "Bulleted list", "Numbered list", "Checklist", "Quote", "Code block", "Table"]);
+  expect(SLASH_BLOCKS.map((b) => b.label)).toStrictEqual([
+    "Text",
+    "Heading 1",
+    "Heading 2",
+    "Heading 3",
+    "Bulleted list",
+    "Numbered list",
+    "Checklist",
+    "Quote",
+    "Code block",
+    "Table",
+  ]);
   const names = (q: string) => matchBlocks(q).map((b) => b.label);
   expect(names("h2")).toStrictEqual(["Heading 2"]);
   expect(names("bul")).toStrictEqual(["Bulleted list"]);
@@ -378,7 +438,15 @@ test("/ menu rows: the toolbar's blocks without inline code, matched by a word, 
   expect(names("").length).toBe(10);
   expect(names("tab")).toStrictEqual(["Table"]);
   // In a table cell, "/" offers what can be done to the table.
-  expect(matchBlocks("", true).map((b) => b.label)).toStrictEqual(["Row above", "Row below", "Column left", "Column right", "Delete row", "Delete column", "Delete table"]);
+  expect(matchBlocks("", true).map((b) => b.label)).toStrictEqual([
+    "Row above",
+    "Row below",
+    "Column left",
+    "Column right",
+    "Delete row",
+    "Delete column",
+    "Delete table",
+  ]);
   expect(matchBlocks("del", true).map((b) => b.label)).toStrictEqual(["Delete row", "Delete column", "Delete table"]);
   expect(names("zzz")).toStrictEqual([]);
 });
@@ -395,7 +463,13 @@ test("caret menus: a search opened once per trigger, and Enter in a query with a
   expect(opened, "a # typed again opens a new one").toBe(2);
 
   // "#42 for the details" + Enter: nothing highlighted, the key goes to the editor, which makes a new line.
-  const v = fakeView("", { menus: { triggers: ["#"], keys: (e) => menuAction(e.key, highlighted({ query: "", index: 0 }, "q", caretQuery(v.state)!.query, 3), 3) !== null } });
+  const v = fakeView("", {
+    menus: {
+      triggers: ["#"],
+      keys: (e) =>
+        menuAction(e.key, highlighted({ query: "", index: 0 }, "q", caretQuery(v.state)!.query, 3), 3) !== null,
+    },
+  });
   type(v, "see #42 for the details");
   expect(highlighted({ query: "", index: 0 }, "q", "42 for the details", 3)).toBe(-1);
   expect(menuAction("Enter", -1, 3)).toBe(null);
@@ -426,18 +500,31 @@ function commentView() {
   let sentText = "";
   const keys = (e: KeyboardEvent) => {
     const q = caretQuery(v.state)!;
-    const rows = q.trigger === "/" ? matchBlocks(q.query).map((b) => () => applyBlock(v as never, commandFor(b.cmd))) : q.trigger === "#" && q.query ? [() => insertIssueKey(v as never, "CORE-7")] : [];
-    return menuKey(e, highlighted({ query: "", index: 0 }, "q", q.query, rows.length), rows.length, { dismiss: () => dismissQuery(v as never), move: () => {}, pick: (i) => rows[i]!() });
+    const rows =
+      q.trigger === "/"
+        ? matchBlocks(q.query).map((b) => () => applyBlock(v as never, commandFor(b.cmd)))
+        : q.trigger === "#" && q.query
+          ? [() => insertIssueKey(v as never, "CORE-7")]
+          : [];
+    return menuKey(e, highlighted({ query: "", index: 0 }, "q", q.query, rows.length), rows.length, {
+      dismiss: () => dismissQuery(v as never),
+      move: () => {},
+      pick: (i) => rows[i]!(),
+    });
   };
   const submit = () => {
     sent++;
     sentText = md(v);
   };
-  const v: ReturnType<typeof fakeView> = fakeView("", { submit, enterSends: true, menus: { triggers: ["@", "#", "/"], keys } });
+  const v: ReturnType<typeof fakeView> = fakeView("", {
+    submit,
+    enterSends: true,
+    menus: { triggers: ["@", "#", "/"], keys },
+  });
   return { v, sent: () => sent, sentText: () => sentText };
 }
 
-test("comment field: \"/\" and \"#\" pick on Enter without sending, Esc closes the menu and keeps the text, Enter sends after", () => {
+test('comment field: "/" and "#" pick on Enter without sending, Esc closes the menu and keeps the text, Enter sends after', () => {
   const c = commentView();
   type(c.v, "/bul");
   expect(press(c.v, "Enter")).toBeTruthy();
@@ -474,7 +561,7 @@ test("comment field: \"/\" and \"#\" pick on Enter without sending, Esc closes t
   expect(s.sentText(), "the text as typed").toBe("see #core login\n");
 });
 
-test("comment field: every block \"/\" offers survives the comment's Markdown", () => {
+test('comment field: every block "/" offers survives the comment\'s Markdown', () => {
   for (const b of SLASH_BLOCKS) {
     const { v } = commentView();
     type(v, "/");
@@ -498,36 +585,111 @@ test("# menu: a key picked inside a link's text goes in without the link", () =>
 });
 
 test("mentions: pasted from a page, rendered with the current name, checked by the server", () => {
-  const { document } = parseHTML(`<!doctype html><html><body><p>Hi <span class="mention" data-mention="${ANN}">@Ann</span> <span data-mention="x">@Bad</span></p></body></html>`);
+  const { document } = parseHTML(
+    `<!doctype html><html><body><p>Hi <span class="mention" data-mention="${ANN}">@Ann</span> <span data-mention="x">@Bad</span></p></body></html>`,
+  );
   const doc = plain(DOMParser.fromSchema(schema).parse(document.body as unknown as HTMLElement));
-  expect(doc.content![0]!.content).toStrictEqual([{ type: "text", text: "Hi " }, { type: "mention", attrs: { id: ANN, label: "Ann" } }, { type: "text", text: " @Bad" }]);
+  expect(doc.content![0]!.content).toStrictEqual([
+    { type: "text", text: "Hi " },
+    { type: "mention", attrs: { id: ANN, label: "Ann" } },
+    { type: "text", text: " @Bad" },
+  ]);
   const host = document.createElement("div");
-  host.append(renderDoc(doc, { mentionName: (id) => (id === ANN ? "Ann Lee" : undefined) }, document as unknown as Document) as never);
+  host.append(
+    renderDoc(
+      doc,
+      { mentionName: (id) => (id === ANN ? "Ann Lee" : undefined) },
+      document as unknown as Document,
+    ) as never,
+  );
   expect(host.querySelector(".mention")?.textContent).toBe("@Ann Lee");
   expect(host.querySelector(".mention")?.getAttribute("data-mention")).toBe(ANN);
   expect(validateDoc(doc)).toStrictEqual(doc);
-  expect(() => validateDoc({ type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { id: "nope", label: "x" } }] }] })).toThrow(DocError);
-  expect(() => validateDoc({ type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { id: ANN, label: "x".repeat(81) } }] }] })).toThrow(DocError);
+  expect(() =>
+    validateDoc({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "mention", attrs: { id: "nope", label: "x" } }] }],
+    }),
+  ).toThrow(DocError);
+  expect(() =>
+    validateDoc({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "mention", attrs: { id: ANN, label: "x".repeat(81) } }] }],
+    }),
+  ).toThrow(DocError);
 });
 
 test("the server's check: schema, safe links, size and depth caps, canonical form", () => {
   const ok = fromMarkdown("# Hi\n\n- a\n  - b");
   expect(validateDoc(ok)).toStrictEqual(ok);
   expect(() => validateDoc({ type: "doc", content: [{ type: "script", text: "x" }] })).toThrow(DocError);
-  expect(() => validateDoc({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:x" } }] }] }] })).toThrow(DocError);
-  expect(() => validateDoc({ type: "doc", content: [{ type: "bullet_list", content: [{ type: "paragraph" }] }] })).toThrow(DocError);
+  expect(() =>
+    validateDoc({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:x" } }] }],
+        },
+      ],
+    }),
+  ).toThrow(DocError);
+  expect(() =>
+    validateDoc({ type: "doc", content: [{ type: "bullet_list", content: [{ type: "paragraph" }] }] }),
+  ).toThrow(DocError);
   expect(() => validateDoc({ type: "doc", content: [{ type: "heading", attrs: { level: 9 } }] })).toThrow(DocError);
   let deep: DocNode = { type: "paragraph", content: [{ type: "text", text: "x" }] };
   for (let i = 0; i < 100; i++) deep = { type: "blockquote", content: [deep] };
   expect(() => validateDoc({ type: "doc", content: [deep] })).toThrow(/deeper/);
-  expect(() => validateDoc({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x".repeat(500_000) }] }] })).toThrow(/longer/);
-  expect(docText(validateDoc({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "a" }, { type: "text", text: "b" }] }] }))).toBe("ab");
+  expect(() =>
+    validateDoc({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "x".repeat(500_000) }] }],
+    }),
+  ).toThrow(/longer/);
+  expect(
+    docText(
+      validateDoc({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "a" },
+              { type: "text", text: "b" },
+            ],
+          },
+        ],
+      }),
+    ),
+  ).toBe("ab");
 });
 
 test("issue keys in text: the one rule, standing on their own, upper case, numbers an issue can have", () => {
-  const keys = (s: string) => issueKeys(s).map((k) => (s.slice(k.from, k.to) === k.key ? k.key : `${k.key} at ${k.from}`));
-  expect(keys("PLNR-1. (INFRA-2), LAS-3: OPTO-4! ABCDEFGHIJKL-5 and LAS-2147483647")).toStrictEqual(["PLNR-1", "INFRA-2", "LAS-3", "OPTO-4", "ABCDEFGHIJKL-5", "LAS-2147483647"]);
-  for (const s of ["a/PLNR-1", "x.PLNR-1", "PLNR-1-2", "_PLNR-1", "PLNR-1_", "ПPLNR-1", "plnr-1", "Plnr-1", "PLNR-0", "PLNR-01", "PLNR-12345678901", "ABCDEFGHIJKLM-1"])
+  const keys = (s: string) =>
+    issueKeys(s).map((k) => (s.slice(k.from, k.to) === k.key ? k.key : `${k.key} at ${k.from}`));
+  expect(keys("PLNR-1. (INFRA-2), LAS-3: OPTO-4! ABCDEFGHIJKL-5 and LAS-2147483647")).toStrictEqual([
+    "PLNR-1",
+    "INFRA-2",
+    "LAS-3",
+    "OPTO-4",
+    "ABCDEFGHIJKL-5",
+    "LAS-2147483647",
+  ]);
+  for (const s of [
+    "a/PLNR-1",
+    "x.PLNR-1",
+    "PLNR-1-2",
+    "_PLNR-1",
+    "PLNR-1_",
+    "ПPLNR-1",
+    "plnr-1",
+    "Plnr-1",
+    "PLNR-0",
+    "PLNR-01",
+    "PLNR-12345678901",
+    "ABCDEFGHIJKLM-1",
+  ])
     expect(keys(s), s).toStrictEqual([]);
 });
 
@@ -536,7 +698,18 @@ test("issue keys: found on their own, linked in the reader and drawn in the edit
   const href = (k: string) => (known.has(k) ? `/atlas/browse/${k}` : undefined);
   const keys = (s: string) => issueRefs(s, href).map((r) => s.slice(r.from, r.to));
   expect(keys("See PLNR-27, (INFRA-3) and PLNR-99.")).toStrictEqual(["PLNR-27", "INFRA-3"]);
-  for (const s of ["xPLNR-27", "a/PLNR-27", "file.PLNR-27", "PLNR-27-2", "PLNR-27x", "plnr-27", "PLNR-027", "#PLNR-27", "@PLNR-27"]) expect(keys(s), s).toStrictEqual([]);
+  for (const s of [
+    "xPLNR-27",
+    "a/PLNR-27",
+    "file.PLNR-27",
+    "PLNR-27-2",
+    "PLNR-27x",
+    "plnr-27",
+    "PLNR-027",
+    "#PLNR-27",
+    "@PLNR-27",
+  ])
+    expect(keys(s), s).toStrictEqual([]);
 
   const { document } = parseHTML("<!doctype html><html><body></body></html>");
   const md = "Fixes PLNR-27 and PLNR-99, see `PLNR-27` and [PLNR-27](https://x.y/).\n\n```\nPLNR-27\n```\n";
@@ -544,7 +717,9 @@ test("issue keys: found on their own, linked in the reader and drawn in the edit
   const host = document.createElement("div");
   host.append(renderDoc(doc, { issueHref: href }, document as unknown as Document) as never);
   const refs = [...host.querySelectorAll("a.issue-ref")];
-  expect(refs.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("data-issue")])).toStrictEqual([["PLNR-27", "/atlas/browse/PLNR-27", "PLNR-27"]]);
+  expect(refs.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("data-issue")])).toStrictEqual([
+    ["PLNR-27", "/atlas/browse/PLNR-27", "PLNR-27"],
+  ]);
   expect(host.querySelector("p")!.textContent).toBe("Fixes PLNR-27 and PLNR-99, see PLNR-27 and PLNR-27.");
   expect(toMarkdown(doc), "the text is stored as typed").toBe(md);
 
@@ -582,27 +757,31 @@ test("issue keys: found on their own, linked in the reader and drawn in the edit
   v.dispatch(v.state.tr.delete(7, 8));
   expect(drawn(), "LNR-27 is not a key the workspace has").toStrictEqual(["INFRA-3"]);
   // A key copied from the reader pastes as text, not as a link to its address.
-  const { document: page } = parseHTML(`<!doctype html><html><body><p>See <a class="issue-ref" href="https://plan.example.com/a/browse/PLNR-27">PLNR-27</a></p></body></html>`);
+  const { document: page } = parseHTML(
+    `<!doctype html><html><body><p>See <a class="issue-ref" href="https://plan.example.com/a/browse/PLNR-27">PLNR-27</a></p></body></html>`,
+  );
   const pasted = plain(DOMParser.fromSchema(schema).parse(page.body as unknown as HTMLElement));
   expect(toMarkdown(pasted)).toBe("See PLNR-27\n");
 });
 
 test("issue keys in the editor: a plain click opens the issue where the app can, ⌘-click a new tab (RSVA-484)", () => {
   const href = (k: string) => (k === "PLNR-27" ? `/atlas/browse/${k}` : undefined);
-  const { document } = parseHTML(`<!doctype html><html><body><p>See <span class="issue-ref" data-issue="PLNR-27"><b>PLNR-27</b></span> now</p></body></html>`);
+  const { document } = parseHTML(
+    `<!doctype html><html><body><p>See <span class="issue-ref" data-issue="PLNR-27"><b>PLNR-27</b></span> now</p></body></html>`,
+  );
   const onKey = document.querySelector("b");
   const beside = document.querySelector("p");
-  const click = (opts: Parameters<typeof plugins>[0], target: unknown, mods: Partial<MouseEvent> = {}) => {
-    const v = fakeView("See PLNR-27 now", opts);
-    const p = v.state.plugins.find((x) => x.props.handleClick)!;
-    return p.props.handleClick!.call(p, v as never, 6, { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, target, ...mods } as MouseEvent);
-  };
+  const click = (opts: Parameters<typeof plugins>[0], target: unknown, mods: Partial<MouseEvent> = {}) =>
+    clickAt(fakeView("See PLNR-27 now", opts), 6, target, mods);
   const opened: string[] = [];
   const open = (h: string) => opened.push(h);
   expect(click({ issueHref: href, openIssue: open }, onKey)).toBe(true);
   expect(opened, "a plain click opens it in place").toStrictEqual(["/atlas/browse/PLNR-27"]);
   expect(click({ issueHref: href, openIssue: open }, beside), "a click beside the key places the caret").toBe(false);
-  expect(click({ issueHref: href, openIssue: open }, onKey, { shiftKey: true }), "Shift-click extends the selection").toBe(false);
+  expect(
+    click({ issueHref: href, openIssue: open }, onKey, { shiftKey: true }),
+    "Shift-click extends the selection",
+  ).toBe(false);
   expect(click({ issueHref: href }, onKey), "without a way to open, the click places the caret").toBe(false);
   const tabs: string[] = [];
   const was = globalThis.window;
@@ -616,16 +795,17 @@ test("issue keys in the editor: a plain click opens the issue where the app can,
 });
 
 test("links in the editor: a click opens a new tab, with ⌘ or without; Shift- and Alt-click and a click beside do not", () => {
-  const { document } = parseHTML(`<!doctype html><html><body><p>See <a href="https://x.dev/docs"><b>the docs</b></a> and <span class="issue-ref" data-issue="PLNR-27">PLNR-27</span></p></body></html>`);
+  const { document } = parseHTML(
+    `<!doctype html><html><body><p>See <a href="https://x.dev/docs"><b>the docs</b></a> and <span class="issue-ref" data-issue="PLNR-27">PLNR-27</span></p></body></html>`,
+  );
   const onLink = document.querySelector("b");
   const tabs: string[] = [];
   const click = (target: unknown, mods: Partial<MouseEvent> = {}) => {
     const v = fakeView("See [the docs](https://x.dev/docs) and PLNR-27");
-    const p = v.state.plugins.find((x) => x.props.handleClick)!;
     const was = globalThis.window;
     globalThis.window = { open: (u: string) => tabs.push(u) } as never;
     try {
-      return p.props.handleClick!.call(p, v as never, 6, { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, target, ...mods } as MouseEvent);
+      return clickAt(v, 6, target, mods);
     } finally {
       globalThis.window = was;
     }
@@ -714,7 +894,8 @@ test("tables: Up and Down leave the table into the block there, or a new paragra
 });
 
 test("tables: rows and columns added and deleted from /, the last one takes the table", () => {
-  const run = (v: ReturnType<typeof fakeView>, c: Parameters<typeof commandFor>[0]) => expect(commandFor(c)(v.state, v.dispatch), c).toBeTruthy();
+  const run = (v: ReturnType<typeof fakeView>, c: Parameters<typeof commandFor>[0]) =>
+    expect(commandFor(c)(v.state, v.dispatch), c).toBeTruthy();
   const v = tableView(TABLE, 1, 1);
   run(v, "row_above");
   type(v, "r");
@@ -758,7 +939,8 @@ test("tables: pasted Markdown and HTML tables, blocks in a pasted cell keep thei
   expect(md2?.content.firstChild?.type.name).toBe("table");
   const { document } = parseHTML("<html><body></body></html>");
   const host = document.createElement("div");
-  host.innerHTML = '<table><tr><th style="text-align:right"><p>Head <b>bold</b></p><p>more</p></th></tr><tr><td><ul><li>x</li></ul><br></td></tr></table>';
+  host.innerHTML =
+    '<table><tr><th style="text-align:right"><p>Head <b>bold</b></p><p>more</p></th></tr><tr><td><ul><li>x</li></ul><br></td></tr></table>';
   const doc = DOMParser.fromSchema(schema).parse(host as never);
   doc.check();
   expect(toMarkdown(plain(doc))).toBe("| Head **bold** more |\n| ---: |\n| x |\n");
@@ -768,12 +950,23 @@ test("tables: drawn as the editor draws them, checked on the server", () => {
   const { document } = parseHTML("<html><body></body></html>");
   const host = document.createElement("div");
   host.append(renderDoc(fromMarkdown(TABLE), {}, document as unknown as Document) as never);
-  expect(host.innerHTML).toBe('<div class="table-wrap"><table><tbody><tr><td>a</td><td data-align="right">b</td></tr><tr><td>1</td><td data-align="right">2</td></tr></tbody></table></div>');
+  expect(host.innerHTML).toBe(
+    '<div class="table-wrap"><table><tbody><tr><td>a</td><td data-align="right">b</td></tr><tr><td>1</td><td data-align="right">2</td></tr></tbody></table></div>',
+  );
   expect(validateDoc(fromMarkdown(TABLE))).toStrictEqual(fromMarkdown(TABLE));
-  const cell = (content: DocNode[], align = "") => ({ type: "doc", content: [{ type: "table", content: [{ type: "table_row", content: [{ type: "table_cell", attrs: { align }, content }] }] }] });
+  const cell = (content: DocNode[], align = "") => ({
+    type: "doc",
+    content: [
+      { type: "table", content: [{ type: "table_row", content: [{ type: "table_cell", attrs: { align }, content }] }] },
+    ],
+  });
   expect(() => validateDoc(cell([{ type: "hard_break" }])), "no break in a cell").toThrow(DocError);
-  expect(() => validateDoc(cell([{ type: "text", text: "x" }], "justify")), "alignments are GitHub's").toThrow(DocError);
-  expect(() => validateDoc({ type: "doc", content: [{ type: "table", content: [] }] }), "a table has a row").toThrow(DocError);
+  expect(() => validateDoc(cell([{ type: "text", text: "x" }], "justify")), "alignments are GitHub's").toThrow(
+    DocError,
+  );
+  expect(() => validateDoc({ type: "doc", content: [{ type: "table", content: [] }] }), "a table has a row").toThrow(
+    DocError,
+  );
   expect(docText(fromMarkdown(TABLE))).toBe("a | b\n1 | 2");
 });
 
@@ -784,7 +977,13 @@ test("a drop takes files from outside the page; an image the page drags goes to 
   v.state = EditorState.create({ doc: v.state.doc, plugins: [plugin] });
   const image = new File([new Uint8Array(4)], "image.png", { type: "image/png" });
   const drop = (types: string[]) =>
-    plugin.props.handleDrop!.call(plugin, v as never, { dataTransfer: { types, files: [image] }, clientX: 0, clientY: 0 } as never, Slice.empty, false);
+    plugin.props.handleDrop!.call(
+      plugin,
+      v as never,
+      { dataTransfer: { types, files: [image] }, clientX: 0, clientY: 0 } as never,
+      Slice.empty,
+      false,
+    );
   // Chrome's drop of an <img> dragged from another editor (measured in PLNR-352): the file is there beside the page's mark.
   expect(drop(["text/plain", "text/html", PAGE_DRAG, "Files"])).toBe(false);
   expect(taken.length).toBe(0);
@@ -796,8 +995,17 @@ test("several files dropped into an empty paragraph all arrive: the first image 
   const src = (n: number) => `/files/acme/${String(n).repeat(64)}`;
   const onFiles = (files: File[]) => files.map((f, i) => Promise.resolve({ src: src(i + 1), alt: f.name }));
   const images = async (md: string, pos: number) => {
-    const v = { state: EditorState.create({ doc: Node.fromJSON(schema, fromMarkdown(md)), plugins: [uploadPlugin(onFiles)] }), isDestroyed: false, dispatch: (tr: Transaction) => void (v.state = v.state.apply(tr)) };
-    upload(v as never, ["a", "b", "c"].map((n) => new File([new Uint8Array(4)], n, { type: "image/png" })), pos, onFiles);
+    const v = {
+      state: EditorState.create({ doc: Node.fromJSON(schema, fromMarkdown(md)), plugins: [uploadPlugin(onFiles)] }),
+      isDestroyed: false,
+      dispatch: (tr: Transaction) => void (v.state = v.state.apply(tr)),
+    };
+    upload(
+      v as never,
+      ["a", "b", "c"].map((n) => new File([new Uint8Array(4)], n, { type: "image/png" })),
+      pos,
+      onFiles,
+    );
     await new Promise((r) => setTimeout(r));
     return plain(v.state.doc).content!.map((n) => (n.type === "image" ? (n.attrs!.alt as string) : n.type));
   };

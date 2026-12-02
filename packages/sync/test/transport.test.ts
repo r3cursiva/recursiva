@@ -38,7 +38,11 @@ test("fetch adds the header and keeps the request's own, in any form", async () 
     const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
     const t = authorizedTransport("Session s", FakeSocket);
     expect(await (await t.fetch(url)).text()).toBe("ok");
-    await t.fetch(url, { method: "POST", body: "{}", headers: { "content-type": "application/json", authorization: "Bearer stale" } });
+    await t.fetch(url, {
+      method: "POST",
+      body: "{}",
+      headers: { "content-type": "application/json", authorization: "Bearer stale" },
+    });
     await t.fetch(url, { headers: new Headers({ "x-a": "1" }) });
     expect(seen.map((h) => [h.authorization, h["content-type"], h["x-a"]])).toStrictEqual([
       ["Session s", undefined, undefined],

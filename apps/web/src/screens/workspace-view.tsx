@@ -5,7 +5,13 @@
 // project has its own.
 import { CaretLeftIcon, DotsThreeIcon, LockSimpleIcon } from "@phosphor-icons/react";
 import { pinRef } from "@rsva/protocol";
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@rsva/ui/components/breadcrumb";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "@rsva/ui/components/breadcrumb";
 import { Button, buttonVariants } from "@rsva/ui/components/button";
 import { observer } from "mobx-react-lite";
 import { Suspense } from "react";
@@ -42,27 +48,40 @@ export const WorkspaceView = observer(function WorkspaceView({ ws, viewId }: { w
       </div>
     );
   const index = paths.views(ws);
-  const projects = viewProjects(saved).map((id) => store.projects.get(id)?.name).filter(Boolean);
+  const projects = viewProjects(saved)
+    .map((id) => store.projects.get(id)?.name)
+    .filter(Boolean);
   const where = `${projects.length ? projects.join(", ") : `all ${store.projectList().length} projects`} · ${saved.shared ? "shared" : "only you"}`;
   return (
     <>
       {/* One line: the summary and the projects give way (truncated) before anything wraps. */}
       <header className="sticky top-0 z-10 flex min-h-(--topbar) shrink-0 items-center gap-x-2.5 border-b bg-panel py-1.5 pr-3.5 pl-5 max-md:min-h-13 max-md:gap-x-0.5 max-md:py-1 max-md:pr-1 max-md:pl-1">
-        <Link href={index} aria-label="Back to views" className={buttonVariants({ variant: "ghost", size: "icon", className: "md:hidden" })}>
+        <Link
+          href={index}
+          aria-label="Back to views"
+          className={buttonVariants({ variant: "ghost", size: "icon", className: "md:hidden" })}
+        >
           <CaretLeftIcon />
         </Link>
         <Breadcrumb className="shrink">
           <BreadcrumbList className="text-ink">
             <WorkspaceCrumb ws={ws} className="max-md:hidden" />
             <BreadcrumbItem className="shrink-0 max-md:hidden">
-              <BreadcrumbLink href={index} onClick={(e) => navigateOnClick(e, index)} className="text-ink-2 outline-none transition-none focus-visible:underline">
+              <BreadcrumbLink
+                href={index}
+                onClick={(e) => navigateOnClick(e, index)}
+                className="text-ink-2 transition-none outline-none focus-visible:underline"
+              >
                 Views
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator className="max-md:hidden" />
             <BreadcrumbItem className="shrink-0 gap-2 max-md:shrink">
               <ViewIcon name={saved.icon} className="size-4" />
-              <h1 className="shrink-0 text-[14px] font-semibold max-md:min-w-0 max-md:shrink max-md:truncate max-md:text-[20px] max-md:tracking-[-0.02em]" onDoubleClick={() => mayEdit(saved) && viewPanel.edit(base, null)}>
+              <h1
+                className="shrink-0 text-[14px] font-semibold max-md:min-w-0 max-md:shrink max-md:truncate max-md:text-[20px] max-md:tracking-[-0.02em]"
+                onDoubleClick={() => mayEdit(saved) && viewPanel.edit(base, null)}
+              >
                 {saved.name}
               </h1>
               {!saved.shared && <LockSimpleIcon aria-label="Only you" className="size-3.5 shrink-0 text-ink-3" />}
@@ -78,7 +97,14 @@ export const WorkspaceView = observer(function WorkspaceView({ ws, viewId }: { w
           menu={ViewMenu}
           props={{ saved, project: null }}
           button={(props) => (
-            <Button type="button" variant="ghost" size="icon" aria-label="View options" onPointerEnter={loadEditChunk} {...props}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="View options"
+              onPointerEnter={loadEditChunk}
+              {...props}
+            >
               <DotsThreeIcon weight="bold" />
             </Button>
           )}

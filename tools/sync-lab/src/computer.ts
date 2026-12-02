@@ -54,7 +54,8 @@ export class Computer {
       baseUrl: url,
       indexedDB: this.idb,
       WebSocket: link.WebSocket,
-      fetch: (input, init) => (this.offline ? Promise.reject(new TypeError("fetch failed: offline")) : link.fetch(input, init)),
+      fetch: (input, init) =>
+        this.offline ? Promise.reject(new TypeError("fetch failed: offline")) : link.fetch(input, init),
       reload: () => {},
       ...this.options,
     });

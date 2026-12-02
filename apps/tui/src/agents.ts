@@ -33,7 +33,9 @@ export function watchAgents(host: AgentsHost): () => void {
     // Without runs nothing else is asked: no claude or rex process every two seconds while the TUI just shows issues.
     const list = await runs.all();
     if (!list.length && !host.size()) return;
-    const [live, states] = list.length ? await Promise.all([rexSessions(exec), agentStates(exec)]) : [new Set<string>(), new Map<string, string>()];
+    const [live, states] = list.length
+      ? await Promise.all([rexSessions(exec), agentStates(exec)])
+      : [new Set<string>(), new Map<string, string>()];
     const next = new Map<string, AgentOn>();
     for (const r of list) {
       const st = live.has(r.rexSession) ? states.get(r.sessionId) : undefined;
@@ -57,7 +59,8 @@ export function watchAgents(host: AgentsHost): () => void {
     const { store } = host;
     for (const r of list) {
       const issue = store.status === "ready" ? store.issueByKey(r.key) : undefined;
-      const merged = issue && store.githubOf(issue.id).some((g) => g.kind === "pull" && g.state === "merged" && g.head === r.branch);
+      const merged =
+        issue && store.githubOf(issue.id).some((g) => g.kind === "pull" && g.state === "merged" && g.head === r.branch);
       if (!merged || cleaning.has(r.key)) continue;
       cleaning.add(r.key);
       void cleanUp(r, { exec, runs, settings: join(host.config.runs, `${r.sessionId}.json`) })
@@ -68,7 +71,9 @@ export function watchAgents(host: AgentsHost): () => void {
             [` ${r.key} merged · session closed, clone moved to the trash for a week`, { fg: "ink-2" }],
           ]);
         })
-        .catch((e: unknown) => host.say([[`${r.key}: clean-up failed: ${errorText(e).split("\n")[0]}`, { fg: "error" }]]));
+        .catch((e: unknown) =>
+          host.say([[`${r.key}: clean-up failed: ${errorText(e).split("\n")[0]}`, { fg: "error" }]]),
+        );
     }
   };
   const timer = setInterval(() => void read().catch(() => undefined), AGENTS_MS);

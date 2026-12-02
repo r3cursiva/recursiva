@@ -89,7 +89,7 @@ export function RowMenuButton({ className = "" }: { className?: string }) {
       title="More actions"
       onClick={onMenuButton}
       className={cn(
-        "z-1 flex size-[22px] shrink-0 items-center justify-center rounded-sm text-ink-2 opacity-0 outline-none transition duration-120 group-hover/row:opacity-100 hover:bg-row-hover hover:text-ink focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring aria-expanded:opacity-100 pointer-coarse:opacity-100",
+        "z-1 flex size-[22px] shrink-0 items-center justify-center rounded-sm text-ink-2 opacity-0 transition duration-120 outline-none group-hover/row:opacity-100 hover:bg-row-hover hover:text-ink focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring aria-expanded:opacity-100 pointer-coarse:opacity-100",
         className,
       )}
     >

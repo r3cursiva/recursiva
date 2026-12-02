@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { copyKeys } from "./copy-keys.ts";
 
-const press = (over: Partial<Parameters<typeof copyKeys>[0]>) => copyKeys({ metaKey: false, ctrlKey: false, shiftKey: false, key: "", code: "", ...over });
+const press = (over: Partial<Parameters<typeof copyKeys>[0]>) =>
+  copyKeys({ metaKey: false, ctrlKey: false, shiftKey: false, key: "", code: "", ...over });
 
 test("⌘. copies the key, ⌘⇧. the branch, on Ctrl too", () => {
   expect(press({ metaKey: true, key: ".", code: "Period" })).toBe("key");

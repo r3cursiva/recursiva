@@ -6,7 +6,7 @@ import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { schema, type Tx } from "../db.ts";
 import { TxError } from "./tx-error.ts";
 
-const { workspace, issue } = schema;
+const { workspace, issue, project } = schema;
 
 /**
  * Fields of `set` that differ from the row, with their values before. Compared as JSON: lists (labels, assignees, former
@@ -29,7 +29,13 @@ export function diff(row: object, set: object): { changed: Record<string, unknow
 type Owned = PgTable & { id: PgColumn; workspaceId: PgColumn };
 
 /** The workspace's row of `t` by id, locked for the transaction; not_found "no <what> <id>" when there is none. */
-export async function lockOwned<T extends Owned>(tx: Tx, t: T, workspaceId: string, id: string, what: string): Promise<T["$inferSelect"]> {
+export async function lockOwned<T extends Owned>(
+  tx: Tx,
+  t: T,
+  workspaceId: string,
+  id: string,
+  what: string,
+): Promise<T["$inferSelect"]> {
   const [row] = await tx
     .select()
     .from(t as Owned)
@@ -48,8 +54,21 @@ export async function created<R>(insert: PromiseLike<R[]>, what: string): Promis
 
 /** Refuses removing a row issues still use (bad_ref): `why` says how many of them and what to do first. */
 export async function unusedBy(tx: Tx, uses: SQL | undefined, why: (n: number) => string): Promise<void> {
-  const [used] = await tx.select({ n: dsql<number>`count(*)::int` }).from(issue).where(uses);
+  const [used] = await tx
+    .select({ n: dsql<number>`count(*)::int` })
+    .from(issue)
+    .where(uses);
   if (used!.n) throw new TxError("bad_ref", why(used!.n));
+}
+
+/** Refuses a project of another workspace; with `lock`, takes its row for update. */
+export async function projectInWorkspace(tx: Tx, workspaceId: string, projectId: string, lock = false): Promise<void> {
+  const q = tx
+    .select({ id: project.id })
+    .from(project)
+    .where(and(eq(project.id, projectId), eq(project.workspaceId, workspaceId)));
+  const [p] = await (lock ? q.for("update") : q);
+  if (!p) throw new TxError("bad_ref", "project is not in the workspace");
 }
 
 /** Locks the workspace row: parent and relation changes of a workspace take turns on it (the commit takes it anyway). */

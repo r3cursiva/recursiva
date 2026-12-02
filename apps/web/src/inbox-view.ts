@@ -8,7 +8,14 @@ import { STATE_GROUP_ORDER } from "@rsva/query";
 import { makeAutoObservable, observableRef } from "mobx";
 import { readLocal } from "./lib/local-storage.ts";
 import { currentWs, store } from "./store.ts";
-import { DEFAULT_INBOX_DISPLAY, INBOX_GROUP_OPTIONS, INBOX_ORDER_OPTIONS, KIND_LABELS, type InboxDisplay, type InboxFilter } from "./lib/inbox.ts";
+import {
+  DEFAULT_INBOX_DISPLAY,
+  INBOX_GROUP_OPTIONS,
+  INBOX_ORDER_OPTIONS,
+  KIND_LABELS,
+  type InboxDisplay,
+  type InboxFilter,
+} from "./lib/inbox.ts";
 import { persistForViewer } from "./viewer-local.ts";
 
 /**
@@ -41,7 +48,14 @@ export class InboxView {
   private moving = false;
 
   constructor() {
-    makeAutoObservable<InboxView, "moving">(this, { filter: observableRef, display: observableRef, readHere: observableRef, readBefore: false, swept: false, moving: false });
+    makeAutoObservable<InboxView, "moving">(this, {
+      filter: observableRef,
+      display: observableRef,
+      readHere: observableRef,
+      readBefore: false,
+      swept: false,
+      moving: false,
+    });
   }
 
   /** The inbox comes on screen: a visit goes on after a move to another workspace, else a new one starts. Says which. */
@@ -105,7 +119,13 @@ const strings = (v: unknown, ok: (s: string) => boolean = () => true): string[] 
 /** Takes what an older or tampered save holds only where it fits the current shape. */
 function restore(view: InboxView, saved: unknown): void {
   if (!saved || typeof saved !== "object") return;
-  const s = saved as { filter?: Record<string, unknown>; display?: Partial<Record<keyof InboxDisplay, unknown>>; show?: unknown; unreadOnly?: unknown; v?: unknown };
+  const s = saved as {
+    filter?: Record<string, unknown>;
+    display?: Partial<Record<keyof InboxDisplay, unknown>>;
+    show?: unknown;
+    unreadOnly?: unknown;
+    v?: unknown;
+  };
   const f = s.filter ?? {};
   const filter: InboxFilter = {};
   const kind = strings(f.kind, (k) => k in KIND_LABELS) as InboxFilter["kind"];
@@ -116,9 +136,13 @@ function restore(view: InboxView, saved: unknown): void {
   if (project) filter.project = project;
   const workspace = strings(f.workspace);
   if (workspace) filter.workspace = workspace;
-  const priority = Array.isArray(f.priority) ? f.priority.filter((p): p is number => Number.isInteger(p) && p >= 0 && p <= 4) : [];
+  const priority = Array.isArray(f.priority)
+    ? f.priority.filter((p): p is number => Number.isInteger(p) && p >= 0 && p <= 4)
+    : [];
   if (priority.length) filter.priority = priority;
-  const groups = strings(f.stateGroup, (g) => (STATE_GROUP_ORDER as readonly string[]).includes(g)) as InboxFilter["stateGroup"];
+  const groups = strings(f.stateGroup, (g) =>
+    (STATE_GROUP_ORDER as readonly string[]).includes(g),
+  ) as InboxFilter["stateGroup"];
   if (groups) filter.stateGroup = groups;
   view.setFilter(filter);
   const d = s.display ?? {};
@@ -126,7 +150,9 @@ function restore(view: InboxView, saved: unknown): void {
   const grouped = INBOX_GROUP_OPTIONS.some((o) => o.value === d.groupBy) && (s.v === SAVED || d.groupBy !== "none");
   view.setDisplay({
     ...(grouped ? { groupBy: d.groupBy as InboxDisplay["groupBy"] } : {}),
-    ...(INBOX_ORDER_OPTIONS.some((o) => o.value === d.orderBy) ? { orderBy: d.orderBy as InboxDisplay["orderBy"] } : {}),
+    ...(INBOX_ORDER_OPTIONS.some((o) => o.value === d.orderBy)
+      ? { orderBy: d.orderBy as InboxDisplay["orderBy"] }
+      : {}),
     ...(typeof d.showSnoozed === "boolean" ? { showSnoozed: d.showSnoozed } : {}),
     ...(typeof d.unreadFirst === "boolean" ? { unreadFirst: d.unreadFirst } : {}),
   });

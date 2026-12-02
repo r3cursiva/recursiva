@@ -40,12 +40,21 @@ export function sentFile(m: Media): SentFile | null {
   const photo = m.photo?.at(-1);
   if (photo) return { fileId: photo.file_id, name: "photo.jpg", size: photo.file_size, mime: "image/jpeg" };
   const d = m.document;
-  return d ? { fileId: d.file_id, name: (d.file_name ?? "file").slice(0, 255), size: d.file_size, mime: d.mime_type } : null;
+  return d
+    ? { fileId: d.file_id, name: (d.file_name ?? "file").slice(0, 255), size: d.file_size, mime: d.mime_type }
+    : null;
 }
 
 /** What the message was forwarded from: `forward_origin` of the Bot API, and the fields older clients still send. */
 export interface Forward {
-  forward_origin?: { type: string; date?: number; sender_user?: { first_name?: string; last_name?: string; username?: string }; sender_user_name?: string; sender_chat?: { title?: string }; chat?: { title?: string } };
+  forward_origin?: {
+    type: string;
+    date?: number;
+    sender_user?: { first_name?: string; last_name?: string; username?: string };
+    sender_user_name?: string;
+    sender_chat?: { title?: string };
+    chat?: { title?: string };
+  };
   forward_from?: { first_name?: string; last_name?: string; username?: string };
   forward_sender_name?: string;
   forward_from_chat?: { title?: string };
@@ -91,7 +100,15 @@ export interface More {
 }
 
 /** What the bot answers /new with: the card of the issue it created, or why not. Every file in `sent` is attached. */
-export async function newIssue(api: TelegramApi, files: BlobStore, userId: string, args: string, sent: SentFile[], under?: { workspaceId: string; projectId: string; parentId: string }, more: More = {}): Promise<Page> {
+export async function newIssue(
+  api: TelegramApi,
+  files: BlobStore,
+  userId: string,
+  args: string,
+  sent: SentFile[],
+  under?: { workspaceId: string; projectId: string; parentId: string },
+  more: More = {},
+): Promise<Page> {
   const [line = "", ...rest] = args.split("\n");
   const place = await placeOf(userId, line, under ?? (await lastProject(userId)));
   if ("error" in place) return said(line.trim() || more.title ? html`${place.error}`.value : HOW);
@@ -102,22 +119,46 @@ export async function newIssue(api: TelegramApi, files: BlobStore, userId: strin
   if (!title) return said(HOW);
   let doc;
   try {
-    doc = await description([rest.join("\n").trim(), more.body?.trim()].filter(Boolean).join("\n\n") || undefined, async () => place.n, userId);
+    doc = await description(
+      [rest.join("\n").trim(), more.body?.trim()].filter(Boolean).join("\n\n") || undefined,
+      async () => place.n,
+      userId,
+    );
   } catch (e) {
     return said(html`${(e as Error).message}. Nothing was created.`.value);
   }
-  if (sent.some((file) => (file.size ?? 0) > DOWNLOAD_MAX)) return said(`The file is over ${DOWNLOAD_MAX / 2 ** 20} MB, more than Telegram lets a bot download. Attach it in recursiva.`);
+  if (sent.some((file) => (file.size ?? 0) > DOWNLOAD_MAX))
+    return said(
+      `The file is over ${DOWNLOAD_MAX / 2 ** 20} MB, more than Telegram lets a bot download. Attach it in recursiva.`,
+    );
 
   const id = uuidv7();
-  const set = { assigneeIds: [userId], ...(under ? { parentId: under.parentId } : {}), ...read.set, title, stateId: (read.set.stateId as string | undefined) ?? defaultStateId(place.n, p.id) };
+  const set = {
+    assigneeIds: [userId],
+    ...(under ? { parentId: under.parentId } : {}),
+    ...read.set,
+    title,
+    stateId: (read.set.stateId as string | undefined) ?? defaultStateId(place.n, p.id),
+  };
   const s = place.n.states.get(set.stateId);
-  if (s && !offeredState(s)) return said(html`The project's default state, ${s.name}, is set in recursiva. Name another: state:Backlog. Nothing was created.`.value);
+  if (s && !offeredState(s))
+    return said(
+      html`The project's default state, ${s.name}, is set in recursiva. Name another: state:Backlog. Nothing was created.`
+        .value,
+    );
   const ops: Op[] = [{ op: "create", m: "Issue", id, projectId: p.id, set } as Op];
   if (doc) ops.push({ op: "update", m: "Document", id, set: { doc } } as Op);
   if (sent.length) {
-    if (downloading.has(userId) || downloading.size >= DOWNLOADS_MAX) return said("Another file is on its way. Send this one again in a moment.");
+    if (downloading.has(userId) || downloading.size >= DOWNLOADS_MAX)
+      return said("Another file is on its way. Send this one again in a moment.");
     // The upload budget is taken before the bytes are fetched, for the most Telegram may send when it does not say.
-    if (!uploads.take(userId, sent.reduce((n, file) => n + (file.size ?? DOWNLOAD_MAX), 0))) return said("Too many files at once. Try again in a minute.");
+    if (
+      !uploads.take(
+        userId,
+        sent.reduce((n, file) => n + (file.size ?? DOWNLOAD_MAX), 0),
+      )
+    )
+      return said("Too many files at once. Try again in a minute.");
     downloading.add(userId);
     try {
       // One at a time, so only one file is held in memory.
@@ -135,14 +176,31 @@ export async function newIssue(api: TelegramApi, files: BlobStore, userId: strin
           if (!(e instanceof StoreError)) throw e;
           return said(html`The file was not stored (${e.message}), so no issue was created.`.value);
         }
-        ops.push({ op: "create", m: "Attachment", id: uuidv7(), set: { issueId: id, sha256: sha, title: file.name } } as Op);
+        ops.push({
+          op: "create",
+          m: "Attachment",
+          id: uuidv7(),
+          set: { issueId: id, sha256: sha, title: file.name },
+        } as Op);
       }
     } finally {
       downloading.delete(userId);
     }
   }
-  const w = await writeAs(p.workspaceId, userId, p.role, ops, `create an issue in ${p.key}`, `No issue was created in ${p.key}`);
+  const w = await writeAs(
+    p.workspaceId,
+    userId,
+    p.role,
+    ops,
+    `create an issue in ${p.key}`,
+    `No issue was created in ${p.key}`,
+  );
   if (!w.ok) return said(w.why);
   const made = await findIssue(userId, id);
-  return made ? card(made, `Created${sent.length ? (sent.length > 1 ? `, with ${sent.length} files attached` : ", with the file attached") : ""}.`) : said("Created.");
+  return made
+    ? card(
+        made,
+        `Created${sent.length ? (sent.length > 1 ? `, with ${sent.length} files attached` : ", with the file attached") : ""}.`,
+      )
+    : said("Created.");
 }

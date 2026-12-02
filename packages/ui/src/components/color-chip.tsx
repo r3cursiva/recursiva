@@ -1,5 +1,5 @@
-import type { ReactNode } from "react"
-import { cn } from "../lib/utils.ts"
+import type { ReactNode } from "react";
+import { cn } from "../lib/utils.ts";
 
 /** A label's own color, where the color itself is the information: label pickers and filter menus. */
 function ColorDot({ color, className }: { color: string; className?: string }) {
@@ -10,7 +10,7 @@ function ColorDot({ color, className }: { color: string; className?: string }) {
       className={cn("size-2 shrink-0 rounded-full", className)}
       style={{ backgroundColor: color }}
     />
-  )
+  );
 }
 
 /** A label as Plane shows it: an outlined pill with the label's color dot. */
@@ -26,11 +26,17 @@ function LabelTag({ color, children, className }: { color: string; children: Rea
       <ColorDot color={color} />
       <span className="truncate">{children}</span>
     </span>
-  )
+  );
 }
 
 /** A row's labels: the first `max` as tags, the rest as a count. */
-function LabelTags({ labels, max = 2 }: { labels: readonly { id: string; name: string; color: string }[]; max?: number }) {
+function LabelTags({
+  labels,
+  max = 2,
+}: {
+  labels: readonly { id: string; name: string; color: string }[];
+  max?: number;
+}) {
   return (
     <>
       {labels.slice(0, max).map((l) => (
@@ -40,7 +46,7 @@ function LabelTags({ labels, max = 2 }: { labels: readonly { id: string; name: s
       ))}
       {labels.length > max && <span>+{labels.length - max}</span>}
     </>
-  )
+  );
 }
 
-export { ColorDot, LabelTag, LabelTags }
+export { ColorDot, LabelTag, LabelTags };

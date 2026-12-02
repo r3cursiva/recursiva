@@ -1,9 +1,9 @@
-import { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card"
-import { cn } from "../lib/utils.ts"
-import { POPUP_MOTION, POPUP_SURFACE } from "../lib/menu"
+import { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
+import { cn } from "../lib/utils.ts";
+import { POPUP_MOTION, POPUP_SURFACE } from "../lib/menu";
 
 function PreviewCard({ ...props }: PreviewCardPrimitive.Root.Props) {
-  return <PreviewCardPrimitive.Root data-slot="preview-card" {...props} />
+  return <PreviewCardPrimitive.Root data-slot="preview-card" {...props} />;
 }
 
 function PreviewCardContent({
@@ -14,10 +14,7 @@ function PreviewCardContent({
   anchor,
   ...props
 }: PreviewCardPrimitive.Popup.Props &
-  Pick<
-    PreviewCardPrimitive.Positioner.Props,
-    "align" | "side" | "sideOffset" | "anchor"
-  >) {
+  Pick<PreviewCardPrimitive.Positioner.Props, "align" | "side" | "sideOffset" | "anchor">) {
   return (
     <PreviewCardPrimitive.Portal>
       <PreviewCardPrimitive.Positioner
@@ -33,13 +30,13 @@ function PreviewCardContent({
             "z-50 w-72 origin-(--transform-origin) p-2.5 text-xs outline-hidden duration-100",
             POPUP_SURFACE,
             POPUP_MOTION,
-            className
+            className,
           )}
           {...props}
         />
       </PreviewCardPrimitive.Positioner>
     </PreviewCardPrimitive.Portal>
-  )
+  );
 }
 
-export { PreviewCard, PreviewCardContent }
+export { PreviewCard, PreviewCardContent };

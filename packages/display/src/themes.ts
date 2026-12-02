@@ -44,7 +44,12 @@ const WORDS: Record<LightTheme | DarkTheme, [name: string, note: string]> = {
   dracula: ["Dracula", "Purple-gray night, neon pink signal."],
 };
 
-const info = (id: LightTheme | DarkTheme, dark: boolean): ThemeInfo => ({ id, name: WORDS[id][0], note: WORDS[id][1], dark });
+const info = (id: LightTheme | DarkTheme, dark: boolean): ThemeInfo => ({
+  id,
+  name: WORDS[id][0],
+  note: WORDS[id][1],
+  dark,
+});
 
 export const LIGHT_THEME_INFO: readonly ThemeInfo[] = LIGHT_THEMES.map((id) => info(id, false));
 export const DARK_THEME_INFO: readonly ThemeInfo[] = DARK_THEMES.map((id) => info(id, true));
@@ -56,7 +61,22 @@ export interface ThemePair {
 }
 
 /** In the protocol's order: the pair's light theme is LIGHT_THEMES[i], its dark one DARK_THEMES[i]. */
-const PAIRS: readonly string[] = ["Graphite", "Blueprint", "Moss", "Newsprint", "Dune", "Aubergine", "Harbor", "Catppuccin", "Gruvbox", "One", "GitHub", "Solarized", "Night Owl", "Dracula"];
+const PAIRS: readonly string[] = [
+  "Graphite",
+  "Blueprint",
+  "Moss",
+  "Newsprint",
+  "Dune",
+  "Aubergine",
+  "Harbor",
+  "Catppuccin",
+  "Gruvbox",
+  "One",
+  "GitHub",
+  "Solarized",
+  "Night Owl",
+  "Dracula",
+];
 
 export const THEME_PAIRS: readonly ThemePair[] = PAIRS.map((name, i) => ({
   name,

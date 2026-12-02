@@ -49,7 +49,12 @@ function main(): Promise<number> {
   }
   if (v.status) return status(ports);
   if (v.rollback) return rollback(ports, { dryRun: v["dry-run"] });
-  return release(ports, { dryRun: v["dry-run"], skipChecks: v["skip-checks"], allowDiverged: v["allow-diverged"], allowDestructive: v["allow-destructive"] });
+  return release(ports, {
+    dryRun: v["dry-run"],
+    skipChecks: v["skip-checks"],
+    allowDiverged: v["allow-diverged"],
+    allowDestructive: v["allow-destructive"],
+  });
 }
 
 main().then(

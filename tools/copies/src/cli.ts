@@ -10,7 +10,10 @@ const ROOT = join(import.meta.dirname, "../../..");
 const SOURCES = ["*.ts", "*.tsx", "*.js", "*.mjs", "*.cjs"];
 const SKIP = ["tools/copies/"];
 
-const listed = Bun.spawnSync(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...SOURCES], { cwd: ROOT, stderr: "inherit" });
+const listed = Bun.spawnSync(
+  ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...SOURCES],
+  { cwd: ROOT, stderr: "inherit" },
+);
 if (!listed.success) throw new Error(`git ls-files exited with ${listed.exitCode}`);
 const paths = listed.stdout
   .toString()
@@ -35,7 +38,9 @@ const lines = report(copies, stale, ALLOWED);
 const took = `${Math.round(performance.now() - started)} ms`;
 if (lines.length) {
   console.error(lines.join("\n"));
-  console.error(`check:copies: ${copies.length} copies, ${stale.length} stale allowances in ${paths.length} files (${took})`);
+  console.error(
+    `check:copies: ${copies.length} copies, ${stale.length} stale allowances in ${paths.length} files (${took})`,
+  );
   process.exitCode = 1;
 } else {
   console.log(`check:copies: no copies of ${all.length} patterns in ${paths.length} files (${took})`);

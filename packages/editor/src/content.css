@@ -24,11 +24,30 @@
 .rich-text p:empty::after {
   content: "\200b";
 }
-.rich-text h1 { font-size: 1.25rem; line-height: 1.4; font-weight: 600; margin-top: 1.25rem; }
-.rich-text h2 { font-size: 1.0625rem; line-height: 1.45; font-weight: 600; margin-top: 1rem; }
-.rich-text h3 { font-size: 0.9375rem; line-height: 1.5; font-weight: 600; margin-top: 0.75rem; }
-.rich-text > :first-child { margin-top: 0; }
-.rich-text strong { font-weight: 600; }
+.rich-text h1 {
+  font-size: 1.25rem;
+  line-height: 1.4;
+  font-weight: 600;
+  margin-top: 1.25rem;
+}
+.rich-text h2 {
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  font-weight: 600;
+  margin-top: 1rem;
+}
+.rich-text h3 {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  font-weight: 600;
+  margin-top: 0.75rem;
+}
+.rich-text > :first-child {
+  margin-top: 0;
+}
+.rich-text strong {
+  font-weight: 600;
+}
 .rich-text a {
   color: var(--ql-signal-text);
   text-decoration: underline;
@@ -36,7 +55,9 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
-.rich-text.ProseMirror a { cursor: text; }
+.rich-text.ProseMirror a {
+  cursor: text;
+}
 /* An issue key that names an issue (issue-ref.ts): the key in the link color, no underline, as Linear draws it. A span in
    the editor, a link in the reader. */
 .rich-text .issue-ref {
@@ -44,7 +65,10 @@
   text-decoration: none;
   font-weight: 500;
 }
-.rich-text a.issue-ref:hover { text-decoration: underline; text-decoration-color: currentColor; }
+.rich-text a.issue-ref:hover {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+}
 /* A mention: the name in the signal color on a faint tint, one unit for the caret (an atom in the editor). */
 .rich-text .mention {
   color: var(--ql-signal-text);
@@ -54,7 +78,10 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.rich-text.ProseMirror .mention.ProseMirror-selectednode { outline: 2px solid var(--ring); outline-offset: 0; }
+.rich-text.ProseMirror .mention.ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+  outline-offset: 0;
+}
 .rich-text code {
   font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 12.5px;
@@ -70,7 +97,12 @@
   padding: 0.625rem 0.75rem;
   white-space: pre;
 }
-.rich-text pre code { background: none; border: 0; padding: 0; font-size: 12.5px; }
+.rich-text pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 12.5px;
+}
 .rich-text blockquote {
   border-left: 2px solid var(--border);
   padding-left: 0.75rem;
@@ -81,11 +113,19 @@
   font-size: 11.5px;
   color: var(--ql-ink-3);
 }
-.rich-text .quote-author strong { font-weight: 400; }
-.rich-text blockquote > .quote-author + * { margin-top: 0; }
+.rich-text .quote-author strong {
+  font-weight: 400;
+}
+.rich-text blockquote > .quote-author + * {
+  margin-top: 0;
+}
 /* A long log in a comment: its first seven lines (CODE_LINES in render.ts), the rest behind a button. */
-.rich-text .code-fold { position: relative; }
-.rich-text .code-fold pre { line-height: 1.6; }
+.rich-text .code-fold {
+  position: relative;
+}
+.rich-text .code-fold pre {
+  line-height: 1.6;
+}
 .rich-text .code-fold[data-cut] pre {
   max-height: calc(7lh + 0.625rem);
   overflow: hidden;
@@ -101,8 +141,13 @@
   text-decoration-color: var(--ql-rule-strong);
   text-underline-offset: 3px;
 }
-.rich-text .code-fold button:hover { color: var(--ql-ink); }
-.rich-text .code-fold button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.rich-text .code-fold button:hover {
+  color: var(--ql-ink);
+}
+.rich-text .code-fold button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
 /* A file in a comment. The mark is Phosphor's File, as a mask: this text is drawn without React. */
 .rich-text .file-card {
   display: inline-grid;
@@ -119,17 +164,31 @@
   text-decoration: none;
   transition: border-color 120ms;
 }
-.rich-text .file-card:hover { border-color: var(--ql-rule-strong); }
+.rich-text .file-card:hover {
+  border-color: var(--ql-rule-strong);
+}
 .rich-text .file-card::before {
   content: "";
   grid-row: span 2;
   width: 16px;
   height: 16px;
   background: var(--ql-ink-3);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M216.49,79.52l-56-56A12,12,0,0,0,152,20H56A20,20,0,0,0,36,40V216a20,20,0,0,0,20,20H200a20,20,0,0,0,20-20V88A12,12,0,0,0,216.49,79.52ZM160,57l23,23H160ZM60,212V44h76V92a12,12,0,0,0,12,12h48V212Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M216.49,79.52l-56-56A12,12,0,0,0,152,20H56A20,20,0,0,0,36,40V216a20,20,0,0,0,20,20H200a20,20,0,0,0,20-20V88A12,12,0,0,0,216.49,79.52ZM160,57l23,23H160ZM60,212V44h76V92a12,12,0,0,0,12,12h48V212Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
-.rich-text .file-card span:first-of-type { overflow: hidden; font-size: 12.5px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-.rich-text .file-card span:last-of-type { font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace; font-size: 10.5px; line-height: 1.3; color: var(--ql-ink-3); }
+.rich-text .file-card span:first-of-type {
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rich-text .file-card span:last-of-type {
+  font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--ql-ink-3);
+}
 /* An image (PLNR-50): a block of its own, never wider than the text and no taller than its role allows (--rich-image:
    a preview in a comment, more in a description), keeping its proportions; a small one stays its size. The whole of it
    opens in the viewer (apps/web image-view.ts): on a click where the text is read, on a double click where it is edited. */
@@ -143,8 +202,13 @@
   border-radius: 6px;
   border: 1px solid var(--border);
 }
-.rich-text:not(.ProseMirror) img { cursor: zoom-in; }
-.rich-text.ProseMirror img.ProseMirror-selectednode { outline: 2px solid var(--ring); outline-offset: 2px; }
+.rich-text:not(.ProseMirror) img {
+  cursor: zoom-in;
+}
+.rich-text.ProseMirror img.ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
 /* Where a dropped or pasted file will go while it uploads (view/upload.ts). */
 .rich-text .upload-placeholder {
   display: block;
@@ -160,16 +224,38 @@
   border-top: 1px solid var(--border);
   margin: 1rem 0;
 }
-.rich-text ul { list-style: disc; padding-left: 1.25rem; }
-.rich-text ol { list-style: decimal; padding-left: 1.5rem; }
-.rich-text ul ul { list-style: circle; }
-.rich-text li { padding-left: 0.125rem; }
-.rich-text li + li { margin-top: 0.125rem; }
-.rich-text li > p { margin: 0; }
+.rich-text ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.rich-text ol {
+  list-style: decimal;
+  padding-left: 1.5rem;
+}
+.rich-text ul ul {
+  list-style: circle;
+}
+.rich-text li {
+  padding-left: 0.125rem;
+}
+.rich-text li + li {
+  margin-top: 0.125rem;
+}
+.rich-text li > p {
+  margin: 0;
+}
 
 /* Checklist: the box sits where a bullet would. */
-.rich-text ul[data-type="taskList"] { list-style: none; padding-left: 0.125rem; }
-.rich-text ul[data-type="taskList"] > li { display: flex; align-items: flex-start; gap: 0.5rem; padding-left: 0; }
+.rich-text ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.125rem;
+}
+.rich-text ul[data-type="taskList"] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding-left: 0;
+}
 .rich-text ul[data-type="taskList"] > li > input {
   flex: none;
   margin-top: 0.3em;
@@ -178,8 +264,15 @@
   accent-color: var(--primary);
   cursor: pointer;
 }
-.rich-text ul[data-type="taskList"] > li > input:disabled { cursor: default; opacity: 1; }
-.rich-text ul[data-type="taskList"] > li > div { flex: 1; min-width: 0; margin-top: 0; }
+.rich-text ul[data-type="taskList"] > li > input:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.rich-text ul[data-type="taskList"] > li > div {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+}
 .rich-text ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-child {
   color: var(--muted-foreground);
   text-decoration: line-through;
@@ -187,8 +280,14 @@
 
 /* Table (doc.ts): a wide one scrolls inside the text, not the page; the first row is the header. A cell is one line of
    text that wraps; it never gets narrower than a short word. */
-.rich-text .table-wrap { overflow-x: auto; overscroll-behavior-x: contain; }
-.rich-text table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.rich-text .table-wrap {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.rich-text table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
 .rich-text td {
   min-width: 5rem;
   max-width: 24rem;
@@ -197,10 +296,19 @@
   vertical-align: top;
   overflow-wrap: break-word;
 }
-.rich-text tr:first-child > td { font-weight: 600; background: var(--muted); }
-.rich-text td[data-align="center"] { text-align: center; }
-.rich-text td[data-align="right"] { text-align: right; }
-.rich-text.ProseMirror td { white-space: pre-wrap; }
+.rich-text tr:first-child > td {
+  font-weight: 600;
+  background: var(--muted);
+}
+.rich-text td[data-align="center"] {
+  text-align: center;
+}
+.rich-text td[data-align="right"] {
+  text-align: right;
+}
+.rich-text.ProseMirror td {
+  white-space: pre-wrap;
+}
 
 /* Placeholder of an empty editor. */
 .rich-text .is-empty::before {
@@ -210,7 +318,12 @@
   height: 0;
   pointer-events: none;
 }
-.rich-text.ProseMirror-focused .is-empty::before { opacity: 0.7; }
-.ProseMirror-hideselection *::selection { background: transparent; }
-.ProseMirror-gapcursor { display: none; }
-
+.rich-text.ProseMirror-focused .is-empty::before {
+  opacity: 0.7;
+}
+.ProseMirror-hideselection *::selection {
+  background: transparent;
+}
+.ProseMirror-gapcursor {
+  display: none;
+}

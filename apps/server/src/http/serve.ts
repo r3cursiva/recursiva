@@ -94,7 +94,12 @@ export function serve(app: App, o: ServeOptions): Listening {
       const headers = headersOf(req);
       try {
         const a = await admit(headers, app.base.ip(req, srv as Server<unknown>), app.base.guard);
-        if ("status" in a) return new Response(null, { status: a.status, statusText: refusalText(a.status), headers: a.retryAfter ? { "retry-after": String(a.retryAfter) } : {} });
+        if ("status" in a)
+          return new Response(null, {
+            status: a.status,
+            statusText: refusalText(a.status),
+            headers: a.retryAfter ? { "retry-after": String(a.retryAfter) } : {},
+          });
         if (srv.upgrade(req, { data: new Conn(a.actor, headers, publisher) })) return undefined;
         return new Response(null, { status: 400 });
       } catch (e) {
@@ -104,7 +109,10 @@ export function serve(app: App, o: ServeOptions): Listening {
     },
     error(e) {
       app.log.error(e, "request failed outside a route");
-      return new Response(JSON.stringify({ error: "internal", message: "Something went wrong on the server." }), { status: 500, headers: { "content-type": "application/json; charset=utf-8", ...app.base.security } });
+      return new Response(JSON.stringify({ error: "internal", message: "Something went wrong on the server." }), {
+        status: 500,
+        headers: { "content-type": "application/json; charset=utf-8", ...app.base.security },
+      });
     },
     websocket: {
       maxPayloadLength: MAX_FRAME_BYTES,

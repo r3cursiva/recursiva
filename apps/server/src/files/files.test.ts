@@ -4,7 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { Fetch } from "@rsva/protocol";
-import { addMember, asToken, asUser, fetchAs, importFixture, issueWithRefs, rejection, startServer, type Fixture } from "../test/helpers.ts";
+import {
+  addMember,
+  asToken,
+  asUser,
+  fetchAs,
+  importFixture,
+  issueWithRefs,
+  rejection,
+  startServer,
+  type Fixture,
+} from "../test/helpers.ts";
 import { dispositionName } from "./routes.ts";
 import { fileType, imageSize, sniffImage } from "./sniff.ts";
 import { avif, gif, jpeg, png, u24le, webp } from "../test/images.ts";
@@ -17,7 +27,11 @@ let other: Fixture;
 let owner: Fetch;
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "rsva-files-"));
-  [server, ws, other] = await Promise.all([startServer({ blobs: new DiskBlobStore(dir) }), importFixture(), importFixture()]);
+  [server, ws, other] = await Promise.all([
+    startServer({ blobs: new DiskBlobStore(dir) }),
+    importFixture(),
+    importFixture(),
+  ]);
   owner = fetchAs(await asUser(ws.ownerId));
 });
 afterAll(async () => {
@@ -127,7 +141,13 @@ test("HTML and SVG download and do not run; a fake PNG is not an image", async (
 });
 
 test("nothing uploaded is served as a type a browser runs or applies: scripts and styles come back as downloads (RSVA-610)", async () => {
-  for (const type of ["text/javascript", "application/javascript", "text/css", "application/wasm", "application/x-ecmascript"]) {
+  for (const type of [
+    "text/javascript",
+    "application/javascript",
+    "text/css",
+    "application/wasm",
+    "application/x-ecmascript",
+  ]) {
     const body = Buffer.from(`/* ${type} */ fetch("/sync")`);
     const up = await put(owner, ws.slug, body, type);
     expect(up.status).toBe(201);
@@ -141,23 +161,47 @@ test("nothing uploaded is served as a type a browser runs or applies: scripts an
   }
   // The declared type stays as the file's name for it, for the list of files and the agent API.
   const pdf = Buffer.from("%PDF-1.7 kept");
-  expect(((await (await put(owner, ws.slug, pdf, "application/pdf")).json()) as { mime: string }).mime).toBe("application/pdf");
+  expect(((await (await put(owner, ws.slug, pdf, "application/pdf")).json()) as { mime: string }).mime).toBe(
+    "application/pdf",
+  );
   expect((await owner(fileUrl(ws.slug, sha(pdf)))).headers.get("content-type")).toBe("application/octet-stream");
 });
 
 test("an image that says it has too many pixels is stored as a download, one that fits stays inline (RSVA-604)", async () => {
   const cases: [string, Buffer, string][] = [
     ["PNG bomb, 30000 × 30000", png(30000, 30000), "application/octet-stream"],
-    ["WebP bomb, 16383 × 16383", webp("VP8X", Buffer.concat([Buffer.alloc(4), u24le(16382), u24le(16382)])), "application/octet-stream"],
+    [
+      "WebP bomb, 16383 × 16383",
+      webp("VP8X", Buffer.concat([Buffer.alloc(4), u24le(16382), u24le(16382)])),
+      "application/octet-stream",
+    ],
     ["JPEG bomb, 65535 × 65535", jpeg(65535, 65535), "application/octet-stream"],
     ["GIF bomb, 65535 × 65535", gif(65535, 65535), "application/octet-stream"],
     ["no size to read", Buffer.concat([png(1, 1).subarray(0, 20)]), "application/octet-stream"],
     ["8K screen, 7680 × 4320", png(7680, 4320), "image/png"],
     ["full-page screenshot, 1440 × 60000", png(1440, 60000), "image/png"],
-    ["50 MP phone photo, 8160 × 6120", jpeg(8160, 6120, Buffer.concat(Array.from({ length: 5 }, () => Buffer.concat([Buffer.from([0xff, 0xe1, 0xea, 0x62]), Buffer.alloc(60_000)])))), "image/jpeg"],
+    [
+      "50 MP phone photo, 8160 × 6120",
+      jpeg(
+        8160,
+        6120,
+        Buffer.concat(
+          Array.from({ length: 5 }, () => Buffer.concat([Buffer.from([0xff, 0xe1, 0xea, 0x62]), Buffer.alloc(60_000)])),
+        ),
+      ),
+      "image/jpeg",
+    ],
     ["GIF, 800 × 600", gif(800, 600), "image/gif"],
-    ["animated-style GIF with an extension block and a local colour table", gif(800, 600, [10, 10, 500, 400], true), "image/gif"],
-    ["GIF with a 1 × 1 screen and a 65535 × 65535 first frame", gif(1, 1, [0, 0, 65535, 65535]), "application/octet-stream"],
+    [
+      "animated-style GIF with an extension block and a local colour table",
+      gif(800, 600, [10, 10, 500, 400], true),
+      "image/gif",
+    ],
+    [
+      "GIF with a 1 × 1 screen and a 65535 × 65535 first frame",
+      gif(1, 1, [0, 0, 65535, 65535]),
+      "application/octet-stream",
+    ],
     ["GIF with a frame pushed out by its offset", gif(100, 100, [60000, 60000, 100, 100]), "application/octet-stream"],
     ["GIF cut off before any frame", gif(800, 600).subarray(0, 14), "application/octet-stream"],
     ["AVIF, 4000 × 3000", avif([4000, 3000]), "image/avif"],
@@ -172,7 +216,9 @@ test("an image that says it has too many pixels is stored as a download, one tha
     expect(((await up.json()) as { mime: string }).mime, name).toBe(mime);
     const r = await owner(fileUrl(ws.slug, sha(salted)));
     expect(r.headers.get("content-type"), name).toBe(mime);
-    expect(r.headers.get("content-disposition")!, name).toMatch(mime === "application/octet-stream" ? /^attachment;/ : /^inline;/);
+    expect(r.headers.get("content-disposition")!, name).toMatch(
+      mime === "application/octet-stream" ? /^attachment;/ : /^inline;/,
+    );
   }
 });
 
@@ -206,8 +252,13 @@ test("a file on an issue: through the sync pipeline and the agent API, by its ha
   const made = await agent(api("/files"), { method: "POST", body: JSON.stringify({ sha256: h, name: "report.pdf" }) });
   expect(made.status, await made.clone().text()).toBe(201);
   const { id } = (await made.json()) as { id: string };
-  const view = (await (await agent(api(""))).json()) as { files: { id: string; name: string; size: number; mime: string; url: string }[]; links: unknown[] };
-  expect(view.files.map(({ id, name, size, mime, url }) => ({ id, name, size, mime, url }))).toStrictEqual([{ id, name: "report.pdf", size: body.length, mime: "application/pdf", url: `/files/${ws.slug}/${h}` }]);
+  const view = (await (await agent(api(""))).json()) as {
+    files: { id: string; name: string; size: number; mime: string; url: string }[];
+    links: unknown[];
+  };
+  expect(view.files.map(({ id, name, size, mime, url }) => ({ id, name, size, mime, url }))).toStrictEqual([
+    { id, name: "report.pdf", size: body.length, mime: "application/pdf", url: `/files/${ws.slug}/${h}` },
+  ]);
   expect(!view.links.some((l) => (l as { id: string }).id === id), "files are not links").toBeTruthy();
 
   expect((await agent(api(`/links/${id}`), { method: "DELETE" })).status, "not a link").toBe(404);
@@ -231,14 +282,18 @@ test("sniffing: images by their first bytes only", () => {
 
 test("download names: ASCII fallback and the UTF-8 name, no quotes or path", () => {
   expect(dispositionName('a"b;/c.txt')).toBe(`filename="a_b_c.txt"; filename*=UTF-8''a%22b%3Bc.txt`);
-  expect(dispositionName("отчёт.pdf")).toBe(`filename="_____.pdf"; filename*=UTF-8''${encodeURIComponent("отчёт.pdf")}`);
+  expect(dispositionName("отчёт.pdf")).toBe(
+    `filename="_____.pdf"; filename*=UTF-8''${encodeURIComponent("отчёт.pdf")}`,
+  );
   expect(dispositionName("")).toBe(`filename="file"; filename*=UTF-8''file`);
 });
 
 test("the disk store keeps nothing of a refused upload, and says why as a BlobError", async () => {
   const s = new DiskBlobStore(dir);
   // A BlobError still, after the write: the routes answer 413 for it and 500 for anything else.
-  expect(await rejection(s.put("x", sha(Buffer.from("big")), new Blob([Buffer.from("big")]).stream(), 2))).toSatisfy((e) => e instanceof BlobError && e.code === "too_large" && /at most 2 bytes/.test(e.message));
+  expect(await rejection(s.put("x", sha(Buffer.from("big")), new Blob([Buffer.from("big")]).stream(), 2))).toSatisfy(
+    (e) => e instanceof BlobError && e.code === "too_large" && /at most 2 bytes/.test(e.message),
+  );
   expect(await s.has("x", sha(Buffer.from("big")))).toBe(false);
 });
 
@@ -246,12 +301,25 @@ test("imageSize reads PNG, JPEG and the three kinds of WebP from their headers",
   expect(imageSize(png(256, 128))).toStrictEqual({ width: 256, height: 128 });
   expect(imageSize(jpeg(640, 480))).toStrictEqual({ width: 640, height: 480 });
   // Lossy: a frame tag, the start code, then 14-bit sizes.
-  expect(imageSize(webp("VP8 ", Buffer.from([0, 0, 0, 0x9d, 0x01, 0x2a, 0, 1, 0x80, 0])))).toStrictEqual({ width: 256, height: 128 });
+  expect(imageSize(webp("VP8 ", Buffer.from([0, 0, 0, 0x9d, 0x01, 0x2a, 0, 1, 0x80, 0])))).toStrictEqual({
+    width: 256,
+    height: 128,
+  });
   // Lossless: the signature, then width-1 and height-1 in 14 bits each.
   const bits = 255 | (127 << 14);
-  expect(imageSize(webp("VP8L", Buffer.from([0x2f, bits & 255, (bits >>> 8) & 255, (bits >>> 16) & 255, bits >>> 24, 0, 0, 0, 0, 0])))).toStrictEqual({ width: 256, height: 128 });
+  expect(
+    imageSize(
+      webp(
+        "VP8L",
+        Buffer.from([0x2f, bits & 255, (bits >>> 8) & 255, (bits >>> 16) & 255, bits >>> 24, 0, 0, 0, 0, 0]),
+      ),
+    ),
+  ).toStrictEqual({ width: 256, height: 128 });
   // Extended: flags, then width-1 and height-1 in 24 bits each; a bomb is just as short.
-  expect(imageSize(webp("VP8X", Buffer.concat([Buffer.alloc(4), u24le(16382), u24le(16382)])))).toStrictEqual({ width: 16383, height: 16383 });
+  expect(imageSize(webp("VP8X", Buffer.concat([Buffer.alloc(4), u24le(16382), u24le(16382)])))).toStrictEqual({
+    width: 16383,
+    height: 16383,
+  });
   expect(imageSize(gif(800, 600))).toStrictEqual({ width: 800, height: 600 });
   expect(imageSize(gif(1, 1, [0, 0, 640, 480], true))).toStrictEqual({ width: 640, height: 480 });
   expect(imageSize(avif([160, 120], [4000, 3000], [512, 512]))).toStrictEqual({ width: 4000, height: 3000 });

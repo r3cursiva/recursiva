@@ -3,7 +3,13 @@ import type { IssueGroup } from "@rsva/query";
 import type { Issue } from "@rsva/schema/models";
 import { columnIssues, columnOf, laneList, sameHeight } from "./board-lanes.ts";
 
-const g = (key: string, n: number): IssueGroup => ({ key, groupBy: "priority", name: key, ref: null, issues: Array.from({ length: n }, () => ({}) as Issue) });
+const g = (key: string, n: number): IssueGroup => ({
+  key,
+  groupBy: "priority",
+  name: key,
+  ref: null,
+  issues: Array.from({ length: n }, () => ({}) as Issue),
+});
 
 test("lanes are the union of sub-groups in first-seen order, counted across columns", () => {
   const lanes = laneList([{ subGroups: [g("high", 2), g("low", 1)] }, { subGroups: [g("none", 3), g("high", 4)] }, {}]);
@@ -15,7 +21,14 @@ test("lanes are the union of sub-groups in first-seen order, counted across colu
 });
 
 const issue = (id: string) => ({ id }) as Issue;
-const col = (key: string, ids: string[], subGroups?: IssueGroup[]): IssueGroup => ({ key, groupBy: "state", name: key, ref: null, issues: ids.map(issue), ...(subGroups && { subGroups }) });
+const col = (key: string, ids: string[], subGroups?: IssueGroup[]): IssueGroup => ({
+  key,
+  groupBy: "state",
+  name: key,
+  ref: null,
+  issues: ids.map(issue),
+  ...(subGroups && { subGroups }),
+});
 
 test("a column walks lane by lane in the board's lane order, each issue once", () => {
   const lane = (key: string, ids: string[]) => ({ ...col(key, ids), groupBy: "label" as const });

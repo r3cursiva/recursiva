@@ -25,10 +25,36 @@ export function useThisEndpoint(view: PushView): [string | null | undefined, (e:
 }
 
 /** The Push card: what this device can do, and the step that turns push on here. */
-export function PushCard({ view, prefs, endpoint, onChange }: { view: PushView; prefs: NotifyPrefs; endpoint: string | null | undefined; onChange: (v: PushView, endpoint?: string | null) => void }) {
+export function PushCard({
+  view,
+  prefs,
+  endpoint,
+  onChange,
+}: {
+  view: PushView;
+  prefs: NotifyPrefs;
+  endpoint: string | null | undefined;
+  onChange: (v: PushView, endpoint?: string | null) => void;
+}) {
   const [busy, setBusy] = useState(false);
-  const card = ({ state, status, text, action }: { state: boolean; status: string; text: ReactNode; action?: ReactNode }) => (
-    <Channel icon={<BellRingingIcon />} name="Push" state={<Dot on={state} />} status={status} {...(action ? { action } : {})}>
+  const card = ({
+    state,
+    status,
+    text,
+    action,
+  }: {
+    state: boolean;
+    status: string;
+    text: ReactNode;
+    action?: ReactNode;
+  }) => (
+    <Channel
+      icon={<BellRingingIcon />}
+      name="Push"
+      state={<Dot on={state} />}
+      status={status}
+      {...(action ? { action } : {})}
+    >
       {text}
     </Channel>
   );
@@ -36,11 +62,27 @@ export function PushCard({ view, prefs, endpoint, onChange }: { view: PushView; 
   const others = view.devices.length - (here ? 1 : 0);
   const elsewhere = others ? `On ${others === 1 ? "1 other device" : `${others} other devices`}` : "Off";
   if (!view.key) return card({ state: false, status: "Not set up", text: "Push is not set up on this server yet." });
-  if (here) return card({ state: true, status: others ? `This device and ${others} more` : "This device", text: `${instantSummary(prefs, "push")}.` });
+  if (here)
+    return card({
+      state: true,
+      status: others ? `This device and ${others} more` : "This device",
+      text: `${instantSummary(prefs, "push")}.`,
+    });
   const support = pushSupport();
-  if (support === "home-screen") return card({ state: false, status: elsewhere, text: "On iPhone and iPad, push comes to the app on the Home Screen: in Safari, Share › Add to Home Screen, then open recursiva from there." });
-  if (support === "no") return card({ state: false, status: elsewhere, text: "This browser does not take push notifications." });
-  if (pushBlocked()) return card({ state: false, status: elsewhere, text: "Notifications are blocked for this site. Allow them in the browser’s settings to turn push on." });
+  if (support === "home-screen")
+    return card({
+      state: false,
+      status: elsewhere,
+      text: "On iPhone and iPad, push comes to the app on the Home Screen: in Safari, Share › Add to Home Screen, then open recursiva from there.",
+    });
+  if (support === "no")
+    return card({ state: false, status: elsewhere, text: "This browser does not take push notifications." });
+  if (pushBlocked())
+    return card({
+      state: false,
+      status: elsewhere,
+      text: "Notifications are blocked for this site. Allow them in the browser’s settings to turn push on.",
+    });
   const turnOn = async () => {
     setBusy(true);
     try {
@@ -67,11 +109,24 @@ export function PushCard({ view, prefs, endpoint, onChange }: { view: PushView; 
 }
 
 /** The person's devices that take push: this one marked, each with Send a test and Remove. */
-export function PushDevices({ view, endpoint, onChange }: { view: PushView; endpoint: string | null | undefined; onChange: (v: PushView, endpoint?: string | null) => void }) {
+export function PushDevices({
+  view,
+  endpoint,
+  onChange,
+}: {
+  view: PushView;
+  endpoint: string | null | undefined;
+  onChange: (v: PushView, endpoint?: string | null) => void;
+}) {
   const now = useNow();
   const test = (id: string, name: string) =>
     testPush(id).then(
-      (r) => (onChange(r.view), notice.show(r.sent ? `Test sent to ${name}` : `${name} did not take it. Remove it and turn push on there again.`)),
+      (r) => (
+        onChange(r.view),
+        notice.show(
+          r.sent ? `Test sent to ${name}` : `${name} did not take it. Remove it and turn push on there again.`,
+        )
+      ),
       (e: unknown) => notice.show(errorText(e)),
     );
   const remove = (id: string, name: string, isThis: boolean) =>
@@ -97,7 +152,13 @@ export function PushDevices({ view, endpoint, onChange }: { view: PushView; endp
             }
             facts={`Added ${shortDate(d.createdAt)} · ${d.sentAt ? `last push ${timeAgo(d.sentAt, now)}` : "no push yet"}`}
             extra={
-              <Button variant="ghost" size="sm" className="shrink-0" aria-label={`Send a test to ${d.name}`} onClick={() => void test(d.id, d.name)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="shrink-0"
+                aria-label={`Send a test to ${d.name}`}
+                onClick={() => void test(d.id, d.name)}
+              >
                 {/* Short on a phone, where the device's name needs the room. */}
                 <span className="max-md:hidden">Send a test</span>
                 <span className="md:hidden">Test</span>
@@ -106,7 +167,8 @@ export function PushDevices({ view, endpoint, onChange }: { view: PushView; endp
             action="Remove"
             question={
               <>
-                <span className="font-semibold text-ink">Stop push to {isThis ? "this device" : d.name}?</span> Turn it on there again to get it back.
+                <span className="font-semibold text-ink">Stop push to {isThis ? "this device" : d.name}?</span> Turn it
+                on there again to get it back.
               </>
             }
             onConfirm={() => void remove(d.id, d.name, isThis)}

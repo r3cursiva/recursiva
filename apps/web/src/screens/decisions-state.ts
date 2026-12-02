@@ -44,13 +44,18 @@ interface Held {
 
 const readHeld = (): Held[] => {
   const v = readLocal(HELD);
-  return Array.isArray(v) ? (v as Held[]).filter((h) => h && typeof h.id === "string" && Date.now() - h.at < HELD_MS) : [];
+  return Array.isArray(v)
+    ? (v as Held[]).filter((h) => h && typeof h.id === "string" && Date.now() - h.at < HELD_MS)
+    : [];
 };
 
 /** Answers sent as the page closes, kept until a start finds them sent. */
 export function keepHeld(answers: { id: string; set: DecisionAnswer }[]): void {
   const ws = currentWs();
-  writeLocal(HELD, [...readHeld().filter((h) => !answers.some((a) => a.id === h.id)), ...answers.map((a) => ({ ws, id: a.id, set: a.set, at: Date.now() }))]);
+  writeLocal(HELD, [
+    ...readHeld().filter((h) => !answers.some((a) => a.id === h.id)),
+    ...answers.map((a) => ({ ws, id: a.id, set: a.set, at: Date.now() })),
+  ]);
 }
 
 /** Sends the kept answers whose questions are open in this workspace's copy, and forgets them. */
@@ -60,12 +65,14 @@ function sendHeld(): void {
   const ws = currentWs();
   const sent = held.filter((h) => h.ws === ws && store.decisions.get(h.id)?.status === "open");
   for (const h of sent) store.answerDecision(h.id, h.set);
-  if (sent.length || held.length !== (readLocal(HELD) as unknown[] | null)?.length) writeLocal(HELD, held.filter((h) => !sent.includes(h)));
+  if (sent.length || held.length !== (readLocal(HELD) as unknown[] | null)?.length)
+    writeLocal(
+      HELD,
+      held.filter((h) => !sent.includes(h)),
+    );
 }
 
 // When open questions arrive (the snapshot, a delta), the kept answers to them go.
-reaction(
-  () => [...store.decisions.values()].filter((d) => d.status === "open").length,
-  sendHeld,
-  { fireImmediately: true },
-);
+reaction(() => [...store.decisions.values()].filter((d) => d.status === "open").length, sendHeld, {
+  fireImmediately: true,
+});

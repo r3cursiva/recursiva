@@ -57,7 +57,8 @@ const DARK: typeof LIGHT = {
 };
 type Tone = keyof typeof LIGHT;
 
-const rules = (tones: Tone[], prefix: string, property: string) => tones.map((t) => `.${prefix}-${t}{${property}:${DARK[t]}!important}`).join("");
+const rules = (tones: Tone[], prefix: string, property: string) =>
+  tones.map((t) => `.${prefix}-${t}{${property}:${DARK[t]}!important}`).join("");
 const DARK_CSS =
   ":root{color-scheme:light dark}@media (prefers-color-scheme:dark){" +
   rules(["well", "ground", "panel", "inverse", "input"], "bg", "background-color") +
@@ -76,10 +77,12 @@ const layoutTable = new Html('role="presentation" cellpadding="0" cellspacing="0
 
 const fg = (t: Tone) => html`c-${t}`;
 
-export const para = (content: Part): Html => html`<p class="${fg("ink2")}" style="margin:0;font-size:14.5px;line-height:1.55;color:${LIGHT.ink2}">${content}</p>`;
+export const para = (content: Part): Html =>
+  html`<p class="${fg("ink2")}" style="margin:0;font-size:14.5px;line-height:1.55;color:${LIGHT.ink2}">${content}</p>`;
 
 /** A name or a fact inside a paragraph. */
-export const strong = (content: Part): Html => html`<b class="${fg("ink")}" style="font-weight:500;color:${LIGHT.ink}">${content}</b>`;
+export const strong = (content: Part): Html =>
+  html`<b class="${fg("ink")}" style="font-weight:500;color:${LIGHT.ink}">${content}</b>`;
 
 /** Keys, addresses and links. */
 export const mono = (content: Part): Html => html`<span style="font-family:${MONO};font-size:.86em">${content}</span>`;
@@ -99,7 +102,8 @@ export function quote(text: string): Html {
 }
 
 /** A section's heading inside a mail with several (a digest). */
-export const heading = (text: string): Html => html`<h2 class="${fg("ink")}" style="margin:6px 0 0;font-size:15px;font-weight:600;color:${LIGHT.ink}">${text}</h2>`;
+export const heading = (text: string): Html =>
+  html`<h2 class="${fg("ink")}" style="margin:6px 0 0;font-size:15px;font-weight:600;color:${LIGHT.ink}">${text}</h2>`;
 
 /** Issues as rows: the key, the title as a link, and a line under it (what happened, by whom). */
 export function issueList(rows: { key: string; title: string; link: string; line?: string }[]): Html {
@@ -128,7 +132,14 @@ export function codeCells(code: string): Html {
 }
 
 /** Nov 2, 09:12 UTC: the server knows no one's time zone yet. */
-const WHEN = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
+const WHEN = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "UTC",
+});
 
 /**
  * A time in UTC as mails show it, "Nov 3, 09:22 UTC", and its clock alone, "09:22 UTC". Put together from the parts:
@@ -171,7 +182,9 @@ function logo(origin: string): Html | null {
 
 function header(p: Page): Html {
   const tile = html`<span style="display:inline-block;width:16px;line-height:16px;margin-right:7px;border-radius:4px;background-color:#2f6f6a;color:#ffffff;text-align:center;font-family:${SANS};font-size:10px;font-weight:600">${p.workspace?.[0]?.toUpperCase()}</span>`;
-  const workspace = p.workspace ? html`<td class="${fg("ink3")}" align="right" style="font-family:${MONO};font-size:11.5px;color:${LIGHT.ink3}">${tile}${p.workspace}</td>` : null;
+  const workspace = p.workspace
+    ? html`<td class="${fg("ink3")}" align="right" style="font-family:${MONO};font-size:11.5px;color:${LIGHT.ink3}">${tile}${p.workspace}</td>`
+    : null;
   return html`<td class="pad bd-rule" style="padding:17px 32px;border-bottom:1px solid ${LIGHT.rule}"><table ${layoutTable} width="100%"><tr>${logo(p.origin)}<td class="${fg("ink")}" style="font-size:15px;font-weight:600;letter-spacing:-0.01em;color:${LIGHT.ink}">recursiva</td>${workspace}</tr></table></td>`;
 }
 

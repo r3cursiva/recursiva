@@ -47,7 +47,6 @@ const SCREENS: Screen[] = [
   { name: "palette", path: `${WS}/projects/WEB/issues`, act: (p) => p.keyboard.press("Control+k") },
 ];
 
-
 async function settle(p: Page, path: string, act?: Screen["act"], wide?: boolean): Promise<void> {
   await p.goto(process.env.DEMO_BASE + path);
   await p.waitForLoadState("networkidle").catch(() => {});
@@ -67,7 +66,12 @@ async function settle(p: Page, path: string, act?: Screen["act"], wide?: boolean
   await p.mouse.move(0, 0);
 }
 
-async function context(browser: Browser, scheme: Scheme, o: { width: number; height: number; scale: number; phone?: boolean; video?: string }, session: string): Promise<BrowserContext> {
+async function context(
+  browser: Browser,
+  scheme: Scheme,
+  o: { width: number; height: number; scale: number; phone?: boolean; video?: string },
+  session: string,
+): Promise<BrowserContext> {
   const ctx = await browser.newContext({
     viewport: { width: o.width, height: o.height },
     deviceScaleFactor: o.scale,
@@ -94,8 +98,11 @@ async function phonePair(scheme: Scheme): Promise<void> {
   const ground = scheme === "dark" ? "#0b0b0c" : "#ece9e2";
   const frame = scheme === "dark" ? "0 0 0 1px #2c2c2e, 0 24px 60px #000a" : "0 0 0 1px #d6d2c8, 0 24px 60px #3a2f1a22";
   const sheet = await browser.newPage({ viewport: { width: 1270, height: 760 } });
-  const img = (b64: string) => `<img src="data:image/png;base64,${b64}" style="height:672px;border-radius:34px;box-shadow:${frame}">`;
-  await sheet.setContent(`<body style="margin:0;height:760px;background:${ground};display:flex;gap:72px;align-items:center;justify-content:center">${shots.map(img).join("")}</body>`);
+  const img = (b64: string) =>
+    `<img src="data:image/png;base64,${b64}" style="height:672px;border-radius:34px;box-shadow:${frame}">`;
+  await sheet.setContent(
+    `<body style="margin:0;height:760px;background:${ground};display:flex;gap:72px;align-items:center;justify-content:center">${shots.map(img).join("")}</body>`,
+  );
   await sheet.screenshot({ path: join(OUT, "gallery", `phone-${scheme}.png`) });
   await sheet.close();
   console.log(`phone-${scheme}`);
@@ -128,11 +135,31 @@ async function walk(): Promise<void> {
   await beat(1200);
   await ctx.close();
   const [src] = new Bun.Glob("*.webm").scanSync({ cwd: tmp, absolute: true });
-  const ff = (...args: string[]) => exec(["ffmpeg", "-v", "error", "-y", "-ss", trim.toFixed(2), "-i", src!, "-t", "10", ...args], { stdout: "inherit" });
-  ff("-vf", "scale=1270:-2", "-c:v", "libx264", "-crf", "30", "-pix_fmt", "yuv420p", "-an", join(OUT, "navigation.mp4"));
-  ff("-vf", "fps=10,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4", join(OUT, "navigation.gif"));
+  const ff = (...args: string[]) =>
+    exec(["ffmpeg", "-v", "error", "-y", "-ss", trim.toFixed(2), "-i", src!, "-t", "10", ...args], {
+      stdout: "inherit",
+    });
+  ff(
+    "-vf",
+    "scale=1270:-2",
+    "-c:v",
+    "libx264",
+    "-crf",
+    "30",
+    "-pix_fmt",
+    "yuv420p",
+    "-an",
+    join(OUT, "navigation.mp4"),
+  );
+  ff(
+    "-vf",
+    "fps=10,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4",
+    join(OUT, "navigation.gif"),
+  );
   rmSync(tmp, { recursive: true, force: true });
-  console.log(`navigation: ${(Date.now() - began) / 1000 | 0}s recorded, ${(Bun.file(join(OUT, "navigation.gif")).size / 1e6).toFixed(1)} MB gif`);
+  console.log(
+    `navigation: ${((Date.now() - began) / 1000) | 0}s recorded, ${(Bun.file(join(OUT, "navigation.gif")).size / 1e6).toFixed(1)} MB gif`,
+  );
 }
 
 const wanted = (name: string) => !ONLY || ONLY.includes(name);

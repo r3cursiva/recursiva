@@ -35,12 +35,22 @@ test("the inbox for a token: the browser's lines by key, read, unread and archiv
   const me = await body<{ issues: { assignees: string[] }[] }>(owner(api("/issues?q=assignee:me&limit=1")));
   const email = me.issues[0]?.assignees[0];
   expect(email, "the fixture's owner has issues").toBeTruthy();
-  const { key } = await body<{ key: string }>(agent(api("/issues"), { method: "POST", body: JSON.stringify({ project: "CORE", title: "For the owner's inbox", assignees: [email] }) }));
+  const { key } = await body<{ key: string }>(
+    agent(api("/issues"), {
+      method: "POST",
+      body: JSON.stringify({ project: "CORE", title: "For the owner's inbox", assignees: [email] }),
+    }),
+  );
 
   const before = await inbox();
   const line = before.lines.find((l) => l.key === key);
   if (!line) expect.unreachable(JSON.stringify(before.lines.slice(0, 3)));
-  expect([line.title, line.kind, line.unread, line.snoozedUntil]).toStrictEqual(["For the owner's inbox", "assigned", true, null]);
+  expect([line.title, line.kind, line.unread, line.snoozedUntil]).toStrictEqual([
+    "For the owner's inbox",
+    "assigned",
+    true,
+    null,
+  ]);
   expect(line.by ?? "").toMatch(/@/);
   expect(before.lines[0]!.key, "newest first").toBe(key);
 
@@ -51,7 +61,10 @@ test("the inbox for a token: the browser's lines by key, read, unread and archiv
   await mark({ unread: [key] });
   expect((await inbox()).lines.find((l) => l.key === key)!.unread).toBe(true);
   await mark({ archive: [key] });
-  expect((await inbox()).lines.find((l) => l.key === key), "archived: out until something new").toBe(undefined);
+  expect(
+    (await inbox()).lines.find((l) => l.key === key),
+    "archived: out until something new",
+  ).toBe(undefined);
 
   await agent(api(`/issues/${key}/comments`), { method: "POST", body: JSON.stringify({ body: "Back in your inbox" }) });
   const back = (await inbox()).lines.find((l) => l.key === key);
@@ -60,11 +73,21 @@ test("the inbox for a token: the browser's lines by key, read, unread and archiv
   expect(await body(mark({ read: "all" }))).toStrictEqual({ ok: true, marked: (await inbox()).lines.length });
   expect((await inbox()).unread).toBe(0);
 
-  for (const [b, status] of [[{}, 400], [{ read: [key], archive: [key] }, 400], [{ read: [] }, 400], [{ read: "some" }, 400], [{ read: ["CORE-999999"] }, 400]] as const) {
+  for (const [b, status] of [
+    [{}, 400],
+    [{ read: [key], archive: [key] }, 400],
+    [{ read: [] }, 400],
+    [{ read: "some" }, 400],
+    [{ read: ["CORE-999999"] }, 400],
+  ] as const) {
     const r = await mark(b);
     expect(r.status, JSON.stringify(b)).toBe(status);
   }
-  expect((await body<{ message: string }>(mark({ read: ["CORE-999999"] }))).message).toMatch(/nothing in your inbox for CORE-999999/);
-  expect((await mark({ read: "all" }, ownerRead)).status, "a read-only token reads the inbox but marks nothing").toBe(403);
+  expect((await body<{ message: string }>(mark({ read: ["CORE-999999"] }))).message).toMatch(
+    /nothing in your inbox for CORE-999999/,
+  );
+  expect((await mark({ read: "all" }, ownerRead)).status, "a read-only token reads the inbox but marks nothing").toBe(
+    403,
+  );
   expect((await ownerRead(api("/inbox"))).status).toBe(200);
 });

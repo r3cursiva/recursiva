@@ -23,7 +23,8 @@ import { Link } from "../link.tsx";
  */
 const CARD =
   "flex flex-col md:gap-0.5 framed:rounded-(--float-radius) framed:border framed:border-rule-soft framed:bg-panel framed:px-3.5 framed:pb-1.5";
-const CARD_HEAD = "framed:-mx-3.5 framed:mb-1 framed:h-[38px] framed:border-b framed:border-rule-soft framed:pr-2 framed:pl-3.5";
+const CARD_HEAD =
+  "framed:-mx-3.5 framed:mb-1 framed:h-[38px] framed:border-b framed:border-rule-soft framed:pr-2 framed:pl-3.5";
 
 export function PanelSection({
   label,
@@ -50,7 +51,13 @@ export function PanelSection({
 }) {
   return (
     <section aria-label={label} className={cn(CARD, empty && "md:hidden", className)}>
-      <PanelHeader label={label} count={count} after={after} action={action} className={cn(CARD_HEAD, noPhoneHeader && "max-md:hidden")} />
+      <PanelHeader
+        label={label}
+        count={count}
+        after={after}
+        action={action}
+        className={cn(CARD_HEAD, noPhoneHeader && "max-md:hidden")}
+      />
       {children}
     </section>
   );
@@ -133,46 +140,74 @@ export const LinkedIssueRow = observer(function LinkedIssueRow({
   return (
     <li className={className}>
       <div className="group/sub flex h-[34px] items-center gap-2.5 md:row-plate max-md:h-11">
-      {why && <span className="w-[76px] shrink-0 text-[12px] text-ink-3 max-md:w-[74px]">{why}</span>}
-      <StatePicker
-        projectId={issue.projectId}
-        value={issue.stateId}
-        onChange={(stateId) => store.updateIssue(issue.id, { stateId })}
-        trigger={
-          <Button variant="ghost" size="icon-sm" aria-label={`State: ${state?.name ?? "none"}`} title={state?.name} className="max-md:-mx-1.5 max-md:size-8">
-            {state && <StateGlyph state={state} />}
-          </Button>
-        }
-      />
-      <Link href={href} className="flex min-w-0 flex-1 items-center gap-2.5 outline-none max-md:self-stretch">
-        <span className="shrink-0 font-mono text-[11.5px] text-ink-3 md:min-w-[66px] max-md:order-1">{store.issueKey(issue)}</span>
-        <span className={cn("truncate text-[13px] max-md:min-w-0 max-md:flex-1 max-md:text-[14px]", isClosedGroup(state?.group) && "text-ink-3")}>{issue.title}</span>
-      </Link>
-      {!why && assignees.length > 0 && (
-        <span className="max-md:hidden">
-          <UserAvatarStack people={assignees} />
-        </span>
-      )}
-      {!why && (
-        <span title={priorityTitle(issue.priority)} className="grid max-md:hidden">
-          <PriorityIcon priority={issue.priority} />
-        </span>
-      )}
-      <RemoveButton label={removeLabel(store.issueKey(issue))} onClick={onRemove} />
+        {why && <span className="w-[76px] shrink-0 text-[12px] text-ink-3 max-md:w-[74px]">{why}</span>}
+        <StatePicker
+          projectId={issue.projectId}
+          value={issue.stateId}
+          onChange={(stateId) => store.updateIssue(issue.id, { stateId })}
+          trigger={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`State: ${state?.name ?? "none"}`}
+              title={state?.name}
+              className="max-md:-mx-1.5 max-md:size-8"
+            >
+              {state && <StateGlyph state={state} />}
+            </Button>
+          }
+        />
+        <Link href={href} className="flex min-w-0 flex-1 items-center gap-2.5 outline-none max-md:self-stretch">
+          <span className="shrink-0 font-mono text-[11.5px] text-ink-3 md:min-w-[66px] max-md:order-1">
+            {store.issueKey(issue)}
+          </span>
+          <span
+            className={cn(
+              "truncate text-[13px] max-md:min-w-0 max-md:flex-1 max-md:text-[14px]",
+              isClosedGroup(state?.group) && "text-ink-3",
+            )}
+          >
+            {issue.title}
+          </span>
+        </Link>
+        {!why && assignees.length > 0 && (
+          <span className="max-md:hidden">
+            <UserAvatarStack people={assignees} />
+          </span>
+        )}
+        {!why && (
+          <span title={priorityTitle(issue.priority)} className="grid max-md:hidden">
+            <PriorityIcon priority={issue.priority} />
+          </span>
+        )}
+        <RemoveButton label={removeLabel(store.issueKey(issue))} onClick={onRemove} />
       </div>
     </li>
   );
 });
 
 /** A row's icon button: it shows on the row's hover or focus, and always under a finger; 44 px on a phone. */
-export function RowButton({ label, onClick, className, children }: { label: string; onClick: () => void; className?: string; children: ReactNode }) {
+export function RowButton({
+  label,
+  onClick,
+  className,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     <Button
       variant="ghost"
       size="icon-xs"
       aria-label={label}
       title={label}
-      className={cn("opacity-0 group-hover/sub:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 max-md:-my-1 max-md:size-11 max-md:text-ink-3 max-md:opacity-100", className)}
+      className={cn(
+        "opacity-0 group-hover/sub:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 max-md:-my-1 max-md:size-11 max-md:text-ink-3 max-md:opacity-100",
+        className,
+      )}
       onClick={onClick}
     >
       {children}
@@ -181,7 +216,15 @@ export function RowButton({ label, onClick, className, children }: { label: stri
 }
 
 /** × that takes a row off its block, at the row's end. */
-export function RemoveButton({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
+export function RemoveButton({
+  label,
+  onClick,
+  className,
+}: {
+  label: string;
+  onClick: () => void;
+  className?: string;
+}) {
   return (
     <RowButton label={label} onClick={onClick} className={cn("max-md:-mr-3", className)}>
       <XIcon />

@@ -21,7 +21,17 @@ const UpdateCard = chunkWhen("UpdateCard", updateCard);
 const tab =
   "relative flex h-(--tabbar) min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] leading-none text-ink-3 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current=page]:font-semibold aria-[current=page]:text-ink active:[&_svg]:scale-[.88] [&_svg]:size-[22px] [&_svg]:transition-transform [&_svg]:duration-150 [&_svg]:ease-bounce";
 
-function TabLink({ href, current, label, children }: { href: string; current: boolean; label: string; children: ReactNode }) {
+function TabLink({
+  href,
+  current,
+  label,
+  children,
+}: {
+  href: string;
+  current: boolean;
+  label: string;
+  children: ReactNode;
+}) {
   return (
     <Link href={href} aria-current={current ? "page" : undefined} aria-label={label} className={tab}>
       {children}
@@ -33,7 +43,9 @@ function TabLink({ href, current, label, children }: { href: string; current: bo
 function tabOf(route: typeof router.route): "inbox" | "myWork" | "projects" | null {
   if (route.name === "inbox") return "inbox";
   if (route.name === "myWork") return "myWork";
-  return "projectKey" in route || route.name === "projects" || route.name === "views" || route.name === "view" ? "projects" : null;
+  return "projectKey" in route || route.name === "projects" || route.name === "views" || route.name === "view"
+    ? "projects"
+    : null;
 }
 
 export const TabBar = observer(function TabBar({ ws }: { ws: string }) {
@@ -51,7 +63,7 @@ export const TabBar = observer(function TabBar({ ws }: { ws: string }) {
     <nav
       aria-label="Main"
       data-tabbar
-      className="relative z-30 flex shrink-0 border-t bg-panel px-1.5 pb-(--safe-bottom) md:hidden in-[[data-keyboard]]:hidden"
+      className="relative z-30 flex shrink-0 border-t bg-panel px-1.5 pb-(--safe-bottom) in-[[data-keyboard]]:hidden md:hidden"
       hidden={route.name === "listIssue" || route.name === "browse"}
     >
       <UpdateCard className="inset-x-2.5 bottom-[calc(100%+10px)]" />

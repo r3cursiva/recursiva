@@ -4,12 +4,28 @@
 // by the guard (guard.ts), and a cookie-authenticated write without an Origin header is refused here (requireActor).
 // Browsers send Origin on every POST, PATCH and DELETE and on WebSocket, so a token in the page is not needed
 // (docs/decisions/0009-sign-in.md).
-import { DEMO, type AccountMe, type AccountSecurity, type DemoInfo, type TerminalCode, type TerminalSession } from "@rsva/protocol";
+import {
+  DEMO,
+  type AccountMe,
+  type AccountSecurity,
+  type DemoInfo,
+  type TerminalCode,
+  type TerminalSession,
+} from "@rsva/protocol";
 import { enterDemo } from "../demo/demo.ts";
 import { demoMode } from "../demo/mode.ts";
 import { z } from "zod";
 import { accountPatch, readSettings, updateAccount } from "./account.ts";
-import { authenticate, authenticateFrom, clearedCookies, deviceCookie, deviceToken, needsOrigin, sessionCookies, type Actor } from "./actor.ts";
+import {
+  authenticate,
+  authenticateFrom,
+  clearedCookies,
+  deviceCookie,
+  deviceToken,
+  needsOrigin,
+  sessionCookies,
+  type Actor,
+} from "./actor.ts";
 import { deviceName } from "./device.ts";
 import { checkDevice } from "./devices.ts";
 import { confirmEmailChange, requestEmailChange, revertEmailChange, REVERT_SECRET } from "./email-change.ts";
@@ -19,8 +35,24 @@ import { Limiter, RateLimited } from "./limits.ts";
 import { newSignInMail, passkeyMail } from "../mail/emails.ts";
 import { linkOrigin, type Mailer } from "./mail.ts";
 import type { TelegramApi } from "../telegram/api.ts";
-import { deletePasskey, finishLogin, finishRegistration, listPasskeys, loginOptions, registrationOptions, type RelyingParty } from "./passkeys.ts";
-import { createSession, endOtherSessions, endSession, FRESH_MS, listSessions, sessionByHandle, type SignInMethod } from "./sessions.ts";
+import {
+  deletePasskey,
+  finishLogin,
+  finishRegistration,
+  listPasskeys,
+  loginOptions,
+  registrationOptions,
+  type RelyingParty,
+} from "./passkeys.ts";
+import {
+  createSession,
+  endOtherSessions,
+  endSession,
+  FRESH_MS,
+  listSessions,
+  sessionByHandle,
+  type SignInMethod,
+} from "./sessions.ts";
 import { issueTerminalCode, redeemTerminalCode } from "./terminal.ts";
 import { perToken } from "./tokens.ts";
 import { WebAuthnError, type AssertionJSON, type RegistrationJSON } from "./webauthn.ts";
@@ -31,7 +63,6 @@ import { closeSockets } from "../sync/socket.ts";
 import type { Registrar } from "../http/app.ts";
 import type { Ctx, RouteSpec, Step } from "../http/route.ts";
 import { answer } from "../http/reply.ts";
-
 
 const MIN = 60_000;
 
@@ -59,7 +90,8 @@ function freshSignIn(req: Ctx, what: string): void {
  * protection, not new access.
  */
 export function freshBrowser(req: Ctx, what: string): void {
-  if (req.actor!.terminal || req.actor!.header) throw new HttpError(403, "forbidden", `Only the browser can ${what}: open Settings › Security there.`);
+  if (req.actor!.terminal || req.actor!.header)
+    throw new HttpError(403, "forbidden", `Only the browser can ${what}: open Settings › Security there.`);
   freshSignIn(req, what);
 }
 
@@ -91,8 +123,10 @@ function requireActor(opts: { sessionOnly?: boolean; hidden?: boolean } = {}): S
       if (opts.hidden) return answer(404, { error: "not_found" });
       throw new HttpError(401, "unauthorized", "sign in first");
     }
-    if (actor.token && !perToken.take(actor.token.id)) throw new RateLimited(perToken.retryAfter(actor.token.id), "too many requests for this token");
-    if (opts.sessionOnly && actor.via !== "session") throw new HttpError(403, "forbidden", "only a signed-in person can do this, not a token");
+    if (actor.token && !perToken.take(actor.token.id))
+      throw new RateLimited(perToken.retryAfter(actor.token.id), "too many requests for this token");
+    if (opts.sessionOnly && actor.via !== "session")
+      throw new HttpError(403, "forbidden", "only a signed-in person can do this, not a token");
     if (needsOrigin(actor) && req.method !== "GET" && req.method !== "HEAD" && !req.headers.origin)
       throw new HttpError(403, "forbidden_origin", "a browser write needs an Origin header");
     req.actor = actor;
@@ -100,7 +134,9 @@ function requireActor(opts: { sessionOnly?: boolean; hidden?: boolean } = {}): S
 }
 
 /** The spec of a route for the signed-in only (requireActor). */
-export const signedIn = (opts: { sessionOnly?: boolean; hidden?: boolean } = {}): RouteSpec => ({ pre: requireActor(opts) });
+export const signedIn = (opts: { sessionOnly?: boolean; hidden?: boolean } = {}): RouteSpec => ({
+  pre: requireActor(opts),
+});
 
 /** The page a passkey ceremony runs on; a 400 without an Origin. The guard has already checked the Origin. */
 function relyingParty(req: Ctx): RelyingParty {
@@ -114,8 +150,17 @@ function passkeyFailed(e: unknown): never {
   throw e instanceof WebAuthnError ? new HttpError(400, "passkey_failed", e.message) : e;
 }
 
-const base64url = z.string().max(16_384).regex(/^[A-Za-z0-9_-]*$/);
-const assertion = z.object({ id: base64url, clientDataJSON: base64url, authenticatorData: base64url, signature: base64url, userHandle: base64url.nullish() });
+const base64url = z
+  .string()
+  .max(16_384)
+  .regex(/^[A-Za-z0-9_-]*$/);
+const assertion = z.object({
+  id: base64url,
+  clientDataJSON: base64url,
+  authenticatorData: base64url,
+  signature: base64url,
+  userHandle: base64url.nullish(),
+});
 const registration = z.object({
   id: base64url,
   clientDataJSON: base64url,
@@ -144,7 +189,10 @@ export function registerAuthRoutes(app: Registrar, mailer: Mailer, telegram: Tel
   const codesByPerson = new Limiter(5, 60 * MIN);
 
   async function me(userId: string): Promise<AccountMe["user"]> {
-    const [u] = await db.select({ id: schema.user.id, email: schema.user.email, name: schema.user.name }).from(schema.user).where(eq(schema.user.id, userId));
+    const [u] = await db
+      .select({ id: schema.user.id, email: schema.user.email, name: schema.user.name })
+      .from(schema.user)
+      .where(eq(schema.user.id, userId));
     return u!;
   }
 
@@ -166,13 +214,24 @@ export function registerAuthRoutes(app: Registrar, mailer: Mailer, telegram: Tel
     const passkeys = (await listPasskeys(userId)).length;
     // A browser this person has not signed in from (devices.ts): they hear of it, always (PLNR-252).
     if (device.isNew) {
-      const notice = { to: u.email, device: deviceName(req.headers["user-agent"]), method, ip: req.ip, origin: linkOrigin(req.headers.origin) };
+      const notice = {
+        to: u.email,
+        device: deviceName(req.headers["user-agent"]),
+        method,
+        ip: req.ip,
+        origin: linkOrigin(req.headers.origin),
+      };
       void mailer(newSignInMail(notice)).catch((e: unknown) => req.log.error(e, "new sign-in notice not sent"));
     }
     return answer(
       200,
       { user: u, passkeys, mayCreateWorkspaces: await mayCreateWorkspaces(u.email) },
-      { "set-cookie": [...sessionCookies(s.token, s.expiresAt, req.headers.origin), deviceCookie(device.token, req.headers.origin)] },
+      {
+        "set-cookie": [
+          ...sessionCookies(s.token, s.expiresAt, req.headers.origin),
+          deviceCookie(device.token, req.headers.origin),
+        ],
+      },
     );
   }
 
@@ -201,7 +260,9 @@ export function registerAuthRoutes(app: Registrar, mailer: Mailer, telegram: Tel
     limit(codesByIp, clientKey(req.ip));
     limit(codesByEmail, body.email.toLowerCase());
     const asker = { device: deviceToken(req.headers), browser: deviceName(req.headers["user-agent"]), ip: req.ip };
-    void requestCode(body.email, mailer, linkOrigin(req.headers.origin), telegram && { api: telegram, asker }).catch((e: unknown) => req.log.error(e, "sign-in code not sent"));
+    void requestCode(body.email, mailer, linkOrigin(req.headers.origin), telegram && { api: telegram, asker }).catch(
+      (e: unknown) => req.log.error(e, "sign-in code not sent"),
+    );
     return answer(204);
   });
 
@@ -212,7 +273,12 @@ export function registerAuthRoutes(app: Registrar, mailer: Mailer, telegram: Tel
     limit(verifyByIp, clientKey(req.ip));
     limit(verifyByEmailIp, `${body.email.toLowerCase()}\n${clientKey(req.ip)}`);
     const r = await verifyCode(body.email, body.code);
-    if ("error" in r) throw new HttpError(400, r.error, r.error === "expired_code" ? "The code has expired. Ask for a new one." : "Wrong code.");
+    if ("error" in r)
+      throw new HttpError(
+        400,
+        r.error,
+        r.error === "expired_code" ? "The code has expired. Ask for a new one." : "Wrong code.",
+      );
     return signIn(req, r.userId, "code");
   });
 
@@ -241,7 +307,8 @@ export function registerAuthRoutes(app: Registrar, mailer: Mailer, telegram: Tel
     limit(passkeysByIp, clientKey(req.ip));
     const body = parse(z.object({ credential: assertion }), req.body);
     const userId = await finishLogin(body.credential as AssertionJSON, rp).catch(passkeyFailed);
-    if (!(await maySignIn(userId))) throw new HttpError(403, "forbidden", "this account is not a member of any workspace");
+    if (!(await maySignIn(userId)))
+      throw new HttpError(403, "forbidden", "this account is not a member of any workspace");
     return signIn(req, userId, "passkey");
   });
 
@@ -251,7 +318,12 @@ export function registerAuthRoutes(app: Registrar, mailer: Mailer, telegram: Tel
   app.get("/auth/me", session, async (req): Promise<AccountMe> => {
     const { userId } = req.actor!;
     const u = await me(userId);
-    return { user: u, passkeys: await listPasskeys(userId), mayCreateWorkspaces: await mayCreateWorkspaces(u.email), settings: await readSettings(userId) };
+    return {
+      user: u,
+      passkeys: await listPasskeys(userId),
+      mayCreateWorkspaces: await mayCreateWorkspaces(u.email),
+      settings: await readSettings(userId),
+    };
   });
 
   // Settings › Profile: the name, the time zone, the first day of the week. The address changes by the steps below.
@@ -283,12 +355,21 @@ export function registerAuthRoutes(app: Registrar, mailer: Mailer, telegram: Tel
     const { userId } = req.actor!;
     limit(verifyByIp, clientKey(req.ip));
     limit(verifyByEmailIp, `${userId}\n${clientKey(req.ip)}`);
-    const r = await confirmEmailChange(userId, body.code, req.headers["user-agent"] ?? "", linkOrigin(req.headers.origin));
+    const r = await confirmEmailChange(
+      userId,
+      body.code,
+      req.headers["user-agent"] ?? "",
+      linkOrigin(req.headers.origin),
+    );
     if ("error" in r)
       throw new HttpError(
         400,
         r.error,
-        r.error === "expired_code" ? "The code has expired. Ask for a new one." : r.error === "email_taken" ? "That address has an account now. Pick another." : "Wrong code.",
+        r.error === "expired_code"
+          ? "The code has expired. Ask for a new one."
+          : r.error === "email_taken"
+            ? "That address has an account now. Pick another."
+            : "Wrong code.",
       );
     void mailer(r.mail).catch((e: unknown) => req.log.error(e, "email change notice not sent"));
     return { user: await me(userId) };
@@ -305,7 +386,9 @@ export function registerAuthRoutes(app: Registrar, mailer: Mailer, telegram: Tel
       throw new HttpError(
         400,
         r.error,
-        r.error === "email_taken" ? "That address has another account now, so it can't be put back. Ask the admin of your workspace." : "This link no longer works.",
+        r.error === "email_taken"
+          ? "That address has another account now, so it can't be put back. Ask the admin of your workspace."
+          : "This link no longer works.",
       );
     for (const id of r.ended) closeSockets(id);
     if (r.mail) void mailer(r.mail).catch((e: unknown) => req.log.error(e, "email revert notice not sent"));
@@ -335,9 +418,14 @@ export function registerAuthRoutes(app: Registrar, mailer: Mailer, telegram: Tel
     const body = parse(z.object({ code: z.string().trim().max(100) }), req.body);
     limit(terminalByIp, clientKey(req.ip));
     const r = await redeemTerminalCode(body.code);
-    if (!r) throw new HttpError(400, "invalid_code", "This code no longer works: show a new one in Settings › Security.");
+    if (!r)
+      throw new HttpError(400, "invalid_code", "This code no longer works: show a new one in Settings › Security.");
     const s = await createSession(r.userId, "cli", req.headers["user-agent"], r.signedInAt);
-    return { session: s.token, expiresAt: s.expiresAt.toISOString(), user: await me(r.userId) } satisfies TerminalSession;
+    return {
+      session: s.token,
+      expiresAt: s.expiresAt.toISOString(),
+      user: await me(r.userId),
+    } satisfies TerminalSession;
   });
 
   app.get("/auth/security", session, async (req): Promise<AccountSecurity> => ({
@@ -352,7 +440,8 @@ export function registerAuthRoutes(app: Registrar, mailer: Mailer, telegram: Tel
   app.delete<{ Params: { id: string } }>("/auth/sessions/:id", session, async (req) => {
     const s = await sessionByHandle(req.actor!.userId, req.params.id);
     if (!s) throw new HttpError(404, "not_found", "no such session");
-    if (s.id === req.actor!.credentialId) throw new HttpError(400, "current_session", "this is the session in use: sign out instead");
+    if (s.id === req.actor!.credentialId)
+      throw new HttpError(400, "current_session", "this is the session in use: sign out instead");
     if (s.createdAt > req.actor!.signedInAt!) freshSignIn(req, "sign out a newer session");
     await endSession(s.id);
     closeSockets(s.id);
@@ -365,7 +454,8 @@ export function registerAuthRoutes(app: Registrar, mailer: Mailer, telegram: Tel
     const fresh = isFresh(req.actor!);
     const gone = await endOtherSessions(userId, credentialId, fresh ? undefined : req.actor!.signedInAt);
     for (const id of gone) closeSockets(id);
-    if (!fresh && (await listSessions(userId, credentialId)).some((s) => !s.current)) freshSignIn(req, "sign out newer sessions");
+    if (!fresh && (await listSessions(userId, credentialId)).some((s) => !s.current))
+      freshSignIn(req, "sign out newer sessions");
     return { ended: gone.length };
   });
 
@@ -379,15 +469,32 @@ export function registerAuthRoutes(app: Registrar, mailer: Mailer, telegram: Tel
   app.post<{ Body: unknown }>("/auth/passkeys", session, async (req) => {
     const rp = relyingParty(req);
     const body = parse(z.object({ credential: registration, name: z.string().max(100).optional() }), req.body);
-    const added = await finishRegistration(req.actor!.userId, body.credential as RegistrationJSON, body.name ?? deviceName(req.headers["user-agent"]), rp).catch(passkeyFailed);
+    const added = await finishRegistration(
+      req.actor!.userId,
+      body.credential as RegistrationJSON,
+      body.name ?? deviceName(req.headers["user-agent"]),
+      rp,
+    ).catch(passkeyFailed);
     // The account's owner hears of every new key: one added with a stolen session does not go unnoticed.
-    const [u] = await db.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, req.actor!.userId));
-    void mailer(passkeyMail({ to: u!.email, passkeyName: added.name, userAgent: req.headers["user-agent"] ?? "", host: rp.rpId, origin: linkOrigin(req.headers.origin) })).catch((e: unknown) => req.log.error(e, "passkey notice not sent"));
+    const [u] = await db
+      .select({ email: schema.user.email })
+      .from(schema.user)
+      .where(eq(schema.user.id, req.actor!.userId));
+    void mailer(
+      passkeyMail({
+        to: u!.email,
+        passkeyName: added.name,
+        userAgent: req.headers["user-agent"] ?? "",
+        host: rp.rpId,
+        origin: linkOrigin(req.headers.origin),
+      }),
+    ).catch((e: unknown) => req.log.error(e, "passkey notice not sent"));
     return answer(201, added);
   });
 
   app.delete<{ Params: { id: string } }>("/auth/passkeys/:id", session, async (req) => {
-    if (!(await deletePasskey(req.actor!.userId, req.params.id))) throw new HttpError(404, "not_found", "no such passkey");
+    if (!(await deletePasskey(req.actor!.userId, req.params.id)))
+      throw new HttpError(404, "not_found", "no such passkey");
     return answer(204);
   });
 }

@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { publicFiles, repoRoot, writePublicTree } from "./tree.ts";
 
-const lines = async (file: string) => (await Bun.file(file).text()).split("\n").filter((l) => l.trim() && !l.startsWith("#"));
+const lines = async (file: string) =>
+  (await Bun.file(file).text()).split("\n").filter((l) => l.trim() && !l.startsWith("#"));
 const root = repoRoot();
 
 let patterns: RegExp[];
@@ -23,7 +24,9 @@ let bad = 0;
 try {
   await writePublicTree(root, tree);
   for (const f of files.map((x) => x.to)) {
-    const text = await Bun.file(join(tree, f)).text().catch(() => "");
+    const text = await Bun.file(join(tree, f))
+      .text()
+      .catch(() => "");
     if (text.includes("\0")) continue;
     text.split("\n").forEach((line, i) => {
       const hit = patterns.find((p) => p.test(line) || p.test(f));
@@ -31,7 +34,12 @@ try {
     });
   }
   if (!Bun.which("gitleaks")) (bad++, console.error("gitleaks is not installed (brew install gitleaks)"));
-  else if (!Bun.spawnSync(["gitleaks", "dir", tree, "--no-banner", "--redact", "--exit-code", "1"], { stdio: ["inherit", "inherit", "inherit"] }).success) bad++;
+  else if (
+    !Bun.spawnSync(["gitleaks", "dir", tree, "--no-banner", "--redact", "--exit-code", "1"], {
+      stdio: ["inherit", "inherit", "inherit"],
+    }).success
+  )
+    bad++;
 } finally {
   await rm(tree, { recursive: true, force: true });
 }

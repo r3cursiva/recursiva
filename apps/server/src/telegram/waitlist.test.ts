@@ -23,7 +23,8 @@ async function personWithChat(creator: boolean, chat: Partial<typeof telegramCha
   const [u] = await db.insert(user).values({ email, name: "Ann", kind: "human" }).returning({ id: user.id });
   const chatId = randomInt(1, 2 ** 40);
   await db.insert(telegramChat).values({ userId: u!.id, chatId, name: "Ann", ...chat });
-  if (creator) process.env.RSVA_WORKSPACE_CREATORS = [process.env.RSVA_WORKSPACE_CREATORS, email].filter(Boolean).join(",");
+  if (creator)
+    process.env.RSVA_WORKSPACE_CREATORS = [process.env.RSVA_WORKSPACE_CREATORS, email].filter(Boolean).join(",");
   return { id: u!.id, chatId };
 }
 const address = () => `asks-${randomUUID().slice(0, 8)}@example.test`;
@@ -31,7 +32,13 @@ const address = () => `asks-${randomUUID().slice(0, 8)}@example.test`;
 test("the message names each new address with its note and how many wait", () => {
   const one = waitlistMessage([{ email: "a@x.test", note: "boats & <sails>" }], 12);
   expect(one).toBe("<b>Waitlist · 12 waiting</b>\n<code>a@x.test</code> — boats &amp; &lt;sails&gt;");
-  const two = waitlistMessage([{ email: "a@x.test", note: "" }, { email: "b@x.test", note: "shop" }], 13);
+  const two = waitlistMessage(
+    [
+      { email: "a@x.test", note: "" },
+      { email: "b@x.test", note: "shop" },
+    ],
+    13,
+  );
   expect(two).toMatch(/^<b>Waitlist · 2 new · 13 waiting<\/b>\n<code>a@x.test<\/code>\n<code>b@x.test<\/code> — shop$/);
 });
 
@@ -47,7 +54,9 @@ test("new requests go to the listed creators' chats, at most one message a windo
   await delay(20);
   await n.sending;
   const first = tg.sent.filter((m) => m.html.includes(a));
-  expect(first.map((m) => m.chatId).toSorted(), "creators only, not other members").toStrictEqual([creator.chatId, muted.chatId].toSorted());
+  expect(first.map((m) => m.chatId).toSorted(), "creators only, not other members").toStrictEqual(
+    [creator.chatId, muted.chatId].toSorted(),
+  );
   expect(first.find((m) => m.chatId === muted.chatId)?.opts.silent).toBe(true);
   expect(first.find((m) => m.chatId === creator.chatId)?.opts.silent).toBe(false);
   expect(tg.sent.some((m) => m.chatId === member.chatId)).toBe(false);
@@ -74,7 +83,10 @@ test("a chat Telegram refuses for good is marked, as for any notification", asyn
     await delay(20);
     await n.sending;
   });
-  const [row] = await db.select({ error: telegramChat.error }).from(telegramChat).where(eq(telegramChat.userId, creator.id));
+  const [row] = await db
+    .select({ error: telegramChat.error })
+    .from(telegramChat)
+    .where(eq(telegramChat.userId, creator.id));
   expect(row?.error).toBe("Bot blocked");
   n.stop();
 });
@@ -82,14 +94,22 @@ test("a chat Telegram refuses for good is marked, as for any notification", asyn
 let server: Awaited<ReturnType<typeof startServer>>;
 const tg = fakeTelegram();
 beforeAll(async () => {
-  server = await startServer({ telegram: { api: tg.api, secret: "s" }, guard: guardConfig({ RSVA_WAITLIST_ORIGINS: LANDING }) });
+  server = await startServer({
+    telegram: { api: tg.api, secret: "s" },
+    guard: guardConfig({ RSVA_WAITLIST_ORIGINS: LANDING }),
+  });
 });
 afterAll(() => server.close());
 
 test("a request from the landing reaches the creator's chat once; asking again sends nothing", async () => {
   const creator = await personWithChat(true);
   const email = address();
-  const ask = () => fetch(`${server.url}/api/waitlist`, { method: "POST", headers: { "content-type": "application/json", origin: LANDING }, body: JSON.stringify({ email, note: "we build boats" }) });
+  const ask = () =>
+    fetch(`${server.url}/api/waitlist`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: LANDING },
+      body: JSON.stringify({ email, note: "we build boats" }),
+    });
   expect((await ask()).status).toBe(204);
   for (let i = 0; i < 50 && !tg.sent.some((m) => m.html.includes(email)); i++) await delay(10);
   expect(tg.sent.filter((m) => m.chatId === creator.chatId && m.html.includes(email)).length).toBe(1);

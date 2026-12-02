@@ -40,7 +40,11 @@ export interface DeviceCheck {
  * before PLNR-252 has a row and the sweep keeps one per person (SIGNED_IN_BEFORE), so "no row" means just that: a
  * person whose sessions have all ended still hears of a new browser.
  */
-export async function checkDevice(userId: string, cookieToken: string | undefined, sameBrowser: boolean): Promise<DeviceCheck> {
+export async function checkDevice(
+  userId: string,
+  cookieToken: string | undefined,
+  sameBrowser: boolean,
+): Promise<DeviceCheck> {
   const token = cookieToken && TOKEN.test(cookieToken) ? cookieToken : randomSecret();
   const id = sha256(token);
   // xmax is 0 on a row this statement inserted, not on one it updated: a known browser costs this one statement.
@@ -87,10 +91,21 @@ export async function sweepDevices(): Promise<void> {
   const cutoff = new Date(Date.now() - DEVICE_MS).toISOString();
   const newer = alias(signInDevice, "newer");
   // Ties go by id, so exactly one row of a person is the latest.
-  const later = or(gt(newer.lastSeenAt, signInDevice.lastSeenAt), and(eq(newer.lastSeenAt, signInDevice.lastSeenAt), gt(newer.id, signInDevice.id)));
-  await db
-    .delete(signInDevice)
-    .where(and(lt(signInDevice.lastSeenAt, cutoff), exists(db.select({ one: dsql`1` }).from(newer).where(and(eq(newer.userId, signInDevice.userId), later)))));
+  const later = or(
+    gt(newer.lastSeenAt, signInDevice.lastSeenAt),
+    and(eq(newer.lastSeenAt, signInDevice.lastSeenAt), gt(newer.id, signInDevice.id)),
+  );
+  await db.delete(signInDevice).where(
+    and(
+      lt(signInDevice.lastSeenAt, cutoff),
+      exists(
+        db
+          .select({ one: dsql`1` })
+          .from(newer)
+          .where(and(eq(newer.userId, signInDevice.userId), later)),
+      ),
+    ),
+  );
   await db
     .update(signInDevice)
     .set({ id: SIGNED_IN_BEFORE })

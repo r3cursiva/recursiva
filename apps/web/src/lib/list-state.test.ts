@@ -9,7 +9,11 @@ const ctx = { states: new Map(), labels: new Map(), users: new Map(), me: null, 
 function workspace(...list: Pick<SavedView, "id" | "query" | "display">[]) {
   const views = new Map(list.map((v) => [v.id, v as SavedView]));
   const source: ListSource = { view: (id) => views.get(id) ?? null, context: () => ctx };
-  return { views, all: () => new ProjectView("p1", "p1", null, source), view: (id: string) => new ProjectView(`v:${id}`, WS_SCOPE, id, source) };
+  return {
+    views,
+    all: () => new ProjectView("p1", "p1", null, source),
+    view: (id: string) => new ProjectView(`v:${id}`, WS_SCOPE, id, source),
+  };
 }
 
 const urgent = { id: "urgent", query: "priority:urgent", display: { groupBy: "priority", properties: ["key"] } };
@@ -165,7 +169,11 @@ test("a new view's draft copies the list as on screen, with the panel's extra qu
 
 test("restore takes what storage kept and leaves out what is not valid", () => {
   const list = workspace().all();
-  list.restore({ layout: "board", display: { groupBy: "assignee", orderBy: "nonsense", properties: ["key", "nope"] }, filter: { text: "crash" } });
+  list.restore({
+    layout: "board",
+    display: { groupBy: "assignee", orderBy: "nonsense", properties: ["key", "nope"] },
+    filter: { text: "crash" },
+  });
   expect(list.layout).toBe("board");
   expect(list.display.groupBy).toBe("assignee");
   expect(list.display.orderBy).toBe(DEFAULT_DISPLAY.orderBy);

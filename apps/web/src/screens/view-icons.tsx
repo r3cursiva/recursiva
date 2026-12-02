@@ -35,5 +35,10 @@ export const VIEW_ICON: Record<ViewIconName, { icon: Icon; label: string }> = {
 
 export function ViewIconGlyph({ name, className }: { name: ViewIconName; className?: string }) {
   const I = (VIEW_ICON[name] ?? VIEW_ICON.stack).icon;
-  return <I aria-hidden className={cn("size-3.5 shrink-0", name === "warning" ? "text-signal-text" : "text-ink-3", className)} />;
+  return (
+    <I
+      aria-hidden
+      className={cn("size-3.5 shrink-0", name === "warning" ? "text-signal-text" : "text-ink-3", className)}
+    />
+  );
 }

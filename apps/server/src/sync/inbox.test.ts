@@ -2,7 +2,18 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { InboxEvent, InboxFrame, MarksFrame, Op } from "@rsva/protocol";
-import { addMember, asToken, asUser, Client, delay, importFixture, issueWithRefs, lastSyncId, startServer, type Fixture } from "../test/helpers.ts";
+import {
+  addMember,
+  asToken,
+  asUser,
+  Client,
+  delay,
+  importFixture,
+  issueWithRefs,
+  lastSyncId,
+  startServer,
+  type Fixture,
+} from "../test/helpers.ts";
 import { fromMarkdown } from "@rsva/editor/markdown";
 import type { DocJSON } from "@rsva/schema/models";
 import { db, schema } from "../db.ts";
@@ -30,10 +41,19 @@ const started = () => refs.states.filter((s) => s.group === "started");
 /** A fresh issue created by `creator`, so earlier tests don't leak events into it. */
 async function newIssue(creator: string): Promise<string> {
   const id = randomUUID();
-  await tx(creator, [{ op: "create", m: "Issue", id, projectId: refs.project.id, set: { title: "inbox test", stateId: refs.states[0]!.id } }]);
+  await tx(creator, [
+    {
+      op: "create",
+      m: "Issue",
+      id,
+      projectId: refs.project.id,
+      set: { title: "inbox test", stateId: refs.states[0]!.id },
+    },
+  ]);
   return id;
 }
-const eventsOf = async (me: string, issueId: string): Promise<InboxEvent[]> => (await readInbox(ws.workspaceId, me)).e.filter((e) => e.issueId === issueId);
+const eventsOf = async (me: string, issueId: string): Promise<InboxEvent[]> =>
+  (await readInbox(ws.workspaceId, me)).e.filter((e) => e.issueId === issueId);
 
 test("assignments, review requests and state changes reach the people involved, never the actor", async () => {
   const id = await newIssue(ws.ownerId);
@@ -68,7 +88,10 @@ test("Done out of a review is not news to who reviews; out of approval, to nobod
   await tx(ws.ownerId, [{ op: "create", m: "Comment", id: randomUUID(), set: { issueId: agents, body: "looking" } }]);
   await tx(ws.agentId, [{ op: "update", m: "Issue", id: agents, set: { stateId: started()[1]!.id } }]);
   await tx(ws.agentId, [{ op: "update", m: "Issue", id: agents, set: { stateId: done } }]);
-  expect((await eventsOf(ws.ownerId, agents)).map((e) => [e.kind, e.stateId]), "into review, and no Done for the manager who reviews it").toStrictEqual([["state", started()[1]!.id]]);
+  expect(
+    (await eventsOf(ws.ownerId, agents)).map((e) => [e.kind, e.stateId]),
+    "into review, and no Done for the manager who reviews it",
+  ).toStrictEqual([["state", started()[1]!.id]]);
 
   // Approved, then done: the approval was the news.
   const approved = await newIssue(ws.ownerId);
@@ -87,7 +110,10 @@ test("a move to another project tells nobody of a state change: it maps the stat
   const id = await newIssue(ws.ownerId);
   await tx(ws.ownerId, [{ op: "update", m: "Issue", id, set: { stateId: started()[1]!.id } }]); // In Review, the owner's own
   await tx(mate.id, [{ op: "update", m: "Issue", id, set: { projectId: refs.other.id } }]);
-  const [moved] = await db.select({ projectId: schema.issue.projectId, stateId: schema.issue.stateId }).from(schema.issue).where(eq(schema.issue.id, id));
+  const [moved] = await db
+    .select({ projectId: schema.issue.projectId, stateId: schema.issue.stateId })
+    .from(schema.issue)
+    .where(eq(schema.issue.id, id));
   expect(moved!.projectId).toBe(refs.other.id);
   expect(await eventsOf(ws.ownerId, id), "no review request from the move").toStrictEqual([]);
 });
@@ -99,10 +125,19 @@ test("approval tells the assignee; comments reach the involved, replies the peop
   const root = randomUUID();
   await tx(mate.id, [{ op: "create", m: "Comment", id: root, set: { issueId: id, body: "done, deploying" } }]);
   const reply = randomUUID();
-  await tx(ws.agentId, [{ op: "create", m: "Comment", id: reply, set: { issueId: id, parentId: root, body: "deploy finished" } }]);
+  await tx(ws.agentId, [
+    { op: "create", m: "Comment", id: reply, set: { issueId: id, parentId: root, body: "deploy finished" } },
+  ]);
 
-  expect((await eventsOf(mate.id, id)).map((e) => [e.kind, e.commentId ?? null])).toStrictEqual([["assigned", null], ["approved", null], ["reply", reply]]);
-  expect((await eventsOf(ws.ownerId, id)).map((e) => [e.kind, e.commentId])).toStrictEqual([["comment", root], ["comment", reply]]);
+  expect((await eventsOf(mate.id, id)).map((e) => [e.kind, e.commentId ?? null])).toStrictEqual([
+    ["assigned", null],
+    ["approved", null],
+    ["reply", reply],
+  ]);
+  expect((await eventsOf(ws.ownerId, id)).map((e) => [e.kind, e.commentId])).toStrictEqual([
+    ["comment", root],
+    ["comment", reply],
+  ]);
   const inbox = await readInbox(ws.workspaceId, mate.id);
   expect(inbox.c.includes(id) && inbox.th.includes(root)).toBeTruthy();
 });
@@ -124,7 +159,10 @@ test("marks go to every socket of the viewer and only to theirs; a warm request 
 
   const mark = { issueId: id, readId: e.id, archivedId: 0, snoozedId: 0, snoozedUntil: null };
   a.send({ t: "mark", m: [mark] });
-  const [ma, mb] = (await Promise.all([a.next((f) => f.t === "marks"), b.next((f) => f.t === "marks")])) as MarksFrame[];
+  const [ma, mb] = (await Promise.all([
+    a.next((f) => f.t === "marks"),
+    b.next((f) => f.t === "marks"),
+  ])) as MarksFrame[];
   expect(ma!.m).toStrictEqual([mark]);
   expect(mb).toStrictEqual(ma);
 
@@ -194,8 +232,13 @@ test("the log is read as each action found the issue: no events from before the 
 
 test("imported actions (no actor) make no notifications", async () => {
   const id = await newIssue(ws.ownerId);
-  const r = await tx(ws.agentId, [{ op: "update", m: "Issue", id, set: { assigneeIds: [ws.ownerId], stateId: started()[1]!.id } }]);
-  await db.update(schema.syncAction).set({ actorId: null }).where(and(eq(schema.syncAction.workspaceId, ws.workspaceId), eq(schema.syncAction.id, r.s)));
+  const r = await tx(ws.agentId, [
+    { op: "update", m: "Issue", id, set: { assigneeIds: [ws.ownerId], stateId: started()[1]!.id } },
+  ]);
+  await db
+    .update(schema.syncAction)
+    .set({ actorId: null })
+    .where(and(eq(schema.syncAction.workspaceId, ws.workspaceId), eq(schema.syncAction.id, r.s)));
   expect(await eventsOf(ws.ownerId, id)).toStrictEqual([]);
 });
 
@@ -207,10 +250,20 @@ test("mentions reach the person mentioned, involved or not, once per new mention
 
   // The teammate is not involved; the owner created the issue, so a mention replaces their "comment".
   const c = randomUUID();
-  await tx(ws.agentId, [{ op: "create", m: "Comment", id: c, set: { issueId: id, body: `${at(mate)} and ${at(owner)} and ${at({ id: stranger })}` } }]);
+  await tx(ws.agentId, [
+    {
+      op: "create",
+      m: "Comment",
+      id: c,
+      set: { issueId: id, body: `${at(mate)} and ${at(owner)} and ${at({ id: stranger })}` },
+    },
+  ]);
   expect((await eventsOf(mate.id, id)).map((e) => [e.kind, e.commentId])).toStrictEqual([["mention", c]]);
   expect((await eventsOf(ws.ownerId, id)).map((e) => [e.kind, e.commentId])).toStrictEqual([["mention", c]]);
-  const [created] = await db.select({ d: schema.syncAction.data }).from(schema.syncAction).where(and(eq(schema.syncAction.modelId, c), eq(schema.syncAction.action, "I")));
+  const [created] = await db
+    .select({ d: schema.syncAction.data })
+    .from(schema.syncAction)
+    .where(and(eq(schema.syncAction.modelId, c), eq(schema.syncAction.action, "I")));
   expect((created!.d as { mentionIds: string[] }).mentionIds).toStrictEqual([mate.id, ws.ownerId]);
 
   // An edit notifies only whom it adds; the agent's own mention of itself notifies nobody.
@@ -218,14 +271,21 @@ test("mentions reach the person mentioned, involved or not, once per new mention
   await tx(ws.ownerId, [{ op: "create", m: "Comment", id: solo, set: { issueId: id, body: "plain" } }]);
   await tx(ws.ownerId, [{ op: "update", m: "Comment", id: solo, set: { body: `plain, cc ${at(mate)}` } }]);
   await tx(ws.ownerId, [{ op: "update", m: "Comment", id: solo, set: { body: `plain, cc ${at(mate)} again` } }]);
-  expect((await eventsOf(mate.id, id)).map((e) => [e.kind, e.commentId])).toStrictEqual([["mention", c], ["mention", solo]]);
+  expect((await eventsOf(mate.id, id)).map((e) => [e.kind, e.commentId])).toStrictEqual([
+    ["mention", c],
+    ["mention", solo],
+  ]);
 
   // The description: a mention when it first appears, not on every later save.
   const doc = (md: string) => fromMarkdown(md) as DocJSON;
   await tx(ws.agentId, [{ op: "update", m: "Document", id, set: { doc: doc(`over to ${at(mate)}`) } }]);
   await tx(ws.agentId, [{ op: "update", m: "Document", id, set: { doc: doc(`over to ${at(mate)}, thanks`) } }]);
   const events = await eventsOf(mate.id, id);
-  expect(events.map((e) => [e.kind, e.commentId ?? null])).toStrictEqual([["mention", c], ["mention", solo], ["mention", null]]);
+  expect(events.map((e) => [e.kind, e.commentId ?? null])).toStrictEqual([
+    ["mention", c],
+    ["mention", solo],
+    ["mention", null],
+  ]);
   expect(events[2]!.by).toBe(ws.agentId);
   // The owner's own comment does not count them as commenting on someone else's mention, nor notify them.
   expect((await eventsOf(ws.ownerId, id)).map((e) => e.kind)).toStrictEqual(["mention"]);
@@ -234,7 +294,17 @@ test("mentions reach the person mentioned, involved or not, once per new mention
 test("Subscribe brings state changes and comments from its log number on; Unsubscribe stops them, not what is addressed to the viewer", async () => {
   const id = await newIssue(ws.ownerId);
   const choose = async (user: string, subscribed: boolean) =>
-    writeMarks(ws.workspaceId, user, [{ issueId: id, readId: 0, archivedId: 0, snoozedId: 0, snoozedUntil: null, subscribed, subscribedId: await lastSyncId(ws.workspaceId) }]);
+    writeMarks(ws.workspaceId, user, [
+      {
+        issueId: id,
+        readId: 0,
+        archivedId: 0,
+        snoozedId: 0,
+        snoozedUntil: null,
+        subscribed,
+        subscribedId: await lastSyncId(ws.workspaceId),
+      },
+    ]);
   const comment = async (body: string) => {
     const c = randomUUID();
     await tx(ws.agentId, [{ op: "create", m: "Comment", id: c, set: { issueId: id, body } }]);
@@ -247,22 +317,37 @@ test("Subscribe brings state changes and comments from its log number on; Unsubs
   await choose(mate.id, true);
   const after = await comment("after");
   await tx(ws.agentId, [{ op: "update", m: "Issue", id, set: { stateId: started()[0]!.id } }]);
-  expect(await kinds(mate.id)).toStrictEqual([["comment", after], ["state", null]]);
+  expect(await kinds(mate.id)).toStrictEqual([
+    ["comment", after],
+    ["state", null],
+  ]);
 
   // The creator unsubscribes: what came before stays, comments and state changes after stop, a review and a mention come.
   await choose(ws.ownerId, false);
   await comment("quiet");
   await tx(ws.agentId, [{ op: "update", m: "Issue", id, set: { stateId: started()[1]!.id } }]);
   const mention = await comment(`[@x](mention:${ws.ownerId})`);
-  expect(await kinds(ws.ownerId)).toStrictEqual([["comment", before], ["comment", after], ["state", null], ["review", null], ["mention", mention]]);
+  expect(await kinds(ws.ownerId)).toStrictEqual([
+    ["comment", before],
+    ["comment", after],
+    ["state", null],
+    ["review", null],
+    ["mention", mention],
+  ]);
 
   // A mark from a shell that knows no subscriptions keeps the one stored.
-  const { m } = await writeMarks(ws.workspaceId, ws.ownerId, [{ issueId: id, readId: 1, archivedId: 0, snoozedId: 0, snoozedUntil: null }]);
+  const { m } = await writeMarks(ws.workspaceId, ws.ownerId, [
+    { issueId: id, readId: 1, archivedId: 0, snoozedId: 0, snoozedUntil: null },
+  ]);
   expect(m[0]!.subscribed).toBe(false);
   const stored = (await readInbox(ws.workspaceId, ws.ownerId)).m.find((x) => x.issueId === id)!;
   expect([stored.readId, stored.subscribed]).toStrictEqual([1, false]);
   // No choice: no subscription fields on the wire.
   const plain = await newIssue(ws.ownerId);
-  const { m: [fresh] } = await writeMarks(ws.workspaceId, mate.id, [{ issueId: plain, readId: 1, archivedId: 0, snoozedId: 0, snoozedUntil: null }]);
+  const {
+    m: [fresh],
+  } = await writeMarks(ws.workspaceId, mate.id, [
+    { issueId: plain, readId: 1, archivedId: 0, snoozedId: 0, snoozedUntil: null },
+  ]);
   expect(fresh).toStrictEqual({ issueId: plain, readId: 1, archivedId: 0, snoozedId: 0, snoozedUntil: null });
 });

@@ -26,7 +26,14 @@ import { reply } from "./answer.ts";
 import { forwardDraft, joinAlbum } from "./capture.ts";
 import { chatFailed, chatWorks, notificationsOnly, unlinkChat } from "./chats.ts";
 import { freshCode } from "./code.ts";
-import { keyCards, notificationsOnlyMessage, pressButton, runCommand, type ButtonPress, type CommandMessage } from "./commands.ts";
+import {
+  keyCards,
+  notificationsOnlyMessage,
+  pressButton,
+  runCommand,
+  type ButtonPress,
+  type CommandMessage,
+} from "./commands.ts";
 import { groupMessage, groupsOf, membershipChanged, registerTelegramGroups } from "./groups.ts";
 import { maskEmail, testMessage } from "./message.ts";
 import { muteRunning, setMute } from "./mute.ts";
@@ -45,7 +52,6 @@ export interface TelegramOptions {
   /** What Telegram sends in X-Telegram-Bot-Api-Secret-Token (api.ts, webhookSecret). */
   secret: string;
 }
-
 
 /**
  * A QR code as one path of unit squares, row by row, a run of dark modules at a time: 4-6 KB for a t.me link
@@ -69,11 +75,41 @@ export function qrPath(text: string): { size: number; path: string } {
 
 /** The person's Telegram as the settings show it. `bot` is null when the server has no bot or cannot reach Telegram. */
 export async function telegramView(userId: string, tg: TelegramOptions | null): Promise<TelegramView> {
-  const [bot, [c], groups] = await Promise.all([tg ? tg.api.username().catch(() => null) : null, db.select().from(telegramChat).where(eq(telegramChat.userId, userId)), groupsOf(userId)]);
+  const [bot, [c], groups] = await Promise.all([
+    tg ? tg.api.username().catch(() => null) : null,
+    db.select().from(telegramChat).where(eq(telegramChat.userId, userId)),
+    groupsOf(userId),
+  ]);
   // The emails sent instead since the chat stopped (notify/telegram.ts), for the banner.
-  const [sentInstead] =
-    c?.errorAt ? await db.select({ n: count() }).from(notifyOutbox).where(and(eq(notifyOutbox.userId, userId), eq(notifyOutbox.fallback, true), eq(notifyOutbox.status, "sent"), gte(notifyOutbox.createdAt, c.errorAt))) : [];
-  return { bot, chat: c ? { username: c.username, name: c.name, linkedAt: c.linkedAt, error: c.error, errorAt: c.errorAt, fallbacks: sentInstead?.n ?? 0, actions: c.actions, mutedUntil: muteRunning(c.mutedUntil, new Date())?.toISOString() ?? null } : null, groups };
+  const [sentInstead] = c?.errorAt
+    ? await db
+        .select({ n: count() })
+        .from(notifyOutbox)
+        .where(
+          and(
+            eq(notifyOutbox.userId, userId),
+            eq(notifyOutbox.fallback, true),
+            eq(notifyOutbox.status, "sent"),
+            gte(notifyOutbox.createdAt, c.errorAt),
+          ),
+        )
+    : [];
+  return {
+    bot,
+    chat: c
+      ? {
+          username: c.username,
+          name: c.name,
+          linkedAt: c.linkedAt,
+          error: c.error,
+          errorAt: c.errorAt,
+          fallbacks: sentInstead?.n ?? 0,
+          actions: c.actions,
+          mutedUntil: muteRunning(c.mutedUntil, new Date())?.toISOString() ?? null,
+        }
+      : null,
+    groups,
+  };
 }
 
 /** Where a person changes their notifications: the settings of their first workspace, or the app's root. */
@@ -84,12 +120,13 @@ async function settingsLink(userId: string): Promise<string> {
 }
 
 interface Update {
-  message?: IncomingMessage & CommandMessage & {
-    from?: { is_bot?: boolean; first_name?: string; last_name?: string; username?: string };
-    chat: { title?: string };
-    migrate_to_chat_id?: number;
-    new_chat_title?: string;
-  };
+  message?: IncomingMessage &
+    CommandMessage & {
+      from?: { is_bot?: boolean; first_name?: string; last_name?: string; username?: string };
+      chat: { title?: string };
+      migrate_to_chat_id?: number;
+      new_chat_title?: string;
+    };
   my_chat_member?: { chat: { id: number; type: string }; new_chat_member?: { status?: string } };
   callback_query?: ButtonPress;
 }
@@ -99,28 +136,59 @@ interface Update {
  * their address. The answer does not wait for the mail.
  */
 async function start(u: NonNullable<Update["message"]>, code: string | undefined, notify: (m: Mail) => void) {
-  if (!code) return reply(u.chat.id, "To get notifications here, open Settings › Notifications › Telegram in recursiva and press Connect Telegram.");
+  if (!code)
+    return reply(
+      u.chat.id,
+      "To get notifications here, open Settings › Notifications › Telegram in recursiva and press Connect Telegram.",
+    );
   const [row] = await db
     .delete(telegramCode)
     .where(and(eq(telegramCode.id, sha256(code)), gt(telegramCode.expiresAt, dsql`now()`)))
     .returning({ userId: telegramCode.userId });
-  if (!row) return reply(u.chat.id, "This link has expired or was already used. Open Settings › Notifications › Telegram in recursiva for a new one.");
+  if (!row)
+    return reply(
+      u.chat.id,
+      "This link has expired or was already used. Open Settings › Notifications › Telegram in recursiva for a new one.",
+    );
   const name = [u.from?.first_name, u.from?.last_name].filter(Boolean).join(" ").slice(0, 120) || "Telegram";
   // Linked again, too, it starts with notifications only (RSVA-496): the chat may be another account's now.
-  const chat = { chatId: u.chat.id, username: u.from?.username?.slice(0, 64) ?? null, name, linkedAt: new Date().toISOString(), error: null, errorAt: null, actions: false };
-  await db.insert(telegramChat).values({ userId: row.userId, ...chat }).onConflictDoUpdate({ target: telegramChat.userId, set: chat });
+  const chat = {
+    chatId: u.chat.id,
+    username: u.from?.username?.slice(0, 64) ?? null,
+    name,
+    linkedAt: new Date().toISOString(),
+    error: null,
+    errorAt: null,
+    actions: false,
+  };
+  await db
+    .insert(telegramChat)
+    .values({ userId: row.userId, ...chat })
+    .onConflictDoUpdate({ target: telegramChat.userId, set: chat });
   wake(row.userId);
   const [me] = await db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, row.userId));
-  if (me) notify(telegramLinkedMail({ to: me.email, chatName: name, username: chat.username, origin: PUBLIC_ORIGIN ?? "" }));
-  return reply(u.chat.id, testMessage(me?.name ?? "you", maskEmail(me?.email ?? ""), await settingsLink(row.userId), false), undefined, notMeButton(row.userId));
+  if (me)
+    notify(telegramLinkedMail({ to: me.email, chatName: name, username: chat.username, origin: PUBLIC_ORIGIN ?? "" }));
+  return reply(
+    u.chat.id,
+    testMessage(me?.name ?? "you", maskEmail(me?.email ?? ""), await settingsLink(row.userId), false),
+    undefined,
+    notMeButton(row.userId),
+  );
 }
 
 /** Sends the test message; a chat that refuses it is marked, as a notification it refused would be. */
 async function sendTest(api: TelegramApi, userId: string): Promise<void> {
-  const [[c], [me]] = await Promise.all([db.select().from(telegramChat).where(eq(telegramChat.userId, userId)), db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId))]);
+  const [[c], [me]] = await Promise.all([
+    db.select().from(telegramChat).where(eq(telegramChat.userId, userId)),
+    db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId)),
+  ]);
   if (!c) throw Object.assign(new Error("Telegram is not connected."), { statusCode: 404 });
   try {
-    await api.send(c.chatId, testMessage(me?.name ?? "you", maskEmail(me?.email ?? ""), await settingsLink(userId), c.actions));
+    await api.send(
+      c.chatId,
+      testMessage(me?.name ?? "you", maskEmail(me?.email ?? ""), await settingsLink(userId), c.actions),
+    );
     if (c.error) await chatWorks(userId);
   } catch (e) {
     if (e instanceof TelegramError && e.permanent) await chatFailed(userId, e.reason);
@@ -128,49 +196,53 @@ async function sendTest(api: TelegramApi, userId: string): Promise<void> {
   }
 }
 
-
 export function registerTelegram(app: Registrar, tg: TelegramOptions | null, mailer: Mailer, files: BlobStore): void {
   const session = signedIn({ sessionOnly: true });
   const noBot = () => Object.assign(new Error("Telegram is not set up on this server."), { statusCode: 503 });
 
   if (tg)
-    app.post<{ Body: Update }>("/api/telegram/webhook", {
-      bodyLimit: 64 * 1024,
-      // Before the body is read: a stranger's request costs nothing.
-      before: (req) => {
-        const header = req.headers["x-telegram-bot-api-secret-token"];
-        if (typeof header !== "string" || !sameSecret(header, tg.secret)) return answer(401, { error: "unauthorized" });
+    app.post<{ Body: Update }>(
+      "/api/telegram/webhook",
+      {
+        bodyLimit: 64 * 1024,
+        // Before the body is read: a stranger's request costs nothing.
+        before: (req) => {
+          const header = req.headers["x-telegram-bot-api-secret-token"];
+          if (typeof header !== "string" || !sameSecret(header, tg.secret))
+            return answer(401, { error: "unauthorized" });
+        },
       },
-    }, async (req) => {
-      const u = req.body;
-      if (u?.my_chat_member?.chat) {
-        await membershipChanged(u.my_chat_member);
-        return {};
-      }
-      if (u?.callback_query) return pressButton(u.callback_query, { api: tg.api, files });
-      const m = u?.message;
-      if (!m?.chat || m.from?.is_bot) return {};
-      const notify = (mail: Mail) => mailLater(mailer, mail, req.log, "Telegram link notice");
-      if (m.chat.type === "group" || m.chat.type === "supergroup") return groupMessage(m, tg.api, notify);
-      // A channel or anything else is taken and ignored, so Telegram does not resend it.
-      if (m.chat.type !== "private") return {};
-      const [command, code] = (m.text ?? "").trim().split(/\s+/, 2);
-      if (command === "/start") return start(m, code?.slice(0, 64), notify);
-      // Notifications only (RSVA-496): nothing below acts for anyone.
-      if (await notificationsOnly(m.chat.id)) return notificationsOnlyMessage(m, { api: tg.api, files });
-      // A file of an album, kept for its /new (capture.ts); a forwarded message gets a draft of an issue.
-      if (await joinAlbum(m)) return {};
-      const draft = await forwardDraft(m);
-      if (draft) return draft;
-      // Any other command, also as a photo's caption (commands.ts); anything else may be a reply to a notification.
-      const done = await runCommand(m, { api: tg.api, files });
-      if (done) return done;
-      // Issue keys alone: their cards (card.ts).
-      const cards = await keyCards(m, tg.api);
-      if (cards) return cards;
-      const text = await commentFromReply(m);
-      return text ? reply(m.chat.id, text, m.message_id) : {};
-    });
+      async (req) => {
+        const u = req.body;
+        if (u?.my_chat_member?.chat) {
+          await membershipChanged(u.my_chat_member);
+          return {};
+        }
+        if (u?.callback_query) return pressButton(u.callback_query, { api: tg.api, files });
+        const m = u?.message;
+        if (!m?.chat || m.from?.is_bot) return {};
+        const notify = (mail: Mail) => mailLater(mailer, mail, req.log, "Telegram link notice");
+        if (m.chat.type === "group" || m.chat.type === "supergroup") return groupMessage(m, tg.api, notify);
+        // A channel or anything else is taken and ignored, so Telegram does not resend it.
+        if (m.chat.type !== "private") return {};
+        const [command, code] = (m.text ?? "").trim().split(/\s+/, 2);
+        if (command === "/start") return start(m, code?.slice(0, 64), notify);
+        // Notifications only (RSVA-496): nothing below acts for anyone.
+        if (await notificationsOnly(m.chat.id)) return notificationsOnlyMessage(m, { api: tg.api, files });
+        // A file of an album, kept for its /new (capture.ts); a forwarded message gets a draft of an issue.
+        if (await joinAlbum(m)) return {};
+        const draft = await forwardDraft(m);
+        if (draft) return draft;
+        // Any other command, also as a photo's caption (commands.ts); anything else may be a reply to a notification.
+        const done = await runCommand(m, { api: tg.api, files });
+        if (done) return done;
+        // Issue keys alone: their cards (card.ts).
+        const cards = await keyCards(m, tg.api);
+        if (cards) return cards;
+        const text = await commentFromReply(m);
+        return text ? reply(m.chat.id, text, m.message_id) : {};
+      },
+    );
 
   // A page still waiting does not hold a restart for its 25 seconds: it is answered now and asks the new process.
   app.onClose(wakeAll);
@@ -181,7 +253,10 @@ export function registerTelegram(app: Registrar, tg: TelegramOptions | null, mai
     freshBrowserMailed(req, "connect Telegram");
     const { bot, code, id, createdAt, expiresAt } = await freshCode(tg.api);
     const userId = req.actor!.userId;
-    await db.insert(telegramCode).values({ id, userId, expiresAt }).onConflictDoUpdate({ target: telegramCode.userId, set: { id, expiresAt } });
+    await db
+      .insert(telegramCode)
+      .values({ id, userId, expiresAt })
+      .onConflictDoUpdate({ target: telegramCode.userId, set: { id, expiresAt } });
     const url = `https://t.me/${bot}?start=${code}`;
     return { code, url, createdAt, expiresAt, qr: qrPath(url) };
   });
@@ -205,10 +280,20 @@ export function registerTelegram(app: Registrar, tg: TelegramOptions | null, mai
     const { actions } = parse(z.object({ actions: z.boolean() }).strict(), req.body);
     const userId = req.actor!.userId;
     if (actions) freshBrowserMailed(req, "turn on actions from Telegram");
-    const [c] = await db.update(telegramChat).set({ actions }).where(and(eq(telegramChat.userId, userId), eq(telegramChat.actions, !actions))).returning({ name: telegramChat.name, username: telegramChat.username });
+    const [c] = await db
+      .update(telegramChat)
+      .set({ actions })
+      .where(and(eq(telegramChat.userId, userId), eq(telegramChat.actions, !actions)))
+      .returning({ name: telegramChat.name, username: telegramChat.username });
     if (c && actions) {
       const [me] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
-      if (me) mailLater(mailer, telegramActionsMail({ to: me.email, chatName: c.name, username: c.username, origin: PUBLIC_ORIGIN ?? "" }), req.log, "Telegram actions notice");
+      if (me)
+        mailLater(
+          mailer,
+          telegramActionsMail({ to: me.email, chatName: c.name, username: c.username, origin: PUBLIC_ORIGIN ?? "" }),
+          req.log,
+          "Telegram actions notice",
+        );
     }
     return answer(204);
   });

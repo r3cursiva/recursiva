@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { describeDateRange, formatQuery, isEmptyFilter, namesOrder, parseQuery, resolveDateExpr, withOrder, type Filter } from "../src/index.ts";
+import {
+  describeDateRange,
+  formatQuery,
+  isEmptyFilter,
+  namesOrder,
+  parseQuery,
+  resolveDateExpr,
+  withOrder,
+  type Filter,
+} from "../src/index.ts";
 import { ctx, L, projectMap, S, U } from "./fixture.ts";
 
 const c = ctx();
@@ -7,7 +16,9 @@ const parse = (q: string) => parseQuery(q, c);
 
 describe("parseQuery", () => {
   test("the example from the plan", () => {
-    const { filter, errors } = parse('state:"In Review" assignee:me priority:high,urgent label:security due:<2026-11-01 dark mode');
+    const { filter, errors } = parse(
+      'state:"In Review" assignee:me priority:high,urgent label:security due:<2026-11-01 dark mode',
+    );
     expect(errors).toStrictEqual([]);
     expect(filter).toStrictEqual({
       state: [S.review.id],
@@ -32,7 +43,12 @@ describe("parseQuery", () => {
   });
 
   test("users by name, email or email name; none and me", () => {
-    expect(parse('assignee:"Zoe Quinn",a@example.com,bot,none').filter.assignee).toStrictEqual([U.zoe.id, U.alex.id, U.bot.id, "none"]);
+    expect(parse('assignee:"Zoe Quinn",a@example.com,bot,none').filter.assignee).toStrictEqual([
+      U.zoe.id,
+      U.alex.id,
+      U.bot.id,
+      "none",
+    ]);
     expect(parse("author:me").filter.createdBy).toStrictEqual(["me"]);
     expect(parse("label:none").filter.label).toStrictEqual(["none"]);
   });
@@ -48,7 +64,10 @@ describe("parseQuery", () => {
   });
 
   test("ids are accepted", () => {
-    expect(parse(`state:${S.todo.id} label:${L.bug.id}`).filter).toStrictEqual({ state: [S.todo.id], label: [L.bug.id] });
+    expect(parse(`state:${S.todo.id} label:${L.bug.id}`).filter).toStrictEqual({
+      state: [S.todo.id],
+      label: [L.bug.id],
+    });
   });
 
   test("free text keeps quoted phrases; text-only queries", () => {
@@ -89,7 +108,9 @@ describe("parseQuery", () => {
     const bad = parse("due:soon");
     expect(bad.errors[0]!.message).toBe('Not a date expression: "soon"');
     expect(parse("due:2026-02-30").errors[0]!.message).toBe('Not a date expression: "2026-02-30"');
-    expect(parse("due:2026-11-01..2026-10-01").errors[0]!.message).toBe("The range ends before it starts: 2026-11-01 > 2026-10-01");
+    expect(parse("due:2026-11-01..2026-10-01").errors[0]!.message).toBe(
+      "The range ends before it starts: 2026-11-01 > 2026-10-01",
+    );
     expect(parse("due:next-wek").errors[0]!.suggestions).toStrictEqual(["next-week"]);
   });
 
@@ -136,8 +157,16 @@ describe("dates", () => {
     expect(w("this-week", 0), "Sunday").toStrictEqual({ from: "2026-10-25", to: "2026-10-31", preset: "this-week" });
     expect(w("this-week", 6), "Saturday").toStrictEqual({ from: "2026-10-24", to: "2026-10-30", preset: "this-week" });
     expect(w("next-week", 0)).toStrictEqual({ from: "2026-11-01", to: "2026-11-07", preset: "next-week" });
-    expect(w("this-week", 2), "the first day itself").toStrictEqual({ from: today, to: "2026-11-02", preset: "this-week" });
-    expect(parseQuery("due:this-week", ctx({ weekStart: 0 })).filter.dueDate).toStrictEqual({ from: "2026-10-25", to: "2026-10-31", preset: "this-week" });
+    expect(w("this-week", 2), "the first day itself").toStrictEqual({
+      from: today,
+      to: "2026-11-02",
+      preset: "this-week",
+    });
+    expect(parseQuery("due:this-week", ctx({ weekStart: 0 })).filter.dueDate).toStrictEqual({
+      from: "2026-10-25",
+      to: "2026-10-31",
+      preset: "this-week",
+    });
   });
   test("none: no such date, for due and start only (RSVA-13)", () => {
     expect(r("none")).toStrictEqual({ none: true });
@@ -148,7 +177,9 @@ describe("dates", () => {
     expect(parse("updated:none").filter.updatedAt).toBe(undefined);
     // Closed (RSVA-576): a date as the others take it, and `none` for what was never closed.
     expect(parse("closed:2026-10-21 completed:none").filter).toStrictEqual({ completedAt: { none: true } });
-    expect(formatQuery(parse("group:completed closed:2026-10-21").filter, ctx())).toBe("group:completed closed:2026-10-21");
+    expect(formatQuery(parse("group:completed closed:2026-10-21").filter, ctx())).toBe(
+      "group:completed closed:2026-10-21",
+    );
   });
   test("month arithmetic clamps", () => {
     const x = resolveDateExpr("next-1-month", "2026-01-31");
@@ -186,8 +217,10 @@ describe("formatQuery", () => {
       createdAt: { from: "2026-10-21", to: "2026-10-27", preset: "last-7-days" },
       updatedAt: { from: "2026-10-01" },
     });
-    expect(text).toBe('state:"In Review" group:started priority:urgent,none assignee:me,"Zoe Quinn",none label:"needs owner",bug author:bot ' +
-      'start:2026-10-01 due:<=2026-10-31 created:last-7-days updated:>=2026-10-01 dark "mode"');
+    expect(text).toBe(
+      'state:"In Review" group:started priority:urgent,none assignee:me,"Zoe Quinn",none label:"needs owner",bug author:bot ' +
+        'start:2026-10-01 due:<=2026-10-31 created:last-7-days updated:>=2026-10-01 dark "mode"',
+    );
   });
 
   test("names that look like keywords are quoted", () => {
@@ -203,7 +236,11 @@ describe("formatQuery", () => {
   });
 
   test("parse → format → parse is stable for typed queries", () => {
-    for (const q of ['state:"In Review" assignee:me priority:high,urgent label:security due:<2026-11-01 dark mode', "due:<today fix", "created:this-week"]) {
+    for (const q of [
+      'state:"In Review" assignee:me priority:high,urgent label:security due:<2026-11-01 dark mode',
+      "due:<today fix",
+      "created:this-week",
+    ]) {
       const f1 = parseQuery(q, c).filter;
       const t = formatQuery(f1, c);
       expect(parseQuery(t, c).filter, t).toStrictEqual(f1);
@@ -219,12 +256,17 @@ describe("formatQuery", () => {
 });
 
 describe("agent and project keys (PLNR-74)", () => {
-  const cx = ctx({ projects: projectMap([{ id: "00000000-0000-4000-8000-000000000001", key: "PLNR", name: "Planner" }]) });
+  const cx = ctx({
+    projects: projectMap([{ id: "00000000-0000-4000-8000-000000000001", key: "PLNR", name: "Planner" }]),
+  });
 
   test("agent:any,none,me and names; project by key or name", () => {
     const { filter, errors } = parseQuery("agent:any,bot project:plnr delegate:none", cx);
     expect(errors).toStrictEqual([]);
-    expect(filter).toStrictEqual({ delegate: ["any", U.bot.id, "none"], project: ["00000000-0000-4000-8000-000000000001"] });
+    expect(filter).toStrictEqual({
+      delegate: ["any", U.bot.id, "none"],
+      project: ["00000000-0000-4000-8000-000000000001"],
+    });
     expect(parseQuery('project:"Planner"', cx).filter.project).toStrictEqual(["00000000-0000-4000-8000-000000000001"]);
   });
 
@@ -241,7 +283,9 @@ describe("a renamed project's former key (PLNR-455)", () => {
   const B = "00000000-0000-4000-8000-000000000002";
 
   test("project: and #KEY find the project by a key it had before; the text names it by its key now", () => {
-    const cx = ctx({ projects: projectMap([{ id: A, key: "RSVA", name: "Recursiva", formerKeys: ["PLANE", "PLNR"] }]) });
+    const cx = ctx({
+      projects: projectMap([{ id: A, key: "RSVA", name: "Recursiva", formerKeys: ["PLANE", "PLNR"] }]),
+    });
     const { filter, errors } = parseQuery('project:PLNR state:"In Review"', cx);
     expect(errors).toStrictEqual([]);
     expect(filter).toStrictEqual({ project: [A], state: [S.review.id] });
@@ -268,7 +312,10 @@ describe("is not (PLNR-74)", () => {
   test("-key:values parse into not, format back, and mix with the positive keys", () => {
     const { filter, errors } = parse("-label:security,bug group:started -status:Done");
     expect(errors).toStrictEqual([]);
-    expect(filter).toStrictEqual({ stateGroup: ["started"], not: { label: [L.security.id, L.bug.id], state: [S.done.id] } });
+    expect(filter).toStrictEqual({
+      stateGroup: ["started"],
+      not: { label: [L.security.id, L.bug.id], state: [S.done.id] },
+    });
     const text = formatQuery(filter, c);
     expect(text).toBe("-state:Done group:started -label:security,bug");
     expect(parse(text).filter).toStrictEqual(filter);
@@ -282,7 +329,9 @@ describe("is not (PLNR-74)", () => {
 });
 
 describe("short forms (PLNR-359; on everywhere since RSVA-368)", () => {
-  const cx = ctx({ projects: projectMap([{ id: "00000000-0000-4000-8000-000000000001", key: "PLNR", name: "Planner" }]) });
+  const cx = ctx({
+    projects: projectMap([{ id: "00000000-0000-4000-8000-000000000001", key: "PLNR", name: "Planner" }]),
+  });
   const short = (q: string) => parseQuery(q, cx);
 
   test("#project @who !priority +label at a word's start, the rest is text", () => {
@@ -298,7 +347,9 @@ describe("short forms (PLNR-359; on everywhere since RSVA-368)", () => {
   });
 
   test("not inside a word, not alone, not in quotes", () => {
-    expect(short('mail a@b.c about "!important" # + C#').filter).toStrictEqual({ text: 'mail a@b.c about "!important" # + C#' });
+    expect(short('mail a@b.c about "!important" # + C#').filter).toStrictEqual({
+      text: 'mail a@b.c about "!important" # + C#',
+    });
     expect(short('"#plnr" fix').filter).toStrictEqual({ text: '"#plnr" fix' });
   });
 
@@ -317,7 +368,12 @@ describe("short forms (PLNR-359; on everywhere since RSVA-368)", () => {
   });
 
   test("a sign being typed completes as its key does: projects after #, people after @, priorities after !, labels after +", () => {
-    for (const [q, want] of [["#pl", "PLNR"], ["@zo", '"Zoe Quinn"'], ["!hi", "high"], ["+bu", "bug"]] as const) {
+    for (const [q, want] of [
+      ["#pl", "PLNR"],
+      ["@zo", '"Zoe Quinn"'],
+      ["!hi", "high"],
+      ["+bu", "bug"],
+    ] as const) {
       const e = short(q).errors[0]!;
       expect([e.start, e.end], q).toStrictEqual([1, q.length]);
       expect(e.suggestions[0], q).toBe(want);
@@ -325,7 +381,7 @@ describe("short forms (PLNR-359; on everywhere since RSVA-368)", () => {
   });
 
   test("an unknown name is an error with suggestions; long keys still work", () => {
-    const { filter, errors } = short("!urgnt @\"Zoe Quinn\" state:todo");
+    const { filter, errors } = short('!urgnt @"Zoe Quinn" state:todo');
     expect(errors.length).toBe(1);
     expect(errors[0]!.message).toBe('No priority named "urgnt"');
     expect(errors[0]!.suggestions).toStrictEqual(["urgent"]);
@@ -335,7 +391,11 @@ describe("short forms (PLNR-359; on everywhere since RSVA-368)", () => {
 
 describe("order (PLNR-401)", () => {
   test("order: says the order and filters nothing; sort: and the OrderBy names are the same", () => {
-    expect(parse("label:bug order:priority fix")).toStrictEqual({ filter: { label: [L.bug.id], text: "fix" }, errors: [], order: "priority" });
+    expect(parse("label:bug order:priority fix")).toStrictEqual({
+      filter: { label: [L.bug.id], text: "fix" },
+      errors: [],
+      order: "priority",
+    });
     expect(parse("sort:Due").order).toBe("dueDate");
     expect(parse("order:updatedAt").order).toBe("updatedAt");
     expect(parse("order:created order:start").order, "the last one wins").toBe("startDate");
@@ -347,7 +407,14 @@ describe("order (PLNR-401)", () => {
     expect(typo.filter).toStrictEqual({ label: [L.bug.id] });
     expect(typo.order).toBe(undefined);
     expect(typo.errors.map((e) => [e.message, e.suggestions])).toStrictEqual([['No order named "prio"', ["priority"]]]);
-    expect(parse("order:").errors[0]!.suggestions, "bare order: offers them all").toStrictEqual(["updated", "created", "priority", "due", "start", "manual"]);
+    expect(parse("order:").errors[0]!.suggestions, "bare order: offers them all").toStrictEqual([
+      "updated",
+      "created",
+      "priority",
+      "due",
+      "start",
+      "manual",
+    ]);
     expect(parse("-order:priority").errors[0]!.message).toMatch(/not supported/);
     expect(parse("order:priority,due").errors[0]!.message).toMatch(/one order/);
     expect(parse("ordr:due").errors[0]!.suggestions).toStrictEqual(["order:"]);

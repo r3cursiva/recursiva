@@ -30,10 +30,23 @@ const overall = new Limiter(500, HOUR);
 
 /** One line about their work: what the operator reads to pick a batch. */
 const NOTE_MAX = 200;
-const body = z.object({ email, note: z.string().max(NOTE_MAX * 4).optional() });
+const body = z.object({
+  email,
+  note: z
+    .string()
+    .max(NOTE_MAX * 4)
+    .optional(),
+});
 /** The note on one line, without control characters, at most NOTE_MAX characters. */
 const oneLine = (s: string | undefined) =>
-  [...(s ?? "").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim()].slice(0, NOTE_MAX).join("");
+  [
+    ...(s ?? "")
+      .replace(/[\p{Cc}\p{Cf}]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  ]
+    .slice(0, NOTE_MAX)
+    .join("");
 
 /** CORS for the landing's origin, on every answer, refusals included. */
 function cors(guard: GuardConfig): RouteSpec {
@@ -49,7 +62,11 @@ function cors(guard: GuardConfig): RouteSpec {
 export function registerWaitlist(app: Registrar, guard: GuardConfig, notifier: WaitlistNotifier | null): void {
   // The preflight of a JSON POST from the landing.
   app.options(WAITLIST_PATH, cors(guard), () =>
-    answer(204, undefined, { "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" }),
+    answer(204, undefined, {
+      "access-control-allow-methods": "POST",
+      "access-control-allow-headers": "content-type",
+      "access-control-max-age": "86400",
+    }),
   );
 
   app.post<{ Body: unknown }>(WAITLIST_PATH, cors(guard), async (req) => {
@@ -59,7 +76,11 @@ export function registerWaitlist(app: Registrar, guard: GuardConfig, notifier: W
     limit(byEmail, address);
     limit(overall, "all");
     const note = oneLine(b.note);
-    const added = await db.insert(waitlist).values({ email: address, note }).onConflictDoNothing().returning({ id: waitlist.id });
+    const added = await db
+      .insert(waitlist)
+      .values({ email: address, note })
+      .onConflictDoNothing()
+      .returning({ id: waitlist.id });
     // Only a new address: asking again tells nobody anything, the owner included.
     if (added.length) notifier?.add({ email: address, note });
     return answer(204);
@@ -76,22 +97,55 @@ export interface Entry {
 
 /** The waitlist, oldest first: everyone with `all`, else those still waiting. */
 export async function listWaitlist(all = false): Promise<Entry[]> {
-  const cols = { email: waitlist.email, note: waitlist.note, createdAt: waitlist.createdAt, admittedAt: waitlist.admittedAt, usedAt: waitlist.usedAt };
+  const cols = {
+    email: waitlist.email,
+    note: waitlist.note,
+    createdAt: waitlist.createdAt,
+    admittedAt: waitlist.admittedAt,
+    usedAt: waitlist.usedAt,
+  };
   const q = db.select(cols).from(waitlist);
-  return all ? q.orderBy(desc(waitlist.createdAt)) : q.where(isNull(waitlist.admittedAt)).orderBy(asc(waitlist.createdAt));
+  return all
+    ? q.orderBy(desc(waitlist.createdAt))
+    : q.where(isNull(waitlist.admittedAt)).orderBy(asc(waitlist.createdAt));
 }
 
 /**
  * Lets in the given addresses, or the `next` who waited longest, and mails each one how to get in. Only addresses still
  * waiting change: one let in already is not mailed again. Returns the addresses let in now.
  */
-export async function admit(who: { emails: string[] } | { next: number }, mailer: Mailer, origin: string): Promise<string[]> {
+export async function admit(
+  who: { emails: string[] } | { next: number },
+  mailer: Mailer,
+  origin: string,
+): Promise<string[]> {
   const waiting = isNull(waitlist.admittedAt);
   const pick =
     "emails" in who
-      ? and(waiting, inArray(waitlist.email, who.emails.map((e) => e.trim().toLowerCase())))
-      : and(waiting, inArray(waitlist.id, db.select({ id: waitlist.id }).from(waitlist).where(waiting).orderBy(asc(waitlist.createdAt)).limit(who.next)));
-  const rows = await db.update(waitlist).set({ admittedAt: dsql`now()` }).where(pick).returning({ email: waitlist.email });
+      ? and(
+          waiting,
+          inArray(
+            waitlist.email,
+            who.emails.map((e) => e.trim().toLowerCase()),
+          ),
+        )
+      : and(
+          waiting,
+          inArray(
+            waitlist.id,
+            db
+              .select({ id: waitlist.id })
+              .from(waitlist)
+              .where(waiting)
+              .orderBy(asc(waitlist.createdAt))
+              .limit(who.next),
+          ),
+        );
+  const rows = await db
+    .update(waitlist)
+    .set({ admittedAt: dsql`now()` })
+    .where(pick)
+    .returning({ email: waitlist.email });
   const emails = rows.map((r) => r.email).toSorted();
   // One after another: a batch is small, and a refused mail says which address it was.
   for (const to of emails) await mailer(admittedMail(to, origin));

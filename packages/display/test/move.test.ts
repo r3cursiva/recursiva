@@ -7,7 +7,10 @@ const subs = (id: string) => (tree[id] ?? []).map((k) => ({ id: k }));
 
 test("sub-issues at any depth, not the issues moved themselves, each once even in a loop", () => {
   expect(subIssuesLeft(subs, ["a"]).map((i) => i.id)).toStrictEqual(["b", "d", "c"]);
-  expect(subIssuesLeft(subs, ["a", "b"]).map((i) => i.id), "one moved along is not asked about").toStrictEqual(["c", "d"]);
+  expect(
+    subIssuesLeft(subs, ["a", "b"]).map((i) => i.id),
+    "one moved along is not asked about",
+  ).toStrictEqual(["c", "d"]);
   expect(subIssuesLeft(subs, ["a", "x"]).map((i) => i.id)).toStrictEqual(["b", "d", "c"]);
   expect(subIssuesLeft(subs, ["c"])).toStrictEqual([]);
 });

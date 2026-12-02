@@ -30,12 +30,33 @@ export function chatHarness() {
   const fx = notifyFixture();
   const { f } = fx;
   let server: Awaited<ReturnType<typeof startServer>>;
-  beforeAll(async () => void (server = await startServer({ telegram: { api: tg.api, secret: SECRET }, blobs: new DiskBlobStore(await mkdtemp(join(tmpdir(), "rsva-tg-"))) })));
+  beforeAll(
+    async () =>
+      void (server = await startServer({
+        telegram: { api: tg.api, secret: SECRET },
+        blobs: new DiskBlobStore(await mkdtemp(join(tmpdir(), "rsva-tg-"))),
+      })),
+  );
   afterAll(() => server.close());
 
   const post = async (body: unknown) =>
-    (await (await fetch(`${server.url}/api/telegram/webhook`, { method: "POST", headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": SECRET }, body: JSON.stringify(body) })).json()) as Answer;
-  const say = (chatId: number, message: Record<string, unknown>) => post({ update_id: 1, message: { message_id: 7, chat: { id: chatId, type: "private" }, from: { id: chatId, first_name: "Ann" }, ...message } });
+    (await (
+      await fetch(`${server.url}/api/telegram/webhook`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": SECRET },
+        body: JSON.stringify(body),
+      })
+    ).json()) as Answer;
+  const say = (chatId: number, message: Record<string, unknown>) =>
+    post({
+      update_id: 1,
+      message: {
+        message_id: 7,
+        chat: { id: chatId, type: "private" },
+        from: { id: chatId, first_name: "Ann" },
+        ...message,
+      },
+    });
   /** Presses a button of a message sent at `drawnAt`, or sent earlier and last redrawn then (`edit_date`); `text` is the message's plain text. */
   const press = (chatId: number, data: string, drawnAt = new Date(), redrawn = false, text?: string) =>
     post({
@@ -44,7 +65,12 @@ export function chatHarness() {
         id: `q${data}`,
         from: { id: chatId },
         data,
-        message: { message_id: 40, ...(text === undefined ? {} : { text }), ...(redrawn ? { date: seconds(drawnAt) - 3600, edit_date: seconds(drawnAt) } : { date: seconds(drawnAt) }), chat: { id: chatId, type: "private" } },
+        message: {
+          message_id: 40,
+          ...(text === undefined ? {} : { text }),
+          ...(redrawn ? { date: seconds(drawnAt) - 3600, edit_date: seconds(drawnAt) } : { date: seconds(drawnAt) }),
+          chat: { id: chatId, type: "private" },
+        },
       },
     });
   const buttons = (a: Answer) => a.reply_markup?.inline_keyboard.flat() ?? [];

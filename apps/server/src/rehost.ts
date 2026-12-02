@@ -54,8 +54,10 @@ export function rule(from: string[], to: string): Rule {
   if (!from.length) throw new Error("name the old host: --from plan.rsva.dev");
   for (const h of from) if (!HOST.test(h)) throw new Error(`not a host name: ${h}`);
   const origin = new URL(to);
-  if (origin.protocol !== "https:" || origin.origin !== to.replace(/\/$/, "")) throw new Error(`not an https origin: ${to}`);
-  if (from.some((h) => h.toLowerCase() === origin.host)) throw new Error(`${origin.host} is the address links move to, not an old one`);
+  if (origin.protocol !== "https:" || origin.origin !== to.replace(/\/$/, ""))
+    throw new Error(`not an https origin: ${to}`);
+  if (from.some((h) => h.toLowerCase() === origin.host))
+    throw new Error(`${origin.host} is the address links move to, not an old one`);
   const hosts = from.map((h) => h.replace(/\./g, "\\.")).join("|");
   // The scheme and the host, not followed by more of a host name ("plan.rsva.dev.example.com", "plan.rsva.dev-x").
   return { re: new RegExp(`https?://(?:${hosts})(?![\\w.-])`, "gi"), to: origin.origin };
@@ -89,7 +91,8 @@ export function rehostDoc(doc: DocJSON, r: Rule): { doc: DocJSON; hits: Hit[] } 
     hits.push(...x.hits);
     return x.text;
   };
-  const attrs = <T extends Record<string, unknown>>(a: T): T => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, typeof v === "string" ? str(v) : v])) as T;
+  const attrs = <T extends Record<string, unknown>>(a: T): T =>
+    Object.fromEntries(Object.entries(a).map(([k, v]) => [k, typeof v === "string" ? str(v) : v])) as T;
   const walk = (n: DocJSON): DocJSON => ({
     ...n,
     ...(n.attrs ? { attrs: attrs(n.attrs) } : {}),
@@ -119,13 +122,24 @@ async function find(tx: Tx, r: Rule, from: string[], workspaceIds: string[] | nu
   const base = { workspaceId: issue.workspaceId, ws: workspace.slug, key: issueKeySql, issueId: issue.id };
   // Live issues with their key, joined to the rows of `table` that hang on them; locked are the rows of `table`.
   const scoped = <F extends SelectedFields>(fields: F, where: SQL, table?: PgTable, on?: SQL) => {
-    const q = tx.select({ ...base, ...fields }).from(issue).innerJoin(project, eq(project.id, issue.projectId)).innerJoin(workspace, eq(workspace.id, issue.workspaceId)).$dynamic();
+    const q = tx
+      .select({ ...base, ...fields })
+      .from(issue)
+      .innerJoin(project, eq(project.id, issue.projectId))
+      .innerJoin(workspace, eq(workspace.id, issue.workspaceId))
+      .$dynamic();
     // A join leaves a partial select's result as it is; only its type says otherwise.
     const joined = (table && on ? q.innerJoin(table, on) : q) as typeof q;
     const ordered = joined.where(and(live, where)).orderBy(issue.workspaceId, issue.number);
     return lock ? ordered.for("update", { of: table ?? issue }) : ordered;
   };
-  const row = (t: { workspaceId: string; ws: string; key: string }, where: Where, id: string, hits: Hit[], set: Row["set"]): Row => ({
+  const row = (
+    t: { workspaceId: string; ws: string; key: string },
+    where: Where,
+    id: string,
+    hits: Hit[],
+    set: Row["set"],
+  ): Row => ({
     workspaceId: t.workspaceId,
     ws: t.ws,
     key: t.key,
@@ -139,16 +153,31 @@ async function find(tx: Tx, r: Rule, from: string[], workspaceIds: string[] | nu
     const x = rehostText(t.title, r);
     rows.push(row(t, "title", t.issueId, x.hits, { title: x.text }));
   }
-  for (const d of await scoped({ doc: document.doc }, named(dsql`${document.doc}::text`), document, eq(document.id, issue.id))) {
+  for (const d of await scoped(
+    { doc: document.doc },
+    named(dsql`${document.doc}::text`),
+    document,
+    eq(document.id, issue.id),
+  )) {
     if (!d.doc) continue;
     const x = rehostDoc(d.doc, r);
     rows.push(row(d, "description", d.issueId, x.hits, { doc: x.doc }));
   }
-  for (const c of await scoped({ id: comment.id, body: comment.body }, and(isNull(comment.deletedAt), named(comment.body))!, comment, eq(comment.issueId, issue.id))) {
+  for (const c of await scoped(
+    { id: comment.id, body: comment.body },
+    and(isNull(comment.deletedAt), named(comment.body))!,
+    comment,
+    eq(comment.issueId, issue.id),
+  )) {
     const x = rehostText(c.body, r);
     rows.push(row(c, "comment", c.id, x.hits, { comment: { issueId: c.issueId, was: c.body, body: x.text } }));
   }
-  for (const l of await scoped({ id: attachment.id, url: attachment.url }, and(eq(attachment.kind, "link"), named(attachment.url))!, attachment, eq(attachment.issueId, issue.id))) {
+  for (const l of await scoped(
+    { id: attachment.id, url: attachment.url },
+    and(eq(attachment.kind, "link"), named(attachment.url))!,
+    attachment,
+    eq(attachment.issueId, issue.id),
+  )) {
     const x = rehostText(l.url, r);
     rows.push(row(l, "link", l.id, x.hits, { url: x.text }));
   }
@@ -159,8 +188,20 @@ async function find(tx: Tx, r: Rule, from: string[], workspaceIds: string[] | nu
 function write(tx: Tx, txId: string, actorId: string, row: Row): Promise<Pending | null> {
   const { set } = row;
   if (set.title !== undefined) return updateIssue(tx, row.workspaceId, actorId, false, row.id, { title: set.title });
-  if (set.doc) return updateDocument(tx, row.workspaceId, txId, { op: "update", m: "Document", id: row.id, set: { doc: set.doc } });
-  if (set.comment) return writeCommentBody(tx, row.workspaceId, { id: row.id, issueId: set.comment.issueId, body: set.comment.was }, set.comment.body);
+  if (set.doc)
+    return updateDocument(tx, row.workspaceId, txId, {
+      op: "update",
+      m: "Document",
+      id: row.id,
+      set: { doc: set.doc },
+    });
+  if (set.comment)
+    return writeCommentBody(
+      tx,
+      row.workspaceId,
+      { id: row.id, issueId: set.comment.issueId, body: set.comment.was },
+      set.comment.body,
+    );
   if (set.url !== undefined) return editLink(tx, row.workspaceId, row.id, { url: set.url });
   return Promise.resolve(null);
 }
@@ -175,13 +216,24 @@ export interface RehostOptions {
 }
 
 /** Who writes: the member with this email, in every workspace the rows are in; else an error and nothing is written. */
-export async function writer(email: string, rows: { workspaceId: string; ws: string }[]): Promise<{ actorId: string; touched: string[] }> {
+export async function writer(
+  email: string,
+  rows: { workspaceId: string; ws: string }[],
+): Promise<{ actorId: string; touched: string[] }> {
   const [actor] = await db.select({ id: user.id }).from(user).where(eq(user.email, email.toLowerCase()));
   if (!actor) throw new Error(`no user ${email}`);
   const touched = [...new Set(rows.map((f) => f.workspaceId))];
-  const members = touched.length ? await db.select({ workspaceId: member.workspaceId }).from(member).where(and(eq(member.userId, actor.id), inArray(member.workspaceId, touched))) : [];
+  const members = touched.length
+    ? await db
+        .select({ workspaceId: member.workspaceId })
+        .from(member)
+        .where(and(eq(member.userId, actor.id), inArray(member.workspaceId, touched)))
+    : [];
   const outside = touched.filter((id) => !members.some((m) => m.workspaceId === id));
-  if (outside.length) throw new Error(`${email} is not a member of ${[...new Set(rows.filter((f) => outside.includes(f.workspaceId)).map((f) => f.ws))].join(", ")}: nothing written`);
+  if (outside.length)
+    throw new Error(
+      `${email} is not a member of ${[...new Set(rows.filter((f) => outside.includes(f.workspaceId)).map((f) => f.ws))].join(", ")}: nothing written`,
+    );
   return { actorId: actor.id, touched };
 }
 
@@ -199,7 +251,10 @@ export async function rehost(o: RehostOptions): Promise<Found[]> {
   }
   const found = await db.transaction((tx) => find(tx, r, o.from, workspaceIds, false));
   if (!o.as) return found.map(strip);
-  const { actorId: actor, touched } = await writer(o.as, found.filter((f) => changes(f.hits)));
+  const { actorId: actor, touched } = await writer(
+    o.as,
+    found.filter((f) => changes(f.hits)),
+  );
   const written: Found[] = [];
   for (const id of touched) {
     let rows: Row[] = [];

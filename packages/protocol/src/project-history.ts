@@ -51,7 +51,13 @@ export function isHistoryLevel(v: unknown): v is HistoryLevel {
 export const levelSettings = (level: HistoryLevel): boolean => level === "everything";
 
 /** What an issue's creation line says it started with; the rest of its row stays out of the answer. */
-export const CREATED_FIELDS = ["stateId", "labelIds", "assigneeIds", "delegateId", "priority"] as const satisfies readonly HistoryField[];
+export const CREATED_FIELDS = [
+  "stateId",
+  "labelIds",
+  "assigneeIds",
+  "delegateId",
+  "priority",
+] as const satisfies readonly HistoryField[];
 
 /** The CREATED_FIELDS of a new issue's row that hold something: no nulls, no empty lists, no priority of none. */
 export function createdFields(row: unknown): Record<string, unknown> {
@@ -74,7 +80,8 @@ export const SETTING_FIELDS = ["name", "group", "isDefault", "parentId"] as cons
 /** The SETTING_FIELDS of an action's data or before-values. */
 export function settingFields(d: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  if (d && typeof d === "object") for (const k of SETTING_FIELDS) if (k in d) out[k] = (d as Record<string, unknown>)[k];
+  if (d && typeof d === "object")
+    for (const k of SETTING_FIELDS) if (k in d) out[k] = (d as Record<string, unknown>)[k];
   return out;
 }
 

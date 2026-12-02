@@ -83,15 +83,21 @@ async function collect(m: Incoming, first: SentFile): Promise<SentFile[]> {
 
 // ── Where a message came from ───────────────────────────────────────────────────────────────────────────────────
 
-const person = (u: { first_name?: string; last_name?: string; username?: string }) => [u.first_name, u.last_name].filter(Boolean).join(" ") || (u.username ? `@${u.username}` : "");
+const person = (u: { first_name?: string; last_name?: string; username?: string }) =>
+  [u.first_name, u.last_name].filter(Boolean).join(" ") || (u.username ? `@${u.username}` : "");
 
 /** Who and when a forwarded message was first sent; null for a message that is not forwarded. */
 function origin(m: Forward): { name: string; date: string | undefined } | null {
   const o = m.forward_origin;
-  const name = o ? ((o.sender_user && person(o.sender_user)) || o.sender_user_name || o.sender_chat?.title || o.chat?.title) : ((m.forward_from && person(m.forward_from)) || m.forward_sender_name || m.forward_from_chat?.title);
+  const name = o
+    ? (o.sender_user && person(o.sender_user)) || o.sender_user_name || o.sender_chat?.title || o.chat?.title
+    : (m.forward_from && person(m.forward_from)) || m.forward_sender_name || m.forward_from_chat?.title;
   const seconds = o ? o.date : m.forward_date;
   if (!o && !name && seconds === undefined) return null;
-  return { name: name || "an unknown sender", date: seconds === undefined ? undefined : new Date(seconds * 1000).toISOString().slice(0, 10) };
+  return {
+    name: name || "an unknown sender",
+    date: seconds === undefined ? undefined : new Date(seconds * 1000).toISOString().slice(0, 10),
+  };
 }
 
 /** The last line of a description made from a forwarded message. */
@@ -111,7 +117,13 @@ const bodyOf = (m: RepliedTo) => [textOf(m), footer(m)].filter(Boolean).join("\n
  * /new: the issue, with the files of the message (all of an album's), and, when it replies to a message that is not the
  * bot's, that message's words as the description and its file as the attachment if the command has none.
  */
-export async function newFromMessage(o: Options, userId: string, m: Incoming, args: string, under?: Parameters<typeof newIssue>[5]) {
+export async function newFromMessage(
+  o: Options,
+  userId: string,
+  m: Incoming,
+  args: string,
+  under?: Parameters<typeof newIssue>[5],
+) {
   const note = !under && m.reply_to_message && !m.reply_to_message.from?.is_bot ? m.reply_to_message : undefined;
   const own = sentFile(m);
   let sent = own ? (m.media_group_id ? await collect(m, own) : [own]) : [];
@@ -123,7 +135,13 @@ export async function newFromMessage(o: Options, userId: string, m: Incoming, ar
 // ── The draft of a forwarded message ───────────────────────────────────────────────────────────────────────────
 
 const HEAD = "New issue from this message?";
-const mainButtons = [[{ text: "Create", data: "fw:c" }, { text: "Project ▾", data: "fw:pick" }, { text: "Cancel", data: "fw:x" }]];
+const mainButtons = [
+  [
+    { text: "Create", data: "fw:c" },
+    { text: "Project ▾", data: "fw:pick" },
+    { text: "Cancel", data: "fw:x" },
+  ],
+];
 
 /** The title a message would give: its first line, clipped, else the name of its file. */
 function titleOf(m: Media & { text?: string; caption?: string }): string {
@@ -148,7 +166,10 @@ export async function forwardDraft(m: Incoming) {
 /** Every project key the person may create in. */
 async function keysOf(userId: string): Promise<string[]> {
   const keys: string[] = [];
-  for (const w of await writable(userId)) keys.push(...[...(await loadNames(w.workspaceId)).projects.values()].filter((p) => !p.archivedAt).map((p) => p.key));
+  for (const w of await writable(userId))
+    keys.push(
+      ...[...(await loadNames(w.workspaceId)).projects.values()].filter((p) => !p.archivedAt).map((p) => p.key),
+    );
   return [...new Set(keys)];
 }
 
@@ -156,7 +177,13 @@ async function keysOf(userId: string): Promise<string[]> {
  * A button of the draft: Create, Project ▾ (a key per button, then `fw:p:<KEY>`), Cancel. Everything is read back from
  * the draft message; the answer is the draft drawn again.
  */
-export async function pressForward(o: Options, callbackId: string, data: string, msg: { message_id: number; text?: string; chat: { id: number }; reply_to_message?: RepliedTo }, userId: string) {
+export async function pressForward(
+  o: Options,
+  callbackId: string,
+  data: string,
+  msg: { message_id: number; text?: string; chat: { id: number }; reply_to_message?: RepliedTo },
+  userId: string,
+) {
   const [, action, arg] = data.split(":");
   const toast = (text?: string) => o.api.answerButton(callbackId, text).catch(() => {});
   const source = msg.reply_to_message;
@@ -176,7 +203,9 @@ export async function pressForward(o: Options, callbackId: string, data: string,
   if (action === "pick") {
     await toast();
     const keys = (await keysOf(userId)).slice(0, 40);
-    const rows = Array.from({ length: Math.ceil(keys.length / 4) }, (_, i) => keys.slice(i * 4, i * 4 + 4).map((k) => ({ text: k, data: `fw:p:${k}` })));
+    const rows = Array.from({ length: Math.ceil(keys.length / 4) }, (_, i) =>
+      keys.slice(i * 4, i * 4 + 4).map((k) => ({ text: k, data: `fw:p:${k}` })),
+    );
     // Drawn anew from its parts: the text Telegram sends back is plain, and the message is HTML.
     return redraw(chat, msg.message_id, draftText(title, key), [...rows, [{ text: "‹ Back", data: `fw:p:${key}` }]]);
   }
@@ -194,7 +223,12 @@ export async function pressForward(o: Options, callbackId: string, data: string,
   }
   await toast();
   const file = sentFile(source);
-  const made = await newIssue(o.api, o.files, userId, `#${key}`, file ? [file] : [], undefined, { title: titleOf(source), body: bodyOf(source) });
+  const made = await newIssue(o.api, o.files, userId, `#${key}`, file ? [file] : [], undefined, {
+    title: titleOf(source),
+    body: bodyOf(source),
+  });
   // An issue made draws its card; a refusal keeps the draft's buttons, so the person can choose a project and try again.
-  return made.buttons.length ? redraw(chat, msg.message_id, made.text, made.buttons) : redraw(chat, msg.message_id, `${draftText(title, key)}\n${made.text}`, mainButtons);
+  return made.buttons.length
+    ? redraw(chat, msg.message_id, made.text, made.buttons)
+    : redraw(chat, msg.message_id, `${draftText(title, key)}\n${made.text}`, mainButtons);
 }

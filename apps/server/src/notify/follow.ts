@@ -15,7 +15,20 @@
 //
 // A person whose chat stopped taking messages (the bot blocked) gets by email what was set to Telegram only: the rows
 // are marked `fallback`, and the settings page counts them in its banner.
-import { BUNDLE_MS, afterQuiet, delivery, inboxEvent, isReviewer, notifyEvent, SEEN_WAIT_MS, workspaceAllows, type GroupEvent, type InboxContext, type InboxEvent, type NotifyEvent } from "@rsva/protocol";
+import {
+  BUNDLE_MS,
+  afterQuiet,
+  delivery,
+  inboxEvent,
+  isReviewer,
+  notifyEvent,
+  SEEN_WAIT_MS,
+  workspaceAllows,
+  type GroupEvent,
+  type InboxContext,
+  type InboxEvent,
+  type NotifyEvent,
+} from "@rsva/protocol";
 import { URGENT } from "@rsva/schema/models";
 import { and, asc, eq, gt, inArray, isNull, or, sql as dsql } from "drizzle-orm";
 import { db, schema, type Tx } from "../db.ts";
@@ -24,14 +37,35 @@ import { prefsOf } from "./prefs.ts";
 import { MAX_AGE_MS } from "./send.ts";
 import { mayManage, mayRead } from "@rsva/policy";
 
-const { workspace, syncAction, notifyCursor, notifyOutbox, issue, comment, workflowState, project, member, user, inboxMark, pushDevice, telegramChat, telegramGroup } = schema;
+const {
+  workspace,
+  syncAction,
+  notifyCursor,
+  notifyOutbox,
+  issue,
+  comment,
+  workflowState,
+  project,
+  member,
+  user,
+  inboxMark,
+  pushDevice,
+  telegramChat,
+  telegramGroup,
+} = schema;
 
 /** Actions classified per transaction: a burst (an import, a bulk edit) is taken in steps. */
 const BATCH = 500;
 /** Outbox rows per insert. */
 const INSERT_ROWS = 1000;
 
-type Logged = LogRow & { before: string[] | null; beforeState: string | null; at: string; priority: number | null; wasPriority: number | null };
+type Logged = LogRow & {
+  before: string[] | null;
+  beforeState: string | null;
+  at: string;
+  priority: number | null;
+  wasPriority: number | null;
+};
 interface Found {
   e: InboxEvent;
   me: string;
@@ -53,7 +87,11 @@ const followFields = {
   wasPriority: dsql<number | null>`(${syncAction.prev}->>'priority')::int`,
 };
 /** What the inbox reads, and a priority change, which only group chats hear about. */
-const followed = () => or(notifiable(), and(eq(syncAction.model, "Issue"), eq(syncAction.action, "U"), dsql`${syncAction.data} ? 'priority'`));
+const followed = () =>
+  or(
+    notifiable(),
+    and(eq(syncAction.model, "Issue"), eq(syncAction.action, "U"), dsql`${syncAction.data} ? 'priority'`),
+  );
 
 /** Workspaces whose log is past the notifier's cursor (or that it has never seen). */
 export async function behind(): Promise<string[]> {
@@ -76,12 +114,23 @@ export async function follow(workspaceId: string, now = new Date(), telegram = f
     // log's end is read only once the lock is held, so the second never moves the cursor back.
     const [start] = await tx.select({ s: workspace.lastSyncId }).from(workspace).where(eq(workspace.id, workspaceId));
     await tx.insert(notifyCursor).values({ workspaceId, lastId: start!.s }).onConflictDoNothing();
-    const [c] = await tx.select({ lastId: notifyCursor.lastId }).from(notifyCursor).where(eq(notifyCursor.workspaceId, workspaceId)).for("update");
+    const [c] = await tx
+      .select({ lastId: notifyCursor.lastId })
+      .from(notifyCursor)
+      .where(eq(notifyCursor.workspaceId, workspaceId))
+      .for("update");
     const [w] = await tx.select({ s: workspace.lastSyncId }).from(workspace).where(eq(workspace.id, workspaceId));
     const log: Logged[] = await tx
       .select(followFields)
       .from(syncAction)
-      .where(and(eq(syncAction.workspaceId, workspaceId), gt(syncAction.id, c!.lastId), dsql`${syncAction.id} <= ${w!.s}`, followed()))
+      .where(
+        and(
+          eq(syncAction.workspaceId, workspaceId),
+          gt(syncAction.id, c!.lastId),
+          dsql`${syncAction.id} <= ${w!.s}`,
+          followed(),
+        ),
+      )
       .orderBy(asc(syncAction.id))
       .limit(BATCH);
     const upTo = log.length === BATCH ? log.at(-1)!.id : w!.s;
@@ -90,7 +139,10 @@ export async function follow(workspaceId: string, now = new Date(), telegram = f
       await schedule(tx, workspaceId, found, now, telegram, push);
       if (telegram) await scheduleGroups(tx, workspaceId, groups, now);
     }
-    await tx.update(notifyCursor).set({ lastId: dsql`greatest(${notifyCursor.lastId}, ${upTo})` }).where(eq(notifyCursor.workspaceId, workspaceId));
+    await tx
+      .update(notifyCursor)
+      .set({ lastId: dsql`greatest(${notifyCursor.lastId}, ${upTo})` })
+      .where(eq(notifyCursor.workspaceId, workspaceId));
     return upTo < w!.s;
   });
 }
@@ -100,17 +152,44 @@ async function classify(tx: Tx, workspaceId: string, log: Logged[]): Promise<{ f
   const issueIds = [...new Set(log.map(issueOf))];
   // The workspace's agents: who acted as one, and whose issues a manager reviews.
   const [issues, comments, marks, states, humans, agents] = await Promise.all([
-    tx.select({ id: issue.id, projectId: issue.projectId, createdById: issue.createdById, assigneeIds: issue.assigneeIds, priority: issue.priority }).from(issue).where(inArray(issue.id, issueIds)),
-    tx.select({ issueId: comment.issueId, authorId: comment.authorId, root: dsql<string>`coalesce(${comment.parentId}, ${comment.id})` }).from(comment).where(inArray(comment.issueId, issueIds)),
-    tx.select({ ...markColumns, userId: inboxMark.userId }).from(inboxMark).where(and(eq(inboxMark.workspaceId, workspaceId), inArray(inboxMark.issueId, issueIds))),
+    tx
+      .select({
+        id: issue.id,
+        projectId: issue.projectId,
+        createdById: issue.createdById,
+        assigneeIds: issue.assigneeIds,
+        priority: issue.priority,
+      })
+      .from(issue)
+      .where(inArray(issue.id, issueIds)),
+    tx
+      .select({
+        issueId: comment.issueId,
+        authorId: comment.authorId,
+        root: dsql<string>`coalesce(${comment.parentId}, ${comment.id})`,
+      })
+      .from(comment)
+      .where(inArray(comment.issueId, issueIds)),
+    tx
+      .select({ ...markColumns, userId: inboxMark.userId })
+      .from(inboxMark)
+      .where(and(eq(inboxMark.workspaceId, workspaceId), inArray(inboxMark.issueId, issueIds))),
     tx
       .select({ id: workflowState.id, projectId: workflowState.projectId, group: workflowState.group })
       .from(workflowState)
       .innerJoin(project, eq(project.id, workflowState.projectId))
       .where(eq(project.workspaceId, workspaceId))
       .orderBy(asc(workflowState.position)),
-    tx.select({ id: user.id, role: member.role }).from(member).innerJoin(user, eq(user.id, member.userId)).where(and(eq(member.workspaceId, workspaceId), eq(user.kind, "human"))),
-    tx.select({ id: user.id }).from(member).innerJoin(user, eq(user.id, member.userId)).where(and(eq(member.workspaceId, workspaceId), eq(user.kind, "agent"))),
+    tx
+      .select({ id: user.id, role: member.role })
+      .from(member)
+      .innerJoin(user, eq(user.id, member.userId))
+      .where(and(eq(member.workspaceId, workspaceId), eq(user.kind, "human"))),
+    tx
+      .select({ id: user.id })
+      .from(member)
+      .innerJoin(user, eq(user.id, member.userId))
+      .where(and(eq(member.workspaceId, workspaceId), eq(user.kind, "agent"))),
   ]);
   const byId = new Map(issues.map((i) => [i.id, i]));
   const stages = stageMap(states);
@@ -134,7 +213,8 @@ async function classify(tx: Tx, workspaceId: string, log: Logged[]): Promise<{ f
   }
   const markOf = new Map(marks.map((m) => [`${m.issueId} ${m.userId}`, m]));
   const subscribers = new Map<string, string[]>();
-  for (const m of marks) if (m.subscribed) subscribers.set(m.issueId, [...(subscribers.get(m.issueId) ?? []), m.userId]);
+  for (const m of marks)
+    if (m.subscribed) subscribers.set(m.issueId, [...(subscribers.get(m.issueId) ?? []), m.userId]);
   const assignees = new Map(issues.map((i) => [i.id, i.assigneeIds]));
 
   // Newest first, as the inbox reads the log (sync/inbox.ts): each action is classified against the issue as it was
@@ -146,7 +226,14 @@ async function classify(tx: Tx, workspaceId: string, log: Logged[]): Promise<{ f
     const d = a.d!;
     if (a.by && i) {
       const now = { ...i, assigneeIds: assignees.get(i.id) ?? [] };
-      const candidates = new Set([i.createdById, ...now.assigneeIds, ...(r.assigneeIds ?? []), ...(r.before ?? []), ...(r.mentionIds ?? []), ...(authors.get(i.id) ?? [])]);
+      const candidates = new Set([
+        i.createdById,
+        ...now.assigneeIds,
+        ...(r.assigneeIds ?? []),
+        ...(r.before ?? []),
+        ...(r.mentionIds ?? []),
+        ...(authors.get(i.id) ?? []),
+      ]);
       for (const id of subscribers.get(i.id) ?? []) candidates.add(id);
       for (const me of candidates) {
         if (!me || me === a.by || !human.has(me)) continue;
@@ -175,15 +262,22 @@ async function classify(tx: Tx, workspaceId: string, log: Logged[]): Promise<{ f
 }
 
 /** What each action is for group chats: an issue created urgent or raised to it, an agent moving one into review. */
-function projectEvents(log: Logged[], projectOf: (issueId: string) => string | undefined, stages: ReadonlyMap<string, string>, agent: ReadonlySet<string>): GroupFound[] {
+function projectEvents(
+  log: Logged[],
+  projectOf: (issueId: string) => string | undefined,
+  stages: ReadonlyMap<string, string>,
+  agent: ReadonlySet<string>,
+): GroupFound[] {
   const out: GroupFound[] = [];
   for (const r of log) {
     const projectId = r.m === "Issue" && r.by ? projectOf(r.mid) : undefined;
     if (!projectId) continue;
     const events: GroupFound["events"] = [];
     if (r.priority === URGENT && r.a === "I") events.push({ event: "urgent", kind: "urgent_created" });
-    if (r.priority === URGENT && r.a === "U" && r.wasPriority !== URGENT) events.push({ event: "urgent", kind: "urgent_raised" });
-    if (r.a === "U" && r.stateId && stages.get(r.stateId) === "review" && agent.has(r.by!)) events.push({ event: "plan", kind: "plan" });
+    if (r.priority === URGENT && r.a === "U" && r.wasPriority !== URGENT)
+      events.push({ event: "urgent", kind: "urgent_raised" });
+    if (r.a === "U" && r.stateId && stages.get(r.stateId) === "review" && agent.has(r.by!))
+      events.push({ event: "plan", kind: "plan" });
     if (events.length) out.push({ r, projectId, events });
   }
   return out;
@@ -194,14 +288,33 @@ async function scheduleGroups(tx: Tx, workspaceId: string, found: GroupFound[], 
   const fresh = found.filter((f) => now.getTime() - Date.parse(f.r.at) <= MAX_AGE_MS);
   if (!fresh.length) return;
   const groups = await tx
-    .select({ id: telegramGroup.id, linkedBy: telegramGroup.linkedBy, projectIds: telegramGroup.projectIds, events: telegramGroup.events })
+    .select({
+      id: telegramGroup.id,
+      linkedBy: telegramGroup.linkedBy,
+      projectIds: telegramGroup.projectIds,
+      events: telegramGroup.events,
+    })
     .from(telegramGroup)
     .where(and(eq(telegramGroup.workspaceId, workspaceId), isNull(telegramGroup.error)));
   const rows = fresh.flatMap(({ r, projectId, events }) =>
     groups.flatMap((g) => {
       const e = g.projectIds.includes(projectId) ? events.find((x) => g.events.includes(x.event)) : undefined;
       if (!e) return [];
-      return [{ userId: g.linkedBy, workspaceId, channel: "group", groupId: g.id, actionId: r.id, issueId: r.mid, kind: e.kind, event: e.event, byId: r.by, stateId: e.event === "plan" ? r.stateId : null, dueAt: now.toISOString() }];
+      return [
+        {
+          userId: g.linkedBy,
+          workspaceId,
+          channel: "group",
+          groupId: g.id,
+          actionId: r.id,
+          issueId: r.mid,
+          kind: e.kind,
+          event: e.event,
+          byId: r.by,
+          stateId: e.event === "plan" ? r.stateId : null,
+          dueAt: now.toISOString(),
+        },
+      ];
     }),
   );
   await insertRows(tx, rows);
@@ -209,17 +322,35 @@ async function scheduleGroups(tx: Tx, workspaceId: string, found: GroupFound[], 
 
 /** In parts: Postgres takes at most 65,535 parameters in a statement, and a row has twelve. */
 async function insertRows(tx: Tx, rows: (typeof notifyOutbox.$inferInsert)[]): Promise<void> {
-  for (let i = 0; i < rows.length; i += INSERT_ROWS) await tx.insert(notifyOutbox).values(rows.slice(i, i + INSERT_ROWS)).onConflictDoNothing();
+  for (let i = 0; i < rows.length; i += INSERT_ROWS)
+    await tx
+      .insert(notifyOutbox)
+      .values(rows.slice(i, i + INSERT_ROWS))
+      .onConflictDoNothing();
 }
 
 /** What the people's rules let through, with the time each may go: after "already seen" and quiet hours. */
-async function schedule(tx: Tx, workspaceId: string, found: Found[], now: Date, withTelegram: boolean, withPush: boolean): Promise<void> {
+async function schedule(
+  tx: Tx,
+  workspaceId: string,
+  found: Found[],
+  now: Date,
+  withTelegram: boolean,
+  withPush: boolean,
+): Promise<void> {
   if (!found.length) return;
   const people = [...new Set(found.map((f) => f.me))];
   const [prefs, chats, devices] = await Promise.all([
     prefsOf(people),
-    withTelegram ? tx.select({ userId: telegramChat.userId, error: telegramChat.error }).from(telegramChat).where(inArray(telegramChat.userId, people)) : [],
-    withPush ? tx.selectDistinct({ userId: pushDevice.userId }).from(pushDevice).where(inArray(pushDevice.userId, people)) : [],
+    withTelegram
+      ? tx
+          .select({ userId: telegramChat.userId, error: telegramChat.error })
+          .from(telegramChat)
+          .where(inArray(telegramChat.userId, people))
+      : [],
+    withPush
+      ? tx.selectDistinct({ userId: pushDevice.userId }).from(pushDevice).where(inArray(pushDevice.userId, people))
+      : [],
   ]);
   const push = new Set(devices.map((d) => d.userId));
   // Telegram only to a chat that takes messages; while one refuses, what was set to Telegram goes by email instead,
@@ -259,11 +390,14 @@ async function schedule(tx: Tx, workspaceId: string, found: Found[], now: Date, 
     }
     // Telegram has no digest: Instantly or nothing. In quiet hours it goes silently (send.ts) or waits for their end.
     const toTelegram = delivery(p, event, "telegram") === "now";
-    if (telegram.has(me) && toTelegram) out.push(row("telegram", through || p.telegram.silent ? ready : afterQuiet(ready, p.quiet, timeZone)));
+    if (telegram.has(me) && toTelegram)
+      out.push(row("telegram", through || p.telegram.silent ? ready : afterQuiet(ready, p.quiet, timeZone)));
     // Push, as Telegram, is Instantly or nothing; in quiet hours it waits for their end, unless urgent rings through.
-    if (push.has(me) && delivery(p, event, "push") === "now") out.push(row("push", through ? ready : afterQuiet(ready, p.quiet, timeZone)));
+    if (push.has(me) && delivery(p, event, "push") === "now")
+      out.push(row("push", through ? ready : afterQuiet(ready, p.quiet, timeZone)));
     // Mailed as email's own instant would be: unless email already mails it at once.
-    if (refusing.has(me) && toTelegram && how !== "now") out.push(row("email", through ? ready : afterQuiet(ready, p.quiet, timeZone), true));
+    if (refusing.has(me) && toTelegram && how !== "now")
+      out.push(row("email", through ? ready : afterQuiet(ready, p.quiet, timeZone), true));
     return out;
   });
   await insertRows(tx, rows);

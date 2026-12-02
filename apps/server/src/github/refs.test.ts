@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { branchName } from "@rsva/schema/models";
 import { branchKeys, commitKeys, commitsKeys, pullKeys, textKeys } from "./refs.ts";
 
-const pr = (over: Partial<Parameters<typeof pullKeys>[0]>) => Object.fromEntries(pullKeys({ head: "topic", title: "", body: "", commits: {}, ...over }));
+const pr = (over: Partial<Parameters<typeof pullKeys>[0]>) =>
+  Object.fromEntries(pullKeys({ head: "topic", title: "", body: "", commits: {}, ...over }));
 
 test("a key touches no other letter or digit", () => {
   expect([...textKeys("LAS-1 (OPTO-22), xLAS-3 LAS-4a LAS-0 sha-256").keys()]).toStrictEqual(["LAS-1", "OPTO-22"]);
@@ -27,7 +28,11 @@ test("closing words take a list, linking words win", () => {
 });
 
 test("a commit closes only with a closing word", () => {
-  expect(Object.fromEntries(commitKeys("Resolve A-1, mention B-2\n\nRefs C-3"))).toStrictEqual({ "A-1": true, "B-2": false, "C-3": false });
+  expect(Object.fromEntries(commitKeys("Resolve A-1, mention B-2\n\nRefs C-3"))).toStrictEqual({
+    "A-1": true,
+    "B-2": false,
+    "C-3": false,
+  });
   expect(commitsKeys(["A-1 start", "Fixes A-1", "Refs B-2"])).toStrictEqual({ "A-1": true, "B-2": false });
 });
 
@@ -51,7 +56,9 @@ test("a pasted list stops at fifty references", () => {
 test("a revert links and closes nothing", () => {
   expect(pr({ head: "revert-44-a-1-x", title: 'Revert "A-1 x"' })).toStrictEqual({ "A-1": false });
   expect(pr({ title: 'Revert "Fixes A-1"', body: "Fixes A-1" })).toStrictEqual({ "A-1": false });
-  expect(Object.fromEntries(commitKeys('Revert "Fixes A-1"\n\nThis reverts commit abc.'))).toStrictEqual({ "A-1": false });
+  expect(Object.fromEntries(commitKeys('Revert "Fixes A-1"\n\nThis reverts commit abc.'))).toStrictEqual({
+    "A-1": false,
+  });
 });
 
 test("a branch name: the key, then the title; Cyrillic reads, length is bounded", () => {

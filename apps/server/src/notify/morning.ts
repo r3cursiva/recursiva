@@ -11,7 +11,15 @@
 //
 // Group chats given "Cycle starts or ends" (PLNR-253) get the cycles of their projects that start or end that day, one
 // message at GROUP_CYCLES_TIME (sendGroupCycles).
-import { afterQuiet, delivery, GROUP_CYCLES_TIME, wallClock, type Channel, type NotifyEvent, type NotifyPrefs } from "@rsva/protocol";
+import {
+  afterQuiet,
+  delivery,
+  GROUP_CYCLES_TIME,
+  wallClock,
+  type Channel,
+  type NotifyEvent,
+  type NotifyPrefs,
+} from "@rsva/protocol";
 import { settingsPath } from "@rsva/schema/models";
 import { and, arrayContains, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import type { Mailer } from "../auth/mail.ts";
@@ -34,7 +42,13 @@ const EVENTS = ["due", "cycle"] as const satisfies readonly NotifyEvent[];
 const instantly = (p: NotifyPrefs, event: NotifyEvent, channel: Channel) => delivery(p, event, channel) === "now";
 
 /** Sends the mornings that are due now; returns how many people got something. */
-export async function sendMornings(mailer: Mailer, origin: string, log: Log, tg: TelegramApi | null, now = new Date()): Promise<number> {
+export async function sendMornings(
+  mailer: Mailer,
+  origin: string,
+  log: Log,
+  tg: TelegramApi | null,
+  now = new Date(),
+): Promise<number> {
   const ids = await people();
   const prefs = await prefsOf(ids);
   const due: { userId: string; kind: "morning"; date: string; prefs: NotifyPrefs; timeZone: string }[] = [];
@@ -46,12 +60,25 @@ export async function sendMornings(mailer: Mailer, origin: string, log: Log, tg:
     if (t.time >= p.digest.time) due.push({ userId, kind: "morning", date: t.date, prefs: p, timeZone });
   }
   const todo = await notYet(due);
-  const chats = todo.length && tg ? await db.select({ userId: telegramChat.userId, chatId: telegramChat.chatId, error: telegramChat.error }).from(telegramChat).where(inArray(telegramChat.userId, todo.map((d) => d.userId))) : [];
+  const chats =
+    todo.length && tg
+      ? await db
+          .select({ userId: telegramChat.userId, chatId: telegramChat.chatId, error: telegramChat.error })
+          .from(telegramChat)
+          .where(
+            inArray(
+              telegramChat.userId,
+              todo.map((d) => d.userId),
+            ),
+          )
+      : [];
   const chatOf = new Map(chats.map((c) => [c.userId, c]));
   let sent = 0;
   for (const d of todo) {
     try {
-      sent += await onceOn(d, () => morning(d, origin, now, mailer, log, tg ? { api: tg, chat: chatOf.get(d.userId) } : null));
+      sent += await onceOn(d, () =>
+        morning(d, origin, now, mailer, log, tg ? { api: tg, chat: chatOf.get(d.userId) } : null),
+      );
     } catch (e) {
       log.error(e, `morning of ${d.userId} not built`);
     }
@@ -75,8 +102,13 @@ async function morning(
   // Each list read once, for whichever channels want it; a workspace on "Only about me" gives neither (allowing).
   const needed = new Set([...byEmail, ...telegram]);
   const due = needed.has("due") ? await dueOn(d.userId, allowing(ws, p, "due"), d.date, origin) : [];
-  const cycles = needed.has("cycle") ? await cyclesOn({ leadId: d.userId, workspaceIds: allowing(ws, p, "cycle") }, d.date, origin) : [];
-  const of = (events: NotifyEvent[]) => ({ due: events.includes("due") ? due : [], cycles: events.includes("cycle") ? cycles : [] });
+  const cycles = needed.has("cycle")
+    ? await cyclesOn({ leadId: d.userId, workspaceIds: allowing(ws, p, "cycle") }, d.date, origin)
+    : [];
+  const of = (events: NotifyEvent[]) => ({
+    due: events.includes("due") ? due : [],
+    cycles: events.includes("cycle") ? cycles : [],
+  });
   const any = (l: { due: DigestItem[]; cycles: DigestItem[] }) => l.due.length + l.cycles.length > 0;
   const toEmail = () => (byEmail = [...new Set([...byEmail, ...telegram])]);
 
@@ -101,10 +133,21 @@ async function morning(
   if (any(mail)) {
     const [me] = await db.select({ email: user.email }).from(user).where(eq(user.id, d.userId));
     const unsubscribe = await unsubscribeLink(d.userId, origin);
-    const day = new Intl.DateTimeFormat("en-US", { timeZone: d.timeZone, weekday: "long", month: "short", day: "numeric" }).format(now);
+    const day = new Intl.DateTimeFormat("en-US", {
+      timeZone: d.timeZone,
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+    }).format(now);
     const settings = `${origin}${settingsPath(ws[0]?.slug ?? "", "notifications/email")}`;
     try {
-      await mailer(forPerson(morningMail({ to: me!.email, origin, settings, unsubscribe: unsubscribe.link, day, ...mail }, now), p, unsubscribe.headers));
+      await mailer(
+        forPerson(
+          morningMail({ to: me!.email, origin, settings, unsubscribe: unsubscribe.link, day, ...mail }, now),
+          p,
+          unsubscribe.headers,
+        ),
+      );
       went = true;
     } catch (e) {
       log.error(e, `morning mail to ${d.userId} not sent`);
@@ -121,13 +164,32 @@ async function morning(
  * waits for tomorrow, as a person's morning does. Returns how many groups got a message; `workspaceId` keeps a test to
  * its own workspace; `null` is every workspace, which only the server's loop wants.
  */
-export async function sendGroupCycles(api: TelegramApi, origin: string, log: Log, now = new Date(), workspaceId: string | null): Promise<number> {
+export async function sendGroupCycles(
+  api: TelegramApi,
+  origin: string,
+  log: Log,
+  now = new Date(),
+  workspaceId: string | null,
+): Promise<number> {
   const groups = await db
-    .select({ id: telegramGroup.id, chatId: telegramGroup.chatId, projectIds: telegramGroup.projectIds, sentOn: telegramGroup.cyclesSentOn, role: member.role, timeZone: accountSettings.timeZone })
+    .select({
+      id: telegramGroup.id,
+      chatId: telegramGroup.chatId,
+      projectIds: telegramGroup.projectIds,
+      sentOn: telegramGroup.cyclesSentOn,
+      role: member.role,
+      timeZone: accountSettings.timeZone,
+    })
     .from(telegramGroup)
     .leftJoin(member, and(eq(member.workspaceId, telegramGroup.workspaceId), eq(member.userId, telegramGroup.linkedBy)))
     .leftJoin(accountSettings, eq(accountSettings.userId, telegramGroup.linkedBy))
-    .where(and(isNull(telegramGroup.error), arrayContains(telegramGroup.events, ["cycle"]), workspaceId ? eq(telegramGroup.workspaceId, workspaceId) : undefined));
+    .where(
+      and(
+        isNull(telegramGroup.error),
+        arrayContains(telegramGroup.events, ["cycle"]),
+        workspaceId ? eq(telegramGroup.workspaceId, workspaceId) : undefined,
+      ),
+    );
   let sent = 0;
   for (const g of groups) {
     // Without a zone the linker has no morning yet; one who lost access to the workspace gives the group nothing.
@@ -137,7 +199,9 @@ export async function sendGroupCycles(api: TelegramApi, origin: string, log: Log
     const [taken] = await db
       .update(telegramGroup)
       .set({ cyclesSentOn: date })
-      .where(and(eq(telegramGroup.id, g.id), or(isNull(telegramGroup.cyclesSentOn), lt(telegramGroup.cyclesSentOn, date))))
+      .where(
+        and(eq(telegramGroup.id, g.id), or(isNull(telegramGroup.cyclesSentOn), lt(telegramGroup.cyclesSentOn, date))),
+      )
       .returning({ id: telegramGroup.id });
     if (!taken) continue;
     try {

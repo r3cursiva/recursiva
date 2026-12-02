@@ -1,5 +1,5 @@
-import type { ComponentProps, CSSProperties } from "react"
-import { cn } from "../lib/utils.ts"
+import type { ComponentProps, CSSProperties } from "react";
+import { cn } from "../lib/utils.ts";
 
 // The track fills up to the value: WebKit draws one track, so a gradient split at --fill; Firefox has its own progress part.
 const TRACK = [
@@ -11,7 +11,7 @@ const TRACK = [
   "[&::-moz-range-track]:h-1 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-rule-strong [&::-moz-range-progress]:h-1 [&::-moz-range-progress]:rounded-full [&::-moz-range-progress]:bg-primary",
   "[&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-panel [&::-moz-range-thumb]:shadow-[0_0_0_1px_var(--color-rule-strong),0_1px_3px_rgb(0_0_0/0.18)] max-md:[&::-moz-range-thumb]:size-6",
   "focus-visible:[&::-moz-range-thumb]:outline-2 focus-visible:[&::-moz-range-thumb]:outline-offset-2 focus-visible:[&::-moz-range-thumb]:outline-ring",
-].join(" ")
+].join(" ");
 
 /**
  * A value on a line. A native range input in the app's look: the keys, touch and screen readers come with it, for no
@@ -25,7 +25,12 @@ function Slider({
   className,
   style,
   ...props
-}: Omit<ComponentProps<"input">, "type" | "value" | "min" | "max" | "onChange"> & { value: number; min?: number; max?: number; onValueChange: (value: number) => void }) {
+}: Omit<ComponentProps<"input">, "type" | "value" | "min" | "max" | "onChange"> & {
+  value: number;
+  min?: number;
+  max?: number;
+  onValueChange: (value: number) => void;
+}) {
   return (
     <input
       type="range"
@@ -38,7 +43,7 @@ function Slider({
       className={cn(TRACK, className)}
       {...props}
     />
-  )
+  );
 }
 
-export { Slider }
+export { Slider };

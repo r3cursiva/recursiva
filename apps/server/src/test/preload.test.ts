@@ -4,7 +4,9 @@ import { expect, test } from "bun:test";
 const preload = new URL("./preload.ts", import.meta.url).pathname;
 const start = (databaseUrl: string | undefined) => {
   const { DATABASE_URL: _, ...env } = process.env;
-  return Bun.spawnSync([process.execPath, "--preload", preload, "-e", "console.log('started')"], { env: databaseUrl ? { ...env, DATABASE_URL: databaseUrl } : env });
+  return Bun.spawnSync([process.execPath, "--preload", preload, "-e", "console.log('started')"], {
+    env: databaseUrl ? { ...env, DATABASE_URL: databaseUrl } : env,
+  });
 };
 
 test("a worker without DATABASE_URL, or with one not ending in _test, stops before any test file runs", () => {

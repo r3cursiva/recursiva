@@ -3,7 +3,17 @@
 // which loads after the list has painted: a separate editor chunk was measured and lost (commit message, "Chunks").
 import { emptyDoc, type DocNode } from "@rsva/editor/doc";
 import { fromMarkdown } from "@rsva/editor/markdown";
-import { RichEditor, toMarkdown, type Cmd, type EditorHandle, type IssueSource, type MentionCandidate, type MentionSource, type SelectionActions, type SelectionInfo } from "@rsva/editor/editor";
+import {
+  RichEditor,
+  toMarkdown,
+  type Cmd,
+  type EditorHandle,
+  type IssueSource,
+  type MentionCandidate,
+  type MentionSource,
+  type SelectionActions,
+  type SelectionInfo,
+} from "@rsva/editor/editor";
 import type { DocJSON, Issue } from "@rsva/schema/models";
 import { observer } from "mobx-react-lite";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
@@ -16,7 +26,18 @@ import type { Uploaded } from "../lib/upload.ts";
 import { currentEngine, store } from "../store.ts";
 import { takeText } from "../lib/description-base.ts";
 import { commentQuote } from "./comment-quote.ts";
-import { ArrowUpIcon, AtIcon, CodeIcon, LinkSimpleIcon, ListBulletsIcon, ListChecksIcon, PaperclipIcon, PlusIcon, TextBIcon, TextItalicIcon } from "@phosphor-icons/react";
+import {
+  ArrowUpIcon,
+  AtIcon,
+  CodeIcon,
+  LinkSimpleIcon,
+  ListBulletsIcon,
+  ListChecksIcon,
+  PaperclipIcon,
+  PlusIcon,
+  TextBIcon,
+  TextItalicIcon,
+} from "@phosphor-icons/react";
 import { Button } from "@rsva/ui/components/button";
 import { keys } from "@rsva/ui/lib/keys";
 import { cn } from "@rsva/ui/lib/utils";
@@ -37,7 +58,12 @@ import { useFileDrop } from "./file-drop.ts";
  */
 const mentionSource: MentionSource = {
   search(query): MentionCandidate[] {
-    return mentionCandidates(store.users.values(), query).map((u) => ({ id: u.id, label: u.name, src: face(u).src, detail: u.kind === "agent" ? "agent" : u.email }));
+    return mentionCandidates(store.users.values(), query).map((u) => ({
+      id: u.id,
+      label: u.name,
+      src: face(u).src,
+      detail: u.kind === "agent" ? "agent" : u.email,
+    }));
   },
 };
 
@@ -58,15 +84,25 @@ function selectionActions(issue: Issue): SelectionActions {
   return {
     createIssue: (s) => createIssue.show({}, issue.projectId, fromSelection(s)),
     share: () => copyIssueLink(issue),
-    comment: (s) => commentQuote.request(issue.id, toMarkdown({ type: "doc", content: [{ type: "blockquote", content: (s.doc.content ?? []) as DocNode[] }] })),
+    comment: (s) =>
+      commentQuote.request(
+        issue.id,
+        toMarkdown({ type: "doc", content: [{ type: "blockquote", content: (s.doc.content ?? []) as DocNode[] }] }),
+      ),
   };
 }
 
 /** The first line is the title (cut at a word near 120 characters); longer or multi-line text also goes in as the description. */
 function fromSelection(s: Pick<SelectionInfo, "text" | "doc">): { title: string; description: DocJSON | null } {
-  const lines = s.text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = s.text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
   const first = lines[0] ?? "";
-  const title = first.length > 120 ? first.slice(0, first.lastIndexOf(" ", 120) > 60 ? first.lastIndexOf(" ", 120) : 120).trimEnd() + "…" : first;
+  const title =
+    first.length > 120
+      ? first.slice(0, first.lastIndexOf(" ", 120) > 60 ? first.lastIndexOf(" ", 120) : 120).trimEnd() + "…"
+      : first;
   const more = lines.length > 1 || title !== first;
   return { title, description: more ? (s.doc as DocJSON) : null };
 }
@@ -84,7 +120,13 @@ type SaveState = "idle" | "editing" | "saved";
  * elsewhere (another tab, a person, an agent) comes into the text in place, merged with what is being typed here, and the
  * server merges a save made from an older text (ADR 0057).
  */
-export const DescriptionEditor = observer(function DescriptionEditor({ issue, className }: { issue: Issue; className?: string | undefined }) {
+export const DescriptionEditor = observer(function DescriptionEditor({
+  issue,
+  className,
+}: {
+  issue: Issue;
+  className?: string | undefined;
+}) {
   const row = store.description(issue.id);
   // A save replaces the whole text: not on top of a copy known to be out of date.
   const behind = store.feed(issue.id).behind;
@@ -182,9 +224,20 @@ const SaveStatus = observer(function SaveStatus({ issueId, state }: { issueId: s
     const t = setTimeout(() => setShown(false), 1500);
     return () => clearTimeout(t);
   }, [state, pending]);
-  const text = pending && offline ? "Offline · will sync" : state === "editing" || pending ? "Saving…" : shown && !store.lastRejection ? "Saved" : "";
+  const text =
+    pending && offline
+      ? "Offline · will sync"
+      : state === "editing" || pending
+        ? "Saving…"
+        : shown && !store.lastRejection
+          ? "Saved"
+          : "";
   return (
-    <p aria-live="polite" data-save-state={text ? text.split(" ")[0]!.toLowerCase() : "idle"} className="pointer-events-none absolute -bottom-5 right-0 h-4 text-xs text-muted-foreground">
+    <p
+      aria-live="polite"
+      data-save-state={text ? text.split(" ")[0]!.toLowerCase() : "idle"}
+      className="pointer-events-none absolute right-0 -bottom-5 h-4 text-xs text-muted-foreground"
+    >
       {text}
     </p>
   );
@@ -223,10 +276,21 @@ const TOOL: Partial<Record<Tool, { label: string; icon: ReactNode }>> = {
 };
 const isCmd = (t: Tool): t is Cmd => t !== "mention" && t !== "attach" && t !== "sep";
 /** The commands lit at the caret, and whether text is selected: a string, so an unchanged state sets nothing. */
-const litOf = (h: EditorHandle, tools: readonly Tool[]): string => [...tools.filter((t) => isCmd(t) && h.isActive(t)), h.hasSelection() ? "selection" : ""].join();
+const litOf = (h: EditorHandle, tools: readonly Tool[]): string =>
+  [...tools.filter((t) => isCmd(t) && h.isActive(t)), h.hasSelection() ? "selection" : ""].join();
 
 /** The buttons. They keep the editor's focus (mousedown is prevented), so the selection stays. */
-function ComposerTools({ tools, lit, handle, onAttach }: { tools: readonly Tool[]; lit: string; handle: RefObject<EditorHandle | null>; onAttach?: (() => void) | undefined }) {
+function ComposerTools({
+  tools,
+  lit,
+  handle,
+  onAttach,
+}: {
+  tools: readonly Tool[];
+  lit: string;
+  handle: RefObject<EditorHandle | null>;
+  onAttach?: (() => void) | undefined;
+}) {
   const on = new Set(lit.split(","));
   const press = (t: Tool) => {
     const h = handle.current;
@@ -293,22 +357,46 @@ function ComposerFrame({
   children: ReactNode;
 }) {
   return (
-    <div {...drop?.drop} className={cn("rounded-(--float-radius) border border-control-border bg-field transition-[border-color,box-shadow] duration-120 focus-within:border-ink-3 focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-ink)_7%,transparent)] max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:shadow-none! max-md:focus-within:border-0", drop?.over && "outline-2 outline-offset-2 outline-signal outline-dashed")} data-composer="">
+    <div
+      {...drop?.drop}
+      className={cn(
+        "rounded-(--float-radius) border border-control-border bg-field transition-[border-color,box-shadow] duration-120 focus-within:border-ink-3 focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-ink)_7%,transparent)] max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:shadow-none! max-md:focus-within:border-0",
+        drop?.over && "outline-2 outline-offset-2 outline-signal outline-dashed",
+      )}
+      data-composer=""
+    >
       <div className="md:hidden">{above}</div>
       <div className="max-md:flex max-md:items-end max-md:gap-1.5">
         {attach}
-        <div className="max-md:min-w-0 max-md:flex-1 max-md:rounded-[20px] max-md:border max-md:border-control-border max-md:bg-field max-md:transition-colors max-md:focus-within:border-ink-3">{children}</div>
+        <div className="max-md:min-w-0 max-md:flex-1 max-md:rounded-[20px] max-md:border max-md:border-control-border max-md:bg-field max-md:transition-colors max-md:focus-within:border-ink-3">
+          {children}
+        </div>
         {/* A narrow pane wraps the send button under the tools rather than past the border. */}
         <div className="flex flex-wrap items-center gap-1 px-1.5 pt-[3px] pb-1.5 max-md:shrink-0 max-md:flex-nowrap max-md:p-0">
           {tools}
           {hint && <span className="ml-auto text-[11.5px] text-ink-3 max-md:hidden">{hint}</span>}
           {onCancel && (
-            <Button variant="ghost" size="sm" className={cn(hint ? "ml-1" : "ml-auto", "max-md:ml-0 max-md:h-10")} onClick={onCancel}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn(hint ? "ml-1" : "ml-auto", "max-md:ml-0 max-md:h-10")}
+              onClick={onCancel}
+            >
               Cancel
             </Button>
           )}
           {/* On a phone the round send button of the IssuePhone artboard. */}
-          <Button size="sm" aria-label={submitLabel} className={cn(!onCancel && "ml-auto", "max-md:ml-0 max-md:size-10 max-md:rounded-full max-md:bg-inverse max-md:p-0 max-md:text-inverse-ink max-md:disabled:opacity-30")} disabled={!canSubmit} onMouseDown={(e) => e.preventDefault()} onClick={onSubmit}>
+          <Button
+            size="sm"
+            aria-label={submitLabel}
+            className={cn(
+              !onCancel && "ml-auto",
+              "max-md:ml-0 max-md:size-10 max-md:rounded-full max-md:bg-inverse max-md:p-0 max-md:text-inverse-ink max-md:disabled:opacity-30",
+            )}
+            disabled={!canSubmit}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onSubmit}
+          >
             <ArrowUpIcon weight="bold" className="size-[18px]! md:hidden" />
             <span className="max-md:hidden">{submitLabel}</span>
           </Button>
@@ -401,7 +489,11 @@ export function Composer({
       onCancel={onCancel}
       hint={tools === "reply" ? "Esc to cancel" : tools === "edit" ? `Esc · ${keys("mod", "↵")}` : undefined}
       drop={issue ? drop : undefined}
-      tools={!phone && <ComposerTools tools={TOOLS[tools]} lit={lit} handle={handle} {...(issue ? { onAttach: picker.pick } : {})} />}
+      tools={
+        !phone && (
+          <ComposerTools tools={TOOLS[tools]} lit={lit} handle={handle} {...(issue ? { onAttach: picker.pick } : {})} />
+        )
+      }
       above={
         <>
           {above}
@@ -412,7 +504,13 @@ export function Composer({
         issue && (
           <>
             {picker.field}
-            <Button variant="ghost" size="icon" aria-label="Attach files" className="size-10 shrink-0 text-ink-2 md:hidden [&_svg]:size-5!" onClick={picker.pick}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Attach files"
+              className="size-10 shrink-0 text-ink-2 md:hidden [&_svg]:size-5!"
+              onClick={picker.pick}
+            >
               <PlusIcon />
             </Button>
           </>
@@ -425,14 +523,19 @@ export function Composer({
         placeholder={placeholder}
         ariaLabel={placeholder}
         autoFocus={!!autoFocus}
-        className={cn("max-h-80 overflow-y-auto px-3 pt-[9px] pb-0.5 max-md:max-h-[120px] max-md:min-h-0 max-md:px-3.5 max-md:py-[9px]", tools === "comment" ? "min-h-[74px]" : "min-h-14")}
+        className={cn(
+          "max-h-80 overflow-y-auto px-3 pt-[9px] pb-0.5 max-md:max-h-[120px] max-md:min-h-0 max-md:px-3.5 max-md:py-[9px]",
+          tools === "comment" ? "min-h-[74px]" : "min-h-14",
+        )}
         mentions={mentionSource}
         issues={issueSource}
         blocks
         menuChips={phone ? chips : null}
         issueHref={issueHref}
         openIssue={openIssueRef}
-        {...(issue ? { actions: { createIssue: selectionActions(issue).createIssue! }, onFiles: filesFor(issue.id, true) } : {})}
+        {...(issue
+          ? { actions: { createIssue: selectionActions(issue).createIssue! }, onFiles: filesFor(issue.id, true) }
+          : {})}
         onUpdate={(h) => setLit(litOf(h, TOOLS[tools]))}
         onChange={(h) => {
           const md = h.isEmpty() ? "" : toMarkdown(h.getDoc());
@@ -473,10 +576,12 @@ export function ModalDescription({
     <RichEditor
       editorRef={editorRef}
       initial={(initial as DocNode | null) ?? null}
-      placeholder={phone ? "Add description…" : "Add a description. Type / for blocks, @ to mention someone, # to link an issue."}
+      placeholder={
+        phone ? "Add description…" : "Add a description. Type / for blocks, @ to mention someone, # to link an issue."
+      }
       ariaLabel="Description"
       className={cn(
-        "rich-new-description flex min-h-28 flex-col overflow-y-auto max-md:max-h-[24dvh] max-md:min-h-16 [&>.ProseMirror]:flex-1",
+        "flex min-h-28 flex-col overflow-y-auto rich-new-description max-md:max-h-[24dvh] max-md:min-h-16 [&>.ProseMirror]:flex-1",
         expanded ? "flex-1" : "md:max-h-[50vh] md:resize-y",
       )}
       mentions={mentionSource}

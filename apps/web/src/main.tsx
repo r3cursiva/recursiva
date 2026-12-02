@@ -34,13 +34,21 @@ function render() {
 // for it spares the fallback and the 300 ms React keeps a screen behind one (load-edit-chunk.ts). The first visit has
 // no worker yet: the shell paints first.
 if (navigator.serviceWorker?.controller && router.route.name !== "issues") {
-  void Promise.race([loadEditChunk(), new Promise((r) => setTimeout(r, CHUNK_WAIT_MS))]).catch(() => {}).finally(render);
+  void Promise.race([loadEditChunk(), new Promise((r) => setTimeout(r, CHUNK_WAIT_MS))])
+    .catch(() => {})
+    .finally(render);
 } else render();
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   watchNewVersion();
   // A click on a push (RSVA-647) in a window already open: the worker names the issue's path, the app goes there.
   navigator.serviceWorker.addEventListener("message", (e: MessageEvent<{ type?: string; path?: unknown }>) => {
-    if (e.data?.type === "rsva:open" && typeof e.data.path === "string" && e.data.path.startsWith("/") && !e.data.path.startsWith("//")) router.push(e.data.path);
+    if (
+      e.data?.type === "rsva:open" &&
+      typeof e.data.path === "string" &&
+      e.data.path.startsWith("/") &&
+      !e.data.path.startsWith("//")
+    )
+      router.push(e.data.path);
   });
 }

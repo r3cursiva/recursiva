@@ -20,7 +20,12 @@ export async function startDemo(port: number): Promise<Demo> {
   const db = await fixtureDatabase("rsva_demo_test", null);
   try {
     // RSVA_NOTIFY=off: the seed's mentions would otherwise go to the log as mail.
-    const server = await localServer({ entry: join(ROOT, "apps/server/dist/main.js"), port, env: { DATABASE_URL: db.url, LOG_LEVEL: "warn", RSVA_MAIL: "log", RSVA_NOTIFY: "off", RSVA_DEMO: "on" }, output: "stderr" });
+    const server = await localServer({
+      entry: join(ROOT, "apps/server/dist/main.js"),
+      port,
+      env: { DATABASE_URL: db.url, LOG_LEVEL: "warn", RSVA_MAIL: "log", RSVA_NOTIFY: "off", RSVA_DEMO: "on" },
+      output: "stderr",
+    });
     const session = exec([process.execPath, join(ROOT, "apps/server/src/cli/auth.ts"), "session", "--ws", DEMO.slug], {
       env: { ...process.env, DATABASE_URL: db.url },
       stderr: "ignore",
@@ -35,7 +40,9 @@ export async function startDemo(port: number): Promise<Demo> {
 if (process.argv[1] === import.meta.filename) {
   const port = Number(process.env.DEMO_PORT ?? 3898);
   const demo = await startDemo(port);
-  console.log(`The demo is at ${demo.server.url}: "Enter the demo" there signs you in as a visitor (database ${demo.db.url}).`);
+  console.log(
+    `The demo is at ${demo.server.url}: "Enter the demo" there signs you in as a visitor (database ${demo.db.url}).`,
+  );
   console.log(`As Maya, the owner: the cookie rsva_sid=${demo.session}.`);
   process.on("SIGINT", () => void demo.server.kill().then(() => process.exit(0)));
 }

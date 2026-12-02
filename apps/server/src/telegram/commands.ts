@@ -33,11 +33,20 @@ export type CommandMessage = Incoming;
 export interface ButtonPress {
   id: string;
   data?: string;
-  message?: { message_id: number; text?: string; date: number; edit_date?: number; chat: { id: number; type: string }; reply_to_message?: RepliedTo };
+  message?: {
+    message_id: number;
+    text?: string;
+    date: number;
+    edit_date?: number;
+    chat: { id: number; type: string };
+    reply_to_message?: RepliedTo;
+  };
 }
 
-const NOT_LINKED = "This chat is not connected to recursiva. To connect it, open Settings › Notifications › Telegram in recursiva and press Connect Telegram.";
-const SHARED = "This chat is connected to more than one recursiva account, so commands do not know whose they are. Disconnect it in Settings › Notifications › Telegram of the account that should not have it.";
+const NOT_LINKED =
+  "This chat is not connected to recursiva. To connect it, open Settings › Notifications › Telegram in recursiva and press Connect Telegram.";
+const SHARED =
+  "This chat is connected to more than one recursiva account, so commands do not know whose they are. Disconnect it in Settings › Notifications › Telegram of the account that should not have it.";
 
 /** `/name` or `/name@bot`, and what follows it; null for a message that is not a command. */
 export function parseCommand(text: string): { name: string; args: string } | null {
@@ -46,11 +55,13 @@ export function parseCommand(text: string): { name: string; args: string } | nul
 }
 
 const helpText = () =>
-  html`<b>Commands</b>\n${TELEGRAM_COMMANDS.map((c, i) => [i ? "\n" : "", `/${c.command}${c.args ? ` ${c.args}` : ""} — ${c.description}`])}\n\n<b>Fields</b> in /new: #project @assignee !priority +label, and the filter's keys: state:, cycle:, parent:, due:, start:. Lines after the first are the description.\n\nReply to a notification to comment on its issue.`.value;
+  html`<b>Commands</b>\n${TELEGRAM_COMMANDS.map((c, i) => [i ? "\n" : "", `/${c.command}${c.args ? ` ${c.args}` : ""} — ${c.description}`])}\n\n<b>Fields</b> in /new: #project @assignee !priority +label, and the filter's keys: state:, cycle:, parent:, due:, start:. Lines after the first are the description.\n\nReply to a notification to comment on its issue.`
+    .value;
 
 // ── Dispatch ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const page = (chatId: number, to: number | undefined, p: { text: string; buttons?: Page["buttons"] }) => reply(chatId, p.text, to, p.buttons);
+const page = (chatId: number, to: number | undefined, p: { text: string; buttons?: Page["buttons"] }) =>
+  reply(chatId, p.text, to, p.buttons);
 
 /** /new in a reply to a card or a notification makes a sub-issue of that issue, in its project. */
 async function parentOf(userId: string, m: CommandMessage) {
@@ -122,7 +133,8 @@ export async function pressButton(q: ButtonPress, o: CommandOptions) {
   const [kind, a, b] = (q.data ?? "").split(":");
   // Before the owner is looked up: the chat may be shared, and a stranger's link is what the button undoes.
   if (kind === "nm" && a && msg?.chat.type === "private") return pressNotMe(api, q.id, msg.chat.id, msg.message_id, a);
-  if (kind === "nc" && a && msg?.chat.type === "private") return pressNotMyCode(api, q.id, msg.chat.id, msg.message_id, a, new Date(msg.date * 1000));
+  if (kind === "nc" && a && msg?.chat.type === "private")
+    return pressNotMyCode(api, q.id, msg.chat.id, msg.message_id, a, new Date(msg.date * 1000));
   const owner = msg?.chat.type === "private" ? await userOf(msg.chat.id) : null;
   const userId = owner === "shared" ? null : owner;
   // Pressed on a message drawn while actions were on: refused now, Mute aside (notificationsOnlyMessage).
@@ -149,10 +161,18 @@ export async function pressButton(q: ButtonPress, o: CommandOptions) {
     else if (kind === "f") done = { page: await findPage(userId, queryOf(msg.text), offset) };
     else if ((kind === "r" && b) || kind === "ra") {
       const r = await markInbox(userId, kind === "r" ? b! : null, kind === "r" ? offset : 0, drawnAt);
-      done = { page: r.page, toast: r.marked ? `Marked ${r.marked === 1 ? "as read" : `${r.marked} as read`}` : "Nothing new to mark" };
+      done = {
+        page: r.page,
+        toast: r.marked ? `Marked ${r.marked === 1 ? "as read" : `${r.marked} as read`}` : "Nothing new to mark",
+      };
     }
   }
-  const why = owner === "shared" ? "This chat is connected to more than one recursiva account." : userId ? undefined : "This chat is not connected to recursiva.";
+  const why =
+    owner === "shared"
+      ? "This chat is connected to more than one recursiva account."
+      : userId
+        ? undefined
+        : "This chat is not connected to recursiva.";
   await api.answerButton(q.id, done ? done.toast : why).catch(() => {});
   return done && msg ? redraw(msg.chat.id, msg.message_id, done.page.text, done.page.buttons) : {};
 }

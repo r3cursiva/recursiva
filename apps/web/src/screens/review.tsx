@@ -35,7 +35,13 @@ const pullOf = (issue: Issue): GithubLink | undefined => githubRows(store.github
  * Over the issue while its review waits on the viewer: who asks and since when, their latest note, the pull request with
  * its checks, Approve (⇧A) and Send back (⇧B). `onDecided` runs after either: the queue opens the next review.
  */
-export const ReviewBar = observer(function ReviewBar({ issue, onDecided }: { issue: Issue; onDecided?: (() => void) | undefined }) {
+export const ReviewBar = observer(function ReviewBar({
+  issue,
+  onDecided,
+}: {
+  issue: Issue;
+  onDecided?: (() => void) | undefined;
+}) {
   const [sending, setSending] = useState(false);
   useEffect(() => setSending(false), [issue.id]);
   const now = useNow();
@@ -65,7 +71,13 @@ export const ReviewBar = observer(function ReviewBar({ issue, onDecided }: { iss
   if (!shown || !me) return null;
   const { from, since } = reviewAsk(store, me, issue);
   const name = (from && store.users.get(from)?.name) ?? "the assignee";
-  const note = from ? store.feed(issue.id).threads.flatMap((t) => [t.comment, ...t.replies]).filter((c) => c.authorId === from && !c.deletedAt).at(-1) : undefined;
+  const note = from
+    ? store
+        .feed(issue.id)
+        .threads.flatMap((t) => [t.comment, ...t.replies])
+        .filter((c) => c.authorId === from && !c.deletedAt)
+        .at(-1)
+    : undefined;
   const pull = pullOf(issue);
 
   return (
@@ -81,12 +93,19 @@ export const ReviewBar = observer(function ReviewBar({ issue, onDecided }: { iss
             "Waiting for your review"
           )}
         </span>
-        <span className="font-mono text-[11.5px] text-ink-3">{compactAge(Math.max(now - Date.parse(since), 60_000))}</span>
+        <span className="font-mono text-[11.5px] text-ink-3">
+          {compactAge(Math.max(now - Date.parse(since), 60_000))}
+        </span>
         {pull && <PullLine pull={pull} label={pullLabel(pull, githubRows(store.githubOf(issue.id)).pulls)} />}
         {!sending && (
           <span className="ml-auto flex items-center gap-1.5 max-md:w-full">
             {back && (
-              <Button variant="outline" size="sm" className="max-md:h-11 max-md:flex-1" onClick={() => setSending(true)}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-md:h-11 max-md:flex-1"
+                onClick={() => setSending(true)}
+              >
                 Send back
                 <Kbd>{keys("shift", "B")}</Kbd>
               </Button>
@@ -103,7 +122,10 @@ export const ReviewBar = observer(function ReviewBar({ issue, onDecided }: { iss
       {note && (
         <p className="mt-1.5 text-[12.5px] leading-[1.45] text-ink-2">
           {commentLine(note.body)}{" "}
-          <a href={`#comment-${note.id}`} className="whitespace-nowrap text-ink-3 outline-none hover:text-ink focus-visible:text-ink">
+          <a
+            href={`#comment-${note.id}`}
+            className="whitespace-nowrap text-ink-3 outline-none hover:text-ink focus-visible:text-ink"
+          >
             Read the note ↓
           </a>
         </p>
@@ -142,4 +164,3 @@ function PullLine({ pull, label }: { pull: GithubLink; label: string }) {
     </a>
   );
 }
-

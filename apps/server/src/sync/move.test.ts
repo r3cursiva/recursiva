@@ -29,8 +29,20 @@ const nextKey = (p: string) => `${p}${Date.now().toString(36).toUpperCase().slic
 async function newProject(prefix: string, labelNames: string[] = []) {
   const id = uuidv7();
   const key = nextKey(prefix);
-  await tx([...newProjectOps(id, { name: `Project ${key}`, key }, uuidv7), ...labelNames.map((name, i): Op => ({ op: "create", m: "Label", id: uuidv7(), set: { projectId: id, name, color: "#123456", position: i } }))]);
-  const states = await db.select().from(workflowState).where(eq(workflowState.projectId, id)).orderBy(workflowState.position);
+  await tx([
+    ...newProjectOps(id, { name: `Project ${key}`, key }, uuidv7),
+    ...labelNames.map((name, i): Op => ({
+      op: "create",
+      m: "Label",
+      id: uuidv7(),
+      set: { projectId: id, name, color: "#123456", position: i },
+    })),
+  ]);
+  const states = await db
+    .select()
+    .from(workflowState)
+    .where(eq(workflowState.projectId, id))
+    .orderBy(workflowState.position);
   const labels = await db.select().from(label).where(eq(label.projectId, id)).orderBy(label.position);
   const state = (name: string) => states.find((s) => s.name === name)!;
   const lbl = (name: string) => labels.find((l) => l.name === name)!;
@@ -40,20 +52,33 @@ type P = Awaited<ReturnType<typeof newProject>>;
 
 async function newIssue(p: P, set: Record<string, unknown> = {}): Promise<Issue> {
   const id = uuidv7();
-  await tx([{ op: "create", m: "Issue", id, projectId: p.id, set: { title: `issue ${id.slice(-6)}`, stateId: p.state("Backlog").id, ...set } } as Op]);
+  await tx([
+    {
+      op: "create",
+      m: "Issue",
+      id,
+      projectId: p.id,
+      set: { title: `issue ${id.slice(-6)}`, stateId: p.state("Backlog").id, ...set },
+    } as Op,
+  ]);
   return row(id);
 }
 const row = async (id: string) => (await db.select().from(issue).where(eq(issue.id, id)))[0]! as Issue;
 const projectRow = async (id: string) => (await db.select().from(project).where(eq(project.id, id)))[0]!;
-const move = (id: string, projectId: string, set: Record<string, unknown> = {}, actor?: string) => tx([{ op: "update", m: "Issue", id, set: { projectId, ...set } } as Op], actor);
+const move = (id: string, projectId: string, set: Record<string, unknown> = {}, actor?: string) =>
+  tx([{ op: "update", m: "Issue", id, set: { projectId, ...set } } as Op], actor);
 
 /** A workspace label (no project): imports make them; the app does not yet. */
 async function workspaceLabel(name: string) {
-  const [l] = await db.insert(label).values({ id: uuidv7(), workspaceId: f.ws.workspaceId, projectId: null, name, color: "#654321", position: 0 }).returning();
+  const [l] = await db
+    .insert(label)
+    .values({ id: uuidv7(), workspaceId: f.ws.workspaceId, projectId: null, name, color: "#654321", position: 0 })
+    .returning();
   return l!;
 }
 
-const api = async () => fetchAs({ ...(await asToken(f.ws.workspaceId, f.ws.ownerId)), "content-type": "application/json" });
+const api = async () =>
+  fetchAs({ ...(await asToken(f.ws.workspaceId, f.ws.ownerId)), "content-type": "application/json" });
 const url = (path: string) => `${f.server.url}/api/v1/workspaces/${f.ws.slug}${path}`;
 
 test("a move keeps the issue: same id, comments, links, description, relations and parent; new number, old key kept", async () => {
@@ -76,7 +101,12 @@ test("a move keeps the issue: same id, comments, links, description, relations a
   await tx([
     { op: "create", m: "Comment", id: uuidv7(), set: { issueId: i.id, body: "keep me" } },
     { op: "create", m: "Attachment", id: uuidv7(), set: { issueId: i.id, url: "https://example.com/x", title: "x" } },
-    { op: "update", m: "Document", id: i.id, set: { doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "body" }] }] } } },
+    {
+      op: "update",
+      m: "Document",
+      id: i.id,
+      set: { doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "body" }] }] } },
+    },
   ]);
   const before = await row(i.id);
 
@@ -90,7 +120,10 @@ test("a move keeps the issue: same id, comments, links, description, relations a
   expect(a.d!.number, "the target's first number").toBe(1);
   expect(a.d!.formerKeys).toStrictEqual([`${src.key}-${before.number}`]);
   expect(a.d!.stateId, "the state of the same name").toBe(dst.state("In Progress").id);
-  expect(a.d!.labelIds, "a project label by name (any case), a workspace label stays, one without a match goes").toStrictEqual([dst.label("Bug").id, shared.id]);
+  expect(
+    a.d!.labelIds,
+    "a project label by name (any case), a workspace label stays, one without a match goes",
+  ).toStrictEqual([dst.label("Bug").id, shared.id]);
   expect(a.d!.cycleId, "the cycle is cleared").toBe(null);
 
   const after = await row(i.id);
@@ -108,7 +141,10 @@ test("a move keeps the issue: same id, comments, links, description, relations a
   expect((await projectRow(src.id)).issueCounter, "the old project's numbers are not given back").toBe(4);
 
   // The log keeps what it was: the history says the move and the key it left.
-  const [logged] = await db.select().from(syncAction).where(and(eq(syncAction.workspaceId, f.ws.workspaceId), eq(syncAction.id, a.id)));
+  const [logged] = await db
+    .select()
+    .from(syncAction)
+    .where(and(eq(syncAction.workspaceId, f.ws.workspaceId), eq(syncAction.id, a.id)));
   expect((logged!.prev as Record<string, unknown>).projectId).toBe(src.id);
   expect((logged!.prev as Record<string, unknown>).cycleId).toBe(c);
   const h = await readHistory(f.ws.ownerId, i.id);
@@ -135,7 +171,10 @@ test("the old key finds the moved issue in the API and as a relation's other end
   expect(body.key).toBe(`${dst.key}-1`);
 
   // Relate through the old key: it resolves to the moved issue.
-  const rel = await fetch(url(`/issues/${src.key}-${j.number}/relations`), { method: "POST", body: JSON.stringify({ type: "blocks", issue: old }) });
+  const rel = await fetch(url(`/issues/${src.key}-${j.number}/relations`), {
+    method: "POST",
+    body: JSON.stringify({ type: "blocks", issue: old }),
+  });
   expect(rel.status).toBe(200);
   expect((await row(i.id)).blockedByIds).toStrictEqual([j.id]);
 
@@ -164,20 +203,27 @@ test("state mapping: same name, else the same group (its default first), else th
   const review = uuidv7();
   await tx([
     { op: "update", m: "WorkflowState", id: dst.state("In Progress").id, set: { name: "Doing", position: 3500 } },
-    { op: "create", m: "WorkflowState", id: review, set: { projectId: dst.id, name: "Review", group: "started", position: 3200 } },
+    {
+      op: "create",
+      m: "WorkflowState",
+      id: review,
+      set: { projectId: dst.id, name: "Review", group: "started", position: 3200 },
+    },
   ]);
-  const i = await newIssue(src, { stateId: src.state("In Progress").id, labelIds: [src.label("a").id, src.label("b").id] });
+  const i = await newIssue(src, {
+    stateId: src.state("In Progress").id,
+    labelIds: [src.label("a").id, src.label("b").id],
+  });
   const r = await move(i.id, dst.id);
   expect(r.actions[0]!.d!.stateId, "the first started state by position").toBe(review);
   expect(r.actions[0]!.d!.labelIds).toStrictEqual([dst.label("B").id]);
 
   // A state of a group the target lacks: the target's default.
-  await tx([
-    { op: "update", m: "WorkflowState", id: src.state("Cancelled").id, set: { name: "Dropped" } },
-  ]);
+  await tx([{ op: "update", m: "WorkflowState", id: src.state("Cancelled").id, set: { name: "Dropped" } }]);
   const lone = await newProject("LN");
   // Lone has only Backlog (default) and Done.
-  for (const n of ["Todo", "In Progress", "Cancelled"]) await admin([{ op: "delete", m: "WorkflowState", id: lone.state(n).id }]);
+  for (const n of ["Todo", "In Progress", "Cancelled"])
+    await admin([{ op: "delete", m: "WorkflowState", id: lone.state(n).id }]);
   const k = await newIssue(src, { stateId: src.state("Cancelled").id });
   const moved = await move(k.id, lone.id);
   expect(moved.actions[0]!.d!.stateId).toBe(lone.state("Backlog").id);
@@ -287,7 +333,10 @@ test("at the same moment: one issue moved to two projects, issues created in the
   const b = await newProject("CB");
   const i = await newIssue(src);
   const results = await Promise.allSettled([move(i.id, a.id), move(i.id, b.id)]);
-  expect(results.every((x) => x.status === "fulfilled"), "both apply, one after the other under the row's lock").toBeTruthy();
+  expect(
+    results.every((x) => x.status === "fulfilled"),
+    "both apply, one after the other under the row's lock",
+  ).toBeTruthy();
   const r = await row(i.id);
   expect([a.id, b.id].includes(r.projectId)).toBeTruthy();
   expect(r.formerKeys.length, "it went through both").toBe(2);
@@ -306,7 +355,8 @@ test("at the same moment: one issue moved to two projects, issues created in the
   // Two bulk moves of overlapping issues in opposite orders: no deadlock left to the caller, each issue moved once per transaction.
   const set = [];
   for (let n = 0; n < 6; n++) set.push(await newIssue(src));
-  const ops = (to: string, order: Issue[]): Op[] => order.map((x) => ({ op: "update", m: "Issue", id: x.id, set: { projectId: to } }));
+  const ops = (to: string, order: Issue[]): Op[] =>
+    order.map((x) => ({ op: "update", m: "Issue", id: x.id, set: { projectId: to } }));
   await Promise.all([tx(ops(a.id, set)), tx(ops(b.id, [...set].reverse()))]);
   for (const x of set) {
     const now = await row(x.id);
@@ -341,7 +391,13 @@ test("an edit sent against the project the issue just left is carried over; one 
   await move(i.id, dst.id);
   // A tab that has not seen the move yet: Done of the old project, its labels, its cycle, with the list it saw.
   const stale = await tx([
-    { op: "update", m: "Issue", id: i.id, set: { stateId: src.state("Done").id, labelIds: [src.label("solo").id, src.label("frontend").id], cycleId: c }, base: { labelIds: [src.label("solo").id] } },
+    {
+      op: "update",
+      m: "Issue",
+      id: i.id,
+      set: { stateId: src.state("Done").id, labelIds: [src.label("solo").id, src.label("frontend").id], cycleId: c },
+      base: { labelIds: [src.label("solo").id] },
+    },
   ]);
   const r = await row(i.id);
   expect(r.stateId).toBe(dst.state("Done").id);
@@ -351,7 +407,10 @@ test("an edit sent against the project the issue just left is carried over; one 
 
   // A project it never was in: the usual refusal.
   await rejects(tx([{ op: "update", m: "Issue", id: i.id, set: { stateId: elsewhere.state("Done").id } }]), "bad_ref");
-  await rejects(tx([{ op: "update", m: "Issue", id: i.id, set: { labelIds: [elsewhere.label("frontend").id] } }]), "bad_ref");
+  await rejects(
+    tx([{ op: "update", m: "Issue", id: i.id, set: { labelIds: [elsewhere.label("frontend").id] } }]),
+    "bad_ref",
+  );
   // An issue never moved keeps the strict check for its own project.
   const never = await newIssue(src);
   await rejects(tx([{ op: "update", m: "Issue", id: never.id, set: { stateId: dst.state("Done").id } }]), "bad_ref");
@@ -362,9 +421,25 @@ test("a label someone added while the move was on its way is mapped too", async 
   const dst = await newProject("LD", ["two"]);
   const i = await newIssue(src, { labelIds: [src.label("one").id] });
   // Someone adds "two" in the old project...
-  await tx([{ op: "update", m: "Issue", id: i.id, set: { labelIds: [src.label("one").id, src.label("two").id] }, base: { labelIds: [src.label("one").id] } }]);
+  await tx([
+    {
+      op: "update",
+      m: "Issue",
+      id: i.id,
+      set: { labelIds: [src.label("one").id, src.label("two").id] },
+      base: { labelIds: [src.label("one").id] },
+    },
+  ]);
   // ...and the mover's browser, which saw only "one", sends the mapped list ("one" has no match: none) with what it saw.
-  await tx([{ op: "update", m: "Issue", id: i.id, set: { projectId: dst.id, labelIds: [] }, base: { labelIds: [src.label("one").id] } }]);
+  await tx([
+    {
+      op: "update",
+      m: "Issue",
+      id: i.id,
+      set: { projectId: dst.id, labelIds: [] },
+      base: { labelIds: [src.label("one").id] },
+    },
+  ]);
   expect((await row(i.id)).labelIds).toStrictEqual([dst.label("two").id]);
 });
 
@@ -377,7 +452,9 @@ test("agents move issues too; a move does not take one into a state only people 
 
   // The target's unstarted group starts with a guarded state: a Backlog-group issue is fine, an unguarded "Ready" is not.
   const strict = await newProject("AT");
-  await admin([{ op: "update", m: "WorkflowState", id: src.state("Todo").id, set: { name: "Ready", onlyPeople: false } }]);
+  await admin([
+    { op: "update", m: "WorkflowState", id: src.state("Todo").id, set: { name: "Ready", onlyPeople: false } },
+  ]);
   const ready = await newIssue(src, { stateId: src.state("Todo").id });
   await rejects(move(ready.id, strict.id, {}, f.ws.agentId), "forbidden");
   expect((await row(ready.id)).projectId).toBe(src.id);
@@ -406,7 +483,10 @@ test("an emptied project gives its key up; until then the key stays; the new own
   await move(b.id, sites.id);
   const renamed = await projectRow(old.id);
   expect(renamed.formerKeys).toStrictEqual([old.key]);
-  expect((await fetch(url(`/issues/${old.key}-1`))).status, "before the hand-over the old key leads to the moved issue").toBe(200);
+  expect(
+    (await fetch(url(`/issues/${old.key}-1`))).status,
+    "before the hand-over the old key leads to the moved issue",
+  ).toBe(200);
   // Moved after the rename, b kept the project's key of then; its key under the project's key before still finds it.
   expect((await row(b.id)).formerKeys).toStrictEqual([`${renamed.key}-2`]);
   const viaOld = await fetch(url(`/issues/${old.key}-2`));
@@ -417,9 +497,14 @@ test("an emptied project gives its key up; until then the key stays; the new own
   expect(handed.d).toStrictEqual({ formerKeys: [] });
   expect((await projectRow(old.id)).formerKeys).toStrictEqual([]);
   const cleared = r.actions.filter((x) => x.m === "Issue");
-  expect(cleared.map((x) => [x.mid, x.d]), "only the keys under the key handed over").toStrictEqual([[a.id, { formerKeys: [] }]]);
+  expect(
+    cleared.map((x) => [x.mid, x.d]),
+    "only the keys under the key handed over",
+  ).toStrictEqual([[a.id, { formerKeys: [] }]]);
   expect((await row(a.id)).formerKeys).toStrictEqual([]);
-  expect((await row(b.id)).formerKeys, "its key under the project's present key stays").toStrictEqual([`${renamed.key}-2`]);
+  expect((await row(b.id)).formerKeys, "its key under the project's present key stays").toStrictEqual([
+    `${renamed.key}-2`,
+  ]);
   expect((await fetch(url(`/issues/${renamed.key}-2`))).status).toBe(200);
 
   // OL-1 is the taker's issue 1 from now on; it has none yet.
@@ -439,7 +524,11 @@ test("the current key of an emptied project is refused with what to do; a new pr
   const dst = await newProject("CD");
   const i = await newIssue(p);
   await move(i.id, dst.id);
-  await rejects(tx([...newProjectOps(uuidv7(), { name: "New", key: p.key }, uuidv7)]), "conflict", /no issues: change its key first/);
+  await rejects(
+    tx([...newProjectOps(uuidv7(), { name: "New", key: p.key }, uuidv7)]),
+    "conflict",
+    /no issues: change its key first/,
+  );
   // The project renames and takes its own key back: the moved issue keeps its old key.
   const tmp = nextKey("TM");
   await tx([{ op: "update", m: "Project", id: p.id, set: { key: tmp } }]);
@@ -465,7 +554,10 @@ test("a key handed over while the last issue moves out: either order ends consis
     // One issue goes before the rename (its key under the old one), the last one races the hand-over.
     await move(i.id, dst.id);
     await tx([{ op: "update", m: "Project", id: p.id, set: { key: renamed } }]);
-    const [moved, took] = await Promise.allSettled([move(j.id, dst.id), tx([{ op: "update", m: "Project", id: taker.id, set: { key: p.key } }])]);
+    const [moved, took] = await Promise.allSettled([
+      move(j.id, dst.id),
+      tx([{ op: "update", m: "Project", id: taker.id, set: { key: p.key } }]),
+    ]);
     expect(moved.status).toBe("fulfilled");
     expect((await row(j.id)).formerKeys).toStrictEqual([`${renamed}-2`]);
     if (took.status === "fulfilled") {
@@ -496,12 +588,21 @@ test("the Timeline of both projects shows the move; the target's shows the issue
     const out = s.history.find((e) => e.id === id);
     if (!out) expect.unreachable(`${level}: the old project shows the move`);
     expect(out.was).toBe(`${src.key}-1`);
-    expect(d.history.some((e) => e.id === id), `${level}: the new project shows it`).toBeTruthy();
+    expect(
+      d.history.some((e) => e.id === id),
+      `${level}: the new project shows it`,
+    ).toBeTruthy();
   }
   const all = await readProjectHistory(f.ws.ownerId, { projectId: dst.id }, "everything");
-  expect(all && all !== "rate_limited" && all.history.some((e) => e.i === i.id && "priority" in e.d), "the story before the move goes with it").toBeTruthy();
+  expect(
+    all && all !== "rate_limited" && all.history.some((e) => e.i === i.id && "priority" in e.d),
+    "the story before the move goes with it",
+  ).toBeTruthy();
   const outcomes = await readProjectHistory(f.ws.ownerId, { projectId: src.id }, "outcomes");
-  expect(outcomes && outcomes !== "rate_limited" && !outcomes.history.some((e) => e.id === id), "outcomes show no moves").toBeTruthy();
+  expect(
+    outcomes && outcomes !== "rate_limited" && !outcomes.history.some((e) => e.id === id),
+    "outcomes show no moves",
+  ).toBeTruthy();
 });
 
 test("API: PATCH with project names the target's state and labels; POST …/issues/move moves many, sub-issues on request", async () => {
@@ -509,7 +610,10 @@ test("API: PATCH with project names the target's state and labels; POST …/issu
   const dst = await newProject("AQ", ["l", "m"]);
   const fetch = await api();
   const i = await newIssue(src);
-  const res = await fetch(url(`/issues/${src.key}-${i.number}`), { method: "PATCH", body: JSON.stringify({ project: dst.key.toLowerCase(), state: "Done", labels: ["m"] }) });
+  const res = await fetch(url(`/issues/${src.key}-${i.number}`), {
+    method: "PATCH",
+    body: JSON.stringify({ project: dst.key.toLowerCase(), state: "Done", labels: ["m"] }),
+  });
   const text = await res.text();
   expect(res.status, text).toBe(200);
   const out = JSON.parse(text) as { key: string; was: string };
@@ -518,7 +622,9 @@ test("API: PATCH with project names the target's state and labels; POST …/issu
   const r = await row(i.id);
   expect(r.stateId).toBe(dst.state("Done").id);
   expect(r.labelIds).toStrictEqual([dst.label("m").id]);
-  expect((await fetch(url(`/issues/${out.key}`), { method: "PATCH", body: JSON.stringify({ project: "NOPE" }) })).status).toBe(400);
+  expect(
+    (await fetch(url(`/issues/${out.key}`), { method: "PATCH", body: JSON.stringify({ project: "NOPE" }) })).status,
+  ).toBe(400);
 
   // A parent with a sub-issue and a grandchild; one sub-issue in the trash stays.
   const parent = await newIssue(src);
@@ -527,11 +633,23 @@ test("API: PATCH with project names the target's state and labels; POST …/issu
   const trashed = await newIssue(src, { parentId: parent.id });
   await tx([{ op: "update", m: "Issue", id: trashed.id, set: { deletedAt: new Date().toISOString() } }]);
   const alone = await newIssue(src);
-  const without = await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${src.key}-${alone.number}`], project: dst.key }) });
+  const without = await fetch(url("/issues/move"), {
+    method: "POST",
+    body: JSON.stringify({ issues: [`${src.key}-${alone.number}`], project: dst.key }),
+  });
   expect(without.status).toBe(200);
-  expect(((await without.json()) as { moved: unknown[] }).moved).toStrictEqual([{ key: `${dst.key}-2`, was: `${src.key}-${alone.number}` }]);
+  expect(((await without.json()) as { moved: unknown[] }).moved).toStrictEqual([
+    { key: `${dst.key}-2`, was: `${src.key}-${alone.number}` },
+  ]);
 
-  const bulk = await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${src.key}-${parent.number}`, `${src.key}-${parent.number}`], project: dst.key, subIssues: true }) });
+  const bulk = await fetch(url("/issues/move"), {
+    method: "POST",
+    body: JSON.stringify({
+      issues: [`${src.key}-${parent.number}`, `${src.key}-${parent.number}`],
+      project: dst.key,
+      subIssues: true,
+    }),
+  });
   const bulkText = await bulk.text();
   expect(bulk.status, bulkText).toBe(200);
   const moved = (JSON.parse(bulkText) as { moved: { key: string }[] }).moved;
@@ -543,30 +661,56 @@ test("API: PATCH with project names the target's state and labels; POST …/issu
   // Without sub-issues, a sub-issue left behind keeps its parent across projects.
   const p2 = await newIssue(src);
   const c2 = await newIssue(src, { parentId: p2.id });
-  await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${src.key}-${p2.number}`], project: dst.key }) });
+  await fetch(url("/issues/move"), {
+    method: "POST",
+    body: JSON.stringify({ issues: [`${src.key}-${p2.number}`], project: dst.key }),
+  });
   expect((await row(c2.id)).projectId).toBe(src.id);
   expect((await row(c2.id)).parentId).toBe(p2.id);
 
   // Already there: nothing to do. A deleted issue named: refused. Not a list: refused.
-  const again = await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${dst.key}-1`], project: dst.key }) });
+  const again = await fetch(url("/issues/move"), {
+    method: "POST",
+    body: JSON.stringify({ issues: [`${dst.key}-1`], project: dst.key }),
+  });
   expect(await again.json()).toStrictEqual({ ok: true, moved: [] });
-  expect((await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${src.key}-${trashed.number}`], project: dst.key }) })).status).toBe(400);
-  expect((await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: "x", project: dst.key }) })).status).toBe(400);
-  expect((await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: ["NOPE-1"], project: dst.key }) })).status).toBe(400);
+  expect(
+    (
+      await fetch(url("/issues/move"), {
+        method: "POST",
+        body: JSON.stringify({ issues: [`${src.key}-${trashed.number}`], project: dst.key }),
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (await fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: "x", project: dst.key }) }))
+      .status,
+  ).toBe(400);
+  expect(
+    (
+      await fetch(url("/issues/move"), {
+        method: "POST",
+        body: JSON.stringify({ issues: ["NOPE-1"], project: dst.key }),
+      })
+    ).status,
+  ).toBe(400);
 });
 
 test("API: POST …/issues/move refuses more keys than it takes before looking any up; duplicates and old keys resolve in one go", async () => {
   const src = await newProject("AL");
   const dst = await newProject("AM");
   const fetch = await api();
-  const post = (issues: string[]) => fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues, project: dst.key }) });
+  const post = (issues: string[]) =>
+    fetch(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues, project: dst.key }) });
   const a = await newIssue(src);
   const key = `${src.key}-${a.number}`;
   const many = await post(Array(501).fill(key));
   expect(many.status).toBe(400);
   expect(((await many.json()) as { message: string }).message).toMatch(/at most 500 issues move at once/);
   // The cap comes before the lookup: a key that names nothing does not change the answer.
-  expect(((await (await post([...Array(500).fill(key), "NOPE-1"])).json()) as { message: string }).message).toMatch(/at most 500/);
+  expect(((await (await post([...Array(500).fill(key), "NOPE-1"])).json()) as { message: string }).message).toMatch(
+    /at most 500/,
+  );
   // 500 copies of one key are one issue.
   const dup = await post(Array(500).fill(key));
   expect(dup.status).toBe(200);
@@ -580,11 +724,20 @@ test("a read token cannot move; an agent's write token can", async () => {
   const src = await newProject("WS");
   const dst = await newProject("WD");
   const i = await newIssue(src);
-  const read = fetchAs({ ...(await asToken(f.ws.workspaceId, f.ws.agentId, "read")), "content-type": "application/json" });
-  const r = await read(url(`/issues/${src.key}-${i.number}`), { method: "PATCH", body: JSON.stringify({ project: dst.key }) });
+  const read = fetchAs({
+    ...(await asToken(f.ws.workspaceId, f.ws.agentId, "read")),
+    "content-type": "application/json",
+  });
+  const r = await read(url(`/issues/${src.key}-${i.number}`), {
+    method: "PATCH",
+    body: JSON.stringify({ project: dst.key }),
+  });
   expect(r.status).toBe(403);
   const write = fetchAs({ ...(await asToken(f.ws.workspaceId, f.ws.agentId)), "content-type": "application/json" });
-  const w = await write(url("/issues/move"), { method: "POST", body: JSON.stringify({ issues: [`${src.key}-${i.number}`], project: dst.key }) });
+  const w = await write(url("/issues/move"), {
+    method: "POST",
+    body: JSON.stringify({ issues: [`${src.key}-${i.number}`], project: dst.key }),
+  });
   expect(w.status).toBe(200);
   expect((await row(i.id)).projectId).toBe(dst.id);
 });

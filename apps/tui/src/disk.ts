@@ -48,7 +48,9 @@ async function remove(file: string): Promise<void> {
 async function all<T>(dir: string): Promise<Map<string, T>> {
   const names = (await readdir(dir)).filter((n) => n.endsWith(".bin"));
   const values = await Promise.all(names.map((n) => read<T>(join(dir, n))));
-  return new Map(names.flatMap((n, i) => (values[i] === undefined ? [] : [[decodeURIComponent(n.slice(0, -4)), values[i]!]])));
+  return new Map(
+    names.flatMap((n, i) => (values[i] === undefined ? [] : [[decodeURIComponent(n.slice(0, -4)), values[i]!]])),
+  );
 }
 
 export function fileDisks(root: string): Disks {
@@ -59,7 +61,12 @@ export function fileDisks(root: string): Disks {
       const tx = join(dir, "tx");
       const feeds = join(dir, "feeds");
       const format = join(dir, "format");
-      if ((await Bun.file(format).text().catch(() => null)) !== FORMAT) await rm(dir, { recursive: true, force: true });
+      if (
+        (await Bun.file(format)
+          .text()
+          .catch(() => null)) !== FORMAT
+      )
+        await rm(dir, { recursive: true, force: true });
       await Promise.all([mkdir(tx, { recursive: true, mode: 0o700 }), mkdir(feeds, { recursive: true, mode: 0o700 })]);
       await writeFile(format, FORMAT, { mode: 0o600 });
       const feedFile = (issueId: string) => join(feeds, `${segment(issueId)}.bin`);

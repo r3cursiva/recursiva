@@ -11,7 +11,15 @@
 // per ceremony at all, but moves the single-use check after the signature and is a larger change to this path.
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db.ts";
-import { ALGORITHMS, b64u, verifyAssertion, verifyRegistration, WebAuthnError, type AssertionJSON, type RegistrationJSON } from "./webauthn.ts";
+import {
+  ALGORITHMS,
+  b64u,
+  verifyAssertion,
+  verifyRegistration,
+  WebAuthnError,
+  type AssertionJSON,
+  type RegistrationJSON,
+} from "./webauthn.ts";
 
 const { passkey, user } = schema;
 
@@ -66,7 +74,12 @@ function issue(c: Omit<Challenge, "expires">): string {
 }
 
 /** Takes a challenge out (single use) if it is live and was issued for this purpose, user and page. */
-function consume(clientDataJSON: unknown, purpose: Challenge["purpose"], rp: RelyingParty, userId: string | null): string {
+function consume(
+  clientDataJSON: unknown,
+  purpose: Challenge["purpose"],
+  rp: RelyingParty,
+  userId: string | null,
+): string {
   let challenge: unknown;
   try {
     challenge = (JSON.parse(b64u.decode(clientDataJSON).toString("utf8")) as { challenge?: unknown }).challenge;
@@ -76,7 +89,13 @@ function consume(clientDataJSON: unknown, purpose: Challenge["purpose"], rp: Rel
   const c = typeof challenge === "string" ? challenges.get(challenge) : undefined;
   if (!c) throw new WebAuthnError("unknown or used challenge");
   drop(challenge as string);
-  if (c.expires <= Date.now() || c.purpose !== purpose || c.userId !== userId || c.origin !== rp.origin || c.rpId !== rp.rpId)
+  if (
+    c.expires <= Date.now() ||
+    c.purpose !== purpose ||
+    c.userId !== userId ||
+    c.origin !== rp.origin ||
+    c.rpId !== rp.rpId
+  )
     throw new WebAuthnError("the challenge was issued for something else");
   return challenge as string;
 }
@@ -87,7 +106,10 @@ const userHandle = (id: string) => b64u.encode(Buffer.from(id.replaceAll("-", ""
 /** PublicKeyCredentialCreationOptions in JSON form (binary fields base64url). */
 export async function registrationOptions(userId: string, rp: RelyingParty) {
   const [u] = await db.select({ email: user.email, name: user.name }).from(user).where(eq(user.id, userId));
-  const existing = await db.select({ id: passkey.id, transports: passkey.transports }).from(passkey).where(eq(passkey.userId, userId));
+  const existing = await db
+    .select({ id: passkey.id, transports: passkey.transports })
+    .from(passkey)
+    .where(eq(passkey.userId, userId));
   return {
     challenge: issue({ purpose: "register", userId, owner: `user:${userId}`, ...rp }),
     rp: { id: rp.rpId, name: "recursiva" },
@@ -100,7 +122,12 @@ export async function registrationOptions(userId: string, rp: RelyingParty) {
   };
 }
 
-export async function finishRegistration(userId: string, r: RegistrationJSON, name: string, rp: RelyingParty): Promise<{ id: string; name: string }> {
+export async function finishRegistration(
+  userId: string,
+  r: RegistrationJSON,
+  name: string,
+  rp: RelyingParty,
+): Promise<{ id: string; name: string }> {
   const challenge = consume(r?.clientDataJSON, "register", rp, userId);
   const cred = verifyRegistration(r, { challenge, ...rp });
   const count = (await db.select({ id: passkey.id }).from(passkey).where(eq(passkey.userId, userId))).length;
@@ -119,7 +146,12 @@ export async function finishRegistration(userId: string, r: RegistrationJSON, na
  * `client`: the asker's clientKey, which holds a share of the live challenges.
  */
 export function loginOptions(rp: RelyingParty, client: string) {
-  return { challenge: issue({ purpose: "login", userId: null, owner: client, ...rp }), rpId: rp.rpId, userVerification: "required", timeout: TIMEOUT_MS };
+  return {
+    challenge: issue({ purpose: "login", userId: null, owner: client, ...rp }),
+    rpId: rp.rpId,
+    userVerification: "required",
+    timeout: TIMEOUT_MS,
+  };
 }
 
 /** Verifies a sign-in and returns whose passkey it was. */
@@ -127,7 +159,8 @@ export async function finishLogin(r: AssertionJSON, rp: RelyingParty): Promise<s
   const challenge = consume(r?.clientDataJSON, "login", rp, null);
   const [cred] = typeof r.id === "string" ? await db.select().from(passkey).where(eq(passkey.id, r.id)) : [];
   if (!cred) throw new WebAuthnError("unknown passkey");
-  if (r.userHandle && r.userHandle !== userHandle(cred.userId)) throw new WebAuthnError("the passkey belongs to someone else");
+  if (r.userHandle && r.userHandle !== userHandle(cred.userId))
+    throw new WebAuthnError("the passkey belongs to someone else");
   const signCount = verifyAssertion(r, cred, { challenge, ...rp });
   await db.update(passkey).set({ signCount, lastUsedAt: new Date().toISOString() }).where(eq(passkey.id, cred.id));
   return cred.userId;
@@ -142,6 +175,9 @@ export async function listPasskeys(userId: string) {
 }
 
 export async function deletePasskey(userId: string, id: string): Promise<boolean> {
-  const rows = await db.delete(passkey).where(and(eq(passkey.id, id), eq(passkey.userId, userId))).returning({ id: passkey.id });
+  const rows = await db
+    .delete(passkey)
+    .where(and(eq(passkey.id, id), eq(passkey.userId, userId)))
+    .returning({ id: passkey.id });
   return rows.length > 0;
 }

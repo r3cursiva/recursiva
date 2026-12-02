@@ -53,17 +53,31 @@ async function setPicture(userId: string, picture: { sha256: string; bytes: Buff
 
 export function registerPictureRoutes(app: Registrar): void {
   // The body of an upload is the image itself, 413 past the limit; another type reads as JSON and is refused below.
-  const upload: RouteSpec = { ...signedIn({ sessionOnly: true }), body: "bytes", bodyTypes: /^image\//, bodyLimit: PICTURE_MAX };
+  const upload: RouteSpec = {
+    ...signedIn({ sessionOnly: true }),
+    body: "bytes",
+    bodyTypes: /^image\//,
+    bodyLimit: PICTURE_MAX,
+  };
   app.put<{ Body: Buffer }>("/auth/me/picture", upload, async (req) => {
     if (demoMode) return answer(403, NO_UPLOADS);
     const bytes = req.body;
-    if (!Buffer.isBuffer(bytes)) return answer(415, { error: "unsupported_media_type", message: "send the picture as image/webp, image/jpeg or image/png" });
+    if (!Buffer.isBuffer(bytes))
+      return answer(415, {
+        error: "unsupported_media_type",
+        message: "send the picture as image/webp, image/jpeg or image/png",
+      });
     const size = imageSize(bytes);
-    if (!size || !PICTURE_TYPES.has(sniffImage(bytes)!)) return answer(400, { error: "invalid", message: "a picture is a PNG, JPEG or WebP image" });
+    if (!size || !PICTURE_TYPES.has(sniffImage(bytes)!))
+      return answer(400, { error: "invalid", message: "a picture is a PNG, JPEG or WebP image" });
     if (size.width > PICTURE_PIXELS_MAX || size.height > PICTURE_PIXELS_MAX)
-      return answer(400, { error: "invalid", message: `a picture is at most ${PICTURE_PIXELS_MAX} × ${PICTURE_PIXELS_MAX} pixels` });
+      return answer(400, {
+        error: "invalid",
+        message: `a picture is at most ${PICTURE_PIXELS_MAX} × ${PICTURE_PIXELS_MAX} pixels`,
+      });
     const me = req.actor!.userId;
-    if (!uploads.take(me, bytes.length)) throw new RateLimited(uploads.retryAfter(me, bytes.length), "too many uploads");
+    if (!uploads.take(me, bytes.length))
+      throw new RateLimited(uploads.retryAfter(me, bytes.length), "too many uploads");
     const sha256 = Bun.CryptoHasher.hash("sha256", bytes, "hex");
     await setPicture(me, { sha256, bytes });
     return { picture: sha256 };
@@ -84,11 +98,22 @@ export function registerPictureRoutes(app: Registrar): void {
       .select({ x: mine.userId })
       .from(mine)
       .innerJoin(theirs, eq(theirs.workspaceId, mine.workspaceId))
-      .where(and(eq(mine.userId, actor.userId), eq(theirs.userId, userPicture.userId), actor.token ? eq(mine.workspaceId, actor.token.workspaceId) : undefined));
+      .where(
+        and(
+          eq(mine.userId, actor.userId),
+          eq(theirs.userId, userPicture.userId),
+          actor.token ? eq(mine.workspaceId, actor.token.workspaceId) : undefined,
+        ),
+      );
     const [row] = await db
       .select({ bytes: userPicture.bytes })
       .from(userPicture)
-      .where(and(eq(userPicture.sha256, sha), or(actor.token ? undefined : eq(userPicture.userId, actor.userId), exists(shared))))
+      .where(
+        and(
+          eq(userPicture.sha256, sha),
+          or(actor.token ? undefined : eq(userPicture.userId, actor.userId), exists(shared)),
+        ),
+      )
       .limit(1);
     if (!row) return answer(404, { error: "not_found" });
     // postgres.js reads bytea as a Buffer; the schema types it as the Uint8Array it is, for the browser's packages.

@@ -15,7 +15,8 @@ export type YearWho = (typeof YEAR_WHO)[number];
 export const YEAR_WEEKS = 53;
 
 /** The days the grid covers on `today`, from the first day of the first week: what `closed` is asked for. */
-export const yearDays = (today: string, weekStart: number): number => (YEAR_WEEKS - 1) * 7 + ((weekdayOf(today) - weekStart + 7) % 7) + 1;
+export const yearDays = (today: string, weekStart: number): number =>
+  (YEAR_WEEKS - 1) * 7 + ((weekdayOf(today) - weekStart + 7) % 7) + 1;
 
 const weekdayOf = (day: string): number => new Date(`${day}T00:00:00Z`).getUTCDay();
 
@@ -66,7 +67,12 @@ function levels(counts: readonly number[]): (n: number) => YearCell["level"] {
 export function closedYear(days: Closed["days"], who: YearWho, began: string | null = null): Year {
   const count = (d: Closed["days"][number]) => (who === "all" ? d.people + d.agents : d[who]);
   const level = levels(days.map(count));
-  const cells = days.map((d) => ({ day: d.day, before: !!began && d.day < began, n: count(d), level: level(count(d)) }));
+  const cells = days.map((d) => ({
+    day: d.day,
+    before: !!began && d.day < began,
+    n: count(d),
+    level: level(count(d)),
+  }));
   const since = began && days[0] && began > days[0].day ? began : null;
   const year: Year = { since, cells, total: 0, agents: 0, months: [], pause: null, busiest: null };
   // Before the first close there is no pause: the project was not there, or its history did not come with it.
@@ -81,7 +87,8 @@ export function closedYear(days: Closed["days"], who: YearWho, began: string | n
       if (k === 0 || d.day.slice(0, 7) !== days[k - 7]!.day.slice(0, 7)) year.months.push({ week: k / 7, day: d.day });
     }
     quiet = n ? 0 : quiet + 1;
-    if (quiet >= PAUSE_MIN && quiet > (year.pause?.days ?? 0)) year.pause = { days: quiet, from: addDays(d.day, 1 - quiet), to: d.day };
+    if (quiet >= PAUSE_MIN && quiet > (year.pause?.days ?? 0))
+      year.pause = { days: quiet, from: addDays(d.day, 1 - quiet), to: d.day };
   }
   // The first week's month has no room when the next month begins right after it.
   const [first, second] = year.months;

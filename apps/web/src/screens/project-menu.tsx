@@ -2,7 +2,21 @@
 // trash, its link, its group and Quiet in the viewer's sidebar (RSVA-566), hiding it from there (PLNR-292), and archiving
 // it. An archived project is not in the sidebar, so its menu (the header's on a phone) has nothing about a place there,
 // and Restore where Archive was. In the lazy edit chunk, opened through LazyMenu, or by a right click on its row.
-import { ArchiveIcon, ArrowCounterClockwiseIcon, CheckIcon, EyeIcon, EyeSlashIcon, FolderSimpleDashedIcon, FolderSimpleIcon, FolderSimplePlusIcon, GearSixIcon, LinkIcon, MoonIcon, SunIcon, TrashIcon } from "@phosphor-icons/react";
+import {
+  ArchiveIcon,
+  ArrowCounterClockwiseIcon,
+  CheckIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  FolderSimpleDashedIcon,
+  FolderSimpleIcon,
+  FolderSimplePlusIcon,
+  GearSixIcon,
+  LinkIcon,
+  MoonIcon,
+  SunIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
 import type { Project } from "@rsva/schema/models";
 import {
   DropdownMenu,
@@ -21,11 +35,25 @@ import { paths, router } from "../router.ts";
 import { currentWs, store } from "../store.ts";
 import type { MenuOrAnchor } from "./lazy-menu.tsx";
 import { groupOf } from "../lib/project-groups.ts";
-import { archiveProject, copyProjectLink, hideProject, keepProjectVisible, markProjectQuiet, moveProjectToGroup, restoreProject } from "./project-actions.ts";
+import {
+  archiveProject,
+  copyProjectLink,
+  hideProject,
+  keepProjectVisible,
+  markProjectQuiet,
+  moveProjectToGroup,
+  restoreProject,
+} from "./project-actions.ts";
 import { sidebar } from "./sidebar-state.ts";
 import { quietNow } from "./sidebar-projects.tsx";
 
-export const ProjectMenu = observer(function ProjectMenu({ open, onOpenChange, trigger, anchor, project }: MenuOrAnchor & { project: Project }) {
+export const ProjectMenu = observer(function ProjectMenu({
+  open,
+  onOpenChange,
+  trigger,
+  anchor,
+  project,
+}: MenuOrAnchor & { project: Project }) {
   const ws = currentWs();
   const hidden = store.views.hiddenProjects.includes(project.id);
   const groups = store.views.groups;

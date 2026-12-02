@@ -16,7 +16,11 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 const post = (path: string, body: unknown, from: string) =>
-  fetch(`${server.url}${path}`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN, "x-forwarded-for": from }, body: JSON.stringify(body) });
+  fetch(`${server.url}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: ORIGIN, "x-forwarded-for": from },
+    body: JSON.stringify(body),
+  });
 const address = () => `nobody-${randomUUID().slice(0, 8)}@example.test`;
 /** Statuses of `n` requests, the i-th from `from(i)`, in order. */
 async function statuses(n: number, send: (i: number) => Promise<Response>): Promise<number[]> {
@@ -48,8 +52,13 @@ test("passkey challenges: one client cannot push out another's, only its own old
   const rp = { origin: ORIGIN, rpId: "127.0.0.1" };
   /** How a sign-in with this challenge fails before any passkey is looked at: "unknown passkey" while it is live. */
   const outcome = (challenge: string) => {
-    const clientDataJSON = b64u.encode(Buffer.from(JSON.stringify({ type: "webauthn.get", challenge, origin: ORIGIN })));
-    return finishLogin({ id: "nobody", clientDataJSON, authenticatorData: "", signature: "" } as AssertionJSON, rp).catch((e: Error) => e.message);
+    const clientDataJSON = b64u.encode(
+      Buffer.from(JSON.stringify({ type: "webauthn.get", challenge, origin: ORIGIN })),
+    );
+    return finishLogin(
+      { id: "nobody", clientDataJSON, authenticatorData: "", signature: "" } as AssertionJSON,
+      rp,
+    ).catch((e: Error) => e.message);
   };
   const victim = loginOptions(rp, "198.51.100.9").challenge;
   // More ceremonies than the table holds, from 200 clients at their rate limit (60 in 15 minutes).

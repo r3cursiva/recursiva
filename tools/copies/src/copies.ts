@@ -42,7 +42,8 @@ export interface Copy {
 }
 
 /** A whole issue key spelled out as a regex: a letter class, maybe a letters-and-digits class, a dash, digits. */
-const KEY_SHAPE = /\[(?:A-Z|a-z|A-Za-z)\](?:\[(?:A-Z0-9|a-z0-9|A-Za-z0-9)\])?(?:[*+?]|\{\d*,?\d*\})?(?:\\{1,2})?-(?:\\{1,2}d|\[[0-9]-9\])/;
+const KEY_SHAPE =
+  /\[(?:A-Z|a-z|A-Za-z)\](?:\[(?:A-Z0-9|a-z0-9|A-Za-z0-9)\])?(?:[*+?]|\{\d*,?\d*\})?(?:\\{1,2})?-(?:\\{1,2}d|\[[0-9]-9\])/;
 
 /** An "s" added by hand: `n === 1 ? "" : "s"` and `n !== 1 ? "s" : ""`. */
 const PLURAL_SUFFIX = /===\s*1\s*\?\s*(["'`])\1\s*:\s*(["'`])s\2|!==\s*1\s*\?\s*(["'`])s\3\s*:\s*(["'`])\4/;
@@ -111,7 +112,8 @@ export function findCopies(files: Iterable<SourceFile>, all: readonly Rule[], al
     const apply = all.filter((r) => !r.home.includes(path) && (!r.scope || r.scope.some((p) => path.startsWith(p))));
     if (!apply.length) continue;
     text.split("\n").forEach((line, i) => {
-      for (const rule of apply) if (rule.matches(line)) found.push({ rule, file: path, line: i + 1, text: line.trim() });
+      for (const rule of apply)
+        if (rule.matches(line)) found.push({ rule, file: path, line: i + 1, text: line.trim() });
     });
   }
   const byPlace = new Map<string, Copy[]>();
@@ -132,14 +134,20 @@ export function findCopies(files: Iterable<SourceFile>, all: readonly Rule[], al
 }
 
 /** The report, one line per problem: file:line, what, what to use. */
-export function report(copies: readonly Copy[], stale: readonly { allowed: Allowed; found: number }[], allowed: readonly Allowed[]): string[] {
+export function report(
+  copies: readonly Copy[],
+  stale: readonly { allowed: Allowed; found: number }[],
+  allowed: readonly Allowed[],
+): string[] {
   const out = copies.map((c) => {
     const a = allowed.find((x) => x.rule === c.rule.id && x.file === c.file);
     const over = a ? ` (allowed ${a.count} here)` : "";
     return `${c.file}:${c.line}: ${c.rule.what}${over}; use ${c.rule.use} [${c.rule.id}]\n    ${c.text.slice(0, 160)}`;
   });
   for (const { allowed: a, found } of stale) {
-    out.push(`tools/copies/src/allowed.ts: ${a.file} is allowed ${a.count} [${a.rule}] but holds ${found}: ${found ? `lower the count to ${found}` : "remove the entry"}`);
+    out.push(
+      `tools/copies/src/allowed.ts: ${a.file} is allowed ${a.count} [${a.rule}] but holds ${found}: ${found ? `lower the count to ${found}` : "remove the entry"}`,
+    );
   }
   return out;
 }

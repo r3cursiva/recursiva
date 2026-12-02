@@ -15,7 +15,12 @@ import { db, migrateDb, schema, sql } from "../db.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { ws: { type: "string" }, user: { type: "string" }, scope: { type: "string", default: "write" }, name: { type: "string", default: "cli" } },
+  options: {
+    ws: { type: "string" },
+    user: { type: "string" },
+    scope: { type: "string", default: "write" },
+    name: { type: "string", default: "cli" },
+  },
 });
 const [command] = positionals;
 if ((command !== "token" && command !== "session") || !values.ws) {
@@ -41,7 +46,13 @@ const who = values.user
 if (!who) throw new Error(`no such member in workspace ${values.ws}`);
 
 if (command === "token") {
-  const t = await createToken({ workspaceId: who.workspaceId, userId: who.id, name: values.name, scope: values.scope, createdById: null });
+  const t = await createToken({
+    workspaceId: who.workspaceId,
+    userId: who.id,
+    name: values.name,
+    scope: values.scope,
+    createdById: null,
+  });
   console.error(`token ${t.id} for ${who.email} (${who.role}, ${values.scope}) in ${values.ws}`);
   console.log(t.secret);
 } else {

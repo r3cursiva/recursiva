@@ -44,14 +44,19 @@ export default defineConfig({
         // React, MobX and the scheduler change only on a dependency bump; our code changes on every deploy. Apart, a
         // deploy re-downloads only our chunk and the libraries stay cached (immutable names, Service Worker).
         advancedChunks: {
-          groups: [{ name: "vendor", test: /node_modules[\\/]\.bun[\\/](react|react-dom|scheduler|mobx|mobx-react-lite)@/ }],
+          groups: [
+            { name: "vendor", test: /node_modules[\\/]\.bun[\\/](react|react-dom|scheduler|mobx|mobx-react-lite)@/ },
+          ],
         },
       },
     },
   },
   server: {
     // portless --tailscale (bun run dev:ts) passes the tailnet URL; Vite rejects unknown Host names otherwise.
-    allowedHosts: [".localhost", ...(process.env.PORTLESS_TAILSCALE_URL ? [new URL(process.env.PORTLESS_TAILSCALE_URL).hostname] : [])],
+    allowedHosts: [
+      ".localhost",
+      ...(process.env.PORTLESS_TAILSCALE_URL ? [new URL(process.env.PORTLESS_TAILSCALE_URL).hostname] : []),
+    ],
     proxy: {
       // changeOrigin: the API server accepts only loopback Host names; the page's Origin still reaches it and is checked
       // there (string targets below get changeOrigin by default, this object form does not).

@@ -35,15 +35,25 @@ export const SaveNotice = observer(function SaveNotice() {
   }, [waiting, state]);
 
   if (shown && waiting) {
-    const keep = store.unsafe ? "This device can't keep them: leave this tab open." : n === 1 ? "It is kept on this device." : "They are kept on this device.";
+    const keep = store.unsafe
+      ? "This device can't keep them: leave this tab open."
+      : n === 1
+        ? "It is kept on this device."
+        : "They are kept on this device.";
     return (
       <Toast
         title={state === "offline" ? "Not saved: no connection" : "Not saved yet"}
-        description={state === "offline" ? `${changes(n)} will go out when the connection is back. ${keep}` : `The server has not confirmed ${changes(n)}. ${keep}`}
+        description={
+          state === "offline"
+            ? `${changes(n)} will go out when the connection is back. ${keep}`
+            : `The server has not confirmed ${changes(n)}. ${keep}`
+        }
         duration={2 ** 31 - 1}
         onClose={() => setShown(false)}
       />
     );
   }
-  return saved && state === "saved" ? <Toast title="All changes saved" duration={SAVED_MS} onClose={() => setSaved(false)} /> : null;
+  return saved && state === "saved" ? (
+    <Toast title="All changes saved" duration={SAVED_MS} onClose={() => setSaved(false)} />
+  ) : null;
 });

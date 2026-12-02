@@ -99,7 +99,9 @@ try {
     await one.setOffline(false);
     await a.getByText("Saved", { exact: true }).waitFor({ timeout: NOTICE });
     await two.setOffline(false);
-    for (const page of [a, b]) for (const words of ["the words of A", "the words of B"]) await page.getByText(words).waitFor({ timeout: NOTICE });
+    for (const page of [a, b])
+      for (const words of ["the words of A", "the words of B"])
+        await page.getByText(words).waitFor({ timeout: NOTICE });
     await shot(b, "merged");
     assert.equal(await toast(b, "Change not saved").count(), 0, "a merge refuses nobody");
   });
@@ -129,30 +131,33 @@ try {
     await shot(b, "typing-merged");
   });
 
-  await check("a second tab opens no connection, and what it changes offline shows in the first at once (RSVA-144)", async () => {
-    await ready(a);
-    const second = await one.newPage();
-    let sockets = 0;
-    second.on("websocket", () => sockets++);
-    await ready(second);
-    assert.equal(sockets, 0, "the second tab goes through the first one's connection");
-    await one.setOffline(true);
-    await describe(second, "typed offline in the second tab");
-    await a.getByText("typed offline in the second tab").waitFor({ timeout: NOTICE });
-    await shot(a, "tabs-offline");
-    await one.setOffline(false);
-    await b.getByText("typed offline in the second tab").waitFor({ timeout: NOTICE });
+  await check(
+    "a second tab opens no connection, and what it changes offline shows in the first at once (RSVA-144)",
+    async () => {
+      await ready(a);
+      const second = await one.newPage();
+      let sockets = 0;
+      second.on("websocket", () => sockets++);
+      await ready(second);
+      assert.equal(sockets, 0, "the second tab goes through the first one's connection");
+      await one.setOffline(true);
+      await describe(second, "typed offline in the second tab");
+      await a.getByText("typed offline in the second tab").waitFor({ timeout: NOTICE });
+      await shot(a, "tabs-offline");
+      await one.setOffline(false);
+      await b.getByText("typed offline in the second tab").waitFor({ timeout: NOTICE });
 
-    // The first tab closes: the second takes over the connection and saves by itself.
-    await a.close();
-    // It was online through the first tab: "Online" alone says nothing yet. Its own socket is the sign it took over.
-    const t0 = Date.now();
-    while (sockets === 0 && Date.now() - t0 < NOTICE) await second.waitForTimeout(100);
-    assert.equal(sockets, 1, "the second tab opened its own connection");
-    await second.waitForFunction(() => document.body.innerText.includes("Online"), undefined, { timeout: NOTICE });
-    await describe(second, "saved by the tab that took over");
-    await b.getByText("saved by the tab that took over").waitFor({ timeout: NOTICE });
-  });
+      // The first tab closes: the second takes over the connection and saves by itself.
+      await a.close();
+      // It was online through the first tab: "Online" alone says nothing yet. Its own socket is the sign it took over.
+      const t0 = Date.now();
+      while (sockets === 0 && Date.now() - t0 < NOTICE) await second.waitForTimeout(100);
+      assert.equal(sockets, 1, "the second tab opened its own connection");
+      await second.waitForFunction(() => document.body.innerText.includes("Online"), undefined, { timeout: NOTICE });
+      await describe(second, "saved by the tab that took over");
+      await b.getByText("saved by the tab that took over").waitFor({ timeout: NOTICE });
+    },
+  );
 } catch (e) {
   failed = true;
   console.error(e);

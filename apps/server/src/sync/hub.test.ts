@@ -6,18 +6,25 @@ import "../test/helpers.ts";
 import type { SyncSocket } from "./conn.ts";
 import { broadcast, catchUp, goLive, prime, sendToUser, subscribe, type Subscriber } from "./hub.ts";
 
-const batch = (from: number, n = 1): Action[] => Array.from({ length: n }, (_, i) => ({ id: from + i, m: "Issue", mid: randomUUID(), a: "U", d: { n: from + i } }));
+const batch = (from: number, n = 1): Action[] =>
+  Array.from({ length: n }, (_, i) => ({ id: from + i, m: "Issue", mid: randomUUID(), a: "U", d: { n: from + i } }));
 
 /** Commits actions to the log the way a writer does (here or in another process). */
 async function commit(workspaceId: string, actions: Action[]): Promise<Action[]> {
-  await db.insert(schema.syncAction).values(actions.map((a) => ({ workspaceId, id: a.id, model: a.m, modelId: a.mid, action: a.a, data: a.d ?? null })));
+  await db
+    .insert(schema.syncAction)
+    .values(
+      actions.map((a) => ({ workspaceId, id: a.id, model: a.m, modelId: a.mid, action: a.a, data: a.d ?? null })),
+    );
   return actions;
 }
 
 /** A subscriber that records the log numbers it receives and when. */
 function listen(workspaceId: string) {
   const ids: number[] = [];
-  const ws = { send: (frame: string) => ids.push(...(JSON.parse(frame) as DeltaFrame).a.map((a) => a.id)) } as unknown as SyncSocket;
+  const ws = {
+    send: (frame: string) => ids.push(...(JSON.parse(frame) as DeltaFrame).a.map((a) => a.id)),
+  } as unknown as SyncSocket;
   subscribe(workspaceId, { ws, userId: "u", buffer: null });
   return ids;
 }
@@ -42,7 +49,12 @@ test("batches that overtake each other in this process go out in order, each num
   const w = randomUUID();
   const ids = listen(w);
   await prime(w, async () => 0);
-  const [b12, b3, b4, b5] = [await commit(w, batch(1, 2)), await commit(w, batch(3)), await commit(w, batch(4)), await commit(w, batch(5))];
+  const [b12, b3, b4, b5] = [
+    await commit(w, batch(1, 2)),
+    await commit(w, batch(3)),
+    await commit(w, batch(4)),
+    await commit(w, batch(5)),
+  ];
   await Promise.all([broadcast(w, b12), broadcast(w, b5), broadcast(w, b4), broadcast(w, b3)]);
   expect(ids).toStrictEqual([1, 2, 3, 4, 5]);
 });
@@ -102,7 +114,10 @@ test("live sockets of a server take a delta by one publish of that server; a cat
   await prime(w, async () => 0);
   await broadcast(w, await commit(w, batch(1)));
   expect(published).toStrictEqual([[1]]);
-  expect(late.buffer!.flat().map((a) => a.id), "the catching-up socket buffers, it is not in the topic yet").toStrictEqual([1]);
+  expect(
+    late.buffer!.flat().map((a) => a.id),
+    "the catching-up socket buffers, it is not in the topic yet",
+  ).toStrictEqual([1]);
   expect([...inTopic]).toStrictEqual(["u"]);
   goLive(w, late);
   await broadcast(w, await commit(w, batch(2)));

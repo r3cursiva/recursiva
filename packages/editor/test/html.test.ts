@@ -28,7 +28,9 @@ test("malformed tags: a stray < is text, a tag the input ends inside is dropped 
 });
 
 test("attributes: quoted, unquoted, valueless, with spaces around =", () => {
-  const doc = fromHtml(`<ul data-type="taskList"><li data-type = 'taskItem' data-checked="true"><p>done</p></li></ul><p><a href=https://example.com/a?b=1>link</a></p>`);
+  const doc = fromHtml(
+    `<ul data-type="taskList"><li data-type = 'taskItem' data-checked="true"><p>done</p></li></ul><p><a href=https://example.com/a?b=1>link</a></p>`,
+  );
   expect(doc.content?.[0]?.type).toBe("task_list");
   expect(doc.content?.[0]?.content?.[0]?.attrs?.checked).toBe(true);
   const link = doc.content?.[1]?.content?.[0];
@@ -37,7 +39,9 @@ test("attributes: quoted, unquoted, valueless, with spaces around =", () => {
 
 test("an image of the workspace is an image block, in a list too; any other image stays a link", () => {
   const src = `/files/acme/${"a".repeat(64)}`;
-  expect(fromHtml(`<p><img src="${src}" alt="shot"></p>`).content).toStrictEqual([{ type: "image", attrs: { src, alt: "shot" } }]);
+  expect(fromHtml(`<p><img src="${src}" alt="shot"></p>`).content).toStrictEqual([
+    { type: "image", attrs: { src, alt: "shot" } },
+  ]);
   const item = fromHtml(`<ul><li><p>text</p><p><img src="${src}"></p></li></ul>`).content![0]!.content![0]!;
   expect(item.content!.map((n) => n.type)).toStrictEqual(["paragraph", "image"]);
   const alone = fromHtml(`<ul><li><p><img src="${src}"></p></li></ul>`).content![0]!.content![0]!;
@@ -52,20 +56,38 @@ test("tables: a merged cell spreads only up to the column cap, rows stop at the 
   const tall = fromHtml(`<table>${'<tr><td colspan="64">x</td></tr>'.repeat(1000)}</table>`.repeat(3));
   const cells = tall.content!.reduce((n, t) => n + (t.content ?? []).length * 64, 0);
   expect(cells <= 10_000, String(cells)).toBeTruthy();
-  assertLinear("merged cells", (n) => `<table><tr>${'<td colspan="64">x</td>'.repeat(n / 20)}</tr></table>`, fromHtml, 40_000);
+  assertLinear(
+    "merged cells",
+    (n) => `<table><tr>${'<td colspan="64">x</td>'.repeat(n / 20)}</tr></table>`,
+    fromHtml,
+    40_000,
+  );
 });
 
 test("a mention-component the resolver knows is a mention; spaces around it stay, one at the end of a block too (RSVA-42)", () => {
-  const html = "<p> Ping <mention-component user='u1' label='Ann  Lee'></mention-component> now <mention-component user='u2' label='Bo'></mention-component></p>";
+  const html =
+    "<p> Ping <mention-component user='u1' label='Ann  Lee'></mention-component> now <mention-component user='u2' label='Bo'></mention-component></p>";
   const mention = (t: string) => (t === "u1" ? { id: "id-1" } : null);
   expect(fromHtml(html, { mention }).content).toStrictEqual([
     {
       type: "paragraph",
-      content: [{ type: "text", text: "Ping " }, { type: "mention", attrs: { id: "id-1", label: "Ann Lee" } }, { type: "text", text: " now @Bo" }],
+      content: [
+        { type: "text", text: "Ping " },
+        { type: "mention", attrs: { id: "id-1", label: "Ann Lee" } },
+        { type: "text", text: " now @Bo" },
+      ],
     },
   ]);
-  expect(fromHtml("<p>Hi <mention-component user='u1' label='A'></mention-component> </p>", { mention }).content).toStrictEqual([
-    { type: "paragraph", content: [{ type: "text", text: "Hi " }, { type: "mention", attrs: { id: "id-1", label: "A" } }] },
+  expect(
+    fromHtml("<p>Hi <mention-component user='u1' label='A'></mention-component> </p>", { mention }).content,
+  ).toStrictEqual([
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Hi " },
+        { type: "mention", attrs: { id: "id-1", label: "A" } },
+      ],
+    },
   ]);
   // Without a resolver nothing becomes a mention: an id from elsewhere is not a person here.
   expect(docText(fromHtml(html))).toBe("Ping @Ann Lee now @Bo");
@@ -79,6 +101,14 @@ test("a name of Object.prototype is neither an entity nor a mark (RSVA-427)", ()
   });
   expect(fromHtml("<p><constructor>x</constructor> <b>y</b></p>")).toStrictEqual({
     type: "doc",
-    content: [{ type: "paragraph", content: [{ type: "text", text: "x " }, { type: "text", text: "y", marks: [{ type: "bold" }] }] }],
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "x " },
+          { type: "text", text: "y", marks: [{ type: "bold" }] },
+        ],
+      },
+    ],
   });
 });

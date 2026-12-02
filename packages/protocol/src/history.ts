@@ -1,6 +1,14 @@
 // An issue's activity as the server answers it (GET /sync/history, POST /sync/feeds), and the helpers server and client
 // share to build its entries from the log.
-import { DESCRIPTION_FIELD, HISTORY_FIELDS, type Comment, type Document, type GithubEvent, type GithubLink, type Reaction } from "@rsva/schema/models";
+import {
+  DESCRIPTION_FIELD,
+  HISTORY_FIELDS,
+  type Comment,
+  type Document,
+  type GithubEvent,
+  type GithubLink,
+  type Reaction,
+} from "@rsva/schema/models";
 import type { Via } from "./index.ts";
 
 // ── Issue history: GET /sync/history/:issueId, JSON ─────────────────────────────────────────────────────────────

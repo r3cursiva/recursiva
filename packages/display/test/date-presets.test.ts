@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import type { Cycle } from "@rsva/schema/models";
 import { cycleEnd, datePresets, daysToNext } from "../src/date-presets.ts";
 
-const days = (today: string, weekStart = 1, end: string | null = null) => datePresets(today, weekStart, end).map((p) => `${p.label} ${p.day}`);
+const days = (today: string, weekStart = 1, end: string | null = null) =>
+  datePresets(today, weekStart, end).map((p) => `${p.label} ${p.day}`);
 
 test("today, the coming Friday and next week from a Wednesday", () => {
   expect(days("2026-11-04")).toStrictEqual(["Today 2026-11-04", "Fri 2026-11-06", "Next week 2026-11-09"]);
@@ -26,7 +27,8 @@ test("End of cycle only with an end", () => {
 });
 
 test("the cycle's end: the issue's cycle, else the one in progress, never a past day", () => {
-  const cycle = (id: string, startDate: string | null, endDate: string | null, completedAt: string | null = null) => ({ id, startDate, endDate, completedAt }) as Cycle;
+  const cycle = (id: string, startDate: string | null, endDate: string | null, completedAt: string | null = null) =>
+    ({ id, startDate, endDate, completedAt }) as Cycle;
   const running = cycle("a", "2026-11-01", "2026-11-14");
   const next = cycle("b", "2026-11-15", "2026-11-28");
   const today = "2026-11-04";
@@ -42,7 +44,11 @@ test("a cycle that ends today offers today", () => {
   const ending = { id: "a", startDate: "2026-10-22", endDate: "2026-11-04", completedAt: null } as Cycle;
   expect(cycleEnd(ending, [ending], "2026-11-04")).toBe("2026-11-04");
   expect(cycleEnd(undefined, [ending], "2026-11-04")).toBe("2026-11-04");
-  expect(datePresets("2026-11-04", 1, "2026-11-04").map((p) => `${p.label} ${p.day}`).filter((p) => p.endsWith("2026-11-04"))).toStrictEqual(["Today 2026-11-04", "End of cycle 2026-11-04"]);
+  expect(
+    datePresets("2026-11-04", 1, "2026-11-04")
+      .map((p) => `${p.label} ${p.day}`)
+      .filter((p) => p.endsWith("2026-11-04")),
+  ).toStrictEqual(["Today 2026-11-04", "End of cycle 2026-11-04"]);
 });
 
 test("days to the next weekday: 1 to 7", () => {

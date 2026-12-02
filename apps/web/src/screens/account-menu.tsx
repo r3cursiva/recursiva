@@ -8,7 +8,14 @@
 import { FingerprintIcon, GearSixIcon, KeyboardIcon, ShieldCheckIcon, SignOutIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@rsva/ui/components/button";
 import { Dialog, DialogContent } from "@rsva/ui/components/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@rsva/ui/components/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@rsva/ui/components/dropdown-menu";
 import { observer } from "mobx-react-lite";
 import { useState } from "react";
 import { ApiError } from "../lib/api.ts";
@@ -113,7 +120,13 @@ export const AccountItems = observer(function AccountItems({ onConfirm }: { onCo
 /** Signing out wipes this device's copies, the queues with them: changes that never reached the server would go in silence. */
 export async function leave(): Promise<void> {
   const n = await unsentChanges();
-  if (n > 0 && !confirm(`${n === 1 ? "1 change has" : `${n} changes have`} not reached the server. Signing out deletes them from this device.`)) return;
+  if (
+    n > 0 &&
+    !confirm(
+      `${n === 1 ? "1 change has" : `${n} changes have`} not reached the server. Signing out deletes them from this device.`,
+    )
+  )
+    return;
   await signOut();
 }
 
@@ -122,7 +135,17 @@ export async function leave(): Promise<void> {
  * sheet on a phone, as every dialog: `sheet` sets its size with !important. `purpose` says what the confirmation is for
  * and leaves out the offer of a passkey.
  */
-export function ConfirmSignIn({ email, onClose, onDone, purpose }: { email: string; onClose: () => void; onDone?: () => void; purpose?: string }) {
+export function ConfirmSignIn({
+  email,
+  onClose,
+  onDone,
+  purpose,
+}: {
+  email: string;
+  onClose: () => void;
+  onDone?: () => void;
+  purpose?: string;
+}) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -144,7 +167,11 @@ export function ConfirmSignIn({ email, onClose, onDone, purpose }: { email: stri
         </Button>
         <SignIn
           email={email}
-          confirm={{ title: "Confirm it's you", text: `${purpose ?? "Adding a passkey"} needs a recent sign-in. We'll email a code to this address.`, offer: !purpose }}
+          confirm={{
+            title: "Confirm it's you",
+            text: `${purpose ?? "Adding a passkey"} needs a recent sign-in. We'll email a code to this address.`,
+            offer: !purpose,
+          }}
           onSignedIn={async (name) => {
             onClose();
             if (name) added(name);
@@ -164,6 +191,8 @@ export function useFreshAction() {
   const [confirming, setConfirming] = useState(false);
   const action = useAction((e) => e instanceof ApiError && e.code === "reauth_required" && (setConfirming(true), true));
   const gate = (email: string | undefined, purpose: string, retry: () => Promise<void>) =>
-    confirming && email ? <ConfirmSignIn email={email} purpose={purpose} onClose={() => setConfirming(false)} onDone={() => void retry()} /> : null;
+    confirming && email ? (
+      <ConfirmSignIn email={email} purpose={purpose} onClose={() => setConfirming(false)} onDone={() => void retry()} />
+    ) : null;
   return { ...action, gate };
 }

@@ -27,13 +27,28 @@ import { TxError, type Pending } from "./tx-error.ts";
 import { forgetText } from "./log.ts";
 import { roleOf, updateIssue } from "./write.ts";
 
-const { issue, comment, reaction, attachment, githubLink, inboxMark, notifyOutbox, run, decision, decisionRule, document, user, syncAction } = schema;
+const {
+  issue,
+  comment,
+  reaction,
+  attachment,
+  githubLink,
+  inboxMark,
+  notifyOutbox,
+  run,
+  decision,
+  decisionRule,
+  document,
+  user,
+  syncAction,
+} = schema;
 
 /** A person's Delete permanently: an issue in the trash, by its creator or an admin, never by an agent. */
 export async function purgeIssueAs(tx: Tx, workspaceId: string, actorId: string, id: string): Promise<Pending[]> {
   const row = await lockTrashed(tx, workspaceId, id);
   if (!row) throw new TxError("not_found", `no issue ${id}`);
-  if (!row.deletedAt) throw new TxError("invalid", "only an issue in the trash is deleted permanently: delete it first");
+  if (!row.deletedAt)
+    throw new TxError("invalid", "only an issue in the trash is deleted permanently: delete it first");
   const [u] = await tx.select({ kind: user.kind }).from(user).where(eq(user.id, actorId));
   if (u?.kind !== "human") throw new TxError("forbidden", "an issue is deleted permanently by a person, not an agent");
   if (!mayDeleteIssue(await roleOf(tx, workspaceId, actorId), row.createdById === actorId))
@@ -75,22 +90,44 @@ async function lockTrashed(tx: Tx, workspaceId: string, id: string, before?: str
   const [row] = await tx
     .select({ id: issue.id, projectId: issue.projectId, createdById: issue.createdById, deletedAt: issue.deletedAt })
     .from(issue)
-    .where(and(eq(issue.id, id), eq(issue.workspaceId, workspaceId), before === undefined ? undefined : lt(issue.deletedAt, before)))
+    .where(
+      and(
+        eq(issue.id, id),
+        eq(issue.workspaceId, workspaceId),
+        before === undefined ? undefined : lt(issue.deletedAt, before),
+      ),
+    )
     .for("update");
   return row;
 }
 
-async function purge(tx: Tx, workspaceId: string, actorId: string, row: { id: string; projectId: string }): Promise<Pending[]> {
+async function purge(
+  tx: Tx,
+  workspaceId: string,
+  actorId: string,
+  row: { id: string; projectId: string },
+): Promise<Pending[]> {
   const { id } = row;
   const out: Pending[] = [];
   // The other issues let go of it first: each change is theirs, in their history, made by whoever deletes.
   const holding = await tx
-    .select({ id: issue.id, parentId: issue.parentId, blockedByIds: issue.blockedByIds, relatedIds: issue.relatedIds, duplicateOfId: issue.duplicateOfId })
+    .select({
+      id: issue.id,
+      parentId: issue.parentId,
+      blockedByIds: issue.blockedByIds,
+      relatedIds: issue.relatedIds,
+      duplicateOfId: issue.duplicateOfId,
+    })
     .from(issue)
     .where(
       and(
         eq(issue.workspaceId, workspaceId),
-        or(eq(issue.parentId, id), eq(issue.duplicateOfId, id), arrayContains(issue.blockedByIds, [id]), arrayContains(issue.relatedIds, [id])),
+        or(
+          eq(issue.parentId, id),
+          eq(issue.duplicateOfId, id),
+          arrayContains(issue.blockedByIds, [id]),
+          arrayContains(issue.relatedIds, [id]),
+        ),
       ),
     );
   for (const h of holding) {
@@ -123,13 +160,18 @@ async function purge(tx: Tx, workspaceId: string, actorId: string, row: { id: st
   await tx.delete(comment).where(eq(comment.issueId, id));
   // A rule outlives the question it was saved from (RSVA-644): it is a person's standing answer to a topic, server-only,
   // never in the log. The questions go, and clients are told so (Decision is a snapshot model).
-  await tx.update(decisionRule).set({ decisionId: null }).where(inArray(decisionRule.decisionId, tx.select({ id: decision.id }).from(decision).where(eq(decision.issueId, id))));
+  await tx
+    .update(decisionRule)
+    .set({ decisionId: null })
+    .where(
+      inArray(decisionRule.decisionId, tx.select({ id: decision.id }).from(decision).where(eq(decision.issueId, id))),
+    );
   const decisions = await tx.delete(decision).where(eq(decision.issueId, id)).returning({ id: decision.id });
   for (const d of decisions) out.push({ m: "Decision", mid: d.id, a: "D", d: { issueId: id } });
-  for (const t of [attachment, githubLink, inboxMark, notifyOutbox, run] as const) await tx.delete(t).where(eq(t.issueId, id));
+  for (const t of [attachment, githubLink, inboxMark, notifyOutbox, run] as const)
+    await tx.delete(t).where(eq(t.issueId, id));
   await tx.delete(document).where(eq(document.id, id));
   await tx.delete(issue).where(eq(issue.id, id));
   out.push({ m: "Issue", mid: id, a: "D", d: { projectId: row.projectId } });
   return out;
 }
-

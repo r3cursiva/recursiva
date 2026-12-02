@@ -4,9 +4,26 @@ import { ME, online, reopened, WS } from "./fake.ts";
 
 const SAM = "00000000-0000-7000-8000-0000000000f1";
 
+/** Online, after Sam joined as a member. */
+async function withSam() {
+  const h = await online();
+  h.socket().push({
+    t: "d",
+    a: [
+      {
+        id: 11,
+        m: "User",
+        mid: SAM,
+        a: "I",
+        d: { id: SAM, email: "sam@x.dev", name: "Sam", kind: "human", role: "member" },
+      },
+    ],
+  });
+  return h;
+}
+
 test("a member who joins shows up; a role change shows at once and reverts when refused", async () => {
-  const { store, socket } = await online();
-  socket().push({ t: "d", a: [{ id: 11, m: "User", mid: SAM, a: "I", d: { id: SAM, email: "sam@x.dev", name: "Sam", kind: "human", role: "member" } }] });
+  const { store, socket } = await withSam();
   expect(store.users.get(SAM)?.role).toBe("member");
 
   store.setMemberRole(SAM, "admin");
@@ -19,8 +36,7 @@ test("a member who joins shows up; a role change shows at once and reverts when 
 });
 
 test("removing a member keeps their row with role null, so their name still shows", async () => {
-  const { store, socket } = await online();
-  socket().push({ t: "d", a: [{ id: 11, m: "User", mid: SAM, a: "I", d: { id: SAM, email: "sam@x.dev", name: "Sam", kind: "human", role: "member" } }] });
+  const { store, socket } = await withSam();
   store.removeMember(SAM);
   expect(store.users.get(SAM)?.name).toBe("Sam");
   expect(store.users.get(SAM)?.role).toBe(null);
@@ -57,7 +73,12 @@ test("a local copy saved without the User picture and avatar keeps them once the
   // fake.ts serves User without picture and avatar, as a server from before PLNR-244 and PLNR-366 (or a half-updated one).
   const h = await online();
   expect(h.store.users.get(ME)?.avatar).toBe(null);
-  h.socket().push({ t: "d", a: [{ id: 11, m: "User", mid: ME, a: "U", d: { picture: "a".repeat(64), avatar: "c1:5,40,60,-12,82,2,40,30,50,1" } }] });
+  h.socket().push({
+    t: "d",
+    a: [
+      { id: 11, m: "User", mid: ME, a: "U", d: { picture: "a".repeat(64), avatar: "c1:5,40,60,-12,82,2,40,30,50,1" } },
+    ],
+  });
   const again = await reopened(h);
   const me = again.store.users.get(ME)!;
   expect(me.avatar, "the creature is in the saved copy").toBe("c1:5,40,60,-12,82,2,40,30,50,1");

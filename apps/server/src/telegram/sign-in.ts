@@ -31,14 +31,20 @@ const live = new Map<string, { api: TelegramApi; chatId: number; messageId: numb
 
 function signInMessage(code: string): string {
   // <code>: a tap copies it in Telegram's apps.
-  return html`<b>Your recursiva sign-in code</b>\n<code>${code}</code>\nType it in the tab where you asked for it. It works once, for 10 minutes; then this message goes.\n\n${NOT_YOU}`.value;
+  return html`<b>Your recursiva sign-in code</b>\n<code>${code}</code>\nType it in the tab where you asked for it. It works once, for 10 minutes; then this message goes.\n\n${NOT_YOU}`
+    .value;
 }
 
 /**
  * Sends to the member's chat, if they linked one that still takes messages; null with no such chat. A chat that refuses
  * for good is marked, as the notifier marks it, and the error goes on to the caller's log.
  */
-async function toChat(api: TelegramApi, userId: string, text: string, opts: SendOptions): Promise<{ chatId: number; messageId: number } | null> {
+async function toChat(
+  api: TelegramApi,
+  userId: string,
+  text: string,
+  opts: SendOptions,
+): Promise<{ chatId: number; messageId: number } | null> {
   const [chat] = await db
     .select({ chatId: telegramChat.chatId })
     .from(telegramChat)
@@ -53,7 +59,13 @@ async function toChat(api: TelegramApi, userId: string, text: string, opts: Send
 }
 
 /** Sends the code to the member's chat: only for a browser they have signed in from (auth/codes.ts checks). */
-export async function codeToTelegram(api: TelegramApi, userId: string, email: string, code: string, expiresAt: Date): Promise<void> {
+export async function codeToTelegram(
+  api: TelegramApi,
+  userId: string,
+  email: string,
+  code: string,
+  expiresAt: Date,
+): Promise<void> {
   const sent = await toChat(api, userId, signInMessage(code), { protect: true });
   if (!sent) return;
   dropTelegramCode(email);
@@ -79,7 +91,9 @@ const notMyCodeButton = (userId: string) => [[{ text: "Not me", data: `nc:${user
  * it. Rings in quiet hours, as the code does. Stays in the chat: it is a record, not a secret.
  */
 export async function newBrowserToTelegram(api: TelegramApi, userId: string, asker: Asker): Promise<void> {
-  const text = html`<b>Sign-in asked from a new browser</b>\n${asker.browser}, IP ${asker.ip}\n\nThe code went to your email only: this browser has not signed in to your recursiva account before. If it was you, take the code from there.\n\nIf it was not, press Not me and the code stops working. Without your email they can’t get in.`.value;
+  const text =
+    html`<b>Sign-in asked from a new browser</b>\n${asker.browser}, IP ${asker.ip}\n\nThe code went to your email only: this browser has not signed in to your recursiva account before. If it was you, take the code from there.\n\nIf it was not, press Not me and the code stops working. Without your email they can’t get in.`
+      .value;
   await toChat(api, userId, text, { buttons: notMyCodeButton(userId) });
 }
 

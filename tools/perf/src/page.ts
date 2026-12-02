@@ -24,7 +24,13 @@ export async function profiledPage(ctx: BrowserContext, p: Profile = {}): Promis
   const cdp = await ctx.newCDPSession(page);
   if (p.watch || p.network) await cdp.send("Network.enable");
   const n = p.network;
-  if (n) await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: n.latency, downloadThroughput: n.downloadThroughput, uploadThroughput: n.uploadThroughput });
+  if (n)
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: n.latency,
+      downloadThroughput: n.downloadThroughput,
+      uploadThroughput: n.uploadThroughput,
+    });
   if (p.cpu !== undefined && p.cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: p.cpu });
   return { page, cdp };
 }

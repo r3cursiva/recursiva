@@ -11,7 +11,13 @@ import type { Op } from "./index.ts";
  * newProjectOps, a new workspace's projects inserted directly): Plane's default workflow in order, positions with room
  * between them, the first the default.
  */
-export const DEFAULT_STATES = DEFAULT_WORKFLOW.map((s, i) => ({ name: s.name, group: s.group, position: (i + 1) * 1000, isDefault: i === 0, onlyPeople: s.onlyPeople ?? false }));
+export const DEFAULT_STATES = DEFAULT_WORKFLOW.map((s, i) => ({
+  name: s.name,
+  group: s.group,
+  position: (i + 1) * 1000,
+  isDefault: i === 0,
+  onlyPeople: s.onlyPeople ?? false,
+}));
 
 /**
  * A new project with the default states, in one transaction. A state's op says isDefault and onlyPeople only when true:
@@ -22,15 +28,26 @@ export function newProjectOps(id: string, set: ProjectCreate, newId: () => strin
     op: "create",
     m: "WorkflowState",
     id: newId(),
-    set: { projectId: id, name: s.name, group: s.group, position: s.position, ...(s.isDefault ? { isDefault: true } : {}), ...(s.onlyPeople ? { onlyPeople: true } : {}) },
+    set: {
+      projectId: id,
+      name: s.name,
+      group: s.group,
+      position: s.position,
+      ...(s.isDefault ? { isDefault: true } : {}),
+      ...(s.onlyPeople ? { onlyPeople: true } : {}),
+    },
   }));
-  return [{ op: "create", m: "Project", id, set: { name: set.name, key: set.key, color: set.color ?? null } }, ...states];
+  return [
+    { op: "create", m: "Project", id, set: { name: set.name, key: set.key, color: set.color ?? null } },
+    ...states,
+  ];
 }
 
 /** The other defaults off, for a state becoming the default in the same transaction: never two, never none. */
 export function defaultOffOps(states: Iterable<Pick<WorkflowState, "id" | "isDefault">>, id: string): Op[] {
   const out: Op[] = [];
-  for (const s of states) if (s.isDefault && s.id !== id) out.push({ op: "update", m: "WorkflowState", id: s.id, set: { isDefault: false } });
+  for (const s of states)
+    if (s.isDefault && s.id !== id) out.push({ op: "update", m: "WorkflowState", id: s.id, set: { isDefault: false } });
   return out;
 }
 
@@ -41,7 +58,11 @@ export interface SplitOps {
 }
 
 /** Deleting a state: its issues, archived and deleted ones too, move to `moveTo` first, which becomes the default if this one was. */
-export function deleteStateOps(state: Pick<WorkflowState, "id" | "isDefault">, issueIds: Iterable<string>, moveTo: string): SplitOps {
+export function deleteStateOps(
+  state: Pick<WorkflowState, "id" | "isDefault">,
+  issueIds: Iterable<string>,
+  moveTo: string,
+): SplitOps {
   const first: Op[] = [];
   for (const id of issueIds) first.push({ op: "update", m: "Issue", id, set: { stateId: moveTo } });
   const last: Op[] = [{ op: "delete", m: "WorkflowState", id: state.id }];
@@ -53,12 +74,24 @@ export function deleteStateOps(state: Pick<WorkflowState, "id" | "isDefault">, i
  * Deleting a label: off every issue, the labels inside it up one level, then the label. Each issue's list as read is the
  * base, so a label someone adds to the issue meanwhile stays (the server merges lists, write.ts).
  */
-export function deleteLabelOps(label: Pick<Label, "id" | "parentId">, issues: Iterable<Pick<Issue, "id" | "labelIds">>, labels: Iterable<Pick<Label, "id" | "parentId">>): SplitOps {
+export function deleteLabelOps(
+  label: Pick<Label, "id" | "parentId">,
+  issues: Iterable<Pick<Issue, "id" | "labelIds">>,
+  labels: Iterable<Pick<Label, "id" | "parentId">>,
+): SplitOps {
   const first: Op[] = [];
   for (const i of issues) {
-    if (i.labelIds.includes(label.id)) first.push({ op: "update", m: "Issue", id: i.id, set: { labelIds: i.labelIds.filter((l) => l !== label.id) }, base: { labelIds: [...i.labelIds] } });
+    if (i.labelIds.includes(label.id))
+      first.push({
+        op: "update",
+        m: "Issue",
+        id: i.id,
+        set: { labelIds: i.labelIds.filter((l) => l !== label.id) },
+        base: { labelIds: [...i.labelIds] },
+      });
   }
-  for (const l of labels) if (l.parentId === label.id) first.push({ op: "update", m: "Label", id: l.id, set: { parentId: label.parentId } });
+  for (const l of labels)
+    if (l.parentId === label.id) first.push({ op: "update", m: "Label", id: l.id, set: { parentId: label.parentId } });
   return { first, last: [{ op: "delete", m: "Label", id: label.id }] };
 }
 

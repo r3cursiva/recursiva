@@ -13,4 +13,5 @@ export function togglePin(ref: PinRef, name: string): void {
 }
 
 /** The words for a thing that is a favorite or not, in a menu and on the star. */
-export const pinLabel = (ref: PinRef): string => (store.views.pinned(ref) ? "Remove from favorites" : "Add to favorites");
+export const pinLabel = (ref: PinRef): string =>
+  store.views.pinned(ref) ? "Remove from favorites" : "Add to favorites";

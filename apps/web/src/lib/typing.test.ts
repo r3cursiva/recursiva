@@ -38,17 +38,25 @@ const div = (attrs: Record<string, string> = {}, parent = page) => new El("div",
 const key = (k: string, target: unknown) => ({ key: k, target }) as unknown as KeyboardEvent;
 
 test("fields count as typing, other elements do not", () => {
-  for (const el of [new El("input", {}, page), new El("textarea", {}, page), new El("select", {}, page), div({ contenteditable: "" }), div({ contenteditable: "true" })]) {
+  for (const el of [
+    new El("input", {}, page),
+    new El("textarea", {}, page),
+    new El("select", {}, page),
+    div({ contenteditable: "" }),
+    div({ contenteditable: "true" }),
+  ]) {
     expect(typing(el), el.tag).toBe(true);
   }
   expect(typing(new El("span", {}, div({ contenteditable: "true" }))), "inside an editor").toBe(true);
-  for (const el of [page, div(), new El("button", {}, page), new El("a", {}, page), div({ contenteditable: "false" })]) expect(typing(el), el.tag).toBe(false);
+  for (const el of [page, div(), new El("button", {}, page), new El("a", {}, page), div({ contenteditable: "false" })])
+    expect(typing(el), el.tag).toBe(false);
   expect(typing(null)).toBe(false);
   expect(typing(new EventTarget()), "not an element").toBe(false);
 });
 
 test("popups count as typing; a screen's own list only when asked", () => {
-  for (const role of ["dialog", "menu", "listbox"]) expect(typing(new El("button", {}, div({ role }))), role).toBe(true);
+  for (const role of ["dialog", "menu", "listbox"])
+    expect(typing(new El("button", {}, div({ role }))), role).toBe(true);
   const pageList = div({ role: "listbox", "data-page-list": "" });
   expect(typing(pageList)).toBe(false);
   expect(typing(pageList, true)).toBe(true);
@@ -61,7 +69,10 @@ test("a radio or a checkbox keeps only its arrows and Space", () => {
   expect(typedInto(key("ArrowLeft", radio))).toBe(true);
   expect(typedInto(key(" ", box))).toBe(true);
   expect(typedInto(key("x", box))).toBe(false);
-  expect(typedInto(key("x", new El("input", { type: "checkbox" }, div({ role: "dialog" })))), "in a dialog the dialog keeps every key").toBe(true);
+  expect(
+    typedInto(key("x", new El("input", { type: "checkbox" }, div({ role: "dialog" })))),
+    "in a dialog the dialog keeps every key",
+  ).toBe(true);
 });
 
 test("typedInto counts fields, popups and the screen's own list", () => {

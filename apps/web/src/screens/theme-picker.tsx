@@ -40,7 +40,11 @@ export const Appearance = observer(function Appearance() {
   useEffect(() => void account.refresh(), []);
   return (
     <>
-      <SettingsSection id="theme" title="Theme" description="Each pair is a light and a dark side of one idea: the mode picks the side.">
+      <SettingsSection
+        id="theme"
+        title="Theme"
+        description="Each pair is a light and a dark side of one idea: the mode picks the side."
+      >
         <SettingRow label="Mode" hint={MODE_HINT[mode]}>
           <Segmented label="Mode" options={MODES} value={mode} onChange={(m) => saving(theme.set({ mode: m }))} />
         </SettingRow>
@@ -63,7 +67,12 @@ export const Appearance = observer(function Appearance() {
           <Segmented label="Panes" options={PANES} value={panes} onChange={(p) => saving(setUi({ panes: p }))} />
         </SettingRow>
         <SettingRow label="Density" hint={DENSITY_HINT[density]}>
-          <Segmented label="Density" options={DENSITY} value={density} onChange={(d) => saving(setUi({ density: d }))} />
+          <Segmented
+            label="Density"
+            options={DENSITY}
+            value={density}
+            onChange={(d) => saving(setUi({ density: d }))}
+          />
         </SettingRow>
       </SettingsSection>
     </>
@@ -103,7 +112,10 @@ const ROWS: readonly [group: string, stage: StartedStage | undefined, width: str
 function Miniature({ info, on }: { info: ThemeInfo; on: boolean }) {
   const Icon = info.dark ? MoonIcon : SunIcon;
   return (
-    <span data-theme={info.id} className={cn(info.dark ? "dark" : "light", "relative flex min-w-0 flex-1 overflow-hidden bg-ground text-ink")}>
+    <span
+      data-theme={info.id}
+      className={cn(info.dark ? "dark" : "light", "relative flex min-w-0 flex-1 overflow-hidden bg-ground text-ink")}
+    >
       <span className="flex w-[30px] shrink-0 flex-col gap-[5px] border-r border-rule bg-(--ql-sidebar) px-[5px] py-2">
         <span className="h-1 w-[70%] rounded-[2px] bg-ink-3" />
         <span className="h-2 rounded-[2px] bg-nav-current" />
@@ -118,14 +130,28 @@ function Miniature({ info, on }: { info: ThemeInfo; on: boolean }) {
           <span className="h-[7px] w-4 rounded-[2px] bg-inverse" />
         </span>
         {ROWS.map(([group, stage, width, selected], i) => (
-          <span key={i} className={cn("flex h-[19px] shrink-0 items-center gap-[5px] border-b border-rule-soft px-1.5", selected && "bg-row-selected")}>
+          <span
+            key={i}
+            className={cn(
+              "flex h-[19px] shrink-0 items-center gap-[5px] border-b border-rule-soft px-1.5",
+              selected && "bg-row-selected",
+            )}
+          >
             <span className={cn("size-[7px] shrink-0 rounded-[2px]", selected && "bg-signal")} />
             <StateIcon group={group} {...(stage ? { stage } : {})} className="size-[8px] shrink-0" />
-            <span className={cn("h-1 rounded-[2px]", group === "completed" ? "bg-ink-3" : "bg-ink-2")} style={{ width }} />
+            <span
+              className={cn("h-1 rounded-[2px]", group === "completed" ? "bg-ink-3" : "bg-ink-2")}
+              style={{ width }}
+            />
           </span>
         ))}
       </span>
-      <span className={cn("absolute right-[5px] bottom-1 grid size-4 place-items-center rounded-full", on ? "bg-inverse text-inverse-ink" : "bg-panel text-ink-2 shadow-[inset_0_0_0_1px_var(--color-rule)]")}>
+      <span
+        className={cn(
+          "absolute right-[5px] bottom-1 grid size-4 place-items-center rounded-full",
+          on ? "bg-inverse text-inverse-ink" : "bg-panel text-ink-2 shadow-[inset_0_0_0_1px_var(--color-rule)]",
+        )}
+      >
         <Icon weight="bold" className="size-2.5" />
       </span>
     </span>

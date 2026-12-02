@@ -84,15 +84,43 @@ import { Link, type LinkHost, type LinkTimes, type SocketLike } from "./link.ts"
 import { lines } from "./lines.ts";
 import { Tabs, type QueuedTx, type TabHost, type TabsOptions } from "./tabs.ts";
 import { now, warn } from "./log.ts";
-import { cycleComplete, cycleDelete, issueMoves, labelCreate, labelDelete, linkUpdate, reactionToggle, relationChange, rowUpdate, stateCreate, stateDelete, stateUpdate, withBase, workspaceUpdate } from "./writes.ts";
+import {
+  cycleComplete,
+  cycleDelete,
+  issueMoves,
+  labelCreate,
+  labelDelete,
+  linkUpdate,
+  reactionToggle,
+  relationChange,
+  rowUpdate,
+  stateCreate,
+  stateDelete,
+  stateUpdate,
+  withBase,
+  workspaceUpdate,
+} from "./writes.ts";
 import { MODELS, Pool, type AnyModel, type IssueRelations, type IssueShelf, type Row } from "./pool.ts";
-import type { ConnectionStatus, ErrorCode, IssueChange, LinkHealth, LoadStatus, LostWork, NotSentComment, Rejection, SaveState, SyncStore, WorkspaceInfo } from "./store.ts";
+import type {
+  ConnectionStatus,
+  ErrorCode,
+  IssueChange,
+  LinkHealth,
+  LoadStatus,
+  LostWork,
+  NotSentComment,
+  Rejection,
+  SaveState,
+  SyncStore,
+  WorkspaceInfo,
+} from "./store.ts";
 import { errorText } from "@rsva/schema/util";
 
 /** Why an engine stops when the browser's credential is now someone else's: their sign-in replaced this person's. */
 export const OTHER_PERSON = "signed in as someone else in this browser";
 /** The permanent refusal an HTTP status means, if any. */
-const deniedBy = (status: number): ErrorCode | null => (status === 401 ? "unauthorized" : status === 403 ? "forbidden" : status === 404 ? "not_found" : null);
+const deniedBy = (status: number): ErrorCode | null =>
+  status === 401 ? "unauthorized" : status === 403 ? "forbidden" : status === 404 ? "not_found" : null;
 
 export type { LinkTimes, SocketLike } from "./link.ts";
 
@@ -221,14 +249,18 @@ const TX_OPS = 400;
 
 /** A delete that takes the row away. Deleting a comment leaves a tombstone instead: an update of the row. */
 /** Deleting a comment leaves a tombstone and removing a member keeps their user row (role null): both are patches. */
-const isRemoval = (op: Op): op is Extract<Op, { op: "delete" }> => op.op === "delete" && op.m !== "Comment" && op.m !== "User";
+const isRemoval = (op: Op): op is Extract<Op, { op: "delete" }> =>
+  op.op === "delete" && op.m !== "Comment" && op.m !== "User";
 
 /** Fields an op sets on an existing row (its optimistic patch). Creates and removals have none. */
 function patchOf(op: Op, at: string): Row | null {
-  if (op.op === "update" && op.m === "Attachment" && op.set.url !== undefined) return { ...op.set, kind: readLink(op.set.url).kind };
+  if (op.op === "update" && op.m === "Attachment" && op.set.url !== undefined)
+    return { ...op.set, kind: readLink(op.set.url).kind };
   // An answer shows at once; the server adds who answered and the reply's id (write.ts, answerDecision).
   if (op.op === "update" && op.m === "Decision")
-    return op.set.status === "answered" ? { status: "answered", answerOption: op.set.option, answer: op.set.text ?? null, answeredAt: at } : { status: "open", answerOption: null, answer: null, answeredAt: null };
+    return op.set.status === "answered"
+      ? { status: "answered", answerOption: op.set.option, answer: op.set.text ?? null, answeredAt: at }
+      : { status: "open", answerOption: null, answer: null, answeredAt: null };
   if (op.op === "update") return op.m === "Comment" ? { ...op.set, editedAt: at } : op.set;
   if (op.op === "delete" && op.m === "Comment") return { body: "", deletedAt: at };
   if (op.op === "delete" && op.m === "User") return { role: null };
@@ -236,7 +268,8 @@ function patchOf(op: Op, at: string): Row | null {
 }
 
 /** An issue update that moves it to another project (PLNR-448). */
-const movesProject = (op: Op): op is Extract<Op, { m: "Issue"; op: "update" }> => op.m === "Issue" && op.op === "update" && op.set.projectId !== undefined;
+const movesProject = (op: Op): op is Extract<Op, { m: "Issue"; op: "update" }> =>
+  op.m === "Issue" && op.op === "update" && op.set.projectId !== undefined;
 
 /** The fields an op may set locally: its patch, and for a move the number and keys localPatch adds. */
 function touchedBy(op: Op, at: string): Row | null {
@@ -266,11 +299,22 @@ interface Saved {
 
 /** An issue someone else made or changed in a way a row shows: `updatedAt` or what GitHub did alone changes no cell. */
 const othersIssue = (a: Action, me: string): boolean =>
-  a.m === "Issue" && (a.a === "I" || a.a === "U") && !!a.by && a.by !== me && Object.keys(a.d ?? {}).some((k) => k !== "updatedAt" && k !== "gh");
+  a.m === "Issue" &&
+  (a.a === "I" || a.a === "U") &&
+  !!a.by &&
+  a.by !== me &&
+  Object.keys(a.d ?? {}).some((k) => k !== "updatedAt" && k !== "gh");
 
 /** A new issue's entry for a project's history: what it started with. The issue feed has no use for it. */
 function createdEntry(a: Action): HistoryEntry {
-  return { id: a.id, a: "I", by: a.by ?? null, at: (a.d?.createdAt as string | undefined) ?? new Date().toISOString(), d: createdFields(a.d), p: {} };
+  return {
+    id: a.id,
+    a: "I",
+    by: a.by ?? null,
+    at: (a.d?.createdAt as string | undefined) ?? new Date().toISOString(),
+    d: createdFields(a.d),
+    p: {},
+  };
 }
 
 /** Window and document, where there are any: the engine also runs in Node. */
@@ -330,7 +374,9 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
   caughtUp = false;
   readonly inbox: Inbox;
   readonly views: Views;
-  private readonly orderedProjects = computed(() => orderProjects(this.pool.projectList(), this.views.projectOrder), { keepAlive: true });
+  private readonly orderedProjects = computed(() => orderProjects(this.pool.projectList(), this.views.projectOrder), {
+    keepAlive: true,
+  });
 
   /** The pool holds a complete server state at lastSyncId: deltas apply and `sub` may be sent. */
   private based = false;
@@ -368,7 +414,11 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
   readonly fillDelay: number;
 
   constructor(o: SyncStoreOptions) {
-    const g = globalThis as { location?: Location; WebSocket?: new (url: string) => SocketLike; indexedDB?: IDBFactory };
+    const g = globalThis as {
+      location?: Location;
+      WebSocket?: new (url: string) => SocketLike;
+      indexedDB?: IDBFactory;
+    };
     this.slug = o.workspace;
     this.project = o.project;
     this.base = (o.baseUrl ?? g.location?.origin ?? "").replace(/\/$/, "");
@@ -385,10 +435,27 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
     const WS = o.WebSocket ?? g.WebSocket;
     const tabs = this.tabs;
     const open = WS && ((url: string) => (tabs && !tabs.leading ? tabs.relaySocket() : new WS(url)));
-    this.wire = new Link(o.socketUrl ?? `${this.base.replace(/^http/, "ws")}/ws`, open, o.link, o.backoff ?? [500, 30_000], this);
+    this.wire = new Link(
+      o.socketUrl ?? `${this.base.replace(/^http/, "ws")}/ws`,
+      open,
+      o.link,
+      o.backoff ?? [500, 30_000],
+      this,
+    );
     this.feeds = new FeedCache(this);
-    this.inbox = new Inbox(this.pool, () => this.meId, () => this.role, () => this.lastSyncId, (f) => this.send(f), () => this.markDirty());
-    this.views = new Views(() => this.meId, (f) => this.send(f), () => this.markDirty());
+    this.inbox = new Inbox(
+      this.pool,
+      () => this.meId,
+      () => this.role,
+      () => this.lastSyncId,
+      (f) => this.send(f),
+      () => this.markDirty(),
+    );
+    this.views = new Views(
+      () => this.meId,
+      (f) => this.send(f),
+      () => this.markDirty(),
+    );
     makeObservable<Engine, "wsId" | "stalled">(this, {
       status: observable,
       stalled: observable,
@@ -529,7 +596,10 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
   }
   savingHere(issueId: string): boolean {
     // Observed through pendingById: the pending list itself is a plain array.
-    return this.pendingById.has(keyOf("Document", issueId)) && this.pending.some((t) => !t.tab && t.ops.some((o) => o.m === "Document" && o.id === issueId));
+    return (
+      this.pendingById.has(keyOf("Document", issueId)) &&
+      this.pending.some((t) => !t.tab && t.ops.some((o) => o.m === "Document" && o.id === issueId))
+    );
   }
 
   isPending(id: string, model?: "Document"): boolean {
@@ -564,7 +634,10 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
   createIssue(projectId: string, set: IssuePatch & { title: string; stateId: string }, doc?: DocJSON | null): Issue {
     const id = uuidv7();
     // One transaction: the issue never exists on the server without the description it was created with.
-    this.enqueue([{ op: "create", m: "Issue", id, projectId, set }, ...(doc ? [{ op: "update" as const, m: "Document" as const, id, set: { doc } }] : [])]);
+    this.enqueue([
+      { op: "create", m: "Issue", id, projectId, set },
+      ...(doc ? [{ op: "update" as const, m: "Document" as const, id, set: { doc } }] : []),
+    ]);
     return this.pool.maps.Issue.get(id)!;
   }
 
@@ -792,7 +865,13 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
   private enqueue(raw: Op[]): void {
     if (!raw.length) return;
     const ops = raw.map((op) => withBase(this.pool, op));
-    const tx: PendingTx = { id: uuidv7(), n: ++this.seq, ops, at: new Date().toISOString(), ...(this.meId ? { by: this.meId } : {}) };
+    const tx: PendingTx = {
+      id: uuidv7(),
+      n: ++this.seq,
+      ops,
+      at: new Date().toISOString(),
+      ...(this.meId ? { by: this.meId } : {}),
+    };
     runInAction(() => {
       for (const op of ops) this.applyOp(op, tx.at!);
       this.pending.push(tx);
@@ -911,7 +990,11 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
     const p = patchOf(op, at);
     if (!p || !movesProject(op) || row.projectId === op.set.projectId) return p;
     const issue = row as unknown as Issue;
-    return { ...p, number: 0, formerKeys: issue.number ? [...issue.formerKeys, this.pool.issueKey(issue)] : issue.formerKeys };
+    return {
+      ...p,
+      number: 0,
+      formerKeys: issue.number ? [...issue.formerKeys, this.pool.issueKey(issue)] : issue.formerKeys,
+    };
   }
 
   /** The row a create op shows until the server echoes it. */
@@ -935,15 +1018,47 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
           ...op.set,
         } satisfies Issue;
       case "Comment":
-        return { id: op.id, issueId: op.set.issueId, parentId: op.set.parentId ?? null, authorId: this.meId || null, body: op.set.body, createdAt: at, editedAt: null, deletedAt: null, via: null } satisfies Comment;
+        return {
+          id: op.id,
+          issueId: op.set.issueId,
+          parentId: op.set.parentId ?? null,
+          authorId: this.meId || null,
+          body: op.set.body,
+          createdAt: at,
+          editedAt: null,
+          deletedAt: null,
+          via: null,
+        } satisfies Comment;
       case "Attachment": {
         const own = { id: op.id, createdById: this.meId || null, createdAt: at };
-        if (!isFileCreate(op.set)) return { ...own, kind: readLink(op.set.url).kind, sha256: null, size: null, mime: null, ...op.set } satisfies Attachment;
+        if (!isFileCreate(op.set))
+          return {
+            ...own,
+            kind: readLink(op.set.url).kind,
+            sha256: null,
+            size: null,
+            mime: null,
+            ...op.set,
+          } satisfies Attachment;
         const f = this.uploaded.get(op.set.sha256);
-        return { ...own, ...op.set, kind: "file", url: filePath(this.slug, op.set.sha256), size: f?.size ?? null, mime: f?.mime ?? null } satisfies Attachment;
+        return {
+          ...own,
+          ...op.set,
+          kind: "file",
+          url: filePath(this.slug, op.set.sha256),
+          size: f?.size ?? null,
+          mime: f?.mime ?? null,
+        } satisfies Attachment;
       }
       case "Reaction":
-        return { id: op.id, issueId: op.set.issueId, commentId: op.set.commentId ?? null, userId: this.meId, emoji: op.set.emoji, createdAt: at } satisfies Reaction;
+        return {
+          id: op.id,
+          issueId: op.set.issueId,
+          commentId: op.set.commentId ?? null,
+          userId: this.meId,
+          emoji: op.set.emoji,
+          createdAt: at,
+        } satisfies Reaction;
       // Agents ask through the API; a client that sends the op sees its question as the server will write it.
       case "Decision":
         return {
@@ -961,7 +1076,16 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
           createdAt: at,
         } satisfies Decision;
       case "Project":
-        return { id: op.id, color: null, formerKeys: [], issueCounter: 0, createdAt: at, archivedAt: null, cycleRollover: false, ...op.set } satisfies Project;
+        return {
+          id: op.id,
+          color: null,
+          formerKeys: [],
+          issueCounter: 0,
+          createdAt: at,
+          archivedAt: null,
+          cycleRollover: false,
+          ...op.set,
+        } satisfies Project;
       // The color is the server's (by group); the ledger draws a state by its group.
       case "WorkflowState":
         return { id: op.id, color: "", isDefault: false, onlyPeople: false, ...op.set } satisfies WorkflowState;
@@ -1053,7 +1177,11 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
           this.created.delete(op.id);
           this.shadow.delete(op.id);
           // A rejected new issue takes the description it was created with.
-          if (op.m === "Issue" && rejected && !this.pending.some((t) => t.ops.some((o) => o.m === "Document" && o.id === op.id))) {
+          if (
+            op.m === "Issue" &&
+            rejected &&
+            !this.pending.some((t) => t.ops.some((o) => o.m === "Document" && o.id === op.id))
+          ) {
             this.pool.remove("Document", op.id);
             this.shadow.delete(keyOf("Document", op.id));
           }
@@ -1077,7 +1205,10 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
       this.rebase(op.m, op.id);
       // Fields no other pending transaction touches belong to the server again.
       for (const k in p) {
-        if (!this.pending.some((t) => t.ops.some((o) => o.id === op.id && o.m === op.m && k in (touchedBy(o, "") ?? {})))) delete sh[k];
+        if (
+          !this.pending.some((t) => t.ops.some((o) => o.id === op.id && o.m === op.m && k in (touchedBy(o, "") ?? {})))
+        )
+          delete sh[k];
       }
       if (Object.keys(sh).length === 0) this.shadow.delete(key);
     }
@@ -1136,7 +1267,12 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
       this.passOnBase(tx);
       if (refused) this.feed(refused.issueId).notSent.push(refused);
       const was = this.lastRejection;
-      this.lastRejection = { code, message, count: (was?.count ?? 0) + 1, lost: [...(was?.lost ?? []), ...(lost ? [lost] : [])] };
+      this.lastRejection = {
+        code,
+        message,
+        count: (was?.count ?? 0) + 1,
+        lost: [...(was?.lost ?? []), ...(lost ? [lost] : [])],
+      };
     });
   }
 
@@ -1155,10 +1291,17 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
 
   /** What a refusal would take with it that the user cannot get back: words they wrote. */
   private lostWork(tx: PendingTx): LostWork | null {
-    const created = tx.ops.find((o): o is Extract<Op, { op: "create"; m: "Issue" }> => o.op === "create" && o.m === "Issue");
+    const created = tx.ops.find(
+      (o): o is Extract<Op, { op: "create"; m: "Issue" }> => o.op === "create" && o.m === "Issue",
+    );
     const saved = tx.ops.find((o): o is Extract<Op, { m: "Document" }> => o.m === "Document");
-    const renamed = tx.ops.find((o): o is Extract<Op, { op: "update"; m: "Issue" }> => o.op === "update" && o.m === "Issue" && o.set.title !== undefined);
-    const edited = tx.ops.find((o): o is Extract<Op, { op: "update"; m: "Comment" }> => o.op === "update" && o.m === "Comment");
+    const renamed = tx.ops.find(
+      (o): o is Extract<Op, { op: "update"; m: "Issue" }> =>
+        o.op === "update" && o.m === "Issue" && o.set.title !== undefined,
+    );
+    const edited = tx.ops.find(
+      (o): o is Extract<Op, { op: "update"; m: "Comment" }> => o.op === "update" && o.m === "Comment",
+    );
     const text = created?.set.title ?? renamed?.set.title ?? edited?.set.body ?? null;
     return text === null && !saved ? null : { text, doc: saved?.set.doc ?? null };
   }
@@ -1170,7 +1313,9 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
   private refusedComment(tx: PendingTx, reason: string): NotSentComment | null {
     const op = tx.ops.find((o) => o.op === "create" && o.m === "Comment");
     const row = op && this.pool.maps.Comment.get(op.id);
-    return row && !row.deletedAt ? { id: row.id, issueId: row.issueId, parentId: row.parentId, body: row.body, at: row.createdAt, reason } : null;
+    return row && !row.deletedAt
+      ? { id: row.id, issueId: row.issueId, parentId: row.parentId, body: row.body, at: row.createdAt, reason }
+      : null;
   }
 
   // ── Log ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1199,7 +1344,10 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
           }
           if (others && othersIssue(a, this.meId)) others.add(a.mid);
           // The inbox compares assignees with the server's values before the action, not with a pending local edit.
-          const before = a.m === "Issue" && a.a === "U" ? { ...this.pool.get("Issue", a.mid), ...this.shadow.get(a.mid) } : undefined;
+          const before =
+            a.m === "Issue" && a.a === "U"
+              ? { ...this.pool.get("Issue", a.mid), ...this.shadow.get(a.mid) }
+              : undefined;
           const prev = before?.assigneeIds as string[] | undefined;
           this.apply(a);
           // And its state before, as the server had it: Done out of a review is not the news Done out of the blue is.
@@ -1223,18 +1371,25 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
   }
 
   private apply(a: Action): void {
-    if (a.m === "Workspace") return a.a === "U" && a.mid === this.wsId ? this.applyServer("Workspace", "U", a.mid, a.d ?? {}) : undefined;
+    if (a.m === "Workspace")
+      return a.a === "U" && a.mid === this.wsId ? this.applyServer("Workspace", "U", a.mid, a.d ?? {}) : undefined;
     const entry = this.issueEntry(a);
     if (this.feeds.followsProjects) {
       const created = a.m === "Issue" && a.a === "I" ? createdEntry(a) : null;
       this.feeds.takeProject(a, entry ?? created, this.settingDelta(a));
     }
-    const issueId = entry || (a.m === "Issue" && a.a === "I") ? a.mid : a.m === "Comment" || a.m === "Reaction" || a.m === "GithubLink" ? (a.d?.issueId as string) : null;
+    const issueId =
+      entry || (a.m === "Issue" && a.a === "I")
+        ? a.mid
+        : a.m === "Comment" || a.m === "Reaction" || a.m === "GithubLink"
+          ? (a.d?.issueId as string)
+          : null;
     if (issueId) this.feeds.changed(issueId, a.id);
     if (a.m === "Comment" || a.m === "Reaction" || a.m === "GithubLink") return this.feeds.applyIssueModel(a);
     if (a.m === "Document") {
       // The description moves the issue's updatedAt too (the server sets both in one transaction).
-      if (a.d?.updatedAt && this.pool.get("Issue", a.mid)) this.applyServer("Issue", "U", a.mid, { updatedAt: a.d.updatedAt });
+      if (a.d?.updatedAt && this.pool.get("Issue", a.mid))
+        this.applyServer("Issue", "U", a.mid, { updatedAt: a.d.updatedAt });
       this.feeds.record(a, entry);
       return this.feeds.applyIssueModel(a);
     }
@@ -1321,7 +1476,8 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
     if (a.m !== "Label" && a.m !== "WorkflowState") return null;
     const row = this.pool.get(a.m, a.mid);
     const was = this.before(a.m, a.mid);
-    const projectId = ((a.d?.projectId as string | null | undefined) ?? (row?.projectId as string | null | undefined) ?? null);
+    const projectId =
+      (a.d?.projectId as string | null | undefined) ?? (row?.projectId as string | null | undefined) ?? null;
     const base = { id: a.id, m: a.m, mid: a.mid, by: a.by ?? null, at: new Date().toISOString() };
     if (a.a === "I") return { projectId, entry: { ...base, a: "I", d: settingFields(a.d), p: {} } };
     if (a.a === "D") return { projectId, entry: { ...base, a: "D", d: {}, p: row ? { name: was("name") } : {} } };
@@ -1425,7 +1581,11 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
       const res = await this.fetch(`/sync/bootstrap?${q}`);
       if (!res.ok || !res.body) {
         const code = deniedBy(res.status);
-        if (code) throw Object.assign(new Error(code === "not_found" ? `Workspace "${this.slug}" not found` : `HTTP ${res.status}`), { code });
+        if (code)
+          throw Object.assign(
+            new Error(code === "not_found" ? `Workspace "${this.slug}" not found` : `HTTP ${res.status}`),
+            { code },
+          );
         throw new Error(`Snapshot request failed: HTTP ${res.status}`);
       }
       // Who the snapshot is for comes in headers: the body is the same for every member (protocol version 5).
@@ -1735,7 +1895,14 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
     if (this.disposed || this.pending.some((t) => t.id === q.id)) return;
     // Another person's change (someone else signed in in another tab): not this person's to show or to send.
     if (q.by !== undefined && this.otherPerson(q.by)) return;
-    const tx: PendingTx = { id: q.id, n: ++this.seq, ops: q.ops, tab, ...(q.at ? { at: q.at } : {}), ...(q.by ? { by: q.by } : {}) };
+    const tx: PendingTx = {
+      id: q.id,
+      n: ++this.seq,
+      ops: q.ops,
+      tab,
+      ...(q.at ? { at: q.at } : {}),
+      ...(q.by ? { by: q.by } : {}),
+    };
     runInAction(() => {
       for (const op of tx.ops) this.applyOp(op, tx.at ?? new Date().toISOString());
       this.pending.push(tx);
@@ -1770,7 +1937,10 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
 
   belongsTo(userId: string): boolean {
     // Without a viewer to compare with, only changes signed with their name: an unsigned one (before PLNR-189) is nobody's.
-    return !this.otherPerson(userId) && (this.meId === userId || (this.pending.length > 0 && this.pending.every((t) => t.by === userId)));
+    return (
+      !this.otherPerson(userId) &&
+      (this.meId === userId || (this.pending.length > 0 && this.pending.every((t) => t.by === userId)))
+    );
   }
 
   /**
@@ -1801,7 +1971,12 @@ class Engine implements SyncEngine, FeedHost, LinkHost, TabHost {
       // They cannot be sent, and they go with the copy: at least nobody thinks they were saved.
       if (gone && this.pendingCount > 0) {
         const lost = this.pending.flatMap((t) => this.lostWork(t) ?? []);
-        this.lastRejection = { code, message: `${this.pendingCount} unsent changes could not be saved: ${message}`, count: this.pendingCount, lost };
+        this.lastRejection = {
+          code,
+          message: `${this.pendingCount} unsent changes could not be saved: ${message}`,
+          count: this.pendingCount,
+          lost,
+        };
         for (const tx of this.pending.slice()) this.removeTx(tx, true);
       }
     });

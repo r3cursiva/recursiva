@@ -16,5 +16,9 @@ await sql.close({ timeout: 1 });
 test("jsonb is stored as objects and timestamps read in UTC", () => {
   const out = Bun.spawnSync([process.execPath, "-e", script], { env: { ...process.env, TZ: "Asia/Bangkok" } });
   expect(out.exitCode, out.stderr.toString()).toBe(0);
-  expect(JSON.parse(out.stdout.toString())).toStrictEqual({ mapped: "object", cast: "object", at: "2026-01-02 03:04:05.678+00" });
+  expect(JSON.parse(out.stdout.toString())).toStrictEqual({
+    mapped: "object",
+    cast: "object",
+    at: "2026-01-02 03:04:05.678+00",
+  });
 });

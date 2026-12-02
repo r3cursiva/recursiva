@@ -51,7 +51,8 @@ export const rowPopup = new RowPopup();
 let pressed: Element | null = null;
 const onPress = (e: Event) => {
   const a = rowPopup.current?.anchor;
-  pressed = e.type === "pointerdown" && a instanceof Element && e.target instanceof Node && a.contains(e.target) ? a : null;
+  pressed =
+    e.type === "pointerdown" && a instanceof Element && e.target instanceof Node && a.contains(e.target) ? a : null;
 };
 addEventListener("pointerdown", onPress, true);
 addEventListener("keydown", onPress, true);

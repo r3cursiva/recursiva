@@ -21,7 +21,13 @@ async function counts(workspaceId: string) {
   return {
     members: await one(db.select({ n }).from(member).where(eq(member.workspaceId, workspaceId))),
     projects: await one(db.select({ n }).from(project).where(eq(project.workspaceId, workspaceId))),
-    states: await one(db.select({ n }).from(workflowState).innerJoin(project, eq(project.id, workflowState.projectId)).where(eq(project.workspaceId, workspaceId))),
+    states: await one(
+      db
+        .select({ n })
+        .from(workflowState)
+        .innerJoin(project, eq(project.id, workflowState.projectId))
+        .where(eq(project.workspaceId, workspaceId)),
+    ),
     labels: await one(db.select({ n }).from(label).where(eq(label.workspaceId, workspaceId))),
     issues: await one(db.select({ n }).from(issue).where(eq(issue.workspaceId, workspaceId))),
     documents: await one(db.select({ n }).from(document).where(eq(document.workspaceId, workspaceId))),
@@ -40,8 +46,15 @@ test("importing twice gives the same rows, no duplicates, one R action per impor
   expect(second.workspaceId).toBe(first.workspaceId);
   expect(await counts(first.workspaceId)).toStrictEqual(before);
   expect(await lastSyncId(first.workspaceId)).toBe(2);
-  const log = await db.select().from(syncAction).where(eq(syncAction.workspaceId, first.workspaceId)).orderBy(syncAction.id);
-  expect(log.map((a) => [a.id, a.model, a.action])).toStrictEqual([[1, "Workspace", "R"], [2, "Workspace", "R"]]);
+  const log = await db
+    .select()
+    .from(syncAction)
+    .where(eq(syncAction.workspaceId, first.workspaceId))
+    .orderBy(syncAction.id);
+  expect(log.map((a) => [a.id, a.model, a.action])).toStrictEqual([
+    [1, "Workspace", "R"],
+    [2, "Workspace", "R"],
+  ]);
 });
 
 test("references are resolved and issue counters cover the largest number", async () => {
@@ -53,8 +66,12 @@ test("references are resolved and issue counters cover the largest number", asyn
   const rows = await db.select().from(issue).where(eq(issue.workspaceId, workspaceId));
   const byExt = new Map(rows.map((r) => [r.externalId!, r]));
   const states = new Map((await db.select().from(workflowState)).map((r) => [r.id, r]));
-  const labels = new Map((await db.select().from(label).where(eq(label.workspaceId, workspaceId))).map((r) => [r.id, r]));
-  const projects = new Map((await db.select().from(project).where(eq(project.workspaceId, workspaceId))).map((r) => [r.id, r]));
+  const labels = new Map(
+    (await db.select().from(label).where(eq(label.workspaceId, workspaceId))).map((r) => [r.id, r]),
+  );
+  const projects = new Map(
+    (await db.select().from(project).where(eq(project.workspaceId, workspaceId))).map((r) => [r.id, r]),
+  );
   for (const i of src) {
     const r = byExt.get(i.ext)!;
     expect(projects.get(r.projectId)!.externalId).toBe(i.project.ext);
@@ -75,8 +92,14 @@ test("references are resolved and issue counters cover the largest number", asyn
 test("the same bundle imported under two slugs makes two independent workspaces", async () => {
   // A copy of one source into a second workspace (a stand, a test) must not touch the first one's rows.
   const bundle = generate("sample", { seed: 9 });
-  const a = await importBundle([{ ...bundle[0]!, workspace: { slug: slug("imp-a"), name: "A" } } as never, ...bundle.slice(1)]);
-  const b = await importBundle([{ ...bundle[0]!, workspace: { slug: slug("imp-b"), name: "B" } } as never, ...bundle.slice(1)]);
+  const a = await importBundle([
+    { ...bundle[0]!, workspace: { slug: slug("imp-a"), name: "A" } } as never,
+    ...bundle.slice(1),
+  ]);
+  const b = await importBundle([
+    { ...bundle[0]!, workspace: { slug: slug("imp-b"), name: "B" } } as never,
+    ...bundle.slice(1),
+  ]);
   expect(a.workspaceId).not.toBe(b.workspaceId);
   const expected = { members: 2, projects: 10, states: 70, labels: 40, issues: 427, documents: 427 };
   expect(await counts(a.workspaceId)).toStrictEqual(expected);
@@ -97,9 +120,14 @@ test("a repeated import updates changed fields in place", async () => {
   const { workspaceId } = await importBundle(bundle);
   const i = bundle.find((l): l is BundleIssue => l.m === "Issue")!;
   const { createdAt: _, ...withoutCreatedAt } = i;
-  const changed = bundle.map((l) => (l === i ? { ...withoutCreatedAt, title: "Renamed in the source", labels: [], description: "new **one**" } : l));
+  const changed = bundle.map((l) =>
+    l === i ? { ...withoutCreatedAt, title: "Renamed in the source", labels: [], description: "new **one**" } : l,
+  );
   await importBundle(changed);
-  const [row] = await db.select().from(issue).where(and(eq(issue.externalId, i.ext), eq(issue.workspaceId, workspaceId)));
+  const [row] = await db
+    .select()
+    .from(issue)
+    .where(and(eq(issue.externalId, i.ext), eq(issue.workspaceId, workspaceId)));
   expect(row!.title).toBe("Renamed in the source");
   expect(row!.labelIds).toStrictEqual([]);
   // A field the source no longer sends keeps its stored value instead of the column default.
@@ -113,18 +141,31 @@ test("an import guards the states and labels it creates under the guarded names,
   const s = slug("imp");
   const bundle = generate("sample", { slug: s, seed: 17 });
   const { workspaceId } = await importBundle(bundle);
-  const states = await db.select({ id: workflowState.id, name: workflowState.name, onlyPeople: workflowState.onlyPeople }).from(workflowState).innerJoin(project, eq(project.id, workflowState.projectId)).where(eq(project.workspaceId, workspaceId));
+  const states = await db
+    .select({ id: workflowState.id, name: workflowState.name, onlyPeople: workflowState.onlyPeople })
+    .from(workflowState)
+    .innerJoin(project, eq(project.id, workflowState.projectId))
+    .where(eq(project.workspaceId, workspaceId));
   expect(states.length > 0).toBeTruthy();
   for (const st of states) expect(st.onlyPeople, st.name).toBe(st.name === "Todo" || st.name === "Approved");
-  const labels = await db.select({ id: label.id, name: label.name, onlyPeople: label.onlyPeople }).from(label).where(eq(label.workspaceId, workspaceId));
+  const labels = await db
+    .select({ id: label.id, name: label.name, onlyPeople: label.onlyPeople })
+    .from(label)
+    .where(eq(label.workspaceId, workspaceId));
   for (const l of labels) expect(l.onlyPeople, l.name).toBe(["proposed", "security", "owner"].includes(l.name));
-  expect(labels.some((l) => l.onlyPeople), "the fixture has a guarded label").toBeTruthy();
+  expect(
+    labels.some((l) => l.onlyPeople),
+    "the fixture has a guarded label",
+  ).toBeTruthy();
 
   // An admin switches Todo off: a repeated import leaves it as they set it.
   const todo = states.find((st) => st.name === "Todo")!;
   await db.update(workflowState).set({ onlyPeople: false }).where(eq(workflowState.id, todo.id));
   await importBundle(bundle);
-  const [again] = await db.select({ onlyPeople: workflowState.onlyPeople }).from(workflowState).where(eq(workflowState.id, todo.id));
+  const [again] = await db
+    .select({ onlyPeople: workflowState.onlyPeople })
+    .from(workflowState)
+    .where(eq(workflowState.id, todo.id));
   expect(again!.onlyPeople).toBe(false);
 });
 
@@ -134,16 +175,40 @@ test("comments with replies and reactions import by external id: a repeat update
   const [i1, i2] = base.filter((l): l is BundleIssue => l.m === "Issue");
   const extra: BundleLine[] = [
     // A reply listed before its parent: the import does not depend on the order.
-    { m: "Comment", ext: "c2", issue: { ext: i1!.ext }, parent: { ext: "c1" }, author: { ext: "u-agent" }, body: "Reply", createdAt: "2026-10-02T10:00:00Z" },
-    { m: "Comment", ext: "c1", issue: { ext: i1!.ext }, author: { ext: "u-owner" }, body: "**Top**", createdAt: "2026-10-02T09:00:00Z", editedAt: "2026-10-02T09:30:00Z" },
+    {
+      m: "Comment",
+      ext: "c2",
+      issue: { ext: i1!.ext },
+      parent: { ext: "c1" },
+      author: { ext: "u-agent" },
+      body: "Reply",
+      createdAt: "2026-10-02T10:00:00Z",
+    },
+    {
+      m: "Comment",
+      ext: "c1",
+      issue: { ext: i1!.ext },
+      author: { ext: "u-owner" },
+      body: "**Top**",
+      createdAt: "2026-10-02T09:00:00Z",
+      editedAt: "2026-10-02T09:30:00Z",
+    },
     { m: "Comment", ext: "c3", issue: { ext: i2!.ext }, author: { ext: "someone-gone" }, body: "Orphan author" },
-    { m: "Reaction", ext: "r1", issue: { ext: i1!.ext }, comment: { ext: "c1" }, user: { ext: "u-agent" }, emoji: "👍" },
+    {
+      m: "Reaction",
+      ext: "r1",
+      issue: { ext: i1!.ext },
+      comment: { ext: "c1" },
+      user: { ext: "u-agent" },
+      emoji: "👍",
+    },
     { m: "Reaction", ext: "r2", issue: { ext: i1!.ext }, user: { ext: "u-owner" }, emoji: "🎉" },
   ];
   const first = await importBundle([...base, ...extra]);
   expect(first.counts.comments).toBe(3);
   expect(first.counts.replies).toBe(1);
-  const rows = async () => db.select().from(comment).where(eq(comment.workspaceId, first.workspaceId)).orderBy(comment.externalId);
+  const rows = async () =>
+    db.select().from(comment).where(eq(comment.workspaceId, first.workspaceId)).orderBy(comment.externalId);
   const [c1, c2, c3] = await rows();
   expect(c2!.parentId).toBe(c1!.id);
   expect(c1!.body).toBe("**Top**");
@@ -164,19 +229,51 @@ test("mentions in the text name bundle users by ext and import as mentions of ou
   const s = slug("imp");
   const base = generate("sample", { slug: s, seed: 17 });
   const [i1] = base.filter((l): l is BundleIssue => l.m === "Issue");
-  const lines = base.map((l) => (l === i1 ? { ...i1, description: "For [@Agent](mention:u-agent) and [@Gone](mention:someone-gone)" } : l));
+  const lines = base.map((l) =>
+    l === i1 ? { ...i1, description: "For [@Agent](mention:u-agent) and [@Gone](mention:someone-gone)" } : l,
+  );
   const extra: BundleLine[] = [
-    { m: "Comment", ext: "c1", issue: { ext: i1!.ext }, author: { ext: "u-owner" }, body: "Ping [@Agent](mention:u-agent), not [@Gone](mention:someone-gone)" },
-    { m: "Comment", ext: "c2", issue: { ext: i1!.ext }, author: { ext: "u-owner" }, body: "Plain  text, kept *as written*" },
+    {
+      m: "Comment",
+      ext: "c1",
+      issue: { ext: i1!.ext },
+      author: { ext: "u-owner" },
+      body: "Ping [@Agent](mention:u-agent), not [@Gone](mention:someone-gone)",
+    },
+    {
+      m: "Comment",
+      ext: "c2",
+      issue: { ext: i1!.ext },
+      author: { ext: "u-owner" },
+      body: "Plain  text, kept *as written*",
+    },
   ];
   const { workspaceId } = await importBundle([...lines, ...extra]);
-  const [agent] = await db.select({ id: user.id }).from(user).where(eq(user.email, `bot@${s}.test`));
+  const [agent] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.email, `bot@${s}.test`));
   if (!agent) expect.unreachable();
-  const [doc] = await db.select({ doc: document.doc }).from(document).innerJoin(issue, eq(issue.id, document.id)).where(and(eq(issue.workspaceId, workspaceId), eq(issue.externalId, i1!.ext)));
+  const [doc] = await db
+    .select({ doc: document.doc })
+    .from(document)
+    .innerJoin(issue, eq(issue.id, document.id))
+    .where(and(eq(issue.workspaceId, workspaceId), eq(issue.externalId, i1!.ext)));
   expect((doc!.doc as { content: unknown[] }).content).toStrictEqual([
-    { type: "paragraph", content: [{ type: "text", text: "For " }, { type: "mention", attrs: { id: agent.id, label: "Agent" } }, { type: "text", text: " and @Gone" }] },
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "For " },
+        { type: "mention", attrs: { id: agent.id, label: "Agent" } },
+        { type: "text", text: " and @Gone" },
+      ],
+    },
   ]);
-  const [c1, c2] = await db.select({ body: comment.body }).from(comment).where(eq(comment.workspaceId, workspaceId)).orderBy(comment.externalId);
+  const [c1, c2] = await db
+    .select({ body: comment.body })
+    .from(comment)
+    .where(eq(comment.workspaceId, workspaceId))
+    .orderBy(comment.externalId);
   expect(c1!.body).toBe(`Ping [@Agent](mention:${agent.id}), not @Gone`);
   expect(c2!.body).toBe("Plain  text, kept *as written*");
 });
@@ -188,8 +285,24 @@ test("member roles from the bundle, users who are not members, tombstone comment
   const extra: BundleLine[] = [
     { m: "User", ext: "u-admin", email: `${s}-admin@example.com`, name: "Admin", role: "admin" },
     { m: "User", ext: "u-former", email: `${s}-former@example.com`, name: "Former", role: null },
-    { m: "Comment", ext: "t1", issue: { ext: i1!.ext }, author: { ext: "u-former" }, body: "", createdAt: "2026-10-02T09:00:00Z", deletedAt: "2026-10-03T09:00:00Z" },
-    { m: "Comment", ext: "t2", issue: { ext: i1!.ext }, parent: { ext: "t1" }, author: { ext: "u-admin" }, body: "Still here", deletedAt: null },
+    {
+      m: "Comment",
+      ext: "t1",
+      issue: { ext: i1!.ext },
+      author: { ext: "u-former" },
+      body: "",
+      createdAt: "2026-10-02T09:00:00Z",
+      deletedAt: "2026-10-03T09:00:00Z",
+    },
+    {
+      m: "Comment",
+      ext: "t2",
+      issue: { ext: i1!.ext },
+      parent: { ext: "t1" },
+      author: { ext: "u-admin" },
+      body: "Still here",
+      deletedAt: null,
+    },
   ];
   const first = await importBundle([...base, ...extra]);
   const roles = async () =>
@@ -206,7 +319,11 @@ test("member roles from the bundle, users who are not members, tombstone comment
   expect(before[`${s}-admin@example.com`]).toBe("admin");
   expect(before[`${s}-former@example.com`], "role null imports the user without a membership").toBe(undefined);
   expect(Object.keys(before).length).toBe(3);
-  const [t1, t2] = await db.select().from(comment).where(eq(comment.workspaceId, first.workspaceId)).orderBy(comment.externalId);
+  const [t1, t2] = await db
+    .select()
+    .from(comment)
+    .where(eq(comment.workspaceId, first.workspaceId))
+    .orderBy(comment.externalId);
   expect(Date.parse(t1!.deletedAt!)).toBe(Date.parse("2026-10-03T09:00:00Z"));
   expect(t1!.authorId, "a non-member author is still a known user").not.toBe(null);
   expect(t2!.parentId).toBe(t1!.id);
@@ -214,7 +331,11 @@ test("member roles from the bundle, users who are not members, tombstone comment
   // A repeated import leaves the stored membership alone; with updateRoles a role the bundle states overwrites it, and
   // one it omits still leaves it alone.
   const withRole = (role: BundleUser["role"] | undefined) =>
-    extra.map((l) => (l.m === "User" && l.ext === "u-admin" ? { m: l.m, ext: l.ext, email: l.email, name: l.name, ...(role !== undefined ? { role } : {}) } : l));
+    extra.map((l) =>
+      l.m === "User" && l.ext === "u-admin"
+        ? { m: l.m, ext: l.ext, email: l.email, name: l.name, ...(role !== undefined ? { role } : {}) }
+        : l,
+    );
   await importBundle([...base, ...withRole("guest")]);
   expect((await roles())[`${s}-admin@example.com`], "without updateRoles the role here stays").toBe("admin");
   await importBundle([...base, ...withRole("guest")], { updateRoles: true });
@@ -227,7 +348,9 @@ test("a bundle does not say who people here are: existing users keep name and ki
   const s = slug("imp");
   const base = generate("sample", { slug: s, seed: 19 });
   const header = base[0]!;
-  const ownerLine = base.find((l): l is BundleUser => l.m === "User" && l.ext === (header as { owner: { ext: string } }).owner.ext)!;
+  const ownerLine = base.find(
+    (l): l is BundleUser => l.m === "User" && l.ext === (header as { owner: { ext: string } }).owner.ext,
+  )!;
   const agentLine = base.find((l): l is BundleUser => l.m === "User" && l.kind === "agent")!;
   const first = await importBundle(base);
   const people = async () =>
@@ -265,13 +388,18 @@ test("a bundle does not say who people here are: existing users keep name and ki
   }
 
   // An agent cannot own a new workspace either.
-  const agentOwned = generate("sample", { slug: slug("imp"), seed: 21 }).map((l) => (l.m === "User" && l.ext === (header as { owner: { ext: string } }).owner.ext ? { ...l, kind: "agent" as const } : l));
+  const agentOwned = generate("sample", { slug: slug("imp"), seed: 21 }).map((l) =>
+    l.m === "User" && l.ext === (header as { owner: { ext: string } }).owner.ext ? { ...l, kind: "agent" as const } : l,
+  );
   await expect(importBundle(agentOwned)).rejects.toThrow(/owner .* is an agent/);
 });
 
 test("the bundle's slug follows the rules of a new workspace's", async () => {
   const base = generate("sample", { seed: 23 });
-  const withSlug = (slugValue: unknown) => [{ ...base[0]!, workspace: { slug: slugValue, name: "X" } } as never, ...base.slice(1)];
+  const withSlug = (slugValue: unknown) => [
+    { ...base[0]!, workspace: { slug: slugValue, name: "X" } } as never,
+    ...base.slice(1),
+  ];
   for (const bad of ["api", "sync", "Upper-Case", "a", "-dash-", "x".repeat(33), "with space", "a/b", 7, undefined]) {
     await expect(importBundle(withSlug(bad)), String(bad)).rejects.toThrow(/slug/);
   }
@@ -291,14 +419,18 @@ test("relations and links: refs resolved on the end the bundle gives, bad ones d
   ];
   const first = await importBundle([...bundle, ...links]);
   expect([first.counts.links, first.counts.skippedLinks]).toStrictEqual([1, 1]);
-  const byExt = new Map((await db.select().from(issue).where(eq(issue.workspaceId, first.workspaceId))).map((r) => [r.externalId!, r]));
+  const byExt = new Map(
+    (await db.select().from(issue).where(eq(issue.workspaceId, first.workspaceId))).map((r) => [r.externalId!, r]),
+  );
   const id = (x: BundleIssue) => byExt.get(x.ext)!.id;
   expect(byExt.get(a.ext)!.blockedByIds).toStrictEqual([id(b)]);
   expect(byExt.get(a.ext)!.relatedIds).toStrictEqual([id(c)]);
   expect(byExt.get(b.ext)!.duplicateOfId).toBe(id(c));
   const { attachment } = schema;
   const stored = await db.select().from(attachment).where(eq(attachment.workspaceId, first.workspaceId));
-  expect(stored.map((l) => [l.kind, l.url, l.title, l.issueId])).toStrictEqual([["github_pr", "https://github.com/acme/app/pull/3", "PR", id(a)]]);
+  expect(stored.map((l) => [l.kind, l.url, l.title, l.issueId])).toStrictEqual([
+    ["github_pr", "https://github.com/acme/app/pull/3", "PR", id(a)],
+  ]);
   await importBundle([...bundle, ...links]);
   expect((await db.select().from(attachment).where(eq(attachment.workspaceId, first.workspaceId))).length).toBe(1);
 });
@@ -317,12 +449,24 @@ test("subscriptions become the person's Subscribe from the log's start; a choice
   expect(first.counts.subscriptions).toBe(2);
   const { inboxMark } = schema;
   const marks = async () =>
-    (await db.select().from(inboxMark).where(eq(inboxMark.workspaceId, first.workspaceId))).map((m) => [m.issueId, m.subscribed, m.subscribedId]).sort();
-  const byExt = new Map((await db.select().from(issue).where(eq(issue.workspaceId, first.workspaceId))).map((r) => [r.externalId!, r.id]));
+    (await db.select().from(inboxMark).where(eq(inboxMark.workspaceId, first.workspaceId)))
+      .map((m) => [m.issueId, m.subscribed, m.subscribedId])
+      .sort();
+  const byExt = new Map(
+    (await db.select().from(issue).where(eq(issue.workspaceId, first.workspaceId))).map((r) => [r.externalId!, r.id]),
+  );
   // The person unsubscribed from b here: a repeated import keeps that.
-  await db.update(inboxMark).set({ subscribed: false, subscribedId: 1 }).where(eq(inboxMark.issueId, byExt.get(b.ext)!));
+  await db
+    .update(inboxMark)
+    .set({ subscribed: false, subscribedId: 1 })
+    .where(eq(inboxMark.issueId, byExt.get(b.ext)!));
   await importBundle([...bundle, ...subs]);
-  expect(await marks()).toStrictEqual([[byExt.get(a.ext)!, true, 0], [byExt.get(b.ext)!, false, 1]].sort());
+  expect(await marks()).toStrictEqual(
+    [
+      [byExt.get(a.ext)!, true, 0],
+      [byExt.get(b.ext)!, false, 1],
+    ].sort(),
+  );
 });
 
 test("files: bytes go through the store, images keep their text, attachments land on issues; a repeat stores nothing", async () => {
@@ -335,15 +479,38 @@ test("files: bytes go through the store, images keep their text, attachments lan
     const store = new DiskBlobStore(dir);
     const files = { read: (s: string) => new Blob([bytes.get(s)!]).stream(), store };
     const s = slug("files");
-    const header: BundleHeader = { m: "Bundle", version: 1, source: "test", workspace: { slug: s, name: s }, owner: { ext: "u" } };
+    const header: BundleHeader = {
+      m: "Bundle",
+      version: 1,
+      source: "test",
+      workspace: { slug: s, name: s },
+      owner: { ext: "u" },
+    };
     const lines: BundleLine[] = [
       { m: "User", ext: "u", email: `${s}@example.test`, name: "U" },
       { m: "Project", ext: "p", key: "F", name: "F" },
       { m: "State", ext: "st", project: { ext: "p" }, name: "Todo", group: "unstarted", color: "#000", position: 0 },
-      { m: "Issue", ext: "i", project: { ext: "p" }, number: 1, title: "t", state: { ext: "st" }, priority: 0, description: `![image](/files/${s}/${sha(png)})` },
+      {
+        m: "Issue",
+        ext: "i",
+        project: { ext: "p" },
+        number: 1,
+        title: "t",
+        state: { ext: "st" },
+        priority: 0,
+        description: `![image](/files/${s}/${sha(png)})`,
+      },
       // It claims to be an image: the bytes decide.
       { m: "File", ext: "shot", sha256: sha(png), name: "shot.png", mime: "image/png", issue: null },
-      { m: "File", ext: "doc", sha256: sha(pdf), name: "report.pdf", mime: "image/png", issue: { ext: "i" }, createdBy: { ext: "u" } },
+      {
+        m: "File",
+        ext: "doc",
+        sha256: sha(pdf),
+        name: "report.pdf",
+        mime: "image/png",
+        issue: { ext: "i" },
+        createdBy: { ext: "u" },
+      },
     ];
     await expect(importBundle([header, ...lines])).rejects.toThrow(/pass where their bytes are/);
     const first = await importBundle([header, ...lines], { files });
@@ -361,10 +528,18 @@ test("files: bytes go through the store, images keep their text, attachments lan
     const [d] = await db.select().from(document).where(eq(document.workspaceId, w));
     expect((d!.doc as { content: { type: string }[] }).content[0]!.type).toBe("image");
     // Written to since the caller looked: nothing is imported.
-    const [{ at }] = await db.select({ at: schema.workspace.lastSyncId }).from(schema.workspace).where(eq(schema.workspace.id, w)) as [{ at: number }];
-    await expect(importBundle([header, ...lines], { files, expectSyncId: at - 1 })).rejects.toThrow(/changed while importing/);
+    const [{ at }] = (await db
+      .select({ at: schema.workspace.lastSyncId })
+      .from(schema.workspace)
+      .where(eq(schema.workspace.id, w))) as [{ at: number }];
+    await expect(importBundle([header, ...lines], { files, expectSyncId: at - 1 })).rejects.toThrow(
+      /changed while importing/,
+    );
     // A repeat reads no bytes and doubles nothing.
-    await importBundle([header, ...lines], { files: { read: () => expect.unreachable("a file the workspace has is not read again"), store }, expectSyncId: at });
+    await importBundle([header, ...lines], {
+      files: { read: () => expect.unreachable("a file the workspace has is not read again"), store },
+      expectSyncId: at,
+    });
     expect((await db.select().from(schema.attachment).where(eq(schema.attachment.workspaceId, w))).length).toBe(1);
   } finally {
     await rm(dir, { recursive: true, force: true });

@@ -129,7 +129,12 @@ interface Edits<T> {
  * was deleted. So a paragraph edited and one added after it read as an edit and an insertion.
  */
 function editsOf<T>(o: readonly T[], at: Int32Array, x: readonly T[], kx: readonly string[]): Edits<T> {
-  const e: Edits<T> = { did: new Uint8Array(o.length), by: new Array<T | undefined>(o.length), put: new Array<T[] | undefined>(o.length + 1), putKeys: new Array<string[] | undefined>(o.length + 1) };
+  const e: Edits<T> = {
+    did: new Uint8Array(o.length),
+    by: new Array<T | undefined>(o.length),
+    put: new Array<T[] | undefined>(o.length + 1),
+    putKeys: new Array<string[] | undefined>(o.length + 1),
+  };
   let i = 0;
   let j = 0;
   while (i <= o.length) {
@@ -158,7 +163,13 @@ function editsOf<T>(o: readonly T[], at: Int32Array, x: readonly T[], kx: readon
  * to `item` (null there, or with no `item`, is a conflict); an edit beats a deletion. Insertions at one place on both sides
  * keep both, theirs first, what they share at the ends once. With no `item` a conflict makes the whole merge null.
  */
-function mergeSeq<T>(o: readonly T[], a: readonly T[], b: readonly T[], key: (t: T) => string, item: ((o: T, a: T, b: T) => T | null) | null): T[] | null {
+function mergeSeq<T>(
+  o: readonly T[],
+  a: readonly T[],
+  b: readonly T[],
+  key: (t: T) => string,
+  item: ((o: T, a: T, b: T) => T | null) | null,
+): T[] | null {
   const ko = o.map(key);
   const ka = a.map(key);
   const kb = b.map(key);
@@ -224,7 +235,14 @@ const EDITS_MAX = 400;
 const WORK_MAX = 2_000_000;
 
 /** Myers' O((N+M)·D) diff of a[a0..a1) and b[b0..b1): the matched index pairs, none when the distance is over the cap. */
-function myers(a: readonly string[], a0: number, a1: number, b: readonly string[], b0: number, b1: number): Array<[number, number]> {
+function myers(
+  a: readonly string[],
+  a0: number,
+  a1: number,
+  b: readonly string[],
+  b0: number,
+  b1: number,
+): Array<[number, number]> {
   const n = a1 - a0;
   const m = b1 - b0;
   if (!n || !m) return [];
@@ -248,7 +266,14 @@ function myers(a: readonly string[], a0: number, a1: number, b: readonly string[
   return [];
 }
 
-function backtrack(trace: Int32Array[], off: number, n: number, m: number, a0: number, b0: number): Array<[number, number]> {
+function backtrack(
+  trace: Int32Array[],
+  off: number,
+  n: number,
+  m: number,
+  a0: number,
+  b0: number,
+): Array<[number, number]> {
   const pairs: Array<[number, number]> = [];
   let x = n;
   let y = m;

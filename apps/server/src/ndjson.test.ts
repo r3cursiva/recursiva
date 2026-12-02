@@ -19,7 +19,8 @@ test("reads what parseNdjson reads, wherever the chunks are cut, inside a number
   const text = '{"m":"Bundle","n":12345}\n\n{"m":"Issue","title":"Привет — ✓"}\r\n[1,2]\n{"last":true}';
   const bytes = new TextEncoder().encode(text);
   const want = parseNdjson(text);
-  for (let cut = 0; cut <= bytes.length; cut++) expect(await readNdjson(streamOf(bytes, [cut])), `cut at ${cut}`).toStrictEqual(want);
+  for (let cut = 0; cut <= bytes.length; cut++)
+    expect(await readNdjson(streamOf(bytes, [cut])), `cut at ${cut}`).toStrictEqual(want);
   expect(await readNdjson(streamOf(bytes, [...bytes.keys()].slice(1))), "a byte per chunk").toStrictEqual(want);
   expect(await read("")).toStrictEqual([]);
 });

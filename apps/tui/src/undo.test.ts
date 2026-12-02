@@ -20,13 +20,28 @@ test("u puts back the last change, then the one before; then there is nothing", 
 
 test("a field changed elsewhere since is left as it is; a time the server stamped counts as set", () => {
   const undo = new Undo();
-  undo.record({ id: "a", before: { stateId: "todo", priority: 0 }, after: { stateId: "done", priority: 2 }, said: "x" });
+  undo.record({
+    id: "a",
+    before: { stateId: "todo", priority: 0 },
+    after: { stateId: "done", priority: 2 },
+    said: "x",
+  });
   // Someone set the priority again in the web; the state is still ours.
   expect(undo.take(() => ({ stateId: "done", priority: 1 }))?.patch).toStrictEqual({ stateId: "todo" });
   // Deleted here at one time, echoed by the server with its own: still ours to undo.
-  undo.record({ id: "a", before: { deletedAt: null }, after: { deletedAt: "2026-11-07T10:00:00.000Z" }, said: "trash" });
+  undo.record({
+    id: "a",
+    before: { deletedAt: null },
+    after: { deletedAt: "2026-11-07T10:00:00.000Z" },
+    said: "trash",
+  });
   expect(undo.take(() => ({ deletedAt: "2026-11-07T10:00:00.420Z" }))?.patch).toStrictEqual({ deletedAt: null });
   // Restored by someone else meanwhile: nothing to put back.
-  undo.record({ id: "a", before: { deletedAt: null }, after: { deletedAt: "2026-11-07T10:00:00.000Z" }, said: "trash" });
+  undo.record({
+    id: "a",
+    before: { deletedAt: null },
+    after: { deletedAt: "2026-11-07T10:00:00.000Z" },
+    said: "trash",
+  });
   expect(undo.take(() => ({ deletedAt: null }))?.patch).toStrictEqual({});
 });

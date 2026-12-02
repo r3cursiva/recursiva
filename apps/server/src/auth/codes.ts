@@ -74,14 +74,19 @@ async function memberByEmail(email: string, q: Tx | typeof db = db): Promise<{ i
 /** Whether a code may go to this address: a member's, or an invited or let-in one without an account yet. */
 async function maySignInByEmail(email: string, q: Tx | typeof db = db): Promise<boolean> {
   if (await memberByEmail(email, q)) return true;
-  const [r] = await q.execute<{ ok: boolean }>(dsql`select (${wayInFor(dsql`${email}`)} and not exists (select 1 from ${user} where lower(${user.email}) = ${email})) as ok`);
+  const [r] = await q.execute<{ ok: boolean }>(
+    dsql`select (${wayInFor(dsql`${email}`)} and not exists (select 1 from ${user} where lower(${user.email}) = ${email})) as ok`,
+  );
   return !!r?.ok;
 }
 
 /** Whether the address used up its wrong guesses of the last 24 hours; codes that confirm a new address count too (email-change.ts). */
 export async function capped(email: string, q: Tx | typeof db = db): Promise<boolean> {
   const since = new Date(Date.now() - DAY_MS).toISOString();
-  const [r] = await q.select({ n: count() }).from(loginFailure).where(and(eq(loginFailure.email, email), gt(loginFailure.at, since)));
+  const [r] = await q
+    .select({ n: count() })
+    .from(loginFailure)
+    .where(and(eq(loginFailure.email, email), gt(loginFailure.at, since)));
   return (r?.n ?? 0) >= DAILY_FAILURES;
 }
 
@@ -92,7 +97,10 @@ export async function countFailure(email: string, q: Tx | typeof db = db): Promi
 
 /** "sam.reyes@x" → "Sam Reyes": a first name for a new account until the person sets their own. */
 function nameFromEmail(email: string): string {
-  const words = email.split("@", 1)[0]!.split(/[._+-]+/).filter(Boolean);
+  const words = email
+    .split("@", 1)[0]!
+    .split(/[._+-]+/)
+    .filter(Boolean);
   return words.map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ") || email;
 }
 
@@ -102,34 +110,60 @@ function nameFromEmail(email: string): string {
  * the member's linked chat gets the code too if the asker's browser is one they signed in from, else a notice without
  * it; either channel failing does not stop the other.
  */
-export async function requestCode(rawEmail: string, mailer: Mailer, origin: string, telegram: { api: TelegramApi; asker: Asker } | null = null): Promise<void> {
+export async function requestCode(
+  rawEmail: string,
+  mailer: Mailer,
+  origin: string,
+  telegram: { api: TelegramApi; asker: Asker } | null = null,
+): Promise<void> {
   const email = normalizeEmail(rawEmail);
   const over = await capped(email);
   const member = await maySignInByEmail(email);
-  const [live] = await db.select({ codeHash: loginCode.codeHash, createdAt: loginCode.createdAt, expiresAt: loginCode.expiresAt }).from(loginCode).where(eq(loginCode.email, email));
+  const [live] = await db
+    .select({ codeHash: loginCode.codeHash, createdAt: loginCode.createdAt, expiresAt: loginCode.expiresAt })
+    .from(loginCode)
+    .where(eq(loginCode.email, email));
   if (live && Date.parse(live.expiresAt) > Date.now()) {
     const link = live.codeHash.startsWith(LINK);
     // A decoy is kept as a code is, or its guesses would start over and tell it from a member's code; only an address
     // that may sign in now (invited within the minute) gets its real code in place of the decoy at once.
-    const young = !link && Date.now() - Date.parse(live.createdAt) < CODE_RESEND_MS && !(member && live.codeHash.startsWith(DECOY));
+    const young =
+      !link && Date.now() - Date.parse(live.createdAt) < CODE_RESEND_MS && !(member && live.codeHash.startsWith(DECOY));
     if (over ? link : young) return;
   }
   const secret = over ? randomSecret() : (DEV_CODE ?? String(randomInt(0, 1_000_000)).padStart(6, "0"));
   const codeHash = (over ? LINK : "") + (member ? hashCode(email, secret) : DECOY + randomSecret());
-  const row = { codeHash, attempts: 0, createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + CODE_MS).toISOString() };
-  await db.insert(loginCode).values({ email, ...row }).onConflictDoUpdate({ target: loginCode.email, set: row });
+  const row = {
+    codeHash,
+    attempts: 0,
+    createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + CODE_MS).toISOString(),
+  };
+  await db
+    .insert(loginCode)
+    .values({ email, ...row })
+    .onConflictDoUpdate({ target: loginCode.email, set: row });
   // The code a chat shows is dead now.
   dropTelegramCode(email);
   if (!member || (DEV_CODE && !over)) return;
-  if (over) return mailer(signInLinkMail(email, `${origin}/#${new URLSearchParams({ signin: secret, email })}`, origin));
+  if (over)
+    return mailer(signInLinkMail(email, `${origin}/#${new URLSearchParams({ signin: secret, email })}`, origin));
   const expiresAt = new Date(row.expiresAt);
   // An invited address without an account yet has no chat.
   const chatOwner = telegram ? await memberByEmail(email) : null;
   const toChat = async ({ api, asker }: { api: TelegramApi; asker: Asker }, userId: string) =>
-    (await knownDevice(userId, asker.device)) ? codeToTelegram(api, userId, email, secret, expiresAt) : newBrowserToTelegram(api, userId, asker);
-  const results = await Promise.allSettled([mailer(signInCodeMail(email, secret, expiresAt, origin)), telegram && chatOwner && toChat(telegram, chatOwner.id)]);
+    (await knownDevice(userId, asker.device))
+      ? codeToTelegram(api, userId, email, secret, expiresAt)
+      : newBrowserToTelegram(api, userId, asker);
+  const results = await Promise.allSettled([
+    mailer(signInCodeMail(email, secret, expiresAt, origin)),
+    telegram && chatOwner && toChat(telegram, chatOwner.id),
+  ]);
   const errors = results.flatMap((r) => (r.status === "rejected" ? [r.reason as unknown] : []));
-  if (errors.length) throw errors.length === 1 ? errors[0] : new AggregateError(errors, "sign-in code sent by neither email nor Telegram");
+  if (errors.length)
+    throw errors.length === 1
+      ? errors[0]
+      : new AggregateError(errors, "sign-in code sent by neither email nor Telegram");
 }
 
 export type CodeResult = { userId: string } | { error: "invalid_code" | "expired_code" };
@@ -154,7 +188,11 @@ export async function verifyCode(rawEmail: string, code: string): Promise<CodeRe
       if (row.attempts + 1 >= MAX_ATTEMPTS) {
         await tx.delete(loginCode).where(eq(loginCode.email, email));
         ended = true;
-      } else await tx.update(loginCode).set({ attempts: row.attempts + 1 }).where(eq(loginCode.email, email));
+      } else
+        await tx
+          .update(loginCode)
+          .set({ attempts: row.attempts + 1 })
+          .where(eq(loginCode.email, email));
       await countFailure(email, tx);
       return { error: "invalid_code" };
     }
@@ -175,7 +213,8 @@ export async function verifyLink(rawEmail: string, secret: string): Promise<{ us
   if (!LINK_SECRET.test(secret)) return null;
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(loginCode).where(eq(loginCode.email, email)).for("update");
-    if (!row || Date.parse(row.expiresAt) <= Date.now() || !sameSecret(LINK + hashCode(email, secret), row.codeHash)) return null;
+    if (!row || Date.parse(row.expiresAt) <= Date.now() || !sameSecret(LINK + hashCode(email, secret), row.codeHash))
+      return null;
     await tx.delete(loginCode).where(eq(loginCode.email, email));
     return signInByEmail(email, tx);
   });
@@ -189,8 +228,14 @@ async function signInByEmail(email: string, tx: Tx): Promise<{ userId: string } 
   const u = await memberByEmail(email, tx);
   if (u) return { userId: u.id };
   if (!(await maySignInByEmail(email, tx))) return null;
-  await tx.insert(user).values({ email, name: nameFromEmail(email), kind: "human" }).onConflictDoNothing();
-  const [created] = await tx.select({ id: user.id, kind: user.kind }).from(user).where(eq(dsql`lower(${user.email})`, email));
+  await tx
+    .insert(user)
+    .values({ email, name: nameFromEmail(email), kind: "human" })
+    .onConflictDoNothing();
+  const [created] = await tx
+    .select({ id: user.id, kind: user.kind })
+    .from(user)
+    .where(eq(dsql`lower(${user.email})`, email));
   return created?.kind === "human" ? { userId: created.id } : null;
 }
 

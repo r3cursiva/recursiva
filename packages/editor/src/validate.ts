@@ -2,16 +2,27 @@
 // attributes, safe links), stay within the depth and size caps, and comes back in canonical form (toJSON), so stored
 // documents compare equal when they are equal.
 import { Node } from "prosemirror-model";
-import { DOC_JSON_MAX, MAX_NODE_DEPTH, mentionMarks, TABLE_CELLS_MAX, TABLE_COLUMNS_MAX, withoutSections, type DocNode } from "./doc.ts";
+import {
+  DOC_JSON_MAX,
+  MAX_NODE_DEPTH,
+  mentionMarks,
+  TABLE_CELLS_MAX,
+  TABLE_COLUMNS_MAX,
+  withoutSections,
+  type DocNode,
+} from "./doc.ts";
 import { schema } from "./schema.ts";
 import { errorText } from "@rsva/schema/util";
 
 export class DocError extends Error {}
 
 export function validateDoc(raw: unknown): DocNode {
-  if (!raw || typeof raw !== "object" || (raw as { type?: unknown }).type !== "doc") throw new DocError("a description must be a document");
-  if (JSON.stringify(raw).length > DOC_JSON_MAX) throw new DocError(`the description is longer than ${DOC_JSON_MAX} characters of JSON`);
-  if (depthOf(raw as DocNode, 0) > MAX_NODE_DEPTH) throw new DocError(`the description nests deeper than ${MAX_NODE_DEPTH} levels`);
+  if (!raw || typeof raw !== "object" || (raw as { type?: unknown }).type !== "doc")
+    throw new DocError("a description must be a document");
+  if (JSON.stringify(raw).length > DOC_JSON_MAX)
+    throw new DocError(`the description is longer than ${DOC_JSON_MAX} characters of JSON`);
+  if (depthOf(raw as DocNode, 0) > MAX_NODE_DEPTH)
+    throw new DocError(`the description nests deeper than ${MAX_NODE_DEPTH} levels`);
   checkTables(raw as DocNode);
   let doc: Node;
   try {

@@ -12,12 +12,22 @@ import { asToken, asUser, importFixture, request, type Fixture } from "./test/he
 
 const THEME = `\n      (() => { document.documentElement.classList.toggle("dark", true); })();\n    `;
 const PAGE = `<!doctype html><html><head><script>${THEME}</script><script type="module" crossorigin src="/assets/index.js"></script></head><body></body></html>`;
-const shell: StaticFile = { type: "text/html; charset=utf-8", etag: '"p"', cacheControl: "no-cache", variants: [{ encoding: null, body: Buffer.from(PAGE) }] };
+const shell: StaticFile = {
+  type: "text/html; charset=utf-8",
+  etag: '"p"',
+  cacheControl: "no-cache",
+  variants: [{ encoding: null, body: Buffer.from(PAGE) }],
+};
 const files = new Map([["/index.html", shell]]);
 
 let ws: Fixture;
 let lines: string[] = [];
-const app = buildApp({ files, logLevel: "info", logStream: { write: (l) => void lines.push(l) }, mailer: async () => {} });
+const app = buildApp({
+  files,
+  logLevel: "info",
+  logStream: { write: (l) => void lines.push(l) },
+  mailer: async () => {},
+});
 // A route that fails the way a query does: drizzle puts the SQL and its parameters in the message.
 app.get("/test/fail", async () => {
   throw new Error('Failed query: select "secret" from "user" where "email" = $1\nparams: a@example.com');
@@ -43,11 +53,15 @@ test("a 5xx says only 'internal'; the details go to the log", async () => {
   const r = await inject("/test/fail");
   expect(r.statusCode).toBe(500);
   expect(r.json()).toStrictEqual({ error: "internal", message: "Something went wrong on the server." });
-  expect(lines.some((l) => l.includes("Failed query")), "logged").toBeTruthy();
+  expect(
+    lines.some((l) => l.includes("Failed query")),
+    "logged",
+  ).toBeTruthy();
 });
 
 test("4xx from Fastify keep the app's { error, message } shape without internal codes", async () => {
-  const post = (body: string, type: string) => inject({ method: "POST", url: "/auth/code", headers: { "content-type": type }, body });
+  const post = (body: string, type: string) =>
+    inject({ method: "POST", url: "/auth/code", headers: { "content-type": type }, body });
   const cases = [
     [await post("{nope", "application/json"), 400, "invalid"],
     [await post("<a/>", "application/xml"), 415, "unsupported_media_type"],
@@ -67,7 +81,13 @@ test("4xx from Fastify keep the app's { error, message } shape without internal 
 test("a client is counted by its IPv4 address, or by the /64 of its IPv6 one", () => {
   expect(clientKey("203.0.113.7")).toBe("203.0.113.7");
   expect(clientKey("::ffff:203.0.113.7")).toBe("203.0.113.7");
-  for (const ip of ["2001:db8:1:2::1", "2001:0db8:0001:0002:ffff:ffff:ffff:ffff", "2001:db8:1:2:0:0:0.0.0.9", "2001:DB8:1:2::1%eth0"]) expect(clientKey(ip), ip).toBe("2001:db8:1:2::/64");
+  for (const ip of [
+    "2001:db8:1:2::1",
+    "2001:0db8:0001:0002:ffff:ffff:ffff:ffff",
+    "2001:db8:1:2:0:0:0.0.0.9",
+    "2001:DB8:1:2::1%eth0",
+  ])
+    expect(clientKey(ip), ip).toBe("2001:db8:1:2::/64");
   expect(clientKey("2001:db8::1")).toBe("2001:db8:0:0::/64");
   expect(clientKey("::1")).toBe("0:0:0:0::/64");
   expect(clientKey("2001::2:3:4:5:6")).toBe("2001:0:0:2::/64");
@@ -77,7 +97,14 @@ test("a client is counted by its IPv4 address, or by the /64 of its IPv6 one", (
 test("a thrown refusal answers its status with { error, message }; the pipeline's by its code, as everywhere (PLNR-411)", async () => {
   const refused = await inject("/test/refused");
   expect([refused.statusCode, refused.json()]).toStrictEqual([403, { error: "forbidden", message: "not yours" }]);
-  for (const [code, status] of [["not_found", 404], ["forbidden", 403], ["wrong_account", 403], ["conflict", 409], ["invalid", 400], ["bad_ref", 400]] as const) {
+  for (const [code, status] of [
+    ["not_found", 404],
+    ["forbidden", 403],
+    ["wrong_account", 403],
+    ["conflict", 409],
+    ["invalid", 400],
+    ["bad_ref", 400],
+  ] as const) {
     const r = await inject(`/test/tx/${code}`);
     expect([r.statusCode, r.json()], code).toStrictEqual([status, { error: code, message: `refused: ${code}` }]);
   }
@@ -85,7 +112,12 @@ test("a thrown refusal answers its status with { error, message }; the pipeline'
 
 test("NUL bytes in the path or the query are refused with 400 before any route runs", async () => {
   const headers = await asUser(ws.ownerId);
-  for (const url of [`/sync/bootstrap?ws=a%00b`, `/sync/bootstrap?ws=${ws.slug}%00`, `/api/v1/workspaces/${ws.slug}%00/issues`, "/join/a%00"]) {
+  for (const url of [
+    `/sync/bootstrap?ws=a%00b`,
+    `/sync/bootstrap?ws=${ws.slug}%00`,
+    `/api/v1/workspaces/${ws.slug}%00/issues`,
+    "/join/a%00",
+  ]) {
     const r = await inject({ url, headers });
     expect(r.statusCode, url).toBe(400);
     expect(r.json().error).toBe("invalid");
@@ -116,7 +148,12 @@ test("issue numbers above int4 name no issue, and the query does not fail", asyn
   expect(lower.statusCode, lower.body).toBe(200);
   expect(lower.json().key).toBe("CORE-1");
   // The same through a parent key.
-  const r = await inject({ method: "PATCH", url: `/api/v1/workspaces/${ws.slug}/issues/CORE-1`, headers, payload: { parent: "CORE-99999999999" } });
+  const r = await inject({
+    method: "PATCH",
+    url: `/api/v1/workspaces/${ws.slug}/issues/CORE-1`,
+    headers,
+    payload: { parent: "CORE-99999999999" },
+  });
   expect(r.statusCode, r.body).toBe(400);
 });
 
@@ -129,10 +166,21 @@ test("security headers on the page, the API and errors; the CSP hashes the inlin
     expect(r.headers["referrer-policy"], url).toBe("strict-origin-when-cross-origin");
     const csp = String(r.headers["content-security-policy"]);
     expect(csp.includes(`script-src 'self' ${hash}`), csp).toBeTruthy();
-    for (const d of ["default-src 'self'", "style-src 'self'", "img-src 'self' data:", "frame-ancestors 'none'", "base-uri 'none'", "object-src 'none'", "form-action 'self'"])
+    for (const d of [
+      "default-src 'self'",
+      "style-src 'self'",
+      "img-src 'self' data:",
+      "frame-ancestors 'none'",
+      "base-uri 'none'",
+      "object-src 'none'",
+      "form-action 'self'",
+    ])
       expect(csp.includes(d), `${url}: ${d}`).toBeTruthy();
     // Only style attributes may be inline (pasted formatting in the editor); no inline scripts or <style>.
-    expect(csp.split("; ").filter((d) => d.includes("unsafe")), csp).toStrictEqual(["style-src-attr 'unsafe-inline'"]);
+    expect(
+      csp.split("; ").filter((d) => d.includes("unsafe")),
+      csp,
+    ).toStrictEqual(["style-src-attr 'unsafe-inline'"]);
   }
   // The WebSocket of a configured https origin is listed explicitly, for browsers whose 'self' does not match wss:.
   const stand = contentSecurityPolicy(files, guardConfig({ RSVA_ALLOWED_ORIGINS: "https://plan.example.com" }));
@@ -164,7 +212,10 @@ test("invite secrets are cut out of request logs", async () => {
   await inject({ method: "POST", url: `/api/v1/invites/${secret}/accept` });
   await inject({ method: "POST", url: `/join/${secret}` });
   expect(lines.length >= 4, "requests were logged").toBeTruthy();
-  expect(lines.some((l) => l.includes("/api/v1/invites/[secret]/accept")), lines.join("")).toBeTruthy();
+  expect(
+    lines.some((l) => l.includes("/api/v1/invites/[secret]/accept")),
+    lines.join(""),
+  ).toBeTruthy();
   expect(!lines.some((l) => l.includes(secret)), lines.filter((l) => l.includes(secret)).join("")).toBeTruthy();
 });
 

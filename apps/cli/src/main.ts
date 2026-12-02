@@ -20,7 +20,12 @@ async function page(output: string): Promise<void> {
   process.on("SIGINT", ignore);
   try {
     // The text as a Blob: Bun writes it, and a person who quits before the end only closes the pipe.
-    const child = Bun.spawn(["sh", "-c", pager.command], { stdin: new Blob([`${output}\n`]), stdout: "inherit", stderr: "inherit", env: pager.env });
+    const child = Bun.spawn(["sh", "-c", pager.command], {
+      stdin: new Blob([`${output}\n`]),
+      stdout: "inherit",
+      stderr: "inherit",
+      env: pager.env,
+    });
     // 127: the shell found no such pager; the text is not lost.
     if ((await child.exited) === 127) write(output);
   } finally {
@@ -48,7 +53,10 @@ const edit = (file: string) => inherit(...editorArgv(process.env, file));
  * dependency on it. Two folders up from this file, or from the built binary in apps/cli/dist (process.execPath, the
  * binary's real path even through a link): both are apps/.
  */
-const TUI = join(dirname(Bun.isStandaloneExecutable ? process.execPath : import.meta.path), "../../tui/bin/rsva-tui.js");
+const TUI = join(
+  dirname(Bun.isStandaloneExecutable ? process.execPath : import.meta.path),
+  "../../tui/bin/rsva-tui.js",
+);
 const tui = (args: string[] = []) => inherit(TUI, args);
 
 /** One line typed after the prompt. The prompt goes to stderr: stdout keeps the answer alone. */
@@ -61,18 +69,21 @@ async function ask(prompt: string): Promise<string> {
 // `rsva tui dispatch KEY --model opus …`: the TUI parses its own arguments, which the CLI's flags do not know.
 const argv = process.argv.slice(2);
 if (argv[0] === "tui" && argv.length > 1) process.exitCode = await tui(argv.slice(1));
-else process.exitCode = await run(argv, {
-  env: process.env,
-  out: write,
-  err: (s) => process.stderr.write(`${s}\n`),
-  stdin: () => Bun.stdin.text(),
-  terminal: process.stdout.isTTY ? { columns: process.stdout.columns, rows: process.stdout.rows } : undefined,
-  errTerminal: process.stderr.isTTY,
-  page,
-  open,
-  edit,
-  tui,
-  ask: process.stdin.isTTY ? ask : undefined,
-  keychain: keychain ? { read: (service) => readSecret(service).catch(() => null), write: keychain.write, remove: keychain.remove } : undefined,
-  copies: removeCopies,
-});
+else
+  process.exitCode = await run(argv, {
+    env: process.env,
+    out: write,
+    err: (s) => process.stderr.write(`${s}\n`),
+    stdin: () => Bun.stdin.text(),
+    terminal: process.stdout.isTTY ? { columns: process.stdout.columns, rows: process.stdout.rows } : undefined,
+    errTerminal: process.stderr.isTTY,
+    page,
+    open,
+    edit,
+    tui,
+    ask: process.stdin.isTTY ? ask : undefined,
+    keychain: keychain
+      ? { read: (service) => readSecret(service).catch(() => null), write: keychain.write, remove: keychain.remove }
+      : undefined,
+    copies: removeCopies,
+  });

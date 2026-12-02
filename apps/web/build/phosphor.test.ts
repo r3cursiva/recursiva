@@ -41,9 +41,17 @@ test("every weight of a definition file comes out whole, with React renamed", ()
 });
 
 test("one module per icon with only the weights asked for, and an index re-exporting the package", () => {
-  const mods = iconModules(dist, new Map([["CheckIcon", new Set(["regular"])], ["CircleHalfIcon", new Set(["regular", "fill"])]]));
+  const mods = iconModules(
+    dist,
+    new Map([
+      ["CheckIcon", new Set(["regular"])],
+      ["CircleHalfIcon", new Set(["regular", "fill"])],
+    ]),
+  );
   const [index, , check, half] = [...mods.values()];
-  expect(index!).toMatch(/export \* from ".*index\.es\.js";\nexport \{ CheckIcon \} from "\\u0000rsva-phosphor:icon:CheckIcon";/);
+  expect(index!).toMatch(
+    /export \* from ".*index\.es\.js";\nexport \{ CheckIcon \} from "\\u0000rsva-phosphor:icon:CheckIcon";/,
+  );
   expect(check!).toMatch(/export const CheckIcon = .*\["regular", /);
   expect(check!).not.toMatch(/"fill"|"bold"|"duotone"|"thin"|"light"/);
   expect(half!).toMatch(/\["regular", .*\["fill", /s);

@@ -1,7 +1,13 @@
 // The editor's behaviour: Markdown shortcuts as you type, keys, paste cleanup, placeholder, node views.
 import { baseKeymap, chainCommands, exitCode, toggleMark } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
-import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from "prosemirror-inputrules";
+import {
+  InputRule,
+  inputRules,
+  textblockTypeInputRule,
+  undoInputRule,
+  wrappingInputRule,
+} from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
 import { Fragment, Node, Slice, type MarkType, type NodeType, type ResolvedPos } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
@@ -24,7 +30,17 @@ const M = schema.marks;
 /** `**x**` → bold x: the delimiters go, the mark stays off for what is typed next. */
 function markRule(re: RegExp, type: MarkType): InputRule {
   return new InputRule(re, (state, match, start, end) => {
-    const tr = state.tr.replaceWith(start, end, schema.text(match[1]!, [...state.doc.resolve(start).marks().filter((m) => m.type !== type), type.create()]));
+    const tr = state.tr.replaceWith(
+      start,
+      end,
+      schema.text(match[1]!, [
+        ...state.doc
+          .resolve(start)
+          .marks()
+          .filter((m) => m.type !== type),
+        type.create(),
+      ]),
+    );
     return tr.removeStoredMark(type);
   });
 }
@@ -41,7 +57,10 @@ function linkTyped(state: EditorState, end: number, url: string): Transaction | 
 }
 
 /** A URL followed by a space becomes a link. The typed space is not in the document yet: the URL ends at `end`. */
-const autolink = new InputRule(new RegExp(`${TYPED_URL.source.slice(0, -1)}\\s$`), (state, m, _start, end) => linkTyped(state, end, m[1]!)?.insertText(" ", end) ?? null);
+const autolink = new InputRule(
+  new RegExp(`${TYPED_URL.source.slice(0, -1)}\\s$`),
+  (state, m, _start, end) => linkTyped(state, end, m[1]!)?.insertText(" ", end) ?? null,
+);
 
 /**
  * Enter after a URL links it, as a space does (RSVA-627): the link first, then the key's own command on the state it leaves.
@@ -51,7 +70,10 @@ const linkingUrl =
   (cmd: Command): Command =>
   (state, dispatch, view) => {
     const $c = state.selection.$from;
-    const m = state.selection.empty && !$c.parent.type.spec.code ? TYPED_URL.exec($c.parent.textBetween(Math.max(0, $c.parentOffset - 4096), $c.parentOffset, undefined, "￼")) : null;
+    const m =
+      state.selection.empty && !$c.parent.type.spec.code
+        ? TYPED_URL.exec($c.parent.textBetween(Math.max(0, $c.parentOffset - 4096), $c.parentOffset, undefined, "￼"))
+        : null;
     const tr = m ? linkTyped(state, $c.pos, m[1]!) : null;
     if (!tr || !dispatch || !view) return cmd(state, dispatch, view);
     dispatch(tr);
@@ -68,7 +90,11 @@ const taskRule = new InputRule(/^\[( |x)\]\s$/, (state, m, start, end) => {
     const listPos = $s.before(-2);
     const tr = state.tr.delete(start, end);
     const item = tr.doc.nodeAt(listPos)!.firstChild!;
-    tr.replaceWith(listPos, listPos + tr.doc.nodeAt(listPos)!.nodeSize, N.task_list!.create(null, N.task_item!.create({ checked }, item.content)));
+    tr.replaceWith(
+      listPos,
+      listPos + tr.doc.nodeAt(listPos)!.nodeSize,
+      N.task_list!.create(null, N.task_item!.create({ checked }, item.content)),
+    );
     return tr.setSelection(TextSelection.create(tr.doc, listPos + 3));
   }
   const tr = state.tr.delete(start, end);
@@ -81,7 +107,12 @@ const rules = inputRules({
     textblockTypeInputRule(/^(#{1,3})\s$/, N.heading!, (m) => ({ level: m[1]!.length })),
     wrappingInputRule(/^\s*>\s$/, N.blockquote!),
     wrappingInputRule(/^\s*([-+*])\s$/, N.bullet_list!),
-    wrappingInputRule(/^(\d+)[.)]\s$/, N.ordered_list!, (m) => ({ order: +m[1]! }), (m, n) => n.childCount + (n.attrs.order as number) === +m[1]!),
+    wrappingInputRule(
+      /^(\d+)[.)]\s$/,
+      N.ordered_list!,
+      (m) => ({ order: +m[1]! }),
+      (m, n) => n.childCount + (n.attrs.order as number) === +m[1]!,
+    ),
     taskRule,
     new InputRule(/^\|--$/, (state, _m, start, end) => typedTable(state, start, end)),
     textblockTypeInputRule(/^```([\w+#.-]*)\s$/, N.code_block!, (m) => ({ language: m[1] ?? "" })),
@@ -103,7 +134,10 @@ const rules = inputRules({
 
 // ── Keys ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const inList = (fn: (t: NodeType) => Command): Command => (s, d, v) => fn(itemType(s))(s, d, v);
+const inList =
+  (fn: (t: NodeType) => Command): Command =>
+  (s, d, v) =>
+    fn(itemType(s))(s, d, v);
 
 const hardBreak: Command = (state, dispatch) => {
   dispatch?.(state.tr.replaceSelectionWith(N.hard_break!.create()).scrollIntoView());
@@ -154,7 +188,11 @@ function keys(hooks: KeyHooks): Plugin[] {
       Enter: linkingUrl(hooks.enterSends ? send : chainCommands(cellBelow, newLine)),
       Tab: chainCommands(nextCell(1), inList(sinkListItem)),
       "Shift-Tab": chainCommands(nextCell(-1), inList(liftListItem)),
-      "Shift-Enter": linkingUrl(hooks.enterSends ? chainCommands(cellBelow, newLine, baseKeymap.Enter!) : chainCommands(exitCode, cellBelow, hardBreak)),
+      "Shift-Enter": linkingUrl(
+        hooks.enterSends
+          ? chainCommands(cellBelow, newLine, baseKeymap.Enter!)
+          : chainCommands(exitCode, cellBelow, hardBreak),
+      ),
       ArrowUp: verticalArrow("up"),
       ArrowDown: verticalArrow("down"),
     }),
@@ -165,7 +203,8 @@ function keys(hooks: KeyHooks): Plugin[] {
 // ── Paste ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Plain text that looks like Markdown (copied from a terminal, an agent's answer, a README) pastes formatted. */
-const MARKDOWN_HINT = /^(#{1,3} |[-*+] |\d+[.)] |> |```|- \[[ x]\] |\|? *:?-+:? *\|)|\*\*\S|__\S|~~\S|\[[^\]\n]+\]\([^)\s]+\)|`[^`\n]+`/m;
+const MARKDOWN_HINT =
+  /^(#{1,3} |[-*+] |\d+[.)] |> |```|- \[[ x]\] |\|? *:?-+:? *\|)|\*\*\S|__\S|~~\S|\[[^\]\n]+\]\([^)\s]+\)|`[^`\n]+`/m;
 
 export function markdownSlice(text: string): Slice | null {
   if (!MARKDOWN_HINT.test(text)) return null;
@@ -202,7 +241,8 @@ const paste = new Plugin({
       if (md) return md;
       // ProseMirror's default for plain text: a paragraph per line; its bare URLs are links (RSVA-627).
       const blocks = text.replace(/\r\n?/g, "\n").split(/\n/);
-      if ($context.parent.type.spec.code) return new Slice(Fragment.from(schema.text(text.replace(/\r\n?/g, "\n"))), 0, 0);
+      if ($context.parent.type.spec.code)
+        return new Slice(Fragment.from(schema.text(text.replace(/\r\n?/g, "\n"))), 0, 0);
       return Slice.maxOpen(Fragment.from(blocks.map((l) => N.paragraph!.create(null, l ? linkedText(l) : null))));
     },
     // Links in pasted HTML that are not http(s) or mailto are dropped by the schema's parse rules (text stays).
@@ -239,14 +279,21 @@ function placeholder(text: string): Plugin {
       decorations(state) {
         const d = state.doc;
         if (d.childCount !== 1 || !d.firstChild!.isTextblock || d.firstChild!.content.size) return null;
-        return DecorationSet.create(d, [Decoration.node(0, d.firstChild!.nodeSize, { class: "is-empty", "data-placeholder": text })]);
+        return DecorationSet.create(d, [
+          Decoration.node(0, d.firstChild!.nodeSize, { class: "is-empty", "data-placeholder": text }),
+        ]);
       },
     },
   });
 }
 
 export function plugins(
-  opts: { placeholder?: string; menus?: { triggers: readonly Trigger[]; keys: (e: KeyboardEvent) => boolean }; issueHref?: IssueHref; openIssue?: OpenIssue } & KeyHooks,
+  opts: {
+    placeholder?: string;
+    menus?: { triggers: readonly Trigger[]; keys: (e: KeyboardEvent) => boolean };
+    issueHref?: IssueHref;
+    openIssue?: OpenIssue;
+  } & KeyHooks,
 ): Plugin[] {
   return [
     ...(opts.menus?.triggers.length ? [caretQueryPlugin(opts.menus.triggers, opts.menus.keys)] : []),
@@ -281,7 +328,8 @@ class TaskView implements NodeView {
     box.addEventListener("click", (e) => {
       e.preventDefault();
       const p = getPos();
-      if (p != null && view.editable) view.dispatch(view.state.tr.setNodeAttribute(p, "checked", !this.node.attrs.checked));
+      if (p != null && view.editable)
+        view.dispatch(view.state.tr.setNodeAttribute(p, "checked", !this.node.attrs.checked));
     });
     this.contentDOM = document.createElement("div");
     this.dom.append(box, this.contentDOM);

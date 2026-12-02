@@ -3,7 +3,20 @@
 // "KEY-?" until the server numbers it. What is typed is kept as a draft (create-draft.ts): closing the panel keeps it, Cancel
 // drops it. Under the title, similar open issues from the local pool (similar-issues.tsx, PLNR-295). Start date and Parent have
 // no chip on the artboard; they stay, after the chips it has.
-import { ArrowsClockwiseIcon, ArrowsInSimpleIcon, ArrowsOutSimpleIcon, CalendarBlankIcon, CalendarCheckIcon, CaretDownIcon, CellSignalFullIcon, PaperclipIcon, TagIcon, TreeStructureIcon, WarningCircleIcon, XIcon } from "@phosphor-icons/react";
+import {
+  ArrowsClockwiseIcon,
+  ArrowsInSimpleIcon,
+  ArrowsOutSimpleIcon,
+  CalendarBlankIcon,
+  CalendarCheckIcon,
+  CaretDownIcon,
+  CellSignalFullIcon,
+  PaperclipIcon,
+  TagIcon,
+  TreeStructureIcon,
+  WarningCircleIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { TITLE_MAX, cleanName, defaultState, priorityName, type DocJSON, type IssuePatch } from "@rsva/schema/models";
 import { Button } from "@rsva/ui/components/button";
 import { ColorDot } from "@rsva/ui/components/color-chip";
@@ -39,7 +52,12 @@ import { ProjectIcon } from "./sidebar-parts.tsx";
 import { StateGlyph } from "./state-glyph.tsx";
 import { useFilePicker } from "./file-picker.tsx";
 
-type Draft = Required<Pick<IssuePatch, "stateId" | "priority" | "assigneeIds" | "labelIds" | "startDate" | "dueDate" | "parentId" | "cycleId">>;
+type Draft = Required<
+  Pick<
+    IssuePatch,
+    "stateId" | "priority" | "assigneeIds" | "labelIds" | "startDate" | "dueDate" | "parentId" | "cycleId"
+  >
+>;
 
 function emptyDraft(projectId: string, defaults: IssuePatch): Draft {
   return {
@@ -69,8 +87,9 @@ export const CreateIssueModal = observer(function CreateIssueModal() {
       <DialogContent
         showCloseButton={false}
         className={cn(
-          "top-[100px] max-w-[calc(100%-2rem)] translate-y-0 gap-0 p-0 text-sm md:max-h-[calc(100dvh-116px)] md:max-w-[720px] md:overflow-y-auto md:border md:border-rule md:text-[13px] md:leading-[1.4] md:shadow-modal md:ring-0 md:data-open:duration-300 md:data-open:ease-[cubic-bezier(0.3,0.7,0.3,1.2)] md:data-open:zoom-in-98 md:data-open:slide-in-from-bottom-3.5",
-          createIssue.expanded && "md:top-8 md:bottom-8 md:max-h-none md:max-w-[min(1080px,calc(100%-4rem))] md:grid-rows-[minmax(0,1fr)]",
+          "md:data-open:slide-in-from-bottom-3.5 top-[100px] max-w-[calc(100%-2rem)] translate-y-0 gap-0 p-0 text-sm md:max-h-[calc(100dvh-116px)] md:max-w-[720px] md:overflow-y-auto md:border md:border-rule md:text-[13px] md:leading-[1.4] md:shadow-modal md:ring-0 md:data-open:duration-300 md:data-open:ease-[cubic-bezier(0.3,0.7,0.3,1.2)] md:data-open:zoom-in-98",
+          createIssue.expanded &&
+            "md:top-8 md:bottom-8 md:max-h-none md:max-w-[min(1080px,calc(100%-4rem))] md:grid-rows-[minmax(0,1fr)]",
         )}
         aria-describedby={undefined}
       >
@@ -144,7 +163,13 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
   /** What belongs to the project starts over; the text, priority, people and dates carry on. */
   const moveTo = (id: string) => {
     createIssue.setProject(id);
-    setDraft(({ priority, assigneeIds, startDate, dueDate }) => ({ ...emptyDraft(id, {}), priority, assigneeIds, startDate, dueDate }));
+    setDraft(({ priority, assigneeIds, startDate, dueDate }) => ({
+      ...emptyDraft(id, {}),
+      priority,
+      assigneeIds,
+      startDate,
+      dueDate,
+    }));
     changed();
   };
 
@@ -157,11 +182,17 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
       return;
     }
     const h = description.current;
-    const issue = store.createIssue(projectId, { ...draft, title: t }, h && !h.isEmpty() ? (h.getDoc() as DocJSON) : null);
+    const issue = store.createIssue(
+      projectId,
+      { ...draft, title: t },
+      h && !h.isEmpty() ? (h.getDoc() as DocJSON) : null,
+    );
     for (const file of held) store.addFile(issue.id, file, file.name);
     listView.select(issue.id);
     // The list renders it on top of its group in the same frame; bring it into view.
-    requestAnimationFrame(() => document.querySelector(`[data-issue="${issue.id}"]`)?.scrollIntoView({ block: "nearest" }));
+    requestAnimationFrame(() =>
+      document.querySelector(`[data-issue="${issue.id}"]`)?.scrollIntoView({ block: "nearest" }),
+    );
     notice.showCreated(t, issue.id);
     forget();
     if (more) {
@@ -183,16 +214,27 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
   return (
     // On a phone the sheet of the LedgerPhoneNew artboard: Cancel, the project and Create in one bar on top, in reach above
     // the keyboard. The same elements in a grid: their rows dissolve (`contents`) and each takes its place.
-    <form {...submitKeys(submit)} className={cn("max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-center", createIssue.expanded && "md:flex md:min-h-0 md:flex-col")}>
+    <form
+      {...submitKeys(submit)}
+      className={cn(
+        "max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-center",
+        createIssue.expanded && "md:flex md:min-h-0 md:flex-col",
+      )}
+    >
       <div className="flex items-center gap-2 pt-3 pr-3 pl-4 max-md:contents">
         <div className="flex min-w-0 items-center gap-2 max-md:col-start-2 max-md:row-start-1 max-md:justify-center max-md:gap-1.5">
           <SearchSelect
             placeholder="Project…"
-            options={store.projectList().map((p) => ({ value: p.id, label: p.name, icon: <ProjectIcon project={p} className="size-4" /> }))}
+            options={store
+              .projectList()
+              .map((p) => ({ value: p.id, label: p.name, icon: <ProjectIcon project={p} className="size-4" /> }))}
             value={projectId}
             onChange={moveTo}
             trigger={
-              <ChipButton set className="h-[26px] min-w-0 pr-2 pl-1 max-md:h-11 max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:px-1 max-md:text-ink-3">
+              <ChipButton
+                set
+                className="h-[26px] min-w-0 pr-2 pl-1 max-md:h-11 max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:px-1 max-md:text-ink-3"
+              >
                 {project && <ProjectIcon project={project} className="size-[18px] rounded-[5px] text-[10px]" />}
                 <span className="truncate">{project?.name}</span>
                 <CaretDownIcon className="size-[11px] max-md:hidden" />
@@ -206,7 +248,10 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
         </div>
         {saved && <span className="ml-2 font-mono text-[11px] text-ink-3 max-md:hidden">draft saved</span>}
         <div className="ml-auto flex items-center gap-2 max-md:hidden">
-          <PanelIconButton label={createIssue.expanded ? "Back to the panel" : "Open as full page"} onClick={() => createIssue.toggleExpanded()}>
+          <PanelIconButton
+            label={createIssue.expanded ? "Back to the panel" : "Open as full page"}
+            onClick={() => createIssue.toggleExpanded()}
+          >
             {createIssue.expanded ? <ArrowsInSimpleIcon /> : <ArrowsOutSimpleIcon />}
           </PanelIconButton>
           <PanelIconButton label="Close" onClick={() => createIssue.close()}>
@@ -214,7 +259,12 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
           </PanelIconButton>
         </div>
       </div>
-      <div className={cn("flex flex-col gap-1.5 px-4 pt-3.5 pb-1.5 max-md:col-span-3 max-md:row-start-2 max-md:gap-2 max-md:px-5", createIssue.expanded && "md:min-h-0 md:flex-1")}>
+      <div
+        className={cn(
+          "flex flex-col gap-1.5 px-4 pt-3.5 pb-1.5 max-md:col-span-3 max-md:row-start-2 max-md:gap-2 max-md:px-5",
+          createIssue.expanded && "md:min-h-0 md:flex-1",
+        )}
+      >
         <Textarea
           ref={titleRef}
           autoFocus
@@ -237,10 +287,13 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
               submit();
             }
           }}
-          className="min-h-[34px] rounded-none border-0 bg-transparent px-0 py-1 text-[19px] leading-[26px] font-semibold tracking-[-0.01em] shadow-none focus-visible:ring-0 aria-invalid:ring-0 md:text-[19px] md:leading-[26px] max-md:min-h-[52px] max-md:rounded-none max-md:px-0 max-md:py-0 max-md:text-[20px] max-md:leading-[1.3] dark:bg-transparent"
+          className="min-h-[34px] rounded-none border-0 bg-transparent px-0 py-1 text-[19px] leading-[26px] font-semibold tracking-[-0.01em] shadow-none focus-visible:ring-0 aria-invalid:ring-0 md:text-[19px] md:leading-[26px] dark:bg-transparent max-md:min-h-[52px] max-md:rounded-none max-md:px-0 max-md:py-0 max-md:text-[20px] max-md:leading-[1.3]"
         />
         {missing && (
-          <p id="new-issue-title-error" className="flex animate-in items-center gap-1.5 text-[13px] text-error duration-200 fade-in-0 slide-in-from-top-1 md:hidden">
+          <p
+            id="new-issue-title-error"
+            className="flex animate-in items-center gap-1.5 text-[13px] text-error duration-200 fade-in-0 slide-in-from-top-1 md:hidden"
+          >
             <WarningCircleIcon className="size-3.5 shrink-0" />
             Add a title to create the issue
           </p>
@@ -269,7 +322,7 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
       <div
         // Popups are this row's children in React's tree: their animations end here too.
         onAnimationEnd={(e) => e.animationName === "chip-flash" && setFlash(null)}
-        className="flex flex-wrap items-center gap-1.5 px-4 pt-2 pb-3.5 max-md:no-scrollbar max-md:col-span-3 max-md:row-start-3 max-md:flex-nowrap max-md:gap-2 max-md:overflow-x-auto max-md:px-5 max-md:pb-3"
+        className="flex flex-wrap items-center gap-1.5 px-4 pt-2 pb-3.5 max-md:col-span-3 max-md:row-start-3 max-md:no-scrollbar max-md:flex-nowrap max-md:gap-2 max-md:overflow-x-auto max-md:px-5 max-md:pb-3"
       >
         <StatePicker
           projectId={projectId}
@@ -287,7 +340,11 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
           onChange={(priority) => set({ priority }, "priority")}
           trigger={
             <ChipButton set={draft.priority !== 0} flash={flash === "priority"}>
-              {draft.priority ? <PriorityIcon priority={draft.priority} /> : <CellSignalFullIcon aria-hidden weight="bold" className="text-rule-strong" />}
+              {draft.priority ? (
+                <PriorityIcon priority={draft.priority} />
+              ) : (
+                <CellSignalFullIcon aria-hidden weight="bold" className="text-rule-strong" />
+              )}
               {priorityName(draft.priority)}
             </ChipButton>
           }
@@ -337,7 +394,11 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
             }
           />
         )}
-        <ChipButton set={!!draft.startDate} flash={flash === "start"} onPick={(el) => setCalendar({ field: "startDate", el })}>
+        <ChipButton
+          set={!!draft.startDate}
+          flash={flash === "start"}
+          onPick={(el) => setCalendar({ field: "startDate", el })}
+        >
           <CalendarBlankIcon className="size-3 text-ink-3" />
           {draft.startDate ? formatDate(draft.startDate) : "Start date"}
         </ChipButton>
@@ -371,7 +432,13 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
           trigger={
             <ChipButton set={!!parent} flash={flash === "parent"} className="max-w-64">
               <TreeStructureIcon className="size-3 text-ink-3" />
-              {parent ? <span className="truncate">{store.issueKey(parent)} {parent.title}</span> : "Parent"}
+              {parent ? (
+                <span className="truncate">
+                  {store.issueKey(parent)} {parent.title}
+                </span>
+              ) : (
+                "Parent"
+              )}
             </ChipButton>
           }
         />
@@ -380,7 +447,14 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
         <div className="flex min-w-0 items-center gap-2.5 max-md:col-span-3 max-md:row-start-4 max-md:flex-wrap max-md:border-t max-md:border-rule max-md:px-5 max-md:pt-1 max-md:text-[13px] max-md:text-ink-3">
           {picker.field}
           <Hint label="Attach files">
-            <Button type="button" variant="ghost" size="icon-lg" aria-label="Attach files" className="rounded-[7px] max-md:h-11 max-md:w-auto max-md:gap-2.5 max-md:bg-transparent max-md:px-0 max-md:text-[13px] max-md:font-normal max-md:text-ink-3" onClick={picker.pick}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              aria-label="Attach files"
+              className="rounded-[7px] max-md:h-11 max-md:w-auto max-md:gap-2.5 max-md:bg-transparent max-md:px-0 max-md:text-[13px] max-md:font-normal max-md:text-ink-3"
+              onClick={picker.pick}
+            >
               <PaperclipIcon className="size-[15px] max-md:size-4" />
               <span className="md:hidden">Attach</span>
             </Button>
@@ -405,14 +479,22 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
           <Switch checked={more} onCheckedChange={setMore} />
           Create more
         </label>
-        <Button type="button" variant="outline" className="h-8 rounded-[7px] px-3 text-[13px] max-md:col-start-1 max-md:row-start-1 max-md:ml-2 max-md:h-11 max-md:justify-self-start max-md:border-0 max-md:bg-transparent max-md:px-3 max-md:text-[15px] max-md:font-normal max-md:text-ink-2" onClick={cancel}>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-8 rounded-[7px] px-3 text-[13px] max-md:col-start-1 max-md:row-start-1 max-md:ml-2 max-md:h-11 max-md:justify-self-start max-md:border-0 max-md:bg-transparent max-md:px-3 max-md:text-[15px] max-md:font-normal max-md:text-ink-2"
+          onClick={cancel}
+        >
           Cancel
         </Button>
         <Button
           type="submit"
           disabled={!phone && !canCreate}
           onAnimationEnd={() => setShaking(false)}
-          className={cn("h-8 gap-2 rounded-[7px] px-3 text-[13px] disabled:opacity-45 max-md:col-start-3 max-md:row-start-1 max-md:mr-3 max-md:h-11 max-md:justify-self-end max-md:rounded-xl max-md:px-[18px] max-md:text-[15px]", shaking && "motion-safe:animate-shake")}
+          className={cn(
+            "h-8 gap-2 rounded-[7px] px-3 text-[13px] disabled:opacity-45 max-md:col-start-3 max-md:row-start-1 max-md:mr-3 max-md:h-11 max-md:justify-self-end max-md:rounded-xl max-md:px-[18px] max-md:text-[15px]",
+            shaking && "motion-safe:animate-shake",
+          )}
         >
           <span className="max-md:hidden">Create issue</span>
           <span className="md:hidden">Create</span>
@@ -428,7 +510,13 @@ const Form = observer(function Form({ projectId }: { projectId: string }) {
 function PanelIconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <Hint label={label}>
-      <Button type="button" variant="ghost" aria-label={label} className="h-8 w-[30px] rounded-[7px] p-0" onClick={onClick}>
+      <Button
+        type="button"
+        variant="ghost"
+        aria-label={label}
+        className="h-8 w-[30px] rounded-[7px] p-0"
+        onClick={onClick}
+      >
         {children}
       </Button>
     </Hint>
@@ -436,12 +524,29 @@ function PanelIconButton({ label, onClick, children }: { label: string; onClick:
 }
 
 /** A property chip of the panel. `set` when it holds a value: then it reads in full ink. Pickers render it as their trigger and pass their props (handlers, ref) through. */
-export function ChipButton({ children, onPick, set, flash, className, ...props }: ComponentProps<typeof Button> & { children: ReactNode; onPick?: (el: HTMLButtonElement) => void; set?: boolean; flash?: boolean }) {
+export function ChipButton({
+  children,
+  onPick,
+  set,
+  flash,
+  className,
+  ...props
+}: ComponentProps<typeof Button> & {
+  children: ReactNode;
+  onPick?: (el: HTMLButtonElement) => void;
+  set?: boolean;
+  flash?: boolean;
+}) {
   return (
     <Button
       type="button"
       variant="outline"
-      className={cn("gap-[7px] rounded-[7px] bg-transparent font-normal text-ink-2 aria-expanded:border-ink max-md:h-9 max-md:shrink-0 max-md:rounded-full max-md:px-3 max-md:text-[13px]", set && "text-ink", flash && "motion-safe:animate-chip-flash", className)}
+      className={cn(
+        "gap-[7px] rounded-[7px] bg-transparent font-normal text-ink-2 aria-expanded:border-ink max-md:h-9 max-md:shrink-0 max-md:rounded-full max-md:px-3 max-md:text-[13px]",
+        set && "text-ink",
+        flash && "motion-safe:animate-chip-flash",
+        className,
+      )}
       {...props}
       {...(onPick ? { onClick: (e: MouseEvent<HTMLButtonElement>) => onPick(e.currentTarget) } : {})}
     >

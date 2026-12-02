@@ -47,13 +47,17 @@ export interface Submit {
  */
 export async function submitTx(t: Submit): Promise<Submitted | null> {
   const bytes = t.bytes ?? JSON.stringify(t.ops).length;
-  if (!takeWrite(t.userId, t.ops.length, bytes)) return { ok: false, refused: { by: "budget", retryAfter: writeRetryAfter(t.userId, t.ops.length, bytes) } };
+  if (!takeWrite(t.userId, t.ops.length, bytes))
+    return { ok: false, refused: { by: "budget", retryAfter: writeRetryAfter(t.userId, t.ops.length, bytes) } };
   const viewer = await t.viewer();
   if (!viewer) return null;
   const denied = deniedOps(viewer, t.ops);
   if (denied) return { ok: false, refused: { by: "rights", msg: denied } };
   try {
-    return { ok: true, r: await applyTx(t.workspaceId, t.userId, t.txId, t.ops, t.signedIn, t.via, (cap) => can(viewer, cap)) };
+    return {
+      ok: true,
+      r: await applyTx(t.workspaceId, t.userId, t.txId, t.ops, t.signedIn, t.via, (cap) => can(viewer, cap)),
+    };
   } catch (e) {
     if (!(e instanceof TxError)) throw e;
     return { ok: false, refused: { by: "pipeline", code: e.code, msg: e.message } };

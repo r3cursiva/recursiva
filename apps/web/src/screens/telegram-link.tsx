@@ -1,24 +1,62 @@
-// What the two Telegram link dialogs share (PLNR-202, PLNR-204): a code good for ten minutes and its countdown, the
-// long request the server answers when the code arrives in Telegram, numbered steps, and a field to copy from.
-import { CopyIcon } from "@phosphor-icons/react";
+// What the two Telegram link dialogs share (PLNR-202, PLNR-204): the dialog with its head, a code good for ten minutes
+// and its countdown, the long request the server answers when the code arrives in Telegram, numbered steps, and a field
+// to copy from.
+import { CopyIcon, type Icon } from "@phosphor-icons/react";
 import type { TelegramView } from "@rsva/protocol";
 import { Button } from "@rsva/ui/components/button";
+import { Dialog, DialogContent, DialogTitle } from "@rsva/ui/components/dialog";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, call } from "../lib/api.ts";
 import { copyName, notice } from "./notice.ts";
 import { errorText } from "@rsva/schema/util";
 
+/** A link dialog: its icon and title in a head over a rule, then the body. */
+export function LinkDialog({
+  icon: Glyph,
+  title,
+  onClose,
+  children,
+}: {
+  icon: Icon;
+  title: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        showCloseButton
+        aria-describedby={undefined}
+        className="gap-0 p-0 text-[13px]/[1.45] sm:max-w-[600px]"
+      >
+        <div className="flex items-center gap-2.5 border-b px-5 py-4">
+          <Glyph className="size-4" />
+          <DialogTitle className="text-[15px] font-semibold">{title}</DialogTitle>
+        </div>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** A failed request's handler: `onReauth` when the server wants a recent sign-in first, its message as a notice otherwise. */
-export const reauthOr = (onReauth: () => void) => (e: unknown) => (e instanceof ApiError && e.code === "reauth_required" ? onReauth() : notice.show(errorText(e)));
+export const reauthOr = (onReauth: () => void) => (e: unknown) =>
+  e instanceof ApiError && e.code === "reauth_required" ? onReauth() : notice.show(errorText(e));
 
 /** Seconds left as m:ss. */
-export const left = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
+export const left = (ms: number) =>
+  `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
 
 /**
  * Asks for a code when `active` turns on, and again each time `round` moves on ("New link"). `reauth`: the server wants
  * a recent sign-in first (the personal chat, PLNR-223; a group, PLNR-246), and the next round asks again.
  */
-export function useLinkCode<T>(path: string, body: unknown, active: boolean, round: number): { link: T | null; error: string | null; reauth: boolean } {
+export function useLinkCode<T>(
+  path: string,
+  body: unknown,
+  active: boolean,
+  round: number,
+): { link: T | null; error: string | null; reauth: boolean } {
   const [link, setLink] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reauth, setReauth] = useState(false);
@@ -93,7 +131,9 @@ export function ReauthNote({ why, onConfirm }: { why: string; onConfirm: () => v
 export function Step({ n, children }: { n: ReactNode; children: ReactNode }) {
   return (
     <li className="grid grid-cols-[22px_minmax(0,1fr)] gap-2.5">
-      <span className="grid size-[22px] place-items-center rounded-full border border-rule-strong font-mono text-[11px] text-ink-2">{n}</span>
+      <span className="grid size-[22px] place-items-center rounded-full border border-rule-strong font-mono text-[11px] text-ink-2">
+        {n}
+      </span>
       <div className="flex min-w-0 flex-col items-start gap-2">{children}</div>
     </li>
   );

@@ -3,7 +3,15 @@
 import { cn } from "@rsva/ui/lib/utils";
 import type { ReactNode } from "react";
 
-export function RowHoverActions({ shown, className, children }: { shown: boolean; className: string; children: ReactNode }) {
+export function RowHoverActions({
+  shown,
+  className,
+  children,
+}: {
+  shown: boolean;
+  className: string;
+  children: ReactNode;
+}) {
   return (
     <div
       className={cn(

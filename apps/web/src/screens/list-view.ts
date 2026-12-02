@@ -74,7 +74,12 @@ export const PICKER_KEYS: Record<string, Picker> = { s: "state", p: "priority", 
 export function ignoredKey(e: KeyboardEvent, alt = false): boolean {
   if (e.metaKey || e.ctrlKey || (e.altKey && !alt) || listView.picker) return true;
   // An arrow in a row or a column of buttons moves along it (lib/areas.ts, PLNR-304), not through the list.
-  if (/^(Arrow|Home$|End$)/.test(e.key) && e.target instanceof Element && e.target.closest("[data-roving=row], [data-roving=column]")) return true;
+  if (
+    /^(Arrow|Home$|End$)/.test(e.key) &&
+    e.target instanceof Element &&
+    e.target.closest("[data-roving=row], [data-roving=column]")
+  )
+    return true;
   return typedInto(e);
 }
 

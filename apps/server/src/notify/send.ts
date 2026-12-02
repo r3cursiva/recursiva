@@ -4,7 +4,14 @@
 //
 // At sending time the rules are read again (the person may have turned the row off since) and so is the inbox mark:
 // with "already seen" on, a notification the person read or archived in the app meanwhile is not mailed.
-import { delivery, plainMentions, workspaceAllows, type Channel, type NotifyEvent, type NotifyPrefs } from "@rsva/protocol";
+import {
+  delivery,
+  plainMentions,
+  workspaceAllows,
+  type Channel,
+  type NotifyEvent,
+  type NotifyPrefs,
+} from "@rsva/protocol";
 import { issueKey, issuePath, settingsPath, URGENT } from "@rsva/schema/models";
 import { and, asc, eq, gte, lt, lte, sql as dsql } from "drizzle-orm";
 import type { Mailer } from "../auth/mail.ts";
@@ -38,7 +45,11 @@ export type Outbox = typeof notifyOutbox.$inferSelect;
  * otherwise send each other's rows. It has no default, so a call cannot forget it; `null` is every workspace, which only
  * the server's loop (run.ts) wants.
  */
-export async function take(now: Date, channel: "email" | "telegram" | "group" | "push", workspaceId: string | null): Promise<Outbox[]> {
+export async function take(
+  now: Date,
+  channel: "email" | "telegram" | "group" | "push",
+  workspaceId: string | null,
+): Promise<Outbox[]> {
   return db.transaction(async (tx) => {
     // A row whose process died while sending it every time ends here, not in a loop.
     await tx
@@ -70,7 +81,11 @@ export async function take(now: Date, channel: "email" | "telegram" | "group" | 
 }
 
 /** Ends a row: with the refusal's text when it failed, with the Telegram message's chat and id when one went. */
-export const finish = (id: string, status: "sent" | "seen" | "dropped" | "failed", more: { error?: string; sent?: { chatId: number; messageId: number } } = {}) =>
+export const finish = (
+  id: string,
+  status: "sent" | "seen" | "dropped" | "failed",
+  more: { error?: string; sent?: { chatId: number; messageId: number } } = {},
+) =>
   db
     .update(notifyOutbox)
     .set({ status, doneAt: dsql`now()`, ...(more.error ? { error: more.error.slice(0, 500) } : {}), ...more.sent })
@@ -81,7 +96,13 @@ export const finish = (id: string, status: "sent" | "seen" | "dropped" | "failed
  * mail/inbound.ts) a single notification gets its own reply address, unless the person turned replying off.
  * `workspaceId` is one workspace's rows only (a test's); `null` is every workspace, which only the server's loop wants.
  */
-export async function sendDue(mailer: Mailer, origin: string, now = new Date(), workspaceId: string | null, replyDomain: string | null = null): Promise<number> {
+export async function sendDue(
+  mailer: Mailer,
+  origin: string,
+  now = new Date(),
+  workspaceId: string | null,
+  replyDomain: string | null = null,
+): Promise<number> {
   const rows = await take(now, "email", workspaceId);
   if (!rows.length) return 0;
   const prefs = await prefsOf([...new Set(rows.map((r) => r.userId))]);
@@ -101,12 +122,22 @@ export async function sendDue(mailer: Mailer, origin: string, now = new Date(), 
   for (const [userId, list] of ready) {
     const p = prefs.get(userId)!.prefs;
     const bundled = p.email.bundle && list.length > 1;
-    const mails = bundled ? [{ rows: list.map((x) => x.row), notice: null }] : list.map((x) => ({ rows: [x.row], notice: x.notice }));
+    const mails = bundled
+      ? [{ rows: list.map((x) => x.row), notice: null }]
+      : list.map((x) => ({ rows: [x.row], notice: x.notice }));
     for (const m of mails) {
       try {
         // A bundle is about several issues: a reply to it would have no one place to go.
-        const replyTo = m.notice && replyDomain && p.email.reply ? await replyAddress(m.rows[0]!, m.notice.issueKey, replyDomain) : undefined;
-        const mail = m.notice ? issueMail({ ...m.notice, ...(replyTo ? { replyTo } : {}) }, now) : bundleMail(list.map((x) => x.notice), now);
+        const replyTo =
+          m.notice && replyDomain && p.email.reply
+            ? await replyAddress(m.rows[0]!, m.notice.issueKey, replyDomain)
+            : undefined;
+        const mail = m.notice
+          ? issueMail({ ...m.notice, ...(replyTo ? { replyTo } : {}) }, now)
+          : bundleMail(
+              list.map((x) => x.notice),
+              now,
+            );
         await mailer(forPerson(mail, p, links.get(userId)!.headers));
         for (const r of m.rows) await finish(r.id, "sent");
       } catch (e) {
@@ -122,7 +153,11 @@ export async function failed(rows: Outbox[], e: unknown): Promise<void> {
   const message = errorText(e);
   for (const r of rows) {
     if (r.attempts + 1 >= TRIES) await finish(r.id, "failed", { error: message });
-    else await db.update(notifyOutbox).set({ error: message.slice(0, 500) }).where(eq(notifyOutbox.id, r.id));
+    else
+      await db
+        .update(notifyOutbox)
+        .set({ error: message.slice(0, 500) })
+        .where(eq(notifyOutbox.id, r.id));
   }
 }
 
@@ -133,21 +168,39 @@ export async function failed(rows: Outbox[], e: unknown): Promise<void> {
 export const putBack = (r: Outbox, until: Date, e?: unknown) =>
   db
     .update(notifyOutbox)
-    .set({ dueAt: until.toISOString(), attempts: r.attempts, ...(e === undefined ? {} : { error: errorText(e).slice(0, 500) }) })
+    .set({
+      dueAt: until.toISOString(),
+      attempts: r.attempts,
+      ...(e === undefined ? {} : { error: errorText(e).slice(0, 500) }),
+    })
     .where(eq(notifyOutbox.id, r.id));
 
 /** The notice to send, or why the row ends without one. */
-async function check(r: Outbox, p: NotifyPrefs, origin: string, unsubscribe: string, now: Date): Promise<IssueNotice | "dropped" | "seen"> {
+async function check(
+  r: Outbox,
+  p: NotifyPrefs,
+  origin: string,
+  unsubscribe: string,
+  now: Date,
+): Promise<IssueNotice | "dropped" | "seen"> {
   // An email in place of a Telegram message goes while the Telegram cell is still Instantly.
   const facts = await stillDue(r, p, r.fallback ? "telegram" : "email", origin, now);
-  return typeof facts === "string" ? facts : { ...facts, ...mailExtras(r, origin, unsubscribe), ...(r.fallback ? { instead: true } : {}) };
+  return typeof facts === "string"
+    ? facts
+    : { ...facts, ...mailExtras(r, origin, unsubscribe), ...(r.fallback ? { instead: true } : {}) };
 }
 
 /**
  * Whether a row still goes, read again at sending time: not too old, the cell still Instantly, the workspace still
  * allowed, not seen in the app meanwhile, and the issue and comment still there. Its facts if it goes.
  */
-export async function stillDue(r: Outbox, p: NotifyPrefs, channel: Channel, origin: string, now: Date): Promise<IssueFacts | "dropped" | "seen"> {
+export async function stillDue(
+  r: Outbox,
+  p: NotifyPrefs,
+  channel: Channel,
+  origin: string,
+  now: Date,
+): Promise<IssueFacts | "dropped" | "seen"> {
   if (now.getTime() - Date.parse(r.createdAt) > STALE_MS) return "dropped";
   const event = r.event as NotifyEvent;
   if (delivery(p, event, channel) !== "now" || !workspaceAllows(p, r.workspaceId, event)) return "dropped";
@@ -159,7 +212,9 @@ export async function seenInApp(r: Outbox): Promise<boolean> {
   const [m] = await db
     .select({ readId: inboxMark.readId, archivedId: inboxMark.archivedId })
     .from(inboxMark)
-    .where(and(eq(inboxMark.userId, r.userId), eq(inboxMark.workspaceId, r.workspaceId), eq(inboxMark.issueId, r.issueId)));
+    .where(
+      and(eq(inboxMark.userId, r.userId), eq(inboxMark.workspaceId, r.workspaceId), eq(inboxMark.issueId, r.issueId)),
+    );
   return !!m && (m.readId >= r.actionId || m.archivedId >= r.actionId);
 }
 
@@ -174,7 +229,11 @@ export type IssueFacts = Omit<IssueNotice, "unsubscribe" | "messageId" | "thread
 };
 
 /** What only a mail carries: the way out and the thread headers. */
-function mailExtras(r: Outbox, origin: string, unsubscribe: string): Pick<IssueNotice, "unsubscribe" | "messageId" | "threadId"> {
+function mailExtras(
+  r: Outbox,
+  origin: string,
+  unsubscribe: string,
+): Pick<IssueNotice, "unsubscribe" | "messageId" | "threadId"> {
   const host = new URL(origin).host;
   return { unsubscribe, messageId: `<rsva.${r.id}@${host}>`, threadId: `<rsva.issue.${r.issueId}@${host}>` };
 }
@@ -209,9 +268,15 @@ export async function issueFacts(r: Outbox, origin: string): Promise<IssueFacts 
   // Gone from the workspace or no longer allowed to read it, or the issue went to the trash: nothing to open.
   if (!row || !mayRead(row.member) || row.deletedAt) return null;
   const [[actor], [c], [state]] = await Promise.all([
-    r.byId ? db.select({ name: user.name, kind: user.kind }).from(user).where(eq(user.id, r.byId)) : Promise.resolve([]),
-    r.commentId ? db.select({ body: comment.body, deletedAt: comment.deletedAt }).from(comment).where(eq(comment.id, r.commentId)) : Promise.resolve([]),
-    r.stateId ? db.select({ name: workflowState.name }).from(workflowState).where(eq(workflowState.id, r.stateId)) : Promise.resolve([]),
+    r.byId
+      ? db.select({ name: user.name, kind: user.kind }).from(user).where(eq(user.id, r.byId))
+      : Promise.resolve([]),
+    r.commentId
+      ? db.select({ body: comment.body, deletedAt: comment.deletedAt }).from(comment).where(eq(comment.id, r.commentId))
+      : Promise.resolve([]),
+    r.stateId
+      ? db.select({ name: workflowState.name }).from(workflowState).where(eq(workflowState.id, r.stateId))
+      : Promise.resolve([]),
   ]);
   // A comment deleted before the mail went is not quoted, and the mail about it does not go.
   if (r.commentId && (!c || c.deletedAt)) return null;

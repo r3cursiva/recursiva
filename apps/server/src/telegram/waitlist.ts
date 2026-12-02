@@ -19,14 +19,21 @@ export interface Request {
 
 /** The message for these new requests, `waiting` in all. */
 export function waitlistMessage(requests: Request[], waiting: number): string {
-  const head = requests.length > 1 ? `Waitlist · ${requests.length} new · ${waiting} waiting` : `Waitlist · ${waiting} waiting`;
+  const head =
+    requests.length > 1 ? `Waitlist · ${requests.length} new · ${waiting} waiting` : `Waitlist · ${waiting} waiting`;
   const lines: Part[] = [html`<b>${head}</b>`];
-  for (const r of requests) lines.push(r.note ? html`<code>${r.email}</code> — ${mailText(r.note)}` : html`<code>${r.email}</code>`);
+  for (const r of requests)
+    lines.push(r.note ? html`<code>${r.email}</code> — ${mailText(r.note)}` : html`<code>${r.email}</code>`);
   return html`${lines.map((l, i) => [i ? "\n" : "", l])}`.value;
 }
 
 /** Sends the requests to every listed creator with a working chat. */
-async function notify(api: TelegramApi, requests: Request[], log: { error(e: unknown, msg: string): void }, now: Date): Promise<void> {
+async function notify(
+  api: TelegramApi,
+  requests: Request[],
+  log: { error(e: unknown, msg: string): void },
+  now: Date,
+): Promise<void> {
   const creators = (process.env.RSVA_WORKSPACE_CREATORS ?? "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
@@ -80,7 +87,9 @@ export class WaitlistNotifier {
     const batch = this.pending.splice(0);
     if (!batch.length) return;
     this.last = Date.now();
-    this.sending = notify(this.api, batch, this.log, new Date()).catch((e: unknown) => this.log.error(e, "waitlist notice failed"));
+    this.sending = notify(this.api, batch, this.log, new Date()).catch((e: unknown) =>
+      this.log.error(e, "waitlist notice failed"),
+    );
   }
 
   /** Stops the timer: what waits for it is dropped (the list itself is in the database). */

@@ -8,14 +8,28 @@ import { FAST, runAll, type Outcome } from "./run.ts";
 import { localTarget, prodTarget } from "./target.ts";
 
 const { values } = parseArgs({
-  options: { url: { type: "string" }, ws: { type: "string", default: "sync-lab" }, only: { type: "string" }, seeds: { type: "string", default: "1,2,3" }, steps: { type: "string", default: "60" }, json: { type: "string" } },
+  options: {
+    url: { type: "string" },
+    ws: { type: "string", default: "sync-lab" },
+    only: { type: "string" },
+    seeds: { type: "string", default: "1,2,3" },
+    steps: { type: "string", default: "60" },
+    json: { type: "string" },
+  },
 });
 const prod = !!values.url;
-const target = prod ? prodTarget(values.url!, values.ws, { a: process.env.LAB_TOKEN_A ?? "", b: process.env.LAB_TOKEN_B ?? "" }) : await localTarget(values.ws);
+const target = prod
+  ? prodTarget(values.url!, values.ws, { a: process.env.LAB_TOKEN_A ?? "", b: process.env.LAB_TOKEN_B ?? "" })
+  : await localTarget(values.ws);
 if (prod && (!target.tokens.a || !target.tokens.b)) throw new Error("LAB_TOKEN_A and LAB_TOKEN_B are not set");
 if (!prod) console.log(`local server on Bun ${Bun.version}`);
 
-const line = (o: Outcome) => console.log(`${o.ok ? "ok  " : "FAIL"} ${o.id.padEnd(22)} ${String(o.ms).padStart(7)} ms  ${Object.entries(o.notes).map(([k, v]) => `${k}=${v}`).join(" ")}${o.error ? `\n     ${o.error.split("\n")[0]}` : ""}`);
+const line = (o: Outcome) =>
+  console.log(
+    `${o.ok ? "ok  " : "FAIL"} ${o.id.padEnd(22)} ${String(o.ms).padStart(7)} ms  ${Object.entries(o.notes)
+      .map(([k, v]) => `${k}=${v}`)
+      .join(" ")}${o.error ? `\n     ${o.error.split("\n")[0]}` : ""}`,
+  );
 const outcomes = await runAll(target, {
   ...(values.only ? { only: new RegExp(values.only) } : {}),
   // Production keeps the engine's own times: what a person would get. Locally they are short, so a run takes a minute.

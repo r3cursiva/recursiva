@@ -37,7 +37,11 @@ const CHUNK = 4096;
  * credential never leaves for it. The origin is compared as URL parses it, not as a string's prefix; a redirect fails
  * the load, as Client.send's do, rather than be followed with the credential (Node drops it only across origins).
  */
-export function serverImages(origin: string, authorization: string, get: Fetch = fetch): (src: string) => Promise<Uint8Array> {
+export function serverImages(
+  origin: string,
+  authorization: string,
+  get: Fetch = fetch,
+): (src: string) => Promise<Uint8Array> {
   const own = new URL(origin).origin;
   return async (src) => {
     const url = readFilePath(src) ? new URL(src, own) : null;
@@ -138,7 +142,10 @@ function transmit(id: number, png: Uint8Array): string {
 
 /** The escape that puts placement `p` of image `id` at the cursor: `shown` rows of it, cropped to them, the cursor kept. */
 function placeEscape(id: number, p: number, at: Placement, size: { w: number; h: number }): string {
-  const crop = at.skip || at.shown < at.rows ? `,x=0,y=${Math.floor((at.skip / at.rows) * size.h)},w=${size.w},h=${Math.max(1, Math.round((at.shown / at.rows) * size.h))}` : "";
+  const crop =
+    at.skip || at.shown < at.rows
+      ? `,x=0,y=${Math.floor((at.skip / at.rows) * size.h)},w=${size.w},h=${Math.max(1, Math.round((at.shown / at.rows) * size.h))}`
+      : "";
   return `\x1b[${at.y + 1};${at.x + 1}H${apc(`a=p,i=${id},p=${p},c=${at.cols},r=${at.shown}${crop},C=1,q=2`)}`;
 }
 

@@ -21,9 +21,13 @@ test("dayIn and dayStart read a named zone, across clock changes (RSVA-13)", () 
   expect(dayIn(at, "Europe/Sofia")).toBe("2026-11-08");
   expect(dayIn(at, "America/Los_Angeles")).toBe("2026-11-07");
   expect(dayStart("2026-11-08", "Europe/Sofia").toISOString()).toBe("2026-11-07T22:00:00.000Z");
-  expect(dayStart("2026-10-25", "Europe/Sofia").toISOString(), "summer time until 04:00").toBe("2026-10-24T21:00:00.000Z");
+  expect(dayStart("2026-10-25", "Europe/Sofia").toISOString(), "summer time until 04:00").toBe(
+    "2026-10-24T21:00:00.000Z",
+  );
   expect(dayStart("2026-11-08", "Asia/Kolkata").toISOString()).toBe("2026-11-07T18:30:00.000Z");
   expect(dayStart("2026-11-01", "America/Los_Angeles").toISOString()).toBe("2026-11-01T07:00:00.000Z");
-  expect(dayStart("2026-09-06", "America/Santiago").toISOString(), "midnight skipped: 01:00 starts the day").toBe("2026-09-06T04:00:00.000Z");
+  expect(dayStart("2026-09-06", "America/Santiago").toISOString(), "midnight skipped: 01:00 starts the day").toBe(
+    "2026-09-06T04:00:00.000Z",
+  );
   expect(dayStart("2026-11-07").getTime(), "no zone: the runtime's").toBe(new Date(2026, 10, 7).getTime());
 });

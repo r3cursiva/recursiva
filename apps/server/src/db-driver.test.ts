@@ -20,7 +20,14 @@ const proxy = net.createServer((c) => {
 });
 await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
 // One connection: the query after the reset has to use the very one that was reset.
-const sql = new SQL({ hostname: "127.0.0.1", port: (proxy.address() as AddressInfo).port, username: target.username, password: target.password, database: target.pathname.slice(1), max: 1 });
+const sql = new SQL({
+  hostname: "127.0.0.1",
+  port: (proxy.address() as AddressInfo).port,
+  username: target.username,
+  password: target.password,
+  database: target.pathname.slice(1),
+  max: 1,
+});
 afterAll(async () => {
   await sql.close({ timeout: 1 });
   proxy.close();
@@ -39,11 +46,19 @@ test("a reset connection fails its transaction and leaves the pool answering the
     setTimeout(() => sockets.forEach((s) => s.resetAndDestroy()), 30);
     await t`select pg_sleep(0.5)`;
   });
-  expect(await settled(reset, "the transaction").then(() => expect.unreachable("it resolved"), (e: unknown) => e), "an error the write pipeline runs again").toSatisfy(transient);
+  expect(
+    await settled(reset, "the transaction").then(
+      () => expect.unreachable("it resolved"),
+      (e: unknown) => e,
+    ),
+    "an error the write pipeline runs again",
+  ).toSatisfy(transient);
   const answer = await settled(
     sql.begin(async (t) => [await t`select 2 as two`, await t`select 3 as three`]),
     "the next transaction",
   );
   expect(answer.map((r: object[]) => ({ ...r[0] }))).toStrictEqual([{ two: 2 }, { three: 3 }]);
-  expect([...(await settled(sql`select 4 as four`, "a plain query"))].map((r: object) => ({ ...r }))).toStrictEqual([{ four: 4 }]);
+  expect([...(await settled(sql`select 4 as four`, "a plain query"))].map((r: object) => ({ ...r }))).toStrictEqual([
+    { four: 4 },
+  ]);
 });

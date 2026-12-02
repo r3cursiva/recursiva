@@ -9,11 +9,18 @@ const LAYOUT = /^(width|height|inline-size|block-size|perspective-origin|transfo
 
 const SCREENS: { name: string; options: BrowserContextOptions }[] = [
   { name: "wide, light", options: { viewport: { width: 1280, height: 800 }, colorScheme: "light" } },
-  { name: "phone, dark", options: { viewport: { width: 390, height: 844 }, colorScheme: "dark", hasTouch: true, isMobile: true } },
+  {
+    name: "phone, dark",
+    options: { viewport: { width: 390, height: 844 }, colorScheme: "dark", hasTouch: true, isMobile: true },
+  },
 ];
 
 /** Throws, naming the first differences, when the list looks different with the startup sheet alone. */
-export async function checkStartupCss(browser: Browser, url: string, cookies: Parameters<BrowserContext["addCookies"]>[0]): Promise<void> {
+export async function checkStartupCss(
+  browser: Browser,
+  url: string,
+  cookies: Parameters<BrowserContext["addCookies"]>[0],
+): Promise<void> {
   const problems: string[] = [];
   for (const screen of SCREENS) {
     const ctx = await browser.newContext({ ...screen.options, serviceWorkers: "block" });
@@ -29,7 +36,9 @@ export async function checkStartupCss(browser: Browser, url: string, cookies: Pa
     });
     await page.goto(url);
     await page.waitForSelector("[data-issue]");
-    const href = await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="rsva-css"]')?.content ?? "");
+    const href = await page.evaluate(
+      () => document.querySelector<HTMLMetaElement>('meta[name="rsva-css"]')?.content ?? "",
+    );
     if (!href) throw new Error("startup CSS: the page names no whole stylesheet (meta rsva-css)");
     // Settled: two looks a moment apart agree, so a difference below is the sheet's, not a late paint's.
     let before = await look(page);
@@ -43,7 +52,9 @@ export async function checkStartupCss(browser: Browser, url: string, cookies: Pa
     await page.evaluate(
       (href) =>
         new Promise<void>((resolve) => {
-          const link = document.querySelector<HTMLLinkElement>(`link[rel="stylesheet"][href="${href}"]`) ?? Object.assign(document.createElement("link"), { rel: "stylesheet", href });
+          const link =
+            document.querySelector<HTMLLinkElement>(`link[rel="stylesheet"][href="${href}"]`) ??
+            Object.assign(document.createElement("link"), { rel: "stylesheet", href });
           if (link.sheet) return resolve();
           link.addEventListener("load", () => resolve());
           if (!link.isConnected) document.head.append(link);
@@ -51,13 +62,21 @@ export async function checkStartupCss(browser: Browser, url: string, cookies: Pa
       href,
     );
     const after = await look(page);
-    if (before.dom !== after.dom) throw new Error(`startup CSS (${screen.name}): the page changed while the whole sheet loaded; nothing to compare`);
+    if (before.dom !== after.dom)
+      throw new Error(
+        `startup CSS (${screen.name}): the page changed while the whole sheet loaded; nothing to compare`,
+      );
     const diff = differences(before, after);
-    if (diff.length) problems.push(`${screen.name}: ${diff.length} elements differ (${whole || href} was held back), first:\n  ${diff.slice(0, 5).join("\n  ")}`);
+    if (diff.length)
+      problems.push(
+        `${screen.name}: ${diff.length} elements differ (${whole || href} was held back), first:\n  ${diff.slice(0, 5).join("\n  ")}`,
+      );
     await ctx.close();
   }
   if (problems.length) {
-    throw new Error(`startup CSS: the list looks different without the whole stylesheet — a class the startup modules do not mention?\n${problems.join("\n")}`);
+    throw new Error(
+      `startup CSS: the list looks different without the whole stylesheet — a class the startup modules do not mention?\n${problems.join("\n")}`,
+    );
   }
 }
 
@@ -74,9 +93,14 @@ function look(page: Page): Promise<Look> {
       let style = "";
       for (const pseudo of [null, "::before", "::after"]) {
         const cs = getComputedStyle(el, pseudo);
-        for (let i = 0; i < cs.length; i++) if (!skip.test(cs[i]!)) style += `${pseudo ?? ""}${cs[i]}:${cs.getPropertyValue(cs[i]!)};`;
+        for (let i = 0; i < cs.length; i++)
+          if (!skip.test(cs[i]!)) style += `${pseudo ?? ""}${cs[i]}:${cs.getPropertyValue(cs[i]!)};`;
       }
-      return { what: `<${el.tagName.toLowerCase()} class="${el.getAttribute("class") ?? ""}">`, box: `${r.x},${r.y},${r.width},${r.height}`, style };
+      return {
+        what: `<${el.tagName.toLowerCase()} class="${el.getAttribute("class") ?? ""}">`,
+        box: `${r.x},${r.y},${r.width},${r.height}`,
+        style,
+      };
     });
     return { dom: document.body.innerHTML, elements };
   }, LAYOUT.source);
@@ -92,8 +116,17 @@ function differences(a: Look, b: Look): string[] {
     const y = b.elements[i]!;
     if (x.box !== y.box) out.push(`${x.what.slice(0, 120)} box ${x.box} → ${y.box}`);
     else if (x.style !== y.style) {
-      const p = x.style.split(";"), q = y.style.split(";");
-      out.push(`${x.what.slice(0, 120)} ${p.filter((s, j) => s !== q[j]).slice(0, 3).join("; ")} → ${q.filter((s, j) => s !== p[j]).slice(0, 3).join("; ")}`);
+      const p = x.style.split(";"),
+        q = y.style.split(";");
+      out.push(
+        `${x.what.slice(0, 120)} ${p
+          .filter((s, j) => s !== q[j])
+          .slice(0, 3)
+          .join("; ")} → ${q
+          .filter((s, j) => s !== p[j])
+          .slice(0, 3)
+          .join("; ")}`,
+      );
     }
   });
   return out;

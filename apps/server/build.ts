@@ -9,7 +9,14 @@ import { readdirSync } from "node:fs";
 const started = performance.now();
 const src = new URL("src/", import.meta.url).pathname;
 const outdir = new URL("dist", import.meta.url).pathname;
-const common = { outdir, target: "bun", format: "esm", minify: { syntax: true }, sourcemap: "none", throw: true } as const;
+const common = {
+  outdir,
+  target: "bun",
+  format: "esm",
+  minify: { syntax: true },
+  sourcemap: "none",
+  throw: true,
+} as const;
 
 const main = await Bun.build({ ...common, entrypoints: [`${src}main.ts`], metafile: true });
 const clis = readdirSync(`${src}cli`).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
@@ -17,4 +24,6 @@ await Bun.build({ ...common, entrypoints: clis.map((f) => `${src}cli/${f}`), nam
 
 const out = main.outputs.find((o) => o.path.endsWith("main.js"))!;
 const modules = Object.keys(main.metafile?.inputs ?? {}).length;
-console.log(`dist/main.js: ${(out.size / 1024).toFixed(0)} KB, ${modules} modules, ${Math.round(performance.now() - started)} ms (with ${clis.length} CLIs)`);
+console.log(
+  `dist/main.js: ${(out.size / 1024).toFixed(0)} KB, ${modules} modules, ${Math.round(performance.now() - started)} ms (with ${clis.length} CLIs)`,
+);

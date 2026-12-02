@@ -43,7 +43,10 @@ export const ProjectSettings = observer(function ProjectSettings({ ws, project }
         <SaveStatus page={project.id} className="max-md:hidden" />
       </ProjectHeader>
       {project.archivedAt && (
-        <div role="status" className="flex flex-wrap items-center gap-3 border-b bg-group px-8 py-2.5 text-label text-ink-2 max-md:px-4">
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 border-b bg-group px-8 py-2.5 text-label text-ink-2 max-md:px-4"
+        >
           This project is archived: it is not in the sidebar, and its issues stay reachable by key and link.
           <Button variant="outline" className="ml-auto" onClick={() => restoreProject(project)}>
             Restore
@@ -51,7 +54,10 @@ export const ProjectSettings = observer(function ProjectSettings({ ws, project }
         </div>
       )}
       <div className="flex flex-wrap items-start gap-x-10 px-8 pt-7 pb-16 max-md:px-4 max-md:pt-5 max-md:pb-10">
-        <nav aria-label="Settings sections" className="sticky top-[calc(var(--topbar)+28px)] flex flex-[0_1_180px] flex-col gap-px pt-0.5 max-md:hidden">
+        <nav
+          aria-label="Settings sections"
+          className="sticky top-[calc(var(--topbar)+28px)] flex flex-[0_1_180px] flex-col gap-px pt-0.5 max-md:hidden"
+        >
           {SECTIONS.map((s) => (
             <a
               key={s.id}
@@ -62,7 +68,7 @@ export const ProjectSettings = observer(function ProjectSettings({ ws, project }
                 document.getElementById(s.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
                 history.replaceState(history.state, "", `#${s.id}`);
               }}
-              className="flex h-7 items-center rounded-[5px] px-2.5 text-ink-2 outline-none transition-colors duration-120 hover:bg-row-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:bg-nav-current aria-[current=true]:font-medium aria-[current=true]:text-ink"
+              className="flex h-7 items-center rounded-[5px] px-2.5 text-ink-2 transition-colors duration-120 outline-none hover:bg-row-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:bg-nav-current aria-[current=true]:font-medium aria-[current=true]:text-ink"
             >
               {s.label}
             </a>
@@ -139,7 +145,12 @@ const GeneralSection = observer(function GeneralSection({ project }: { project: 
         />
       </SettingRow>
       <SettingRow label="Name" htmlFor="project-name">
-        <CommitInput id="project-name" value={project.name} className="max-w-[420px]" onCommit={(name) => store.updateProject(project.id, { name })} />
+        <CommitInput
+          id="project-name"
+          value={project.name}
+          className="max-w-[420px]"
+          onCommit={(name) => store.updateProject(project.id, { name })}
+        />
       </SettingRow>
       <KeyRow project={project} />
     </SettingsSection>
@@ -186,7 +197,10 @@ const KeyRow = observer(function KeyRow({ project }: { project: Project }) {
             onKeyDown={(e) => {
               if (e.key === "Escape") setDraft(project.key);
             }}
-            className={cn(fieldClass, "w-[132px] font-mono text-[13px] tracking-[0.04em] uppercase md:text-[13px] dark:bg-field aria-invalid:ring-0 aria-invalid:ring-ring aria-invalid:focus-visible:ring-2 dark:aria-invalid:border-signal-text dark:aria-invalid:ring-ring")}
+            className={cn(
+              fieldClass,
+              "w-[132px] font-mono text-[13px] tracking-[0.04em] uppercase aria-invalid:ring-0 aria-invalid:ring-ring aria-invalid:focus-visible:ring-2 md:text-[13px] dark:bg-field dark:aria-invalid:border-signal-text dark:aria-invalid:ring-ring",
+            )}
           />
           {changed && (
             <>
@@ -237,7 +251,11 @@ const CyclesSection = observer(function CyclesSection({ project }: { project: Pr
             : "Open issues stay in an ended cycle until someone completes it and moves them on."
         }
       >
-        <Switch id="cycle-rollover" checked={on} onCheckedChange={(cycleRollover) => store.updateProject(project.id, { cycleRollover })} />
+        <Switch
+          id="cycle-rollover"
+          checked={on}
+          onCheckedChange={(cycleRollover) => store.updateProject(project.id, { cycleRollover })}
+        />
       </SettingRow>
     </SettingsSection>
   );

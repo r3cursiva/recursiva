@@ -9,7 +9,21 @@ import { DEFAULT_DISPLAY, issueView, parseQuery, runQueryRows, type OrderBy, typ
 import { isLiveIssue, type Issue } from "@rsva/schema/models";
 import type { SyncStore } from "@rsva/sync";
 
-export type Source = Pick<SyncStore, "me" | "issues" | "states" | "labels" | "users" | "cycles" | "projects" | "issueKey" | "issueByKey" | "isBlocked" | "isBlocking" | "hasLink">;
+export type Source = Pick<
+  SyncStore,
+  | "me"
+  | "issues"
+  | "states"
+  | "labels"
+  | "users"
+  | "cycles"
+  | "projects"
+  | "issueKey"
+  | "issueByKey"
+  | "isBlocked"
+  | "isBlocking"
+  | "hasLink"
+>;
 
 /**
  * The list on the first start: every open issue of the workspace, as linear-dispatch opens on "all open tickets": the
@@ -40,7 +54,12 @@ const parentKey = (s: Source) => (id: string) => {
 };
 
 // The store's maps are getters: named one by one, as a spread would drop them.
-const view = (s: Source, i: Issue) => issueView({ states: s.states, labels: s.labels, cycles: s.cycles, users: s.users, issueKey: (x) => s.issueKey(x) }, i, parentKey(s));
+const view = (s: Source, i: Issue) =>
+  issueView(
+    { states: s.states, labels: s.labels, cycles: s.cycles, users: s.users, issueKey: (x) => s.issueKey(x) },
+    i,
+    parentKey(s),
+  );
 
 /** The order within a state of a query without `order:`: the newest change first, as the agent API orders them. */
 export const START_ORDER: OrderBy = "updatedAt";
@@ -76,13 +95,18 @@ export function listOf(s: Source, query: string): { items: Item[]; error: string
   const { filter, errors, order = START_ORDER } = parseQuery(query, ctx);
   if (errors.length) return { items: [], error: errors.map((e) => e.message).join("; ") };
   const live = [...s.issues.values()].filter(isLiveIssue);
-  const items: Item[] = runQueryRows(live, filter, { ...DEFAULT_DISPLAY, orderBy: order }, ctx).map((issue) => ({ row: clean({ ...view(s, issue), state: s.states.get(issue.stateId)?.name ?? "?" }), issue }));
+  const items: Item[] = runQueryRows(live, filter, { ...DEFAULT_DISPLAY, orderBy: order }, ctx).map((issue) => ({
+    row: clean({ ...view(s, issue), state: s.states.get(issue.stateId)?.name ?? "?" }),
+    issue,
+  }));
   const byRow = new Map(items.map((i) => [i.row, i]));
   // A state's place among its own project's states of its group: positions of different projects do not compare.
   const place = (stateId: string) => {
     const st = s.states.get(stateId);
     if (!st) return 0;
-    const same = [...s.states.values()].filter((x) => x.projectId === st.projectId && x.group === st.group).sort((a, b) => a.position - b.position);
+    const same = [...s.states.values()]
+      .filter((x) => x.projectId === st.projectId && x.group === st.group)
+      .sort((a, b) => a.position - b.position);
     return same.findIndex((x) => x.id === st.id);
   };
   const rank = (group: IssueRow[]) => {
@@ -111,7 +135,13 @@ export interface Left {
  * where it was, not from there (owner's decision 2026-11-06). `was`: the state of each of `prev`'s issues when `prev` was
  * made, as rows change in place. `at` is -1 when the issue and the ones around it are gone.
  */
-export function cursorOn(prev: readonly Item[], was: readonly string[], selected: number, next: readonly Item[], stateOf: (id: string) => string | undefined): { at: number; left: Left | null } {
+export function cursorOn(
+  prev: readonly Item[],
+  was: readonly string[],
+  selected: number,
+  next: readonly Item[],
+  stateOf: (id: string) => string | undefined,
+): { at: number; left: Left | null } {
   const id = prev[selected]?.issue.id;
   const indexOf = (x: string | undefined) => (x ? next.findIndex((i) => i.issue.id === x) : -1);
   const at = indexOf(id);
