@@ -91,18 +91,25 @@ export const workspace = pgTable("workspace", {
   lastSyncId: bigint({ mode: "number" }).notNull().default(0),
 });
 
-export const user = pgTable("user", {
-  id: id(),
-  email: text().notNull().unique(),
-  name: text().notNull(),
-  /** human, agent, or bot: the integration or the app itself acting on its own (BOTS), a member of no workspace. */
-  kind: text().notNull().default("human"),
-  /** The profile picture (PLNR-244): the SHA-256 of its bytes, which `user_picture` holds; null draws initials. */
-  picture: char({ length: 64 }),
-  /** The creature drawn without a picture (PLNR-366), as CREATURE in models.ts spells it; null draws the name's own. */
-  avatar: text(),
-  ...external,
-});
+export const user = pgTable(
+  "user",
+  {
+    id: id(),
+    email: text().notNull().unique(),
+    name: text().notNull(),
+    /** human, agent, or bot: the integration or the app itself acting on its own (BOTS), a member of no workspace. */
+    kind: text().notNull().default("human"),
+    /** The profile picture (PLNR-244): the SHA-256 of its bytes, which `user_picture` holds; null draws initials. */
+    picture: char({ length: 64 }),
+    /** The creature drawn without a picture (PLNR-366), as CREATURE in models.ts spells it; null draws the name's own. */
+    avatar: text(),
+    ...external,
+  },
+  (t) => [
+    // Sign-in, email change, invites and Telegram find a person by lower(email); the unique index is on email as stored.
+    index("user_email_lower_idx").on(sql`lower(${t.email})`),
+  ],
+);
 
 export const member = pgTable(
   "member",
@@ -114,7 +121,11 @@ export const member = pgTable(
     /** owner, admin, member, guest. */
     role: text().notNull(),
   },
-  (t) => [primaryKey({ columns: [t.workspaceId, t.userId] })],
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.userId] }),
+    // A person's workspaces, and whether they are in any (every session lookup, sign-in, account deletion).
+    index().on(t.userId),
+  ],
 );
 
 export const project = pgTable(
@@ -178,7 +189,7 @@ export const label = pgTable(
     onlyPeople: boolean().notNull().default(false),
     ...external,
   },
-  (t) => [index().on(t.workspaceId), externalIndex(t, t.workspaceId)],
+  (t) => [index().on(t.workspaceId), index().on(t.projectId), externalIndex(t, t.workspaceId)],
 );
 
 /**
@@ -293,6 +304,16 @@ export const issue = pgTable(
     index("issue_moved_idx")
       .on(t.workspaceId)
       .where(sql`${t.formerKeys} <> '{}'`),
+    // A cycle's issues (its page, completion, rollover, deleting it): only issues in a cycle are in it.
+    index("issue_cycle_idx")
+      .on(t.cycleId)
+      .where(sql`${t.cycleId} is not null`),
+    // A person's newest issues (Telegram's new issue picks their last project). Both columns never change.
+    index().on(t.createdById, t.createdAt),
+    // The trash sweep's oldest first; only deleted issues are in it.
+    index("issue_trash_idx")
+      .on(t.deletedAt, t.id)
+      .where(sql`${t.deletedAt} is not null`),
   ],
 );
 
@@ -723,6 +744,10 @@ export const syncAction = pgTable(
     index("sync_action_moved_out_idx")
       .on(t.workspaceId, sql`(${t.prev} ->> 'projectId')`)
       .where(sql`${t.model} = 'Issue' and ${t.prev} ? 'projectId'`),
+    // A project's states and labels made or deleted, for its Timeline (project-history.ts, settingsOf): few rows.
+    index("sync_action_settings_project_idx")
+      .on(t.workspaceId, sql`(${t.data} ->> 'projectId')`)
+      .where(sql`${t.model} in ('Label', 'WorkflowState') and ${t.action} in ('I', 'D')`),
   ],
 );
 
@@ -752,7 +777,12 @@ export const inboxMark = pgTable(
     /** When the row last changed: a client asks for marks changed after the last it has. */
     updatedAt: ts().notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.issueId] }), index().on(t.userId, t.workspaceId, t.updatedAt)],
+  (t) => [
+    primaryKey({ columns: [t.userId, t.issueId] }),
+    index().on(t.userId, t.workspaceId, t.updatedAt),
+    // Everyone's marks on some issues: who follows them on each notifying write, and purging an issue.
+    index().on(t.issueId),
+  ],
 );
 
 /**
@@ -977,27 +1007,34 @@ export const notifyOutbox = pgTable(
  * A person's Telegram chat with the bot (PLNR-202): where their Telegram column goes. Made when they press Start on a
  * link from Settings › Notifications › Telegram; deleted on Disconnect. The bot writes to no other chat.
  */
-export const telegramChat = pgTable("telegram_chat", {
-  userId: uuid()
-    .primaryKey()
-    .references(() => user.id),
-  chatId: bigint({ mode: "number" }).notNull(),
-  /** As Telegram reported them when the chat was linked: @username (may be absent) and the name. */
-  username: text(),
-  name: text().notNull(),
-  linkedAt: ts().notNull().defaultNow(),
-  /** The last refusal from Telegram (the bot blocked, the chat gone): delivery stops until the person connects again. */
-  error: text(),
-  errorAt: ts(),
-  /** `/mute 2h` in the chat (PLNR-205): until then only urgent issues are sent here; the rest stays in the inbox. */
-  mutedUntil: ts(),
-  /**
-   * Whether the chat may act for the person (RSVA-496): buttons that change things, commands, replies as comments, issues
-   * from forwards. Off, it only gets notifications, so whoever gets into the Telegram account reads and changes nothing.
-   * A newly linked chat starts off; turning it on needs a fresh sign-in.
-   */
-  actions: boolean().notNull().default(false),
-});
+export const telegramChat = pgTable(
+  "telegram_chat",
+  {
+    userId: uuid()
+      .primaryKey()
+      .references(() => user.id),
+    chatId: bigint({ mode: "number" }).notNull(),
+    /** As Telegram reported them when the chat was linked: @username (may be absent) and the name. */
+    username: text(),
+    name: text().notNull(),
+    linkedAt: ts().notNull().defaultNow(),
+    /** The last refusal from Telegram (the bot blocked, the chat gone): delivery stops until the person connects again. */
+    error: text(),
+    errorAt: ts(),
+    /** `/mute 2h` in the chat (PLNR-205): until then only urgent issues are sent here; the rest stays in the inbox. */
+    mutedUntil: ts(),
+    /**
+     * Whether the chat may act for the person (RSVA-496): buttons that change things, commands, replies as comments, issues
+     * from forwards. Off, it only gets notifications, so whoever gets into the Telegram account reads and changes nothing.
+     * A newly linked chat starts off; turning it on needs a fresh sign-in.
+     */
+    actions: boolean().notNull().default(false),
+  },
+  (t) => [
+    // Every Telegram update finds its person by the chat; a stranger's chat matches no row.
+    index().on(t.chatId),
+  ],
+);
 
 /**
  * A device that takes push notifications (RSVA-647): a browser's subscription with its push service, made when the person
