@@ -19,6 +19,9 @@ import {
   rejects,
   startServer,
 } from "../test/helpers.ts";
+import { addDays } from "@rsva/schema/days";
+import { updateCycle } from "./cycles.ts";
+import { deleteLabel } from "./settings.ts";
 import { applyTx } from "./write.ts";
 
 const f = fileFixture();
@@ -39,6 +42,7 @@ async function newIssue(): Promise<string> {
   ]);
   return id;
 }
+const today = () => new Date().toISOString().slice(0, 10);
 const row = async (id: string) => (await db.select().from(schema.issue).where(eq(schema.issue.id, id)))[0]!;
 const labels = (id: string, labelIds: string[], base: string[]) =>
   tx([{ op: "update", m: "Issue", id, set: { labelIds }, base: { labelIds: base } }]);
@@ -320,4 +324,70 @@ test("a refused transaction that never comes again does not stop the connection 
   } finally {
     c.close();
   }
+});
+
+/**
+ * A transaction that does `work` and holds it uncommitted until `release` is called: the other side of a race, stopped at
+ * the moment it has locked and changed its rows.
+ */
+function holding(work: (t: Parameters<Parameters<typeof db.transaction>[0]>[0]) => Promise<unknown>) {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  let worked!: () => void;
+  const ready = new Promise<void>((r) => (worked = r));
+  const done = db.transaction(async (t) => {
+    await work(t);
+    worked();
+    await gate;
+  });
+  return { ready, release, done };
+}
+
+test("an issue added while its cycle is being completed is refused, not left in a completed cycle", async () => {
+  const id = randomUUID();
+  await tx([
+    {
+      op: "create",
+      m: "Cycle",
+      id,
+      set: {
+        projectId: f.refs.project.id,
+        name: "Racing",
+        startDate: addDays(today(), -900),
+        endDate: addDays(today(), -887),
+      },
+    } as Op,
+  ]);
+  const i = await newIssue();
+  const completing = holding((t) =>
+    updateCycle(t, f.ws.workspaceId, f.ws.ownerId, id, { completedAt: new Date().toISOString() }),
+  );
+  await completing.ready;
+  const adding = tx([{ op: "update", m: "Issue", id: i, set: { cycleId: id } }]);
+  await delay(150);
+  completing.release();
+  await completing.done;
+  await rejects(adding, "invalid", /completed/);
+  expect((await row(i)).cycleId).toBeNull();
+});
+
+test("a label added to an issue while it is being deleted is refused, not left on the issue", async () => {
+  const id = randomUUID();
+  await tx([
+    {
+      op: "create",
+      m: "Label",
+      id,
+      set: { projectId: f.refs.project.id, name: "racing", color: "#12A594", position: 90 },
+    },
+  ]);
+  const i = await newIssue();
+  const deleting = holding((t) => deleteLabel(t, f.ws.workspaceId, id));
+  await deleting.ready;
+  const adding = tx([{ op: "update", m: "Issue", id: i, set: { labelIds: [id] }, base: { labelIds: [] } }]);
+  await delay(150);
+  deleting.release();
+  await deleting.done;
+  await rejects(adding, "bad_ref", /label/);
+  expect((await row(i)).labelIds).toStrictEqual([]);
 });

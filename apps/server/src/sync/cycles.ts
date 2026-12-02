@@ -206,12 +206,17 @@ export async function deleteCycle(tx: Tx, workspaceId: string, id: string): Prom
   return { m: "Cycle", mid: id, a: "D", d: { projectId: row.projectId } };
 }
 
-/** An issue may go into a cycle of its own project that is not completed. */
+/**
+ * An issue may go into a cycle of its own project that is not completed. The row is read FOR SHARE: a completion holds it
+ * FOR UPDATE while it freezes the summary, and an issue read in past it would land in a completed cycle, outside the
+ * summary and the carry-over.
+ */
 export async function checkIssueCycle(tx: Tx, workspaceId: string, projectId: string, cycleId: string): Promise<void> {
   const [c] = await tx
     .select({ projectId: cycle.projectId, completedAt: cycle.completedAt, name: cycle.name })
     .from(cycle)
-    .where(and(eq(cycle.id, cycleId), eq(cycle.workspaceId, workspaceId)));
+    .where(and(eq(cycle.id, cycleId), eq(cycle.workspaceId, workspaceId)))
+    .for("share");
   if (!c || c.projectId !== projectId) throw new TxError("bad_ref", "cycle is not in the issue's project");
   if (c.completedAt) throw new TxError("invalid", `${c.name} is completed: it takes no new issues`);
 }
