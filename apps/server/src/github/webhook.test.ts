@@ -828,6 +828,43 @@ test("two deliveries at once never move an issue backward", async () => {
   }
 });
 
+test("the first two deliveries of a new pull request at once: the older one does not undo the newer merge", async () => {
+  // The merge's delivery has stored the new row and not committed yet when the older "opened" one reads: it finds no
+  // row, so nothing to compare its time with.
+  const i = await freshIssue();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  let stored!: () => void;
+  const ready = new Promise<void>((r) => (stored = r));
+  const merging = db.transaction(async (t) => {
+    await t.insert(githubPull).values({
+      repoId,
+      number,
+      title: `${keyOf(i)} x`,
+      state: "merged",
+      head: "topic",
+      headSha: "aaa",
+      base: "main",
+      author: "robin",
+      authorBot: false,
+      updatedAt: "2026-10-31T11:00:00Z",
+    });
+    stored();
+    await gate;
+  });
+  await ready;
+  const opened = sendPull("opened", { title: `${keyOf(i)} x`, updated_at: "2026-10-31T10:00:00Z" });
+  await new Promise((r) => setTimeout(r, 150));
+  release();
+  await merging;
+  expect((await opened).status).toBe(200);
+  const [row] = await db
+    .select({ state: githubPull.state })
+    .from(githubPull)
+    .where(and(eq(githubPull.repoId, repoId), eq(githubPull.number, number)));
+  expect(row?.state).toBe("merged");
+});
+
 test("a revert neither moves nor closes anything", async () => {
   const i = await freshIssue();
   const head = { ref: `revert-44-${keyOf(i).toLowerCase()}-x`, sha: "r1", repo: { id: repoId } };
