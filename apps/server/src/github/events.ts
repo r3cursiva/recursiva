@@ -262,14 +262,7 @@ async function savePull(
   p: PullPayload,
   commits: Record<string, boolean> | null,
 ): Promise<{ pull: PullRow; before: PullRow | null; stale: boolean }> {
-  const [before = null] = await pullOf(tx, repo, p.number);
-  const merged = before?.state === "merged" || pullState(p) === "merged";
-  if (before && Date.parse(p.updated_at) < Date.parse(before.updatedAt)) {
-    if (!merged || before.state === "merged") return { pull: before, before, stale: true };
-    const [pull] = await tx.update(githubPull).set({ state: "merged" }).where(eq(githubPull.id, before.id)).returning();
-    return { pull: pull!, before, stale: false };
-  }
-  const fields = {
+  const fields = (merged: boolean) => ({
     title: clean(p.title),
     state: merged ? "merged" : pullState(p),
     head: p.head.ref,
@@ -278,14 +271,32 @@ async function savePull(
     author: login(p.user),
     authorBot: isBot(p.user),
     updatedAt: p.updated_at,
-  };
+  });
+  let [before = null] = await pullOf(tx, repo, p.number);
+  if (!before) {
+    // A new pull request: FOR UPDATE locked nothing, so another delivery of it may be storing it right now. The insert
+    // waits for that one; if it got there first, this delivery is compared with its row like any later one.
+    const [pull] = await tx
+      .insert(githubPull)
+      .values({ repoId: repo.id, number: p.number, ...fields(pullState(p) === "merged"), commitRefs: commits ?? {} })
+      .onConflictDoNothing()
+      .returning();
+    if (pull) return { pull, before: null, stale: false };
+    [before = null] = await pullOf(tx, repo, p.number);
+  }
+  const merged = before?.state === "merged" || pullState(p) === "merged";
+  if (before && Date.parse(p.updated_at) < Date.parse(before.updatedAt)) {
+    if (!merged || before.state === "merged") return { pull: before, before, stale: true };
+    const [pull] = await tx.update(githubPull).set({ state: "merged" }).where(eq(githubPull.id, before.id)).returning();
+    return { pull: pull!, before, stale: false };
+  }
   const [pull] = await tx
     .insert(githubPull)
-    .values({ repoId: repo.id, number: p.number, ...fields, commitRefs: commits ?? {} })
+    .values({ repoId: repo.id, number: p.number, ...fields(merged), commitRefs: commits ?? {} })
     .onConflictDoUpdate({
       target: [githubPull.repoId, githubPull.number],
       set: {
-        ...fields,
+        ...fields(merged),
         ...(commits ? { commitRefs: commits } : {}),
         checks: dsql`case when ${githubPull.headSha} = ${p.head.sha} then ${githubPull.checks} else '{}'::jsonb end`,
       },

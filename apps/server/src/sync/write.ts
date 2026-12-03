@@ -1156,7 +1156,8 @@ async function checkRefs(
     if (denied) throw new TxError("forbidden", denied);
   }
   if (set.labelIds?.length) {
-    // Workspace labels (no project) or the issue's own project's labels.
+    // Workspace labels (no project) or the issue's own project's labels. FOR SHARE: labelIds has no foreign key, and a
+    // label being deleted (locked, found unused) would otherwise be left on the issue.
     const found = await tx
       .select({ id: label.id })
       .from(label)
@@ -1166,7 +1167,8 @@ async function checkRefs(
           or(isNull(label.projectId), eq(label.projectId, projectId)),
           inArray(label.id, set.labelIds),
         ),
-      );
+      )
+      .for("share");
     if (found.length !== new Set(set.labelIds).size)
       throw new TxError("bad_ref", "label is not in the issue's project or workspace");
   }

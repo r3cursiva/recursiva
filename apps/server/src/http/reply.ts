@@ -63,7 +63,7 @@ function withSecurity(h: Headers, security: Record<string, string>): void {
 }
 
 /** A route's result as the Response that goes out. */
-export function finish(result: unknown, o: FinishOptions): Response {
+export async function finish(result: unknown, o: FinishOptions): Promise<Response> {
   if (result instanceof Response) {
     withSecurity(result.headers, o.security);
     return result;
@@ -82,7 +82,7 @@ export function finish(result: unknown, o: FinishOptions): Response {
   ) {
     headers.set("vary", "accept-encoding");
     const enc = pickEncoding(o.acceptEncoding ?? undefined);
-    const packed = compressBody(json, enc);
+    const packed = await compressBody(json, enc);
     if (typeof packed !== "string") {
       headers.set("content-encoding", enc!);
       out = packed;

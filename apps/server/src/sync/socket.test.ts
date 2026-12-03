@@ -221,6 +221,37 @@ test("a reply to a socket that stopped reading closes it, as a delta does: the s
   expect([sent, ended]).toStrictEqual([0, 1]);
 });
 
+test("a socket closed while its subscribe waits on the database is not left subscribed: no delta reaches it after", async () => {
+  // A member not seen yet: the access check goes to the database, and the close comes in while it waits.
+  const m = await addMember(ws.workspaceId, "member");
+  const handlers = new Map<string, (x?: unknown) => void>();
+  const frames: string[] = [];
+  const socket = {
+    bufferedAmount: 0,
+    readyState: 1,
+    OPEN: 1,
+    CLOSING: 2,
+    send: (f: string) => frames.push(f),
+    terminate: () => {},
+    close: () => {},
+    on: (event: string, fn: (x?: unknown) => void) => handlers.set(event, fn),
+    ping: () => {},
+  };
+  const actor = { userId: m.id, via: "session" as const, credentialId: randomUUID() };
+  handleSocket(socket as unknown as SyncSocket, actor, async () => actor);
+  const s = await lastSyncId(ws.workspaceId);
+  handlers.get("message")!(JSON.stringify({ t: "sub", ws: ws.slug, s }));
+  // A few turns of the microtask queue: the frame is taken and its access check is waiting on the database.
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  socket.readyState = 3;
+  handlers.get("close")!();
+  const closedAt = frames.length;
+  await delay(300);
+  await write("after the close");
+  await delay(300);
+  expect(frames.slice(closedAt).filter((f) => JSON.parse(f).t === "d")).toStrictEqual([]);
+});
+
 test("the periodic re-check failing on the database is no unhandled rejection: the process stays up", async () => {
   // An unhandled rejection ends a Bun process (exit 1): with Postgres down for a few minutes, every open socket's
   // re-check would have taken the whole server with it.

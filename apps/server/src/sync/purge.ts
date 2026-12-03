@@ -142,8 +142,7 @@ async function purge(
   }
   // The log's earlier actions of the issue, its description, its comments and its links (GitHub's too), also those
   // removed before, forget their words while the rows that say which are still here (forgetText). A removed link has no
-  // row left: it is found by its I action in the log. That one lookup reads the workspace's log (0.1 to 0.7 s a million
-  // actions, measured); it runs only here, outside the workspace lock, and costs the writes nothing.
+  // row left: it is found by its I action in the log, on a partial index of those actions (sync_action_issue_rows_idx).
   await forgetText(
     tx,
     workspaceId,

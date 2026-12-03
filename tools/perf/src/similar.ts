@@ -5,7 +5,7 @@
 //
 // The dump holds the live issues (`GET /issues` leaves out the archived and the deleted) with their description,
 // relations and, for cancelled ones, comments. Result: docs/research/similar-issues-2026-11-06.md.
-import { jaccard, OTHER_PROJECT, similarIssues, trigrams } from "../../../packages/protocol/src/similar.ts";
+import { jaccard, OTHER_PROJECT, similarIssues, trigramCodes } from "../../../packages/protocol/src/similar.ts";
 import { ISSUE_KEY } from "@rsva/schema/models";
 import { seeded } from "@rsva/schema/util";
 import { quantile } from "@rsva/test-kit";
@@ -83,13 +83,17 @@ type Variant = { name: string; score(probe: Row, c: Row): number };
 const VARIANTS: Variant[] = [
   {
     name: "title",
-    score: (p, c) => jaccard(trigrams(p.title), trigrams(c.title)) * (project(p) === project(c) ? 1 : OTHER_PROJECT),
+    score: (p, c) =>
+      jaccard(trigramCodes(p.title), trigramCodes(c.title)) * (project(p) === project(c) ? 1 : OTHER_PROJECT),
   },
-  { name: "title, any project", score: (p, c) => jaccard(trigrams(p.title), trigrams(c.title)) },
-  { name: "title+text vs title", score: (p, c) => jaccard(trigrams(`${p.title} ${text(p)}`), trigrams(c.title)) },
+  { name: "title, any project", score: (p, c) => jaccard(trigramCodes(p.title), trigramCodes(c.title)) },
+  {
+    name: "title+text vs title",
+    score: (p, c) => jaccard(trigramCodes(`${p.title} ${text(p)}`), trigramCodes(c.title)),
+  },
   {
     name: "title+text vs title+text",
-    score: (p, c) => jaccard(trigrams(`${p.title} ${text(p)}`), trigrams(`${c.title} ${text(c)}`)),
+    score: (p, c) => jaccard(trigramCodes(`${p.title} ${text(p)}`), trigramCodes(`${c.title} ${text(c)}`)),
   },
 ];
 
