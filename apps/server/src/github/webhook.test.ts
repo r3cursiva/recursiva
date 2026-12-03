@@ -19,6 +19,7 @@ import {
 import type { GithubApi } from "./api.ts";
 import { backfillLinks, type PullPayload } from "./events.ts";
 import { validSignature } from "./routes.ts";
+import { mockMethod } from "../test/mock.ts";
 import { updateProject } from "../sync/settings.ts";
 
 const { attachment, githubDelivery, githubInstallation, githubLink, githubPull, githubRepo, issue, syncAction, user } =
@@ -568,6 +569,43 @@ test("the comment is written once per change of issues and updated in place", as
     .from(githubPull)
     .where(and(eq(githubPull.repoId, repoId), eq(githubPull.number, number)));
   expect(p?.commentId).toBe(777);
+});
+
+test("a database error while writing the comment loses that comment only: the next change writes it", async () => {
+  const i = await freshIssue();
+  const unhandled: unknown[] = [];
+  const keep = (e: unknown) => unhandled.push(e);
+  process.on("unhandledRejection", keep);
+  // The comment's first read of the pull request fails once, as a connection dropped mid-query does.
+  const select = db.select.bind(db);
+  let failed = false;
+  const spy = mockMethod(db, "select", ((...args: Parameters<typeof db.select>) => {
+    const q = select(...args);
+    if (args.length) return q;
+    return {
+      from: (t: unknown) => {
+        if (t === githubPull && !failed) {
+          failed = true;
+          throw new Error("connection reset");
+        }
+        return q.from(t as typeof githubPull);
+      },
+    };
+  }) as typeof db.select);
+  try {
+    expect((await sendPull("opened", { title: `${keyOf(i)} x` })).status).toBe(200);
+    expect(failed).toBe(true);
+    expect(comments.length).toBe(0);
+    // A change of the linked issues: before the fix it chained on the failed turn and was skipped.
+    const j = await freshIssue();
+    expect((await sendPull("edited", { title: `${keyOf(i)} ${keyOf(j)} y` })).status).toBe(200);
+  } finally {
+    spy.mockRestore();
+    await new Promise((r) => setTimeout(r, 50));
+    process.off("unhandledRejection", keep);
+  }
+  expect(comments.length).toBe(1);
+  expect(unhandled.map(String)).toStrictEqual([]);
 });
 
 test("a public repository's pull request gets no comment, and its issues are linked all the same (RSVA-628)", async () => {
