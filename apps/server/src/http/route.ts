@@ -152,7 +152,7 @@ export function compile(base: ChainBase, spec: RouteSpec, handler: Handler | nul
     }
     const extra = spec.headersFor?.(ctx);
     const withRoute = spec.headers || extra ? { ...base.security, ...spec.headers, ...extra } : base.security;
-    const res = finish(result, { security: withRoute, acceptEncoding: req.headers.get("accept-encoding") });
+    const res = await finish(result, { security: withRoute, acceptEncoding: req.headers.get("accept-encoding") });
     const peer = server.requestIP(req);
     log.info(
       {
