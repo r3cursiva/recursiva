@@ -5,6 +5,7 @@ import {
   SHOWN,
   similarIssues,
   STRONG,
+  trigramCodes,
   trigrams,
   type SimilarCandidate,
 } from "../src/similar.ts";
@@ -33,10 +34,16 @@ test("trigrams are pg_trgm's: each word padded with two spaces before and one af
 });
 
 test("jaccard: |A ∩ B| / |A ∪ B|, 0 for an empty side", () => {
-  expect(jaccard(trigrams("cat"), trigrams("cat"))).toBe(1);
-  expect(jaccard(trigrams("cat"), trigrams("dog"))).toBe(0);
-  expect(jaccard(trigrams(""), trigrams("cat"))).toBe(0);
-  expect(jaccard(new Set(["a", "b", "c"]), new Set(["b", "c", "d"]))).toBe(0.5);
+  expect(jaccard(trigramCodes("cat"), trigramCodes("cat"))).toBe(1);
+  expect(jaccard(trigramCodes("cat"), trigramCodes("dog"))).toBe(0);
+  expect(jaccard(trigramCodes(""), trigramCodes("cat"))).toBe(0);
+  expect(jaccard(Uint32Array.of(1, 2, 3), Uint32Array.of(2, 3, 4))).toBe(0.5);
+});
+
+test("trigram codes: one per distinct trigram, sorted", () => {
+  const c = trigramCodes("Cat cat at");
+  expect(c.length).toBe(trigrams("Cat cat at").size);
+  expect([...c]).toStrictEqual([...c].sort((x, y) => x - y));
 });
 
 test("an exact title scores 1, reordered words and another case too", () => {
