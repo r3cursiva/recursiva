@@ -2,7 +2,8 @@
 // (static.ts).
 // brotli 5: on our snapshot it is within 1% of brotli 9 at half the CPU; brotli 11 is 16% smaller but 70x slower
 // (docs/research/snapshot-2026-10-27.md). Brotli is node:zlib's: Bun has no brotli function of its own.
-import { brotliCompressSync, constants } from "node:zlib";
+import { promisify } from "node:util";
+import { brotliCompress, brotliCompressSync, constants, gzip } from "node:zlib";
 
 export type Encoding = "br" | "gzip" | null;
 
@@ -37,11 +38,23 @@ export function fromBrotli(body: Uint8Array, enc: Exclude<Encoding, "br">): Read
   return enc === "gzip" ? plain.pipeThrough(new CompressionStream("gzip", { level: 6 })) : plain;
 }
 
+const brotliOffLoop = promisify(brotliCompress);
+const gzipOffLoop = promisify(gzip);
+
+/**
+ * From this size a body is compressed on libuv's thread pool instead of the event loop. Measured on a copy of our
+ * workspace (2026-12-03): brotli 5 took 4.5 ms of the loop for POST /sync/feeds (1 MB, 10-18 ms in all) and 7.5 ms at
+ * 23k issues (2.5 MB); 86 KB took 0.1 ms, less than the hop to another thread.
+ */
+const OFF_LOOP_FROM = 64 * 1024;
+
 /**
  * A body over 1 KB in the encoding asked for; a smaller one gains less than its headers cost. gzip is for clients that do
  * not ask for brotli. The one compression path for JSON built per request: http/reply.ts `finish`.
  */
-export function compressBody(body: string, enc: Encoding): Uint8Array | string {
+export async function compressBody(body: string, enc: Encoding): Promise<Uint8Array | string> {
   if (!enc || body.length <= 1024) return body;
-  return enc === "br" ? brotliCompressSync(body, BR) : Bun.gzipSync(body, { level: 6 });
+  if (body.length < OFF_LOOP_FROM)
+    return enc === "br" ? brotliCompressSync(body, BR) : Bun.gzipSync(body, { level: 6 });
+  return enc === "br" ? brotliOffLoop(body, BR) : gzipOffLoop(body, { level: 6 });
 }
