@@ -215,24 +215,32 @@ export function handleSocket(
     let same = bySubscriber.get(key);
     if (!same) bySubscriber.set(key, (same = new Set()));
     same.add(ws);
-    const unsubscribe = subscribe(w.workspaceId, sub);
-    // Removed between the check above and this registration: the close missed this socket, so check once more.
-    if ("status" in (await accessBySlug(actor, f.ws))) {
-      unsubscribe();
+    const leave = subscribe(w.workspaceId, sub);
+    const unsubscribe = () => {
+      leave();
       same.delete(ws);
+      if (!same.size && bySubscriber.get(key) === same) bySubscriber.delete(key);
+    };
+    // Removed between the check above and this registration: the close missed this socket, so check once more.
+    let again: Awaited<ReturnType<typeof accessBySlug>>;
+    try {
+      again = await accessBySlug(actor, f.ws);
+    } catch (e) {
+      unsubscribe();
+      throw e;
+    }
+    if ("status" in again) {
+      unsubscribe();
       ws.close(CLOSE_FORBIDDEN, "no longer a member");
       return 0;
     }
-    ctx = {
-      slug: f.ws,
-      workspaceId: w.workspaceId,
-      viewer: w.viewer,
-      unsubscribe: () => {
-        unsubscribe();
-        same.delete(ws);
-        if (!same.size && bySubscriber.get(key) === same) bySubscriber.delete(key);
-      },
-    };
+    // Closed while either check waited on the database: its close handler ran with no ctx to undo, so nothing would
+    // ever take this subscriber out of the hub, and the socket and its connection stayed in memory for good.
+    if (ws.readyState !== ws.OPEN) {
+      unsubscribe();
+      return 0;
+    }
+    ctx = { slug: f.ws, workspaceId: w.workspaceId, viewer: w.viewer, unsubscribe };
     const [tail] = await db.select({ s: workspace.lastSyncId }).from(workspace).where(eq(workspace.id, w.workspaceId));
     // A client ahead of the log holds data this database never had (it was restored or recreated): start over.
     await prime(w.workspaceId, async () => tail!.s); // a ping can say the tail from now on
