@@ -487,11 +487,13 @@ async function mentionedInTelegram(actions = true) {
   expect(messageId > 0, "the mention went to the chat").toBeTruthy();
   return { me, as, chatId, id, root, messageId };
 }
-const say = async (chatId: number, text: string | undefined, replyTo?: number) =>
+let sentAt = Math.floor(Date.now() / 1000);
+const say = async (chatId: number, text: string | undefined, replyTo?: number, date = ++sentAt) =>
   (await (
     await post({
       message: {
         message_id: 9000,
+        date,
         ...(text === undefined ? {} : { text }),
         chat: { id: chatId, type: "private" },
         from: { id: chatId, first_name: "Ann" },
@@ -499,6 +501,14 @@ const say = async (chatId: number, text: string | undefined, replyTo?: number) =
       },
     })
   ).json()) as { text?: string; reply_parameters?: { message_id: number } };
+
+test("a reply delivered twice (Telegram resends what was not answered 2xx) posts one comment", async () => {
+  const { me, chatId, id, messageId } = await mentionedInTelegram();
+  const date = ++sentAt;
+  for (let i = 0; i < 2; i++)
+    expect((await say(chatId, "Only once, please", messageId, date)).text!).toMatch(/as your comment/);
+  expect((await commentsBy(id, me.id)).filter((c) => c.body === "Only once, please").length).toBe(1);
+});
 
 test("a reply to a notification posts as the person's comment, in the thread it was about", async () => {
   const { me, chatId, id, root, messageId } = await mentionedInTelegram();

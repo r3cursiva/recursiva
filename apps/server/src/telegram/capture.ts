@@ -15,6 +15,7 @@ import { userOf } from "./chats.ts";
 import { writable, placeOf } from "./fields.ts";
 import { lastProject, newIssue, sentFile, type Forward, type Media, type SentFile } from "./new-issue.ts";
 import type { RepliedTo } from "./reply.ts";
+import { txIdOfMessage } from "./write.ts";
 
 /** A private message as the webhook delivers it. */
 export interface Incoming extends Media, Forward {
@@ -129,7 +130,10 @@ export async function newFromMessage(
   let sent = own ? (m.media_group_id ? await collect(m, own) : [own]) : [];
   const noted = note && !sent.length ? sentFile(note) : null;
   if (noted) sent = [noted];
-  return newIssue(o.api, o.files, userId, args, sent, under, note ? { body: bodyOf(note) } : {});
+  return newIssue(o.api, o.files, userId, args, sent, under, {
+    ...(note ? { body: bodyOf(note) } : {}),
+    txId: txIdOfMessage(m),
+  });
 }
 
 // ── The draft of a forwarded message ───────────────────────────────────────────────────────────────────────────
@@ -181,7 +185,7 @@ export async function pressForward(
   o: Options,
   callbackId: string,
   data: string,
-  msg: { message_id: number; text?: string; chat: { id: number }; reply_to_message?: RepliedTo },
+  msg: { message_id: number; date?: number; text?: string; chat: { id: number }; reply_to_message?: RepliedTo },
   userId: string,
 ) {
   const [, action, arg] = data.split(":");
@@ -226,6 +230,8 @@ export async function pressForward(
   const made = await newIssue(o.api, o.files, userId, `#${key}`, file ? [file] : [], undefined, {
     title: titleOf(source),
     body: bodyOf(source),
+    // By the draft: pressed twice, or its press delivered twice, it is one issue.
+    txId: txIdOfMessage(msg),
   });
   // An issue made draws its card; a refusal keeps the draft's buttons, so the person can choose a project and try again.
   return made.buttons.length

@@ -97,6 +97,8 @@ const said = (text: string): Page => ({ text, buttons: [] });
 export interface More {
   title?: string;
   body?: string;
+  /** The message's txId (txIdOfMessage): its second delivery answers with the issue the first made. */
+  txId?: string;
 }
 
 /** What the bot answers /new with: the card of the issue it created, or why not. Every file in `sent` is attached. */
@@ -194,9 +196,12 @@ export async function newIssue(
     ops,
     `create an issue in ${p.key}`,
     `No issue was created in ${p.key}`,
+    more.txId,
   );
   if (!w.ok) return said(w.why);
-  const made = await findIssue(userId, id);
+  // A replay made nothing now: the issue is the one its first run created.
+  const created = w.r.actions.find((a) => a.m === "Issue" && a.a === "I")?.mid ?? id;
+  const made = await findIssue(userId, created);
   return made
     ? card(
         made,

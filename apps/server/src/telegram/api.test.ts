@@ -124,3 +124,12 @@ test("pictures go as an upload under their message, silently: one as a photo, mo
     "image/jpeg",
   ]);
 });
+
+test("registering the webhook at start keeps the updates Telegram queued while the server restarted", async () => {
+  // The server registers on every start: dropping pending updates there lost every message and button press sent
+  // during a deploy, silently. A second delivery of one that was half done is a replay (txIdOfMessage).
+  const t = fake({ ok: true, result: true });
+  await telegramApi("123:abc", t.fetchFn).setWebhook("https://example.test/api/telegram/webhook", "s");
+  expect(t.calls[0]!.url).toBe("https://api.telegram.org/bot123:abc/setWebhook");
+  expect(t.calls[0]!.body.drop_pending_updates).toBeUndefined();
+});

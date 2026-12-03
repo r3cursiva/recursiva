@@ -117,7 +117,12 @@ export function handleSocket(
   let queue = Promise.resolve();
   // A socket that never subscribed too: it must not wait out its session's end and read afterwards.
   const timer = setInterval(() => {
-    queue = queue.then(() => void stillAllowed()).catch(() => {});
+    // Its own catch: the queue's does not see a promise left unawaited, and an unhandled rejection ends the process, so
+    // a database outage would have taken the server down at the first socket's re-check. Failed, the socket is left as
+    // it was until the next one.
+    queue = queue
+      .then(() => void stillAllowed().catch((e: unknown) => console.error("socket: re-check failed", e)))
+      .catch(() => {});
   }, RECHECK_MS).unref();
   // The session or token ends at its expiry, not up to RECHECK_MS later: a timer to that moment re-checks it.
   let expiry: ReturnType<typeof setTimeout> | undefined;

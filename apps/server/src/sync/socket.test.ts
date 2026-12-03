@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, jest, test } from "bun:test";
 import { freezeTime } from "../test/mock.ts";
 import { CLOSE_TRY_AGAIN, CLOSE_UNAUTHORIZED, type Op } from "@rsva/protocol";
 import { eq } from "drizzle-orm";
@@ -250,6 +250,41 @@ test("a socket closed while its subscribe waits on the database is not left subs
   await write("after the close");
   await delay(300);
   expect(frames.slice(closedAt).filter((f) => JSON.parse(f).t === "d")).toStrictEqual([]);
+});
+
+test("the periodic re-check failing on the database is no unhandled rejection: the process stays up", async () => {
+  // An unhandled rejection ends a Bun process (exit 1): with Postgres down for a few minutes, every open socket's
+  // re-check would have taken the whole server with it.
+  const unhandled: unknown[] = [];
+  const keep = (e: unknown) => unhandled.push(e);
+  process.on("unhandledRejection", keep);
+  const socket = {
+    bufferedAmount: 0,
+    readyState: 1,
+    OPEN: 1,
+    CLOSING: 2,
+    send: () => {},
+    terminate: () => {},
+    close: () => {},
+    on: () => {},
+    ping: () => {},
+  };
+  jest.useFakeTimers();
+  try {
+    handleSocket(
+      socket as unknown as SyncSocket,
+      { userId: ws.ownerId, via: "session", credentialId: randomUUID() },
+      async () => {
+        throw new Error("connection refused");
+      },
+    );
+    jest.advanceTimersByTime(5 * 60_000 + 1);
+  } finally {
+    jest.useRealTimers();
+  }
+  await delay(50);
+  process.off("unhandledRejection", keep);
+  expect(unhandled.map(String)).toStrictEqual([]);
 });
 
 test("a database error reaches the client as a bare 'internal', without the SQL", async () => {

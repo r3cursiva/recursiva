@@ -218,13 +218,13 @@ export function telegramApi(token: string, fetchFn: Fetch = fetch): TelegramApi 
       await method("leaveChat", { chat_id: chatId });
     },
     async setWebhook(url, secret) {
-      // Only what the server handles: messages, pressed buttons, and the bot's own membership (blocked, removed from a group). Updates
-      // already queued for an older address are dropped.
+      // Only what the server handles: messages, pressed buttons, and the bot's own membership (blocked, removed from a group).
+      // Updates queued while the server restarted are kept: it registers on every start, and dropping them lost what people
+      // sent during each deploy. One that was half done when the old process stopped comes again as a replay (txIdOfMessage).
       await method("setWebhook", {
         url,
         secret_token: secret,
         allowed_updates: ["message", "callback_query", "my_chat_member"],
-        drop_pending_updates: true,
       });
     },
   };

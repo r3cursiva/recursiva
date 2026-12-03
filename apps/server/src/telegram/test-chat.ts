@@ -47,11 +47,14 @@ export function chatHarness() {
         body: JSON.stringify(body),
       })
     ).json()) as Answer;
+  // Each message its own time: a message is its chat, number and date, and a second one alike is a delivery again.
+  let sentAt = Math.floor(Date.now() / 1000);
   const say = (chatId: number, message: Record<string, unknown>) =>
     post({
       update_id: 1,
       message: {
         message_id: 7,
+        date: ++sentAt,
         chat: { id: chatId, type: "private" },
         from: { id: chatId, first_name: "Ann" },
         ...message,

@@ -572,9 +572,13 @@ const commentTurns = new Map<string, Promise<void>>();
 function writeComment(ctx: Context, repo: RepoRow, pull: PullRow): Promise<void> {
   const next = (commentTurns.get(pull.id) ?? Promise.resolve()).then(() => putComment(ctx, repo, pull.id));
   commentTurns.set(pull.id, next);
-  void next.then(() => {
-    if (commentTurns.get(pull.id) === next) commentTurns.delete(pull.id);
-  });
+  // Whatever the write did: a turn left in the map would hold every later write of this pull request behind a rejected
+  // promise, and a rejection here, unhandled, would end the process.
+  void next
+    .finally(() => {
+      if (commentTurns.get(pull.id) === next) commentTurns.delete(pull.id);
+    })
+    .catch(() => {});
   return next;
 }
 
@@ -585,9 +589,9 @@ function writeComment(ctx: Context, repo: RepoRow, pull: PullRow): Promise<void>
  */
 async function putComment(ctx: Context, repo: RepoRow, pullId: string): Promise<void> {
   if (!ctx.api || !repo.installationId || !repo.isPrivate) return;
-  const [pull] = await db.select().from(githubPull).where(eq(githubPull.id, pullId));
-  if (!pull) return;
   try {
+    const [pull] = await db.select().from(githubPull).where(eq(githubPull.id, pullId));
+    if (!pull) return;
     const rows = await db
       .select({
         key: project.key,
@@ -612,7 +616,7 @@ async function putComment(ctx: Context, repo: RepoRow, pullId: string): Promise<
     const id = await ctx.api.writeComment(repo.installationId, repo.fullName, pull.number, pull.commentId, text);
     if (id !== pull.commentId) await db.update(githubPull).set({ commentId: id }).where(eq(githubPull.id, pull.id));
   } catch (e) {
-    ctx.log.warn({ err: e, repo: repo.fullName, number: pull.number }, "comment on a pull request not written");
+    ctx.log.warn({ err: e, repo: repo.fullName, pullId }, "comment on a pull request not written");
   }
 }
 

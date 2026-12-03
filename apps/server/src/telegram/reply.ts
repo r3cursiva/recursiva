@@ -11,6 +11,7 @@ import { html } from "../mail/template.ts";
 import { postReply } from "../notify/reply.ts";
 import { findIssue } from "./card.ts";
 import type { Forward, Media } from "./new-issue.ts";
+import { txIdOfMessage } from "./write.ts";
 
 const { telegramChat, notifyOutbox } = schema;
 
@@ -108,7 +109,7 @@ export async function commentFromReply(m: IncomingMessage): Promise<string | nul
     return chats.length > 1
       ? "This chat is connected to more than one recursiva account: reply to a notification instead."
       : "You cannot see this issue any more.";
-  const r = await postReply(row, body, "telegram");
+  const r = await postReply(row, body, "telegram", txIdOfMessage(m));
   if ("posted" in r) return html`Posted to <code>${r.posted}</code> as your comment.`.value;
   if (r.refused === "access") return "You no longer have access to this issue.";
   if (r.refused === "trash") return html`${r.key} is in the trash: nothing was posted.`.value;

@@ -18,6 +18,7 @@ const FORWARD = {
 const DRAFT = (title: string, key = KEY()) => `New issue from this message?\n${title}\nProject: ${key}`;
 
 /** A button pressed under a draft that replies to `source`. */
+const draftAt = Math.floor(Date.now() / 1000);
 const pressDraft = (chatId: number, data: string, text: string, source?: Record<string, unknown>) =>
   post({
     update_id: 3,
@@ -28,7 +29,7 @@ const pressDraft = (chatId: number, data: string, text: string, source?: Record<
       message: {
         message_id: 41,
         text,
-        date: Math.floor(Date.now() / 1000),
+        date: draftAt,
         chat: { id: chatId, type: "private" },
         ...(source ? { reply_to_message: { message_id: 8, ...source } } : {}),
       },
@@ -71,6 +72,19 @@ test("a forwarded message answers with a draft; Create makes the issue, with the
   expect(await bodyOf(row.id)).toMatch(/Forwarded from Boris Ivanov, 2026-11-05/);
   const [att] = await db.select().from(attachment).where(eq(attachment.issueId, row.id));
   expect(att!.title).toBe("logs.pdf");
+});
+
+test("/new delivered twice and Create pressed twice each make one issue: the second is the first one's card", async () => {
+  const { me, chatId } = await person();
+  await newIssue(me.id, { title: "Mine" });
+  const message = { text: "/new Only one of me", date: Math.floor(Date.now() / 1000) - 5 };
+  for (let i = 0; i < 2; i++) expect((await say(chatId, message)).text).toMatch(/Created/);
+  expect((await db.select().from(issue).where(eq(issue.title, "Only one of me"))).length).toBe(1);
+
+  const source = { text: "Pressed twice", ...FORWARD };
+  for (let i = 0; i < 2; i++)
+    expect((await pressDraft(chatId, "fw:c", DRAFT("Pressed twice"), source)).text).toMatch(/Created/);
+  expect((await db.select().from(issue).where(eq(issue.title, "Pressed twice"))).length).toBe(1);
 });
 
 test("a forward with nothing in it, in a chat nobody linked, and a deleted source", async () => {
