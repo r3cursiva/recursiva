@@ -53,25 +53,48 @@ export function trigrams(text: string): Set<string> {
   return out;
 }
 
-/** |A ∩ B| / |A ∪ B|; 0 when either is empty. */
-export function jaccard(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
-  if (!a.size || !b.size) return 0;
-  const [small, large] = a.size <= b.size ? [a, b] : [b, a];
+/** A trigram's 32-bit FNV-1a hash over its UTF-16 code units. */
+function hash(t: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/**
+ * A text's trigrams as their hashes, sorted and distinct: what the cache keeps. A Set of strings took about 4.5 KB a
+ * title, 90 MB for 20 000 titles of 41 characters on average; this is a few hundred bytes. Two different trigrams of the
+ * titles compared sharing a hash by chance moves a score by one trigram's worth: for titles of 40 trigrams, 1 600 pairs in
+ * 2^32, about one comparison in 2.7 million.
+ */
+export function trigramCodes(text: string): Uint32Array {
+  const codes = Uint32Array.from(trigrams(text), hash).sort();
+  let n = 0;
+  for (let i = 0; i < codes.length; i++) if (i === 0 || codes[i] !== codes[n - 1]) codes[n++] = codes[i]!;
+  return n === codes.length ? codes : codes.slice(0, n);
+}
+
+/** |A ∩ B| / |A ∪ B| of two sorted, distinct code lists, by one merge; 0 when either is empty. */
+export function jaccard(a: Uint32Array, b: Uint32Array): number {
+  if (!a.length || !b.length) return 0;
   let both = 0;
-  for (const t of small) if (large.has(t)) both++;
-  return both / (a.size + b.size - both);
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (a[i] === b[j]) (both++, i++, j++);
+    else if (a[i]! < b[j]!) i++;
+    else j++;
+  }
+  return both / (a.length + b.length - both);
 }
 
 // A candidate's trigrams, by its title: typing scores the same ~1000 titles on every keystroke, and a title is a string
 // that is the same across issues and across edits that did not touch it.
-const cache = new Map<string, Set<string>>();
+const cache = new Map<string, Uint32Array>();
 const CACHE_MAX = 20_000;
 
-function titleTrigrams(title: string): Set<string> {
+function titleTrigrams(title: string): Uint32Array {
   let t = cache.get(title);
   if (!t) {
     if (cache.size >= CACHE_MAX) cache.clear();
-    t = trigrams(title);
+    t = trigramCodes(title);
     cache.set(title, t);
   }
   return t;
@@ -89,7 +112,7 @@ export function similarIssues<T extends SimilarCandidate>(
   group: (issue: T) => string | null | undefined,
   { limit = 5, floor = SHOWN, exclude, projectId }: SimilarOptions = {},
 ): { issue: T; score: number }[] {
-  const a = trigrams(title);
+  const a = trigramCodes(title);
   const found: { issue: T; score: number }[] = [];
   for (const issue of issues) {
     if (issue.id === exclude || !isOpenIssue(issue, group(issue))) continue;
