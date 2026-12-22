@@ -28,7 +28,8 @@ async function wipeLocalData(): Promise<void> {
   await closeEngines();
   try {
     // Session storage too: comment drafts handed over a reload (rich-editors.tsx) wait there for the next page.
-    for (const s of [localStorage, sessionStorage]) for (const key of Object.keys(s)) if (key.startsWith("rsva:") && !KEEP.has(key)) s.removeItem(key);
+    for (const s of [localStorage, sessionStorage])
+      for (const key of Object.keys(s)) if (key.startsWith("rsva:") && !KEEP.has(key)) s.removeItem(key);
   } catch {
     // Storage blocked: nothing was saved there either.
   }

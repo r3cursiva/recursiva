@@ -49,7 +49,12 @@ export function groupDefaults(t: GroupTarget, states: readonly WorkflowState[]):
  * from Anna to Boris stays assigned to Vera. Dropping on the "No assignee"/"No labels" group clears the field.
  * Returns null when this grouping cannot be changed by a drop.
  */
-export function movePatch(issue: Issue, from: GroupTarget, to: GroupTarget, states: readonly WorkflowState[]): IssuePatch | null {
+export function movePatch(
+  issue: Issue,
+  from: GroupTarget,
+  to: GroupTarget,
+  states: readonly WorkflowState[],
+): IssuePatch | null {
   if (!canMoveBetween(to.groupBy)) return sameRef(from, to) ? {} : null;
   if (sameRef(from, to)) return {};
   const f = from.ref;

@@ -34,7 +34,8 @@ class SidebarState {
 
   constructor() {
     makeAutoObservable(this);
-    if (typeof matchMedia === "function") matchMedia(NARROW).addEventListener("change", (e) => this.setNarrow(e.matches));
+    if (typeof matchMedia === "function")
+      matchMedia(NARROW).addEventListener("change", (e) => this.setNarrow(e.matches));
   }
 
   /** Collapsed to its icons, by choice or for a narrow window. */

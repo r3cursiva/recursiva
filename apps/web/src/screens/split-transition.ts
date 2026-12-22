@@ -15,8 +15,10 @@ import { canAnimate, settle } from "./view-transition.ts";
 
 /** Open or close: the same project's list with and without an issue beside it. */
 function kindOf(from: Route, to: Route): "open" | "close" | null {
-  if (from.name === "issues" && to.name === "listIssue") return from.ws === to.ws && from.projectKey === to.projectKey ? "open" : null;
-  if (from.name === "listIssue" && to.name === "issues") return from.ws === to.ws && from.projectKey === to.projectKey ? "close" : null;
+  if (from.name === "issues" && to.name === "listIssue")
+    return from.ws === to.ws && from.projectKey === to.projectKey ? "open" : null;
+  if (from.name === "listIssue" && to.name === "issues")
+    return from.ws === to.ws && from.projectKey === to.projectKey ? "close" : null;
   return null;
 }
 

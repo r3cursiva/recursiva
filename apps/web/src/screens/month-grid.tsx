@@ -6,11 +6,34 @@ import type { ReactNode } from "react";
 import { account } from "../account.ts";
 import { monthGrid } from "../lib/cycle-calendar.ts";
 
-export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 /** As getDay counts, from Sunday. */
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
-export const MonthGrid = observer(function MonthGrid({ y, m, className, children }: { y: number; m: number; className?: string; children: (day: string) => ReactNode }) {
+export const MonthGrid = observer(function MonthGrid({
+  y,
+  m,
+  className,
+  children,
+}: {
+  y: number;
+  m: number;
+  className?: string;
+  children: (day: string) => ReactNode;
+}) {
   const start = account.settings.weekStart;
   return (
     <div className={cn("grid grid-cols-7 gap-y-0.5", className)}>

@@ -84,10 +84,10 @@ with its own recursiva token and a GitHub token of its own, never yours. Require
 - **Local-first sync.** The browser holds the workspace in memory and in IndexedDB. Edits apply at once, queue on the
   device, and reach the server when the connection allows; the server numbers them in one log and fans them out. This is
   the model Linear described, written from scratch. See [ARCHITECTURE.md](ARCHITECTURE.md).
-- **Fast, and checked on every change.** Size and timing budgets live in the repository and fail `pnpm check`
+- **Fast, and checked on every change.** Size and timing budgets live in the repository and fail `bun run check`
   (`perf/budgets.json`). One measurement, taken on 2026-10-30 from a laptop to the production server over a real network
   (about 190 ms round trip): cold start to a drawn list 1.63 s, warm start 64 ms, an edit by an agent visible in the
-  browser in 0.21 s. It is one run on our own workspace, not a benchmark; reproduce it with `pnpm perf:net`.
+  browser in 0.21 s. It is one run on our own workspace, not a benchmark; reproduce it with `bun run perf:net`.
 - **Agents are first-class.** Everything a person does has a REST endpoint; tokens are per workspace, read or write, with
   per-resource grants; a switch can keep a state or label for people only. My work shows what waits on you and what is
   with an agent.
@@ -100,8 +100,9 @@ with its own recursiva token and a GitHub token of its own, never yours. Require
 
 - **`rsva` CLI** (`apps/cli`): issues, comments, links, relations and cycles from a shell; compact text by default, `--json`
   for the server's answer; no runtime dependencies. `rsva help` lists the commands.
-  Not on npm yet: it runs from a clone, `pnpm install` and `node apps/cli/bin/rsva.js` (the steps:
-  [Getting rsva](https://rsva.dev/docs/terminal/cli#getting-rsva)). `rsva tui` comes with it.
+  Not on npm yet: it runs from a clone, `bun install` and `bun apps/cli/bin/rsva.js` (the steps:
+  [Getting rsva](https://rsva.dev/docs/terminal/cli#getting-rsva)), or as one file that starts in half the time:
+  `bun run --filter @rsva/cli binary` makes `apps/cli/dist/rsva` (run it again after a pull). `rsva tui` comes with it.
 - **HTTP API**, `/api/v1/workspaces/:ws/...`: issues, comments, cycles, relations, links, labels, states, projects, tokens,
   and agent runs (`POST …/issues/:key/runs` claims an issue with a lease; `…/runs/renew`, `/complete`, `/fail`; `GET`
   lists the newest 50 with the issue's criteria; a lapsed lease stays the holder's until another agent claims; three failed

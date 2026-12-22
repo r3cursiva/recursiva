@@ -4,7 +4,8 @@
 type Item = { id: string };
 
 /** `id` with `set` applied. */
-export const withChange = <T extends Item>(list: readonly T[], id: string, set: Partial<Omit<T, "id">>): T[] => list.map((x) => (x.id === id ? { ...x, ...set } : x));
+export const withChange = <T extends Item>(list: readonly T[], id: string, set: Partial<Omit<T, "id">>): T[] =>
+  list.map((x) => (x.id === id ? { ...x, ...set } : x));
 
 /** `id` put right before `next` (undefined: last); the same list when nothing moves. */
 export function movedBefore<T extends Item>(list: readonly T[], id: string, next: string | undefined): readonly T[] {

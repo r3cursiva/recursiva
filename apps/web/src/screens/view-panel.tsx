@@ -16,7 +16,14 @@ import { runQueryRows } from "@rsva/query";
 import { cleanName } from "@rsva/schema/models";
 import { plural } from "@rsva/schema/util";
 import { Button } from "@rsva/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@rsva/ui/components/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@rsva/ui/components/dropdown-menu";
 import { Input } from "@rsva/ui/components/input";
 import { Kbd, KeyHint } from "@rsva/ui/components/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@rsva/ui/components/popover";
@@ -54,10 +61,19 @@ export const ViewPanel = observer(function ViewPanel() {
   const meta = panel.meta;
   const [nameError, setNameError] = useState(false);
   const wsName = store.workspace?.name ?? "the workspace";
-  const matched = runQueryRows(listIssues(project?.id ?? null), list.filter, list.display, queryContext(project?.id ?? list.scope)).length;
+  const matched = runQueryRows(
+    listIssues(project?.id ?? null),
+    list.filter,
+    list.display,
+    queryContext(project?.id ?? list.scope),
+  ).length;
   // The projects the view would be a tab in: those its Project filter names ("is").
-  const named = (list.scope === WS_SCOPE ? (list.filter.project ?? []) : []).map((id) => store.projects.get(id)?.name).filter(Boolean);
-  const metaChanged = !!saved && (meta.name !== saved.name || meta.icon !== saved.icon || meta.shared !== saved.shared || meta.tab !== saved.tab);
+  const named = (list.scope === WS_SCOPE ? (list.filter.project ?? []) : [])
+    .map((id) => store.projects.get(id)?.name)
+    .filter(Boolean);
+  const metaChanged =
+    !!saved &&
+    (meta.name !== saved.name || meta.icon !== saved.icon || meta.shared !== saved.shared || meta.tab !== saved.tab);
   // Clear on All issues takes the filters only: Display has its own Reset.
   const dirty = builtIn ? list.filtered : list.edited || metaChanged;
 
@@ -67,8 +83,10 @@ export const ViewPanel = observer(function ViewPanel() {
       const mod = e.metaKey || e.ctrlKey;
       if (e.key === "Escape" && !e.defaultPrevented && !popupOpen()) viewPanel.close();
       else if (creating && mod && e.key === "Enter") submit();
-      else if (mod && e.key.toLowerCase() === "s" && e.shiftKey && !creating) viewPanel.create(list, project, saved ?? undefined);
-      else if (mod && e.key.toLowerCase() === "s" && !creating && !builtIn && editable && dirty) saveList(list, project);
+      else if (mod && e.key.toLowerCase() === "s" && e.shiftKey && !creating)
+        viewPanel.create(list, project, saved ?? undefined);
+      else if (mod && e.key.toLowerCase() === "s" && !creating && !builtIn && editable && dirty)
+        saveList(list, project);
       else if (mod && e.key.toLowerCase() === "s") {
         // Nothing to save here: no browser "save page" either.
       } else return;
@@ -84,7 +102,12 @@ export const ViewPanel = observer(function ViewPanel() {
     // Display in the header, beside the docked panel: the panel follows what they change, as with its own (PLNR-347,
     // RSVA-385); View toggles the panel itself. Capture: a screen may stop the press.
     const onPress = (e: PointerEvent) => {
-      if (e.target instanceof Element && !e.target.closest("[role=dialog], [data-view-panel-opener], [data-view-tools]") && !popupOpen()) viewPanel.close();
+      if (
+        e.target instanceof Element &&
+        !e.target.closest("[role=dialog], [data-view-panel-opener], [data-view-tools]") &&
+        !popupOpen()
+      )
+        viewPanel.close();
     };
     addEventListener("pointerdown", onPress, true);
     const offRoute = reaction(
@@ -103,7 +126,13 @@ export const ViewPanel = observer(function ViewPanel() {
   };
 
   const title = creating ? "New view" : builtIn ? "All issues" : "Edit view";
-  const sub = creating ? (panel.from?.saved ? `from ${panel.from.saved.name}` : "from what is on screen") : builtIn ? "changes here are temporary" : saved!.name;
+  const sub = creating
+    ? panel.from?.saved
+      ? `from ${panel.from.saved.name}`
+      : "from what is on screen"
+    : builtIn
+      ? "changes here are temporary"
+      : saved!.name;
   const saveAsNew = () => viewPanel.create(list, project, saved ?? undefined);
   return (
     <aside
@@ -113,7 +142,7 @@ export const ViewPanel = observer(function ViewPanel() {
       data-leaving={leaving || undefined}
       inert={leaving}
       onAnimationEnd={(e) => leaving && e.target === e.currentTarget && viewPanel.left()}
-      className="fixed inset-y-0 right-0 z-30 flex w-[min(var(--view-panel-width),100vw)] flex-col bg-panel shadow-pop dock:border-(length:--pane-edge) dock:shadow-none md:inset-y-(--pane-inset) md:right-(--pane-inset) md:overflow-clip md:rounded-(--pane-radius) md:border md:border-frame-line max-md:bottom-(--keyboard) max-md:pt-(--safe-top) max-md:shadow-none"
+      className="fixed inset-y-0 right-0 z-30 flex w-[min(var(--view-panel-width),100vw)] flex-col bg-panel shadow-pop md:inset-y-(--pane-inset) md:right-(--pane-inset) md:overflow-clip md:rounded-(--pane-radius) md:border md:border-frame-line max-md:bottom-(--keyboard) max-md:pt-(--safe-top) max-md:shadow-none dock:border-(length:--pane-edge) dock:shadow-none"
     >
       <header className="flex h-(--topbar) shrink-0 items-center gap-1 border-b pr-2 pl-4 max-md:h-13 max-md:pr-1">
         <span className="text-label font-semibold max-md:text-[16px]">{title}</span>
@@ -122,7 +151,12 @@ export const ViewPanel = observer(function ViewPanel() {
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button variant="ghost" size="icon" aria-label="More view actions" className="ml-auto border-0 text-ink-3 max-md:rounded-md transition-none active:scale-100!">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="More view actions"
+                  className="ml-auto border-0 text-ink-3 transition-none active:scale-100! max-md:rounded-md"
+                >
                   <DotsThreeIcon weight="bold" className="size-4 max-md:size-5" />
                 </Button>
               }
@@ -152,14 +186,25 @@ export const ViewPanel = observer(function ViewPanel() {
           </DropdownMenu>
         )}
         <Hint label={<KeyHint label="Close, keep changes" keys="Esc" />}>
-          <Button variant="ghost" size="icon" aria-label="Close panel, keep changes (Esc)" onClick={() => viewPanel.close()} className={cn("border-0 text-ink-3 max-md:rounded-md transition-none active:scale-100!", creating && "ml-auto")}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Close panel, keep changes (Esc)"
+            onClick={() => viewPanel.close()}
+            className={cn(
+              "border-0 text-ink-3 transition-none active:scale-100! max-md:rounded-md",
+              creating && "ml-auto",
+            )}
+          >
             <XIcon className="size-4 max-md:size-5" />
           </Button>
         </Hint>
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto">
         {builtIn ? (
-          <p className="m-0 border-b px-4 py-3 text-caption text-ink-2">All issues is built in, so changes here are temporary. Save them as a new view to keep them.</p>
+          <p className="m-0 border-b px-4 py-3 text-caption text-ink-2">
+            All issues is built in, so changes here are temporary. Save them as a new view to keep them.
+          </p>
         ) : (
           <div className="flex flex-col gap-1.5 border-b px-4 py-3">
             <div className="flex items-center gap-2">
@@ -194,30 +239,67 @@ export const ViewPanel = observer(function ViewPanel() {
                   onChange={(v) => viewPanel.setMeta({ shared: v === "everyone" })}
                   options={[
                     // Only its owner makes a view private: an admin's edit keeps someone else's shared view shared.
-                    { value: "me", label: "Only me", disabled: !editable || (!creating && saved!.ownerId !== store.me?.id) },
+                    {
+                      value: "me",
+                      label: "Only me",
+                      disabled: !editable || (!creating && saved!.ownerId !== store.me?.id),
+                    },
                     { value: "everyone", label: "Everyone", title: `Everyone in ${wsName}`, disabled: !editable },
                   ]}
                 />
               </FieldRow>
               <FieldRow label={named.length ? `Tab in ${named.join(", ")}` : "Project tab"}>
-                <Hint label={named.length === 0 ? "Add a Project filter with “is” to pick the projects it shows in." : named.length > 1 ? `One tab in each of these ${named.length} projects.` : `Next to All issues in ${named[0]}.`}>
+                <Hint
+                  label={
+                    named.length === 0
+                      ? "Add a Project filter with “is” to pick the projects it shows in."
+                      : named.length > 1
+                        ? `One tab in each of these ${named.length} projects.`
+                        : `Next to All issues in ${named[0]}.`
+                  }
+                >
                   <span className="flex">
-                    <Switch size="sm" aria-label="Show as a project tab" checked={meta.tab && named.length > 0} disabled={!editable || named.length === 0} onCheckedChange={(tab) => viewPanel.setMeta({ tab })} className="disabled:opacity-50" />
+                    <Switch
+                      size="sm"
+                      aria-label="Show as a project tab"
+                      checked={meta.tab && named.length > 0}
+                      disabled={!editable || named.length === 0}
+                      onCheckedChange={(tab) => viewPanel.setMeta({ tab })}
+                      className="disabled:opacity-50"
+                    />
                   </span>
                 </Hint>
               </FieldRow>
               <FieldRow label="In my favorites">
-                <Switch size="sm" checked={creating ? panel.pin : store.views.pinned(pinRef("view", saved!.id))} onCheckedChange={(on) => (creating ? viewPanel.setPin(on) : store.views.pin(pinRef("view", saved!.id), on))} />
+                <Switch
+                  size="sm"
+                  checked={creating ? panel.pin : store.views.pinned(pinRef("view", saved!.id))}
+                  onCheckedChange={(on) =>
+                    creating ? viewPanel.setPin(on) : store.views.pin(pinRef("view", saved!.id), on)
+                  }
+                />
               </FieldRow>
             </div>
-            {meta.shared && <span className="text-caption text-ink-3">Everyone in {wsName} can open it; you and admins change it.</span>}
+            {meta.shared && (
+              <span className="text-caption text-ink-3">
+                Everyone in {wsName} can open it; you and admins change it.
+              </span>
+            )}
           </Part>
         )}
       </div>
-      <footer className="flex shrink-0 items-center gap-2 border-t px-4 py-2.5 max-md:pb-[calc(10px+var(--safe-bottom))] in-[[data-keyboard]]:hidden">
+      <footer className="flex shrink-0 items-center gap-2 border-t px-4 py-2.5 in-[[data-keyboard]]:hidden max-md:pb-[calc(10px+var(--safe-bottom))]">
         <DisplayTool list={list} project={project} iconOnly />
         <span className="mr-auto min-w-0 truncate text-caption text-ink-2">
-          {creating ? "Not created yet" : builtIn ? (dirty ? "Filtered for now" : "No filters") : dirty ? "Changed, not saved" : "No changes"}
+          {creating
+            ? "Not created yet"
+            : builtIn
+              ? dirty
+                ? "Filtered for now"
+                : "No filters"
+              : dirty
+                ? "Changed, not saved"
+                : "No changes"}
         </span>
         {creating ? (
           <>
@@ -254,7 +336,8 @@ export const ViewPanel = observer(function ViewPanel() {
 
 /** A menu, select or popover the panel opened is open (portalled out of it), or Display's from the header: a press or Esc
  * closes that first, the panel stays. The trigger still says so while the key or press is handled. */
-const popupOpen = () => !!document.querySelector("[data-slot=view-panel] [aria-expanded=true], [data-display-tool][aria-expanded=true]");
+const popupOpen = () =>
+  !!document.querySelector("[data-slot=view-panel] [aria-expanded=true], [data-display-tool][aria-expanded=true]");
 
 /** The view's icon, a button that opens the icons to pick from. */
 const IconPicker = observer(function IconPicker({ disabled }: { disabled: boolean }) {
@@ -265,7 +348,13 @@ const IconPicker = observer(function IconPicker({ disabled }: { disabled: boolea
       <PopoverTrigger
         disabled={disabled}
         aria-label={`Icon: ${VIEW_ICON[icon].label}`}
-        render={<Button variant="outline" size="icon-lg" className="shrink-0 bg-field transition-none active:scale-100! max-md:size-11" />}
+        render={
+          <Button
+            variant="outline"
+            size="icon-lg"
+            className="shrink-0 bg-field transition-none active:scale-100! max-md:size-11"
+          />
+        }
       >
         <ViewIconGlyph name={icon} className="size-4 text-ink max-md:size-5" />
       </PopoverTrigger>

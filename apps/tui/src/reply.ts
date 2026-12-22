@@ -32,7 +32,10 @@ export function bodyOf(text: string, users: Iterable<User>): string {
   // The longest first: one address that ends another is not taken for it.
   for (const u of mentionCandidates(users, "").sort((a, b) => b.email.length - a.email.length)) {
     const label = u.name.replace(/[[\]]/g, "") || u.email;
-    out = out.replace(new RegExp(`(^|\\s)@${escape(u.email)}(?![\\w.@-]*[\\w@-])`, "gi"), (_, before: string) => `${before}[@${label}](mention:${u.id})`);
+    out = out.replace(
+      new RegExp(`(^|\\s)@${escape(u.email)}(?![\\w.@-]*[\\w@-])`, "gi"),
+      (_, before: string) => `${before}[@${label}](mention:${u.id})`,
+    );
   }
   return out;
 }

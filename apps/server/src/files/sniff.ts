@@ -34,7 +34,7 @@ function gifSize(b: Buffer): { width: number; height: number } | null {
     return i + 1;
   };
   let frames = 0;
-  for (let i = 13 + colours(b[10]!); i < b.length; ) {
+  for (let i = 13 + colours(b[10]!); i < b.length;) {
     if (b[i] === 0x21) i = skip(i + 2);
     else if (b[i] === 0x2c && i + 10 <= b.length) {
       width = Math.max(width, b.readUInt16LE(i + 1) + b.readUInt16LE(i + 5));
@@ -56,15 +56,17 @@ function gifSize(b: Buffer): { width: number; height: number } | null {
  */
 function avifSize(b: Buffer, from = 0, to = b.length, depth = 0): { width: number; height: number } | null {
   let best: { width: number; height: number } | null = null;
-  for (let i = from; i + 8 <= to; ) {
+  for (let i = from; i + 8 <= to;) {
     const len = b.readUInt32BE(i);
     const end = len === 0 ? to : len === 1 ? Infinity : i + len;
     if (end < i + 8 || len === 1) break;
     const type = b.toString("latin1", i + 4, i + 8);
     const inside = type === "meta" ? i + 12 : i + 8;
     let found: { width: number; height: number } | null = null;
-    if (type === "ispe" && i + 20 <= b.length) found = { width: b.readUInt32BE(i + 12), height: b.readUInt32BE(i + 16) };
-    else if ((type === "meta" || type === "iprp" || type === "ipco") && depth < 4) found = avifSize(b, inside, Math.min(end, b.length), depth + 1);
+    if (type === "ispe" && i + 20 <= b.length)
+      found = { width: b.readUInt32BE(i + 12), height: b.readUInt32BE(i + 16) };
+    else if ((type === "meta" || type === "iprp" || type === "ipco") && depth < 4)
+      found = avifSize(b, inside, Math.min(end, b.length), depth + 1);
     if (found && (!best || found.width * found.height > best.width * best.height)) best = found;
     i = end;
   }
@@ -110,7 +112,7 @@ export function imageSize(b: Buffer): { width: number; height: number } | null {
       // one SOF (SOF0–SOF15 but DHT, JPG and DAC, which share the range). Anything else is refused, not skipped: a marker
       // without a length (RST0 here, which libjpeg passes over) would shift this walk onto bytes the decoder never reads.
       let size: { width: number; height: number } | null = null;
-      for (let i = 2; ; ) {
+      for (let i = 2; ;) {
         if (i + 4 > b.length || b[i] !== 0xff) return null;
         const marker = b[i + 1]!;
         if (marker === 0xff) {
@@ -158,7 +160,9 @@ export function fileType(head: Buffer, contentType: string | undefined): string 
   const image = sniffImage(head);
   if (image) {
     const size = imageSize(head);
-    return size && size.width * size.height > 0 && size.width * size.height <= IMAGE_PIXELS_MAX ? image : "application/octet-stream";
+    return size && size.width * size.height > 0 && size.width * size.height <= IMAGE_PIXELS_MAX
+      ? image
+      : "application/octet-stream";
   }
   const declared = declaredType(contentType);
   return declared && !IMAGE_TYPES.has(declared) ? declared : "application/octet-stream";

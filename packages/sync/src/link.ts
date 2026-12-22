@@ -91,7 +91,13 @@ export class Link {
   private readonly host: LinkHost;
 
   /** `open` makes the socket: a WebSocket, or in a tab that is not the leader, the leader through the channel (tabs.ts). */
-  constructor(url: string, open: ((url: string) => SocketLike) | undefined, times: Partial<LinkTimes> | undefined, backoff: readonly [number, number], host: LinkHost) {
+  constructor(
+    url: string,
+    open: ((url: string) => SocketLike) | undefined,
+    times: Partial<LinkTimes> | undefined,
+    backoff: readonly [number, number],
+    host: LinkHost,
+  ) {
     this.url = url;
     this.open = open;
     this.times = { ...DEFAULT_LINK, ...times };
@@ -239,7 +245,8 @@ export class Link {
     const left = this.socket?.bufferedAmount ?? 0;
     const moving = left > 0 && left < this.buffered;
     this.buffered = left;
-    if (moving || (!this.host.caughtUp && ++this.waits < CATCH_UP_PATIENCE)) this.pongTimer = setTimeout(() => this.noPong(), this.times.pong);
+    if (moving || (!this.host.caughtUp && ++this.waits < CATCH_UP_PATIENCE))
+      this.pongTimer = setTimeout(() => this.noPong(), this.times.pong);
     else this.lost();
   }
 

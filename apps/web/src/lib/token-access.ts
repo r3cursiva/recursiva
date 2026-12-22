@@ -20,7 +20,11 @@ export function startAccess(t: Pick<ApiTokenView, "scope" | "grants">, holder: H
 /** The access after picking another scope: Custom keeps what the token reached, so switching from Write narrows nothing. */
 export function changeScope(value: TokenAccess, scope: TokenAccess["scope"], holder: Holder): TokenAccess {
   if (scope !== "custom") return { scope };
-  return { scope, grants: value.scope === "custom" ? (value.grants ?? []) : [...tokenReach(value.scope, [], holder.role, holder.rights)] };
+  return {
+    scope,
+    grants:
+      value.scope === "custom" ? (value.grants ?? []) : [...tokenReach(value.scope, [], holder.role, holder.rights)],
+  };
 }
 
 /** The access chosen, as the server takes it; custom with nothing picked is not ready to send. */

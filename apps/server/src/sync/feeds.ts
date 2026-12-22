@@ -42,7 +42,11 @@ const sizes = (tx: Tx, workspaceId: string, ids: string[] | undefined) =>
     .limit(CANDIDATES);
 
 /** The activity of `ids`, or of the most recently updated issues when omitted, counted against the reader's budget. */
-export function readFeeds(userId: string, workspaceId: string, ids: string[] | undefined): Promise<IssueFeeds | null | "rate_limited"> {
+export function readFeeds(
+  userId: string,
+  workspaceId: string,
+  ids: string[] | undefined,
+): Promise<IssueFeeds | null | "rate_limited"> {
   return metered(userId, FEEDS_BYTES * 2, () =>
     db.transaction(
       async (tx): Promise<IssueFeeds> => {
@@ -59,12 +63,33 @@ export function readFeeds(userId: string, workspaceId: string, ids: string[] | u
         if (!picked.length) return { s: w!.s, feeds: [] };
         const [log, comments, reactions, github, docs] = await Promise.all([
           tx.select(ENTRY_COLUMNS).from(syncAction).where(entriesOf(picked, workspaceId)).orderBy(asc(syncAction.id)),
-          tx.select(ISSUE_MODEL_COLUMNS.Comment).from(comment).where(inArray(comment.issueId, picked)).orderBy(asc(comment.createdAt)),
-          tx.select(ISSUE_MODEL_COLUMNS.Reaction).from(reaction).where(inArray(reaction.issueId, picked)).orderBy(asc(reaction.createdAt)),
+          tx
+            .select(ISSUE_MODEL_COLUMNS.Comment)
+            .from(comment)
+            .where(inArray(comment.issueId, picked))
+            .orderBy(asc(comment.createdAt)),
+          tx
+            .select(ISSUE_MODEL_COLUMNS.Reaction)
+            .from(reaction)
+            .where(inArray(reaction.issueId, picked))
+            .orderBy(asc(reaction.createdAt)),
           issueLinks(tx, picked),
           tx.select(ISSUE_MODEL_COLUMNS.Document).from(document).where(inArray(document.id, picked)),
         ]);
-        const by = new Map(picked.map((id) => [id, { id, s: w!.s, history: [], comments: [], reactions: [], github: [], doc: null } as IssueFeeds["feeds"][number]]));
+        const by = new Map(
+          picked.map((id) => [
+            id,
+            {
+              id,
+              s: w!.s,
+              history: [],
+              comments: [],
+              reactions: [],
+              github: [],
+              doc: null,
+            } as IssueFeeds["feeds"][number],
+          ]),
+        );
         for (const e of log) {
           const entry = toEntry(e);
           if (entry) by.get(e.mid)!.history.push(entry);

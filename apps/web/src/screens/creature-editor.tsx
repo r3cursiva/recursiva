@@ -8,7 +8,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Slider } from "@rsva/ui/components/slider";
 import { CreatureAvatar } from "@rsva/ui/components/user-avatar";
 import { TONES_BY_HUE } from "@rsva/display/avatar";
-import { CREATURE_FIELDS, creatureOfName, decodeCreature, encodeCreature, randomCreature, type Creature } from "@rsva/ui/lib/creature";
+import {
+  CREATURE_FIELDS,
+  creatureOfName,
+  decodeCreature,
+  encodeCreature,
+  randomCreature,
+  type Creature,
+} from "@rsva/ui/lib/creature";
 import { seeded } from "@rsva/schema/util";
 import { cn } from "@rsva/ui/lib/utils";
 import { when } from "mobx";
@@ -33,7 +40,15 @@ const LABELS: Record<(typeof CREATURE_FIELDS)[number]["key"], string> = {
   mood: "Mood",
 };
 
-export function CreatureEditor({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => Promise<void> }) {
+export function CreatureEditor({
+  open,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
   const me = store.me!;
   const own = creatureOfName(me.name);
   const [creature, setCreature] = useState<Creature>(() => (me.avatar && decodeCreature(me.avatar)) || own);
@@ -41,7 +56,8 @@ export function CreatureEditor({ open, onClose, onSaved }: { open: boolean; onCl
   const fromName = encodeCreature(creature) === encodeCreature(own);
 
   const set = <K extends keyof Creature>(key: K, value: Creature[K]) => setCreature((c) => ({ ...c, [key]: value }));
-  const shuffle = () => setCreature((c) => randomCreature(seeded(crypto.getRandomValues(new Uint32Array(1))[0]!), c.tone));
+  const shuffle = () =>
+    setCreature((c) => randomCreature(seeded(crypto.getRandomValues(new Uint32Array(1))[0]!), c.tone));
 
   const save = () =>
     run(async () => {
@@ -59,7 +75,9 @@ export function CreatureEditor({ open, onClose, onSaved }: { open: boolean; onCl
       <DialogContent className="gap-3.5 sm:max-w-[440px]">
         <DialogHeader>
           <DialogTitle>Your creature</DialogTitle>
-          <DialogDescription>Drawn when there is no picture.{me.picture && " Saving it takes your picture away."}</DialogDescription>
+          <DialogDescription>
+            Drawn when there is no picture.{me.picture && " Saving it takes your picture away."}
+          </DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-4">
           <CreatureAvatar creature={creature} className="size-28" />

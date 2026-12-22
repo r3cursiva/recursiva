@@ -1,20 +1,40 @@
 // Issues' activity kept on disk (PLNR-80): opening an issue needs no request while its copy is up to date.
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import type { Action, IssueFeeds, IssueHistory, KeptFeed } from "@rsva/protocol";
 import type { Comment, GithubLink } from "@rsva/schema/models";
-import { harness, ISSUE, ME, online, reopened, snapshot, until, type Harness } from "./fake.ts";
+import { harness, ISSUE, ME, online, reopened, snapshot, subscribed, until, type Harness } from "./fake.ts";
 
 const [A] = ISSUE;
 const T0 = "2026-10-30T10:00:00.000Z";
 const CID = "00000000-0000-7000-8000-000000000f01";
 const LINK = "00000000-0000-7000-8000-000000000f02";
-const comment = (id: string, body: string): Comment => ({ id, issueId: A, parentId: null, authorId: ME, body, createdAt: T0, editedAt: null, deletedAt: null, via: null });
-const kept = (id: string, s: number, over: Partial<IssueHistory> = {}): KeptFeed => ({ id, s, history: [], comments: [], reactions: [], github: [], doc: null, ...over });
+const comment = (id: string, body: string): Comment => ({
+  id,
+  issueId: A,
+  parentId: null,
+  authorId: ME,
+  body,
+  createdAt: T0,
+  editedAt: null,
+  deletedAt: null,
+  via: null,
+});
+const kept = (id: string, s: number, over: Partial<IssueHistory> = {}): KeptFeed => ({
+  id,
+  s,
+  history: [],
+  comments: [],
+  reactions: [],
+  github: [],
+  doc: null,
+  ...over,
+});
 const said = (id: number, row: Comment): Action => ({ id, m: "Comment", mid: row.id, a: "I", d: { ...row }, by: ME });
 const historyRequests = (h: Harness) => h.requests.filter((u) => u.includes("/sync/history/")).length;
 
-const answer = (s: number, ...feeds: KeptFeed[]) => (): IssueFeeds => ({ s, feeds });
+const answer =
+  (s: number, ...feeds: KeptFeed[]) =>
+  (): IssueFeeds => ({ s, feeds });
 /** Time for an answer to reach IndexedDB. */
 const settle = () => new Promise((r) => setTimeout(r, 15));
 
@@ -39,46 +59,71 @@ async function filled(...feeds: KeptFeed[]) {
 test("after the first fill an issue opens from disk: no request", async () => {
   const h = await filled(kept(A, 10, { comments: [comment(CID, "kept")] }));
   const feed = h.store.feed(A);
-  assert.equal(feed.status, "loading");
+  expect(feed.status).toBe("loading");
   await until(() => feed.status === "ready", "feed");
-  assert.deepEqual(feed.threads.map((t) => t.comment.body), ["kept"]);
-  assert.equal(historyRequests(h), 0);
+  expect(feed.threads.map((t) => t.comment.body)).toStrictEqual(["kept"]);
+  expect(historyRequests(h)).toBe(0);
   h.store.dispose();
 });
 
 test("the first fill asks for everything, the next ones only for what changed", async () => {
   const h = await filled(kept(A, 10));
-  assert.deepEqual(h.fills, [undefined]);
+  expect(h.fills).toStrictEqual([undefined]);
   h.feeds = answer(11, kept(A, 11, { comments: [comment(CID, "new")] }));
   h.socket().push({ t: "d", a: [said(11, comment(CID, "new"))] });
   h.socket().hello();
   await until(() => h.fills.length === 2, "second fill");
-  assert.deepEqual(h.fills[1], [A]);
+  expect(h.fills[1]).toStrictEqual([A]);
   await until(() => fillOver(h), "second fill on disk");
   h.socket().hello();
   await settle();
-  assert.equal(h.fills.length, 2, "nothing changed since: no request");
+  expect(h.fills.length, "nothing changed since: no request").toBe(2);
   const feed = h.store.feed(A);
   await until(() => feed.status === "ready", "feed");
-  assert.deepEqual(feed.threads.map((t) => t.comment.body), ["new"]);
-  assert.equal(historyRequests(h), 0);
+  expect(feed.threads.map((t) => t.comment.body)).toStrictEqual(["new"]);
+  expect(historyRequests(h)).toBe(0);
   h.store.dispose();
 });
 
 test("a copy brings the issue's GitHub links, and a change to a link makes it stale", async () => {
   const link: GithubLink = {
-    id: LINK, issueId: A, kind: "pull", repo: "acme/planner", number: 7, sha: null, title: "Open faster", state: "open", head: "plnr-80", base: "main", review: "required", checks: "run", failing: 0,
-    author: "robin", authorBot: false, at: T0, closing: true,
+    id: LINK,
+    issueId: A,
+    kind: "pull",
+    repo: "acme/planner",
+    number: 7,
+    sha: null,
+    title: "Open faster",
+    state: "open",
+    head: "plnr-80",
+    base: "main",
+    review: "required",
+    checks: "run",
+    failing: 0,
+    author: "robin",
+    authorBot: false,
+    at: T0,
+    closing: true,
   };
   const h = await filled(kept(A, 10, { github: [link] }));
   const feed = h.store.feed(A);
   await until(() => feed.status === "ready", "feed");
-  assert.deepEqual(h.store.githubOf(A).map((l) => l.number), [7]);
-  assert.equal(historyRequests(h), 0);
-  h.socket().push({ t: "d", a: [{ id: 11, m: "GithubLink", mid: LINK, a: "U", d: { issueId: A, checks: "pass" }, by: ME }] });
-  assert.equal(h.store.githubOf(A)[0]!.checks, "pass");
+  expect(h.store.githubOf(A).map((l) => l.number)).toStrictEqual([7]);
+  expect(historyRequests(h)).toBe(0);
+  h.socket().push({
+    t: "d",
+    a: [{ id: 11, m: "GithubLink", mid: LINK, a: "U", d: { issueId: A, checks: "pass" }, by: ME }],
+  });
+  expect(h.store.githubOf(A)[0]!.checks).toBe("pass");
   const again = await reopened(h);
-  again.history.set(A, { s: 11, history: [], comments: [], reactions: [], github: [{ ...link, checks: "pass" }], doc: null });
+  again.history.set(A, {
+    s: 11,
+    history: [],
+    comments: [],
+    reactions: [],
+    github: [{ ...link, checks: "pass" }],
+    doc: null,
+  });
   const copy = again.store.feed(A);
   await until(() => historyRequests(again) === 1, "the stale copy is read again");
   await until(() => copy.status === "ready" && again.store.githubOf(A)[0]?.checks === "pass", "fresh link");
@@ -90,14 +135,13 @@ test("before the catch-up a copy shows and is read-only: only `caught-up` vouche
   const again = await reopened(h);
   const feed = again.store.feed(A);
   await until(() => feed.status === "ready", "feed");
-  assert.equal(feed.behind, true, "offline, or on the way: someone may have saved a description meanwhile");
-  assert.deepEqual(feed.threads.map((t) => t.comment.body), ["kept"]);
-  again.socket().hello();
-  await until(() => again.socket().frames("sub").length > 0, "sub");
-  assert.equal(feed.behind, true, "subscribed is not caught up");
+  expect(feed.behind, "offline, or on the way: someone may have saved a description meanwhile").toBe(true);
+  expect(feed.threads.map((t) => t.comment.body)).toStrictEqual(["kept"]);
+  await subscribed(again);
+  expect(feed.behind, "subscribed is not caught up").toBe(true);
   again.socket().push({ t: "caught-up" });
-  assert.equal(feed.behind, false);
-  assert.equal(historyRequests(again), 0);
+  expect(feed.behind).toBe(false);
+  expect(historyRequests(again)).toBe(0);
   again.store.dispose();
 });
 
@@ -107,11 +151,22 @@ test("what the catch-up brought makes the copy stale, and it is read again befor
   const feed = again.store.feed(A);
   await until(() => feed.status === "ready", "feed");
   again.history.set(A, { s: 11, history: [], comments: [], reactions: [], github: [], doc: null });
-  again.socket().hello();
-  await until(() => again.socket().frames("sub").length > 0, "sub");
-  again.socket().push({ t: "d", a: [{ id: 11, m: "Document", mid: A, a: "U", d: { issueId: A, doc: { type: "doc", content: [] }, updatedAt: T0 }, by: ME }] });
+  await subscribed(again);
+  again.socket().push({
+    t: "d",
+    a: [
+      {
+        id: 11,
+        m: "Document",
+        mid: A,
+        a: "U",
+        d: { issueId: A, doc: { type: "doc", content: [] }, updatedAt: T0 },
+        by: ME,
+      },
+    ],
+  });
   again.socket().push({ t: "caught-up" });
-  assert.equal(feed.behind, true);
+  expect(feed.behind).toBe(true);
   await until(() => historyRequests(again) === 1, "the reload");
   await until(() => !feed.behind, "fresh");
   again.store.dispose();
@@ -122,10 +177,10 @@ test("a gap in the log takes the vouching back until the new `sub` is answered",
   h.socket().push({ t: "d", a: [said(20, comment(CID, "past a gap"))] });
   const feed = h.store.feed(A);
   await until(() => feed.status === "ready", "feed");
-  assert.equal(feed.behind, true);
-  assert.equal(h.socket().frames("sub").length, 2);
+  expect(feed.behind).toBe(true);
+  expect(h.socket().frames("sub").length).toBe(2);
   h.socket().push({ t: "caught-up" });
-  assert.equal(feed.behind, false);
+  expect(feed.behind).toBe(false);
   h.store.dispose();
 });
 
@@ -144,7 +199,7 @@ test("while a resync loads its snapshot deltas are dropped, so a copy opened the
   await settle();
   const feed = h.store.feed(A);
   await until(() => feed.status === "ready", "feed");
-  assert.equal(feed.behind, true);
+  expect(feed.behind).toBe(true);
   release();
   h.store.dispose();
 });
@@ -152,8 +207,7 @@ test("while a resync loads its snapshot deltas are dropped, so a copy opened the
 test("a reload that fails after `caught-up` is tried again with no render asking", async () => {
   const h = await filled(kept(A, 10, { comments: [comment(CID, "old")] }));
   const again = await reopened(h);
-  again.socket().hello();
-  await until(() => again.socket().frames("sub").length > 0, "sub");
+  await subscribed(again);
   again.socket().push({ t: "d", a: [said(11, comment(CID, "old"))] });
   let fail = () => {};
   again.history.set(A, new Promise((_, no) => (fail = () => no(new Error("down")))));
@@ -164,7 +218,7 @@ test("a reload that fails after `caught-up` is tried again with no render asking
   fail();
   await new Promise((r) => setTimeout(r, 5100));
   await until(() => !feed.behind, "the second try");
-  assert.equal(historyRequests(again), 2);
+  expect(historyRequests(again)).toBe(2);
   again.store.dispose();
 });
 
@@ -172,14 +226,24 @@ test("a lost connection does not take an open description away", async () => {
   const h = await filled(kept(A, 10));
   const feed = h.store.feed(A);
   await until(() => feed.status === "ready", "feed");
-  assert.equal(feed.behind, false);
+  expect(feed.behind).toBe(false);
   h.socket().closeBy(1006);
-  assert.equal(feed.behind, false);
+  expect(feed.behind).toBe(false);
   h.store.dispose();
 });
 
 for (const [name, action] of [
-  ["a reaction", { id: 11, m: "Reaction", mid: CID, a: "I", d: { id: CID, issueId: A, commentId: null, emoji: "+1", userId: ME, createdAt: T0 }, by: ME }],
+  [
+    "a reaction",
+    {
+      id: 11,
+      m: "Reaction",
+      mid: CID,
+      a: "I",
+      d: { id: CID, issueId: A, commentId: null, emoji: "+1", userId: ME, createdAt: T0 },
+      by: ME,
+    },
+  ],
   ["a removed reaction", { id: 11, m: "Reaction", mid: CID, a: "D", d: { issueId: A }, by: ME }],
   ["an edited comment", { id: 11, m: "Comment", mid: CID, a: "U", d: { issueId: A, body: "edited" }, by: ME }],
   ["a description", { id: 11, m: "Document", mid: A, a: "U", d: { issueId: A, updatedAt: T0 }, by: ME }],
@@ -220,9 +284,8 @@ const showsFresh = async (h: Harness) => {
 
 test("what changed while the tab was closed is known from the catch-up", async () => {
   const again = await reloaded(await filled(kept(A, 10, { comments: [comment(CID, "old")] })));
-  again.socket().hello();
-  await until(() => again.socket().frames("sub").length > 0, "sub");
-  assert.equal(again.socket().frames("sub")[0]!.s, 10);
+  await subscribed(again);
+  expect(again.socket().frames("sub")[0]!.s).toBe(10);
   again.socket().push({ t: "d", a: [said(11, comment(CID, "old"))] });
   await showsFresh(again);
 });
@@ -240,7 +303,7 @@ test("a delta that lands during the read of IndexedDB is not lost", async () => 
   h.socket().push({ t: "d", a: [said(11, comment(CID, "live"))] });
   h.history.set(A, { s: 11, history: [], comments: [comment(CID, "live")], reactions: [], github: [], doc: null });
   await until(() => feed.status === "ready", "feed");
-  assert.deepEqual(feed.threads.map((t) => t.comment.body), ["live"]);
+  expect(feed.threads.map((t) => t.comment.body)).toStrictEqual(["live"]);
   h.store.dispose();
 });
 
@@ -253,8 +316,8 @@ test("an opened issue's answer is kept: closing and opening it again sends nothi
   const before = historyRequests(again);
   const same = again.store.feed(A);
   await until(() => same.status === "ready", "feed");
-  assert.deepEqual(same.threads.map((t) => t.comment.body), ["read"]);
-  assert.equal(historyRequests(again), before);
+  expect(same.threads.map((t) => t.comment.body)).toStrictEqual(["read"]);
+  expect(historyRequests(again)).toBe(before);
   again.store.dispose();
 });
 
@@ -268,8 +331,8 @@ test("an issue the fill does not return loses its copy and loads when opened", a
   h.history.set(A, { s: 11, history: [], comments: [], reactions: [], github: [], doc: null });
   const feed = h.store.feed(A);
   await until(() => feed.status === "ready", "feed");
-  assert.equal(feed.threads.length, 0);
-  assert.equal(historyRequests(h), 1);
+  expect(feed.threads.length).toBe(0);
+  expect(historyRequests(h)).toBe(1);
   h.store.dispose();
 });
 
@@ -280,7 +343,7 @@ test("a new snapshot vouches for nothing on disk: everything is fetched again", 
   const n = h.fills.length;
   h.socket().push({ t: "resync" });
   await until(() => h.fills.length > n, "fill after resync");
-  assert.equal(h.fills.at(-1), undefined);
+  expect(h.fills.at(-1)).toBe(undefined);
   h.store.dispose();
 });
 
@@ -299,11 +362,11 @@ test("a fill overtaken by a new snapshot vouches for nothing, and a new one foll
   h.history.set(A, { s: 50, history: [], comments: [comment(CID, "server")], reactions: [], github: [], doc: null });
   release({ s: 11, feeds: [kept(A, 11, { comments: [comment(CID, "before")] })] });
   await until(() => h.fills.length === 3, "the fill after the snapshot");
-  assert.equal(h.fills[2], undefined, "all of it");
+  expect(h.fills[2], "all of it").toBe(undefined);
   await until(() => fillOver(h), "the fill after the snapshot on disk");
   const feed = h.store.feed(A);
   await until(() => feed.status === "ready", "feed");
-  assert.deepEqual(feed.threads.map((t) => t.comment.body), ["after"]);
+  expect(feed.threads.map((t) => t.comment.body)).toStrictEqual(["after"]);
   h.store.dispose();
 });
 
@@ -324,11 +387,13 @@ test("a first fill that lands late does not put an older copy over an opened iss
   const again = await reopened(h);
   const same = again.store.feed(A);
   await until(() => same.status === "ready", "feed");
-  assert.deepEqual(same.threads.map((t) => t.comment.body), ["new"]);
+  expect(same.threads.map((t) => t.comment.body)).toStrictEqual(["new"]);
   again.store.dispose();
 });
 
-const down = { then: (_: unknown, no: (e: Error) => void) => no(new Error("down")) } as unknown as Promise<IssueHistory>;
+const down = {
+  then: (_: unknown, no: (e: Error) => void) => no(new Error("down")),
+} as unknown as Promise<IssueHistory>;
 
 test("a copy behind stays read-only and live when its reload fails, and is read again on the next connection", async () => {
   const h = await filled(kept(A, 10, { comments: [comment(CID, "old")] }));
@@ -337,16 +402,16 @@ test("a copy behind stays read-only and live when its reload fails, and is read 
   const feed = h.store.feed(A);
   await until(() => historyRequests(h) === 1, "failed reload");
   await settle();
-  assert.equal(feed.status, "ready");
-  assert.equal(feed.behind, true);
+  expect(feed.status).toBe("ready");
+  expect(feed.behind).toBe(true);
   const second = "00000000-0000-7000-8000-000000000f02";
   h.socket().push({ t: "d", a: [said(12, comment(second, "still live"))] });
-  assert.deepEqual(feed.threads.map((t) => t.comment.body), ["old", "still live"]);
+  expect(feed.threads.map((t) => t.comment.body)).toStrictEqual(["old", "still live"]);
   h.history.set(A, { s: 12, history: [], comments: [comment(CID, "fresh")], reactions: [], github: [], doc: null });
   h.socket().hello();
   h.socket().push({ t: "caught-up" });
   await until(() => feed.threads[0]?.comment.body === "fresh", "reload");
-  assert.equal(feed.behind, false);
+  expect(feed.behind).toBe(false);
   h.store.dispose();
 });
 
@@ -361,7 +426,7 @@ test("a delta during a failed reload is not lost", async () => {
   h.socket().push({ t: "d", a: [said(12, comment(second, "meanwhile"))] });
   fail();
   await until(() => feed.threads.length === 2, "the delta");
-  assert.equal(feed.threads[1]!.comment.body, "meanwhile");
+  expect(feed.threads[1]!.comment.body).toBe("meanwhile");
   h.store.dispose();
 });
 
@@ -371,7 +436,7 @@ test("a lost IndexedDB connection falls back to the server", async () => {
   h.history.set(A, { s: 10, history: [], comments: [comment(CID, "server")], reactions: [], github: [], doc: null });
   const feed = h.store.feed(A);
   await until(() => feed.status === "ready", "feed");
-  assert.deepEqual(feed.threads.map((t) => t.comment.body), ["server"]);
+  expect(feed.threads.map((t) => t.comment.body)).toStrictEqual(["server"]);
   h.store.dispose();
 });
 
@@ -380,8 +445,8 @@ test("before the first fill an issue opens from the server, as it always did", a
   h.history.set(A, { s: 10, history: [], comments: [comment(CID, "x")], reactions: [], github: [], doc: null });
   const feed = h.store.feed(A);
   await until(() => feed.status === "ready", "feed");
-  assert.equal(historyRequests(h), 1);
-  assert.equal(h.fills.length, 0);
+  expect(historyRequests(h)).toBe(1);
+  expect(h.fills.length).toBe(0);
   h.store.dispose();
 });
 
@@ -390,6 +455,6 @@ test("without storage nothing is fetched to keep", async () => {
   await h.store.start();
   h.socket().hello();
   await settle();
-  assert.equal(h.fills.length, 0);
+  expect(h.fills.length).toBe(0);
   h.store.dispose();
 });

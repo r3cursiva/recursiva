@@ -3,7 +3,14 @@
 // built-in template (lib/home.ts). E opens Customize: the library or a widget's settings beside the grid, each widget with a grip to drag,
 // its width, settings and remove; Cancel drops the draft, Save writes the project’s home and Save as default the default of every project. On a phone the grid is one column (two for
 // counts) and the panel goes under it.
-import { ArrowSquareOutIcon, CaretLeftIcon, CaretRightIcon, PlusIcon, SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react";
+import {
+  ArrowSquareOutIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { HOME_WIDTHS, HOME_WIDGETS_MAX, widgetTitle, type HomeWidget } from "@rsva/protocol/home";
 import type { Project } from "@rsva/schema/models";
 import { Button } from "@rsva/ui/components/button";
@@ -121,7 +128,11 @@ export const ProjectHome = observer(function ProjectHome({ ws, project }: { ws: 
       </ProjectHeader>
       <div className="flex min-h-0 flex-1 max-md:flex-col">
         <main aria-label="Home" className="@container/home min-h-0 flex-1 overflow-auto p-2.5 pb-4 max-md:pb-24">
-          <div className="grid grid-flow-dense grid-cols-12 items-stretch gap-2" onDragOver={(ev) => drag && ev.preventDefault()} onDrop={onDrop}>
+          <div
+            className="grid grid-flow-dense grid-cols-12 items-stretch gap-2"
+            onDragOver={(ev) => drag && ev.preventDefault()}
+            onDrop={onDrop}
+          >
             {widgets.map((w, i) => (
               <Widget
                 key={w.id}
@@ -150,11 +161,18 @@ export const ProjectHome = observer(function ProjectHome({ ws, project }: { ws: 
               </button>
             )}
             {!editing && widgets.length === 0 && (
-              <p className="col-span-12 px-2 py-6 text-[13px] text-ink-3">This home has no widgets. Press E to add some.</p>
+              <p className="col-span-12 px-2 py-6 text-[13px] text-ink-3">
+                This home has no widgets. Press E to add some.
+              </p>
             )}
           </div>
         </main>
-        {editing && (selected ? <WidgetSettings key={selected.id} project={project} w={selected} /> : <HomeLibrary project={project} />)}
+        {editing &&
+          (selected ? (
+            <WidgetSettings key={selected.id} project={project} w={selected} />
+          ) : (
+            <HomeLibrary project={project} />
+          ))}
       </div>
     </div>
   );
@@ -169,7 +187,8 @@ function useRowKeys(): (e: KeyboardEvent) => boolean {
   const selected = useRef<HTMLElement | null>(null);
   return (e) => {
     const key = normKey(e);
-    if (walkRows([...document.querySelectorAll<HTMLElement>("main[aria-label=Home] [data-home-row]")], selected, key)) return true;
+    if (walkRows([...document.querySelectorAll<HTMLElement>("main[aria-label=Home] [data-home-row]")], selected, key))
+      return true;
     const row = selected.current;
     const picker = row && !e.shiftKey && PICKER_KEYS[key];
     if (!picker) return false;
@@ -195,7 +214,19 @@ interface WidgetProps {
 
 const iconButton = "pointer-coarse:size-11";
 
-const Widget = observer(function Widget({ ws, project, w, editing, first, last, drop, dragging, onDragStart, onDragEnd, onDragOver }: WidgetProps) {
+const Widget = observer(function Widget({
+  ws,
+  project,
+  w,
+  editing,
+  first,
+  last,
+  drop,
+  dragging,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+}: WidgetProps) {
   const e = homeEditor;
   const [armed, setArmed] = useState(false);
   const selected = editing && e.selected === w.id;
@@ -223,10 +254,18 @@ const Widget = observer(function Widget({ ws, project, w, editing, first, last, 
         editing && "border-[1.5px] border-dashed border-rule-strong bg-ground hover:border-ink-3",
         selected && "border-solid border-ink bg-panel shadow-lg",
         dragging && "opacity-40",
-        e.fresh === w.id && "animate-in fade-in zoom-in-95 duration-300",
+        e.fresh === w.id && "animate-in duration-300 zoom-in-95 fade-in",
       )}
     >
-      {drop && <span aria-hidden className={cn("absolute inset-y-2 z-10 w-0.5 rounded-full bg-primary", drop === "before" ? "-left-[5px]" : "-right-[5px]")} />}
+      {drop && (
+        <span
+          aria-hidden
+          className={cn(
+            "absolute inset-y-2 z-10 w-0.5 rounded-full bg-primary",
+            drop === "before" ? "-left-[5px]" : "-right-[5px]",
+          )}
+        />
+      )}
       <header className={cn("flex min-h-[38px] items-center gap-2 pt-1 pr-1.5", editing ? "pl-2" : "pl-3.5")}>
         {editing && (
           <span
@@ -239,28 +278,69 @@ const Widget = observer(function Widget({ ws, project, w, editing, first, last, 
         )}
         <h2 className="flex min-w-0 items-baseline gap-2 text-[13px] font-semibold whitespace-nowrap">
           <span className="truncate">{title}</span>
-          {count && <span className={cn("font-mono text-[11px] font-normal", count.signal ? "font-medium text-signal-text" : "text-ink-3")}>{count.n}</span>}
+          {count && (
+            <span
+              className={cn(
+                "font-mono text-[11px] font-normal",
+                count.signal ? "font-medium text-signal-text" : "text-ink-3",
+              )}
+            >
+              {count.n}
+            </span>
+          )}
         </h2>
         <span className="flex-1" />
         {/* On a phone, out of Customize, the title keeps the room: the count opens its list, Customize the settings. */}
-        <span className={cn("flex", !editing && "opacity-0 transition-opacity duration-120 group-hover/w:opacity-100 focus-within:opacity-100 max-md:hidden pointer-coarse:opacity-100")}>
-          <Button type="button" variant="ghost" size="icon" className={iconButton} aria-label="Widget settings" title="Widget settings" onClick={() => (editing ? e.select(w.id) : e.start(project.id, w.id))}>
+        <span
+          className={cn(
+            "flex",
+            !editing &&
+              "opacity-0 transition-opacity duration-120 group-hover/w:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 max-md:hidden",
+          )}
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={iconButton}
+            aria-label="Widget settings"
+            title="Widget settings"
+            onClick={() => (editing ? e.select(w.id) : e.start(project.id, w.id))}
+          >
             <SlidersHorizontalIcon />
           </Button>
           {editing ? (
-            <Button type="button" variant="ghost" size="icon" className={iconButton} aria-label="Remove from home" title="Remove from home" onClick={() => e.remove(w.id)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className={iconButton}
+              aria-label="Remove from home"
+              title="Remove from home"
+              onClick={() => e.remove(w.id)}
+            >
               <XIcon />
             </Button>
           ) : (
             query && (
-              <Button type="button" variant="ghost" size="icon" className={iconButton} aria-label="Open as a list" title="Open as a list" onClick={more}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={iconButton}
+                aria-label="Open as a list"
+                title="Open as a list"
+                onClick={more}
+              >
                 <ArrowSquareOutIcon />
               </Button>
             )
           )}
         </span>
       </header>
-      {query && w.query && <p className="-mt-0.5 mx-3.5 mb-1.5 truncate font-mono text-[11px] leading-[1.4] text-ink-3">{w.query}</p>}
+      {query && w.query && (
+        <p className="mx-3.5 -mt-0.5 mb-1.5 truncate font-mono text-[11px] leading-[1.4] text-ink-3">{w.query}</p>
+      )}
       <div className="flex min-h-0 flex-1 flex-col px-1.5 pb-2">
         {w.kind === "list" && <ListBody ws={ws} project={project} w={w} more={more} />}
         {w.kind === "count" && <CountBody project={project} w={w} open={more} />}
@@ -275,8 +355,10 @@ const Widget = observer(function Widget({ ws, project, w, editing, first, last, 
       </div>
       {editing && (
         // A narrow widget keeps its toolbar inside it: no label, slimmer width buttons, the bar across the bottom.
-        <div className="absolute right-2 bottom-2 z-[3] flex items-center gap-2 rounded-[9px] bg-panel py-1 pr-1 pl-2.5 @max-[280px]/w:left-2 @max-[280px]/w:justify-between @max-[280px]/w:pl-1 opacity-0 shadow-[0_0_0_1px_var(--color-rule),0_8px_24px_rgb(0_0_0/0.12)] transition-opacity duration-150 group-hover/w:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-          <span className="font-mono text-[10.5px] font-medium tracking-[0.06em] text-ink-3 uppercase @max-[280px]/w:hidden">Width</span>
+        <div className="absolute right-2 bottom-2 z-[3] flex items-center gap-2 rounded-[9px] bg-panel py-1 pr-1 pl-2.5 opacity-0 shadow-[0_0_0_1px_var(--color-rule),0_8px_24px_rgb(0_0_0/0.12)] transition-opacity duration-150 group-hover/w:opacity-100 focus-within:opacity-100 @max-[280px]/w:left-2 @max-[280px]/w:justify-between @max-[280px]/w:pl-1 pointer-coarse:opacity-100">
+          <span className="font-mono text-[10.5px] font-medium tracking-[0.06em] text-ink-3 uppercase @max-[280px]/w:hidden">
+            Width
+          </span>
           <span role="group" aria-label="Width" className="flex gap-0.5 rounded-[7px] bg-sidebar p-0.5">
             {HOME_WIDTHS.map((n) => (
               <button
@@ -286,17 +368,38 @@ const Widget = observer(function Widget({ ws, project, w, editing, first, last, 
                 title={`Width ${WIDTH_NAMES[n]}`}
                 aria-pressed={w.width === n}
                 onClick={() => e.update(w.id, { width: n })}
-                className="group/z flex h-5 w-[22px] items-center rounded-[5px] px-[3px] @max-[280px]/w:w-5 outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-panel aria-pressed:shadow-[0_1px_2px_rgb(0_0_0/0.08)] pointer-coarse:h-8 pointer-coarse:w-8"
+                className="group/z flex h-5 w-[22px] items-center rounded-[5px] px-[3px] outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-panel aria-pressed:shadow-[0_1px_2px_rgb(0_0_0/0.08)] @max-[280px]/w:w-5 pointer-coarse:h-8 pointer-coarse:w-8"
               >
-                <i className={cn("block h-1.5 rounded-[2px] bg-faint group-hover/z:bg-ink-3 group-aria-pressed/z:bg-ink", WIDTH_BAR[n])} />
+                <i
+                  className={cn(
+                    "block h-1.5 rounded-[2px] bg-faint group-hover/z:bg-ink-3 group-aria-pressed/z:bg-ink",
+                    WIDTH_BAR[n],
+                  )}
+                />
               </button>
             ))}
           </span>
           <span className="flex">
-            <Button type="button" variant="ghost" size="icon-sm" disabled={first} aria-label="Move earlier" title="Move earlier" onClick={() => e.step(w.id, -1)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={first}
+              aria-label="Move earlier"
+              title="Move earlier"
+              onClick={() => e.step(w.id, -1)}
+            >
               <CaretLeftIcon />
             </Button>
-            <Button type="button" variant="ghost" size="icon-sm" disabled={last} aria-label="Move later" title="Move later" onClick={() => e.step(w.id, 1)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={last}
+              aria-label="Move later"
+              title="Move later"
+              onClick={() => e.step(w.id, 1)}
+            >
               <CaretRightIcon />
             </Button>
           </span>

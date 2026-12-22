@@ -32,14 +32,24 @@ export async function readLog(workspaceId: string, after: number, upTo?: number)
   const rows = await db
     .select(logColumns)
     .from(syncAction)
-    .where(and(eq(syncAction.workspaceId, workspaceId), gt(syncAction.id, after), upTo === undefined ? undefined : lte(syncAction.id, upTo)))
+    .where(
+      and(
+        eq(syncAction.workspaceId, workspaceId),
+        gt(syncAction.id, after),
+        upTo === undefined ? undefined : lte(syncAction.id, upTo),
+      ),
+    )
     .orderBy(asc(syncAction.id));
   return rows.map(toAction);
 }
 
 /** What a committed transaction logged, in order: its answer, when a retry finds the first run did commit. */
 export async function readTx(tx: Tx, workspaceId: string, txId: string): Promise<Action[]> {
-  const rows = await tx.select(logColumns).from(syncAction).where(and(eq(syncAction.workspaceId, workspaceId), eq(syncAction.txId, txId))).orderBy(asc(syncAction.id));
+  const rows = await tx
+    .select(logColumns)
+    .from(syncAction)
+    .where(and(eq(syncAction.workspaceId, workspaceId), eq(syncAction.txId, txId)))
+    .orderBy(asc(syncAction.id));
   return rows.map(toAction);
 }
 
@@ -48,7 +58,11 @@ export async function readTx(tx: Tx, workspaceId: string, txId: string): Promise
  * after `after`: what a catch-up would weigh, read before the data itself. `octet_length(data::text)` rather than
  * pg_column_size: a compressible comment is small on disk and whole in memory.
  */
-export async function logSizes(workspaceId: string, after: number, limit: number): Promise<{ id: number; n: number }[]> {
+export async function logSizes(
+  workspaceId: string,
+  after: number,
+  limit: number,
+): Promise<{ id: number; n: number }[]> {
   return db
     .select({ id: syncAction.id, n: dsql<number>`coalesce(octet_length(${syncAction.data}::text), 0) + 120` })
     .from(syncAction)
@@ -65,7 +79,11 @@ const TEXT_FIELDS = ["title", "body", "url", "head", "question", "topic", "answe
 /** Fields that go whole: a description's document, the GitHub event an issue action carries (its title, its repo), a decision's options and evidence. */
 const WHOLE_FIELDS = ["doc", "gh", "options", "evidence"];
 
-const textArray = (fields: string[]) => dsql`array[${dsql.join(fields.map((f) => dsql`${f}`), dsql`, `)}]::text[]`;
+const textArray = (fields: string[]) =>
+  dsql`array[${dsql.join(
+    fields.map((f) => dsql`${f}`),
+    dsql`, `,
+  )}]::text[]`;
 
 /**
  * The logged actions of `rows` (a query of model and id pairs: `values ('Comment', $id)` or a subquery) forget their

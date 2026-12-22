@@ -21,7 +21,11 @@ export interface DatePreset {
  */
 export function cycleEnd(cycle: Cycle | undefined, cycles: readonly Cycle[], today: string): string | null {
   const status = (c: Cycle) => cycleStatus(c, today);
-  const live = cycle ? (status(cycle) === "active" || status(cycle) === "upcoming" ? cycle : undefined) : cycles.find((c) => status(c) === "active");
+  const live = cycle
+    ? status(cycle) === "active" || status(cycle) === "upcoming"
+      ? cycle
+      : undefined
+    : cycles.find((c) => status(c) === "active");
   return live?.endDate ?? null;
 }
 

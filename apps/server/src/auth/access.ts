@@ -69,7 +69,10 @@ export async function roleIn(workspaceId: string, userId: string): Promise<Role 
   const hit = roles.get(key);
   if (hit && Date.now() - hit.at < ROLE_MS) return hit.role;
   const before = generation;
-  const [m] = await db.select({ role: member.role }).from(member).where(and(eq(member.workspaceId, workspaceId), eq(member.userId, userId)));
+  const [m] = await db
+    .select({ role: member.role })
+    .from(member)
+    .where(and(eq(member.workspaceId, workspaceId), eq(member.userId, userId)));
   const role = m && isRole(m.role) ? m.role : null;
   if (generation === before) cache(roles, key, { role, at: Date.now() });
   return role;
@@ -92,14 +95,23 @@ async function rightsIn(workspaceId: string): Promise<readonly string[]> {
   return r;
 }
 
-async function check(actor: Actor, id: string | null, slug: string, roleOf: () => Promise<Role | null>): Promise<AccessResult> {
+async function check(
+  actor: Actor,
+  id: string | null,
+  slug: string,
+  roleOf: () => Promise<Role | null>,
+): Promise<AccessResult> {
   const notFound = { status: 404 as const, error: `no workspace ${slug}` };
   if (!id || (actor.token && actor.token.workspaceId !== id)) return notFound;
   const role = await roleOf();
   if (!role) return notFound;
   const rights = await rightsIn(id);
   const viewer = viewerOf(actor, role, rights);
-  if (!can(viewer, "read")) return { status: 403, error: role === "guest" ? "guest access is not available yet" : "no access to this workspace" };
+  if (!can(viewer, "read"))
+    return {
+      status: 403,
+      error: role === "guest" ? "guest access is not available yet" : "no access to this workspace",
+    };
   return { workspaceId: id, slug, role, rights, viewer };
 }
 

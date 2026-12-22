@@ -11,7 +11,18 @@ import { runQueryImpl } from "./run.ts";
  * Plane's group-by options; `none` is one flat group. `project` and `delegate` (the agent an issue is delegated to) were
  * added for views across projects (PLNR-74).
  */
-export type GroupBy = "state" | "stateGroup" | "priority" | "assignee" | "label" | "createdBy" | "project" | "delegate" | "cycle" | "parent" | "none";
+export type GroupBy =
+  | "state"
+  | "stateGroup"
+  | "priority"
+  | "assignee"
+  | "label"
+  | "createdBy"
+  | "project"
+  | "delegate"
+  | "cycle"
+  | "parent"
+  | "none";
 
 /** Plane's order-by options; `manual` is the fractional sortOrder (drag and drop). */
 export type OrderBy = "manual" | "createdAt" | "updatedAt" | "startDate" | "dueDate" | "priority";
@@ -106,7 +117,23 @@ export interface Filter {
 }
 
 /** The list keys a filter can negate: an issue with any of the values does not pass. */
-export type NegatedFilter = Partial<Pick<Filter, "project" | "state" | "stateGroup" | "priority" | "assignee" | "label" | "createdBy" | "delegate" | "cycle" | "parent" | "is" | "has">>;
+export type NegatedFilter = Partial<
+  Pick<
+    Filter,
+    | "project"
+    | "state"
+    | "stateGroup"
+    | "priority"
+    | "assignee"
+    | "label"
+    | "createdBy"
+    | "delegate"
+    | "cycle"
+    | "parent"
+    | "is"
+    | "has"
+  >
+>;
 
 /**
  * Other issues of the workspace, whatever the list's scope: a parent or a blocker may sit in another project. The browser
@@ -162,7 +189,16 @@ export interface IssueGroup {
   /** Display name: state name, "High", a person's name, "No labels"… */
   name: string;
   /** The object the group stands for, for icons and colors; null for "none" buckets. */
-  ref: { state: WorkflowState } | { stateGroup: WorkflowState["group"] } | { priority: number } | { user: User } | { label: Label } | { project: Project } | { cycle: Cycle } | { parent: Issue } | null;
+  ref:
+    | { state: WorkflowState }
+    | { stateGroup: WorkflowState["group"] }
+    | { priority: number }
+    | { user: User }
+    | { label: Label }
+    | { project: Project }
+    | { cycle: Cycle }
+    | { parent: Issue }
+    | null;
   issues: Issue[];
   /** Board only: sub-groups when subGroupBy is set. */
   subGroups?: IssueGroup[];
@@ -172,13 +208,53 @@ export interface IssueGroup {
  * Filters, groups and orders `issues` (already scoped to a project or workspace by the caller). `ctx.states` and
  * `ctx.labels` are the ones in scope: they name the groups shown with `showEmptyGroups`. Pure; see run.ts.
  */
-export function runQuery(issues: readonly Issue[], filter: Filter, display: DisplayOptions, ctx: QueryContext): IssueGroup[] {
+export function runQuery(
+  issues: readonly Issue[],
+  filter: Filter,
+  display: DisplayOptions,
+  ctx: QueryContext,
+): IssueGroup[] {
   return runQueryImpl(issues, filter, display, ctx);
 }
 
-export { runQueryRows, sortIssues, groupIssues, compileFilter, textTerms, sortedStates, sortedCycles, cyclesAhead, STATE_GROUP_ORDER, PRIORITY_ORDER } from "./run.ts";
-export { parseQuery, formatQuery, isEmptyFilter, needsIssueIndex, namesOrder, withOrder, suggest, formatValue, QUERY_KEYS, ORDER_KEYS, ORDER_BYS, ORDER_WORDS, PRIORITY_KEYWORDS, SHORT_FORMS, type ParsedQuery, type QueryError } from "./parse.ts";
-export { resolveDateExpr, formatDateRange, describeDateRange, currentRange, localToday, DATE_PRESETS } from "./dates.ts";
+export {
+  runQueryRows,
+  sortIssues,
+  groupIssues,
+  compileFilter,
+  textTerms,
+  sortedStates,
+  sortedCycles,
+  cyclesAhead,
+  STATE_GROUP_ORDER,
+  PRIORITY_ORDER,
+} from "./run.ts";
+export {
+  parseQuery,
+  formatQuery,
+  isEmptyFilter,
+  needsIssueIndex,
+  namesOrder,
+  withOrder,
+  suggest,
+  formatValue,
+  QUERY_KEYS,
+  ORDER_KEYS,
+  ORDER_BYS,
+  ORDER_WORDS,
+  PRIORITY_KEYWORDS,
+  SHORT_FORMS,
+  type ParsedQuery,
+  type QueryError,
+} from "./parse.ts";
+export {
+  resolveDateExpr,
+  formatDateRange,
+  describeDateRange,
+  currentRange,
+  localToday,
+  DATE_PRESETS,
+} from "./dates.ts";
 export { GROUP_BY_OPTIONS, ORDER_BY_OPTIONS, DISPLAY_PROPERTY_OPTIONS } from "./options.ts";
 export { issueView, type ViewNames } from "./view.ts";
 export { issueFields, errorSentence, inProject, type IssueFields, type FieldGuard } from "./fields.ts";

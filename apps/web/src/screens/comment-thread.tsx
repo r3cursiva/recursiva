@@ -5,11 +5,28 @@
 // A wide pane, after the IssuePage artboard: actions float over a hovered comment (.comment-acts, index.css) and reactions
 // show only when there are some, so a plain comment takes no row for them. A phone has them under the comment, and "…"
 // opens its sheet. One element for both wherever the two agree.
-import { ArrowBendUpLeftIcon, CopyIcon, DotsThreeIcon, LinkIcon, PencilSimpleIcon, PlusIcon, QuotesIcon, SmileyIcon, TrashIcon } from "@phosphor-icons/react";
+import {
+  ArrowBendUpLeftIcon,
+  CopyIcon,
+  DotsThreeIcon,
+  LinkIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  QuotesIcon,
+  SmileyIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
 import type { Comment, CommentThread, IssueFeed } from "@rsva/sync";
 import { Badge } from "@rsva/ui/components/badge";
 import { Button } from "@rsva/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@rsva/ui/components/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@rsva/ui/components/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@rsva/ui/components/popover";
 import { Spinner } from "@rsva/ui/components/spinner";
 import { Toggle } from "@rsva/ui/components/toggle";
@@ -55,8 +72,11 @@ const MORE = [
 ] as const;
 
 /** A comment as a Markdown quote, ready for a reply: its author on the first line (render.ts draws them small). */
-export const quoted = (body: string, author: string): string => `> **${author.replace(/[\\*_`[\]]/g, "\\$&")}**\n>\n${body.split("\n").map((l) => `> ${l}`).join("\n")}\n`;
-
+export const quoted = (body: string, author: string): string =>
+  `> **${author.replace(/[\\*_`[\]]/g, "\\$&")}**\n>\n${body
+    .split("\n")
+    .map((l) => `> ${l}`)
+    .join("\n")}\n`;
 
 /** What a hovered comment does with a key. */
 interface CommentKeys {
@@ -101,7 +121,12 @@ const ReactionPicker = observer(function ReactionPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [more, setMore] = useState(false);
-  const mine = new Set(feed.reactions(commentId ?? issueId).filter((g) => g.mine).map((g) => g.emoji));
+  const mine = new Set(
+    feed
+      .reactions(commentId ?? issueId)
+      .filter((g) => g.mine)
+      .map((g) => g.emoji),
+  );
   const emoji = ([e, name]: readonly [string, string]) => (
     <Button
       key={e}
@@ -134,7 +159,13 @@ const ReactionPicker = observer(function ReactionPicker({
           {QUICK.map(emoji)}
           <span aria-hidden className="mx-[3px] h-5 w-px bg-rule max-md:hidden" />
           {!more && (
-            <Button variant="ghost" size="icon-sm" aria-label="More reactions" className="text-ink-2 max-md:size-12" onClick={() => setMore(true)}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="More reactions"
+              className="text-ink-2 max-md:size-12"
+              onClick={() => setMore(true)}
+            >
               <DotsThreeIcon />
             </Button>
           )}
@@ -173,7 +204,7 @@ export const ReactionBar = observer(function ReactionBar({
   const phone = useIsPhone();
   if (!groups.length && !always && !phone) return null;
   const add = cn(
-    "h-6 w-[30px] rounded-xl border border-control-border bg-panel text-ink-3 [&_svg:not([class*='size-'])]:size-4 hover:border-rule-strong hover:bg-panel hover:text-ink aria-expanded:border-rule-strong aria-expanded:bg-panel max-md:h-8 max-md:w-9 max-md:rounded-2xl",
+    "h-6 w-[30px] rounded-xl border border-control-border bg-panel text-ink-3 hover:border-rule-strong hover:bg-panel hover:text-ink aria-expanded:border-rule-strong aria-expanded:bg-panel max-md:h-8 max-md:w-9 max-md:rounded-2xl [&_svg:not([class*='size-'])]:size-4",
     !groups.length && "md:border-transparent md:bg-transparent",
   );
   return (
@@ -187,7 +218,9 @@ export const ReactionBar = observer(function ReactionBar({
           className="group/rx h-6 min-w-0 gap-[5px] rounded-xl border border-control-border bg-panel px-2 text-[12.5px] font-normal text-ink transition-[transform,background-color,border-color] duration-120 ease-spring hover:bg-row-hover hover:text-ink active:scale-92 aria-pressed:border-signal/55 aria-pressed:bg-signal/10 aria-pressed:hover:bg-signal/15 max-md:h-8 max-md:px-2.5 max-md:text-[14px]"
         >
           {g.emoji}
-          <b className="font-mono text-[11px] font-normal text-ink-2 group-aria-pressed/rx:font-medium group-aria-pressed/rx:text-signal-text">{g.userIds.length}</b>
+          <b className="font-mono text-[11px] font-normal text-ink-2 group-aria-pressed/rx:font-medium group-aria-pressed/rx:text-signal-text">
+            {g.userIds.length}
+          </b>
         </Toggle>
       ))}
       {phone && onAdd ? (
@@ -319,9 +352,28 @@ const CommentMenu = observer(function CommentMenu({
 
 /** The toolbar in a hovered comment's top corner, inside its light (PLNR-207). Hidden by index.css until then; where it
  * always stands (no hover), it sits over the edge instead, off the text. */
-function CommentToolbar({ comment, feed, actions, menu, className }: { comment: Comment; feed: IssueFeed; actions: CommentActions; menu: ReactElement; className: string }) {
+function CommentToolbar({
+  comment,
+  feed,
+  actions,
+  menu,
+  className,
+}: {
+  comment: Comment;
+  feed: IssueFeed;
+  actions: CommentActions;
+  menu: ReactElement;
+  className: string;
+}) {
   return (
-    <div role="toolbar" aria-label="Comment actions" className={cn("comment-acts absolute z-3 flex items-center gap-px rounded-md border border-rule bg-panel p-0.5 shadow-pop pointer-coarse:-top-[15px] pointer-coarse:right-2 max-md:hidden", className)}>
+    <div
+      role="toolbar"
+      aria-label="Comment actions"
+      className={cn(
+        "comment-acts absolute z-3 flex items-center gap-px rounded-md border border-rule bg-panel p-0.5 shadow-pop pointer-coarse:-top-[15px] pointer-coarse:right-2 max-md:hidden",
+        className,
+      )}
+    >
       <ReactionPicker feed={feed} issueId={comment.issueId} commentId={comment.id}>
         <Button variant="ghost" size="icon-sm" aria-label="Add reaction" title="Add reaction" className="size-[26px]">
           <SmileyIcon />
@@ -335,7 +387,13 @@ function CommentToolbar({ comment, feed, actions, menu, className }: { comment: 
         </Hint>
       )}
       <Hint label="Copy link">
-        <Button variant="ghost" size="icon-sm" aria-label="Copy link" className="size-[26px]" onClick={() => void copy(linkTo(comment) ?? "", "Link")}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Copy link"
+          className="size-[26px]"
+          onClick={() => void copy(linkTo(comment) ?? "", "Link")}
+        >
           <LinkIcon />
         </Button>
       </Hint>
@@ -347,9 +405,26 @@ function CommentToolbar({ comment, feed, actions, menu, className }: { comment: 
 
 /** What stands in the avatar's place: an agent's mark is square. */
 function CommentMark({ who, agent, nested }: { who: Face; agent: boolean; nested?: boolean | undefined }) {
-  const place = cn("absolute z-1", nested ? "top-1.5 left-2.5 max-md:top-[5px] max-md:left-0" : "top-[7px] left-0 max-md:top-1");
-  if (agent) return <AgentAvatar name={who.name} className={cn(place, nested ? "size-[22px] rounded-[6px] [&_svg]:size-[13px]" : "size-7 rounded-[7px] [&_svg]:size-4")} />;
-  return <UserAvatar {...who} className={cn(place, nested ? "size-[22px]" : "size-7", "ring-3 ring-(--feed-ground,var(--color-panel))")} />;
+  const place = cn(
+    "absolute z-1",
+    nested ? "top-1.5 left-2.5 max-md:top-[5px] max-md:left-0" : "top-[7px] left-0 max-md:top-1",
+  );
+  if (agent)
+    return (
+      <AgentAvatar
+        name={who.name}
+        className={cn(
+          place,
+          nested ? "size-[22px] rounded-[6px] [&_svg]:size-[13px]" : "size-7 rounded-[7px] [&_svg]:size-4",
+        )}
+      />
+    );
+  return (
+    <UserAvatar
+      {...who}
+      className={cn(place, nested ? "size-[22px]" : "size-7", "ring-3 ring-(--feed-ground,var(--color-panel))")}
+    />
+  );
 }
 
 /**
@@ -399,7 +474,9 @@ const CommentView = observer(function CommentView({
   /** The thread: under the comment, inside its hover. */
   children?: ReactNode;
 }) {
-  const [mode, setMode] = useState<"view" | "edit" | "confirm">(() => (reopensDraft(`edit:${comment.id}`) ? "edit" : "view"));
+  const [mode, setMode] = useState<"view" | "edit" | "confirm">(() =>
+    reopensDraft(`edit:${comment.id}`) ? "edit" : "view",
+  );
   const [menu, setMenu] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const phone = useIsPhone();
@@ -409,9 +486,20 @@ const CommentView = observer(function CommentView({
   const mine = !!comment.authorId && comment.authorId === store.me?.id;
   const agent = author?.kind === "agent";
   const pending = store.isPending(comment.id);
-  const actions: CommentActions = { onReply, onQuote, onEdit: () => setMode("edit"), onDelete: () => setMode("confirm") };
+  const actions: CommentActions = {
+    onReply,
+    onQuote,
+    onEdit: () => setMode("edit"),
+    onDelete: () => setMode("confirm"),
+  };
   useEffect(() => {
-    if (box.current) keyed.set(box.current, { r: onReply, q: onQuote, e: mine ? actions.onEdit : undefined, del: mine ? actions.onDelete : undefined });
+    if (box.current)
+      keyed.set(box.current, {
+        r: onReply,
+        q: onQuote,
+        e: mine ? actions.onEdit : undefined,
+        del: mine ? actions.onDelete : undefined,
+      });
   });
   if (comment.deletedAt) {
     return (
@@ -431,19 +519,54 @@ const CommentView = observer(function CommentView({
   }
   // Agents write through the API (and MCP later). The one they work for: the issue's person, when it is delegated to them.
   const issue = store.issues.get(comment.issueId);
-  const owner = agent && issue?.delegateId === comment.authorId ? issue.assigneeIds.map((id) => store.users.get(id)).find((u) => u?.kind === "human") : undefined;
+  const owner =
+    agent && issue?.delegateId === comment.authorId
+      ? issue.assigneeIds.map((id) => store.users.get(id)).find((u) => u?.kind === "human")
+      : undefined;
   const menuButton = (
-    <Button variant="ghost" size="icon-sm" aria-label={phone ? "Comment actions" : "More"} title="More" className={phone ? "-my-1 ml-auto size-8 self-center text-ink-3" : "size-[26px]"} />
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={phone ? "Comment actions" : "More"}
+      title="More"
+      className={phone ? "-my-1 ml-auto size-8 self-center text-ink-3" : "size-[26px]"}
+    />
   );
-  const commentMenu = <CommentMenu comment={comment} feed={feed} open={menu} onOpenChange={setMenu} trigger={menuButton} actions={actions} shortcuts={shortcuts} />;
+  const commentMenu = (
+    <CommentMenu
+      comment={comment}
+      feed={feed}
+      open={menu}
+      onOpenChange={setMenu}
+      trigger={menuButton}
+      actions={actions}
+      shortcuts={shortcuts}
+    />
+  );
   const body = (
     <>
       <header className="flex min-h-[22px] flex-wrap items-baseline gap-x-2 gap-y-1 max-md:items-center">
-        <span className={cn("text-[13px] font-semibold text-ink max-md:text-[14px]", nested && "text-[12.5px] max-md:text-[13.5px]", agent && "font-mono text-[12.5px] font-medium max-md:text-[13.5px]")}>{name}</span>
+        <span
+          className={cn(
+            "text-[13px] font-semibold text-ink max-md:text-[14px]",
+            nested && "text-[12.5px] max-md:text-[13.5px]",
+            agent && "font-mono text-[12.5px] font-medium max-md:text-[13.5px]",
+          )}
+        >
+          {name}
+        </span>
         {agent && <Badge variant="pill">Agent</Badge>}
-        {agent && !nested && <span className="text-[11.5px] text-ink-3 max-md:hidden">{owner ? `for ${owner.name} · via API` : "via API"}</span>}
+        {agent && !nested && (
+          <span className="text-[11.5px] text-ink-3 max-md:hidden">
+            {owner ? `for ${owner.name} · via API` : "via API"}
+          </span>
+        )}
         {viaWords(comment.via) && <span className="text-[11.5px] text-ink-3">{viaWords(comment.via)}</span>}
-        <time dateTime={comment.createdAt} title={exactTime(comment.createdAt)} className="font-mono text-[11px] whitespace-nowrap text-ink-3">
+        <time
+          dateTime={comment.createdAt}
+          title={exactTime(comment.createdAt)}
+          className="font-mono text-[11px] whitespace-nowrap text-ink-3"
+        >
           {clock ? clockTime(comment.createdAt) : timeAgo(comment.createdAt, now)}
         </time>
         {highlighted && <NewMark />}
@@ -475,7 +598,10 @@ const CommentView = observer(function CommentView({
           />
         </div>
       ) : (
-        <MarkdownBody body={comment.body} className={cn("max-md:mt-0.5", nested ? "rich-reply" : "rich-comment", pending && "opacity-60")} />
+        <MarkdownBody
+          body={comment.body}
+          className={cn("max-md:mt-0.5", nested ? "rich-reply" : "rich-comment", pending && "opacity-60")}
+        />
       )}
       {pending && (
         <p className="mt-1.5 flex items-center gap-[7px] text-[12px] text-ink-3">
@@ -484,7 +610,10 @@ const CommentView = observer(function CommentView({
         </p>
       )}
       {mode === "confirm" && (
-        <div role="alert" className="mt-2 flex items-center gap-2 rounded-md border border-dashed border-control-border px-3 py-1.5 text-caption">
+        <div
+          role="alert"
+          className="mt-2 flex items-center gap-2 rounded-md border border-dashed border-control-border px-3 py-1.5 text-caption"
+        >
           Delete this comment?
           <Button variant="destructive" size="sm" className="ml-auto" onClick={() => store.deleteComment(comment.id)}>
             Delete
@@ -494,9 +623,20 @@ const CommentView = observer(function CommentView({
           </Button>
         </div>
       )}
-      <ReactionBar feed={feed} issueId={comment.issueId} commentId={comment.id} className={cn("mt-2", nested && feed.reactions(comment.id).length === 0 && "max-md:hidden")} {...(nested ? {} : { onAdd: () => setMenu(true) })}>
+      <ReactionBar
+        feed={feed}
+        issueId={comment.issueId}
+        commentId={comment.id}
+        className={cn("mt-2", nested && feed.reactions(comment.id).length === 0 && "max-md:hidden")}
+        {...(nested ? {} : { onAdd: () => setMenu(true) })}
+      >
         {footReply && onReply && (
-          <Button type="button" variant="ghost" onClick={onReply} className="ml-auto gap-1.5 border-0 active:bg-row-hover max-md:h-8 max-md:rounded-md max-md:px-2 max-md:text-[13px] md:hidden">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onReply}
+            className="ml-auto gap-1.5 border-0 active:bg-row-hover md:hidden max-md:h-8 max-md:rounded-md max-md:px-2 max-md:text-[13px]"
+          >
             <ArrowBendUpLeftIcon className="size-[15px]" />
             Reply
           </Button>
@@ -508,12 +648,28 @@ const CommentView = observer(function CommentView({
   // The comment's own surface carries the light of a link. On a phone it has no padding of its own: this margin keeps the
   // light off the text without moving it.
   const surface = "max-md:-m-1 max-md:p-1";
-  const toolbar = !phone && <CommentToolbar comment={comment} feed={feed} actions={actions} menu={commentMenu} className={nested ? "top-0.5 right-1" : "-top-px right-0"} />;
+  const toolbar = !phone && (
+    <CommentToolbar
+      comment={comment}
+      feed={feed}
+      actions={actions}
+      menu={commentMenu}
+      className={nested ? "top-0.5 right-1" : "-top-px right-0"}
+    />
+  );
   // A reply's own box holds its avatar; a top comment's stops at the avatar, which stands on the feed's rule.
   if (nested) {
     return (
-      <article id={`comment-${comment.id}`} className={cn("relative max-md:pt-1 max-md:pb-0.5 max-md:pl-8 md:-ml-2.5", className)}>
-        <div ref={box} data-comment="" data-comment-lit="" className={cn("comment-box rounded-sm md:rounded-md md:py-[5px] md:pr-2.5 md:pl-[42px]", hover, surface)}>
+      <article
+        id={`comment-${comment.id}`}
+        className={cn("relative md:-ml-2.5 max-md:pt-1 max-md:pb-0.5 max-md:pl-8", className)}
+      >
+        <div
+          ref={box}
+          data-comment=""
+          data-comment-lit=""
+          className={cn("comment-box rounded-sm md:rounded-md md:py-[5px] md:pr-2.5 md:pl-[42px]", hover, surface)}
+        >
           <CommentMark who={face(author, name)} agent={agent} nested />
           {toolbar}
           {body}
@@ -522,15 +678,26 @@ const CommentView = observer(function CommentView({
     );
   }
   return (
-    <article id={`comment-${comment.id}`} className={cn("comment-row relative pl-10 max-md:pt-1 max-md:pb-0.5", className)}>
+    <article
+      id={`comment-${comment.id}`}
+      className={cn("comment-row relative pl-10 max-md:pt-1 max-md:pb-0.5", className)}
+    >
       <CommentMark who={face(author, name)} agent={agent} />
       <div ref={box} data-comment="" className="comment-box relative md:-ml-2.5 md:rounded-lg">
         {toolbar}
         {/* The sheet's comment is lit, not its thread; the light reaches under the avatar. */}
-        <div data-comment-lit="" className={cn("relative rounded-sm md:rounded-lg md:px-2.5 md:pt-1.5 md:pb-2", surface, sheet && "max-md:-mr-2.5 max-md:-ml-[50px] max-md:rounded-lg max-md:bg-row-selected max-md:pr-2.5 max-md:pl-[50px]")}>
+        <div
+          data-comment-lit=""
+          className={cn(
+            "relative rounded-sm md:rounded-lg md:px-2.5 md:pt-1.5 md:pb-2",
+            surface,
+            sheet &&
+              "max-md:-mr-2.5 max-md:-ml-[50px] max-md:rounded-lg max-md:bg-row-selected max-md:pr-2.5 max-md:pl-[50px]",
+          )}
+        >
           {body}
         </div>
-        {children && <div className="max-md:mt-2 md:px-2.5 md:pb-2">{children}</div>}
+        {children && <div className="md:px-2.5 md:pb-2 max-md:mt-2">{children}</div>}
       </div>
     </article>
   );
@@ -573,18 +740,39 @@ export const Thread = observer(function Thread({
   const endReply = () => (reply ? reply.end() : setOwn(false));
   const replying = reply ? reply.active && !phone : own;
   const quote = (c: Comment) => (reply ? () => reply.start(comment, c) : undefined);
-  const folded = replies.length > FOLD_REPLIES && !unfolded && !replies.some((r) => hash === `#comment-${r.id}`) ? replies.length - 1 : 0;
+  const folded =
+    replies.length > FOLD_REPLIES && !unfolded && !replies.some((r) => hash === `#comment-${r.id}`)
+      ? replies.length - 1
+      : 0;
   const issue = store.issues.get(comment.issueId);
   const under = (replies.length > 0 || replying) && (
     <div className="flex flex-col gap-0.5">
       {folded > 0 && (
-        <Button type="button" variant="ghost" onClick={() => setUnfolded(true)} className="-ml-2 flex h-7 w-fit gap-2 border-0 px-2 font-normal max-md:ml-0 max-md:h-8 max-md:px-0 max-md:text-[13px]">
-          <UserAvatarStack people={[...new Set(replies.slice(0, folded).map((r) => r.authorId))].map((id) => faceOf(id, "Unknown"))} />
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => setUnfolded(true)}
+          className="-ml-2 flex h-7 w-fit gap-2 border-0 px-2 font-normal max-md:ml-0 max-md:h-8 max-md:px-0 max-md:text-[13px]"
+        >
+          <UserAvatarStack
+            people={[...new Set(replies.slice(0, folded).map((r) => r.authorId))].map((id) => faceOf(id, "Unknown"))}
+          />
           {folded} earlier {folded > 1 ? "replies" : "reply"}
         </Button>
       )}
       {replies.map((r, i) => (
-        <CommentView key={r.id} comment={r} feed={feed} now={now} clock={clock} nested shortcuts={!!reply} highlighted={!!highlight?.has(r.id)} className={cn(i < folded && "hidden")} {...(canReply ? { onReply: startReply, onQuote: quote(r) } : {})} />
+        <CommentView
+          key={r.id}
+          comment={r}
+          feed={feed}
+          now={now}
+          clock={clock}
+          nested
+          shortcuts={!!reply}
+          highlighted={!!highlight?.has(r.id)}
+          className={cn(i < folded && "hidden")}
+          {...(canReply ? { onReply: startReply, onQuote: quote(r) } : {})}
+        />
       ))}
       {replying && (
         <div className="mt-1.5">
@@ -606,11 +794,23 @@ export const Thread = observer(function Thread({
       )}
       {canReply && !replying && (
         <>
-          <button type="button" onClick={startReply} className="mt-1 flex h-[34px] w-full cursor-text items-center gap-2.5 rounded-md border border-rule bg-field px-2.5 text-left text-[13px] text-ink-3 transition-colors duration-120 hover:border-rule-strong max-md:hidden">
+          <button
+            type="button"
+            onClick={startReply}
+            className="mt-1 flex h-[34px] w-full cursor-text items-center gap-2.5 rounded-md border border-rule bg-field px-2.5 text-left text-[13px] text-ink-3 transition-colors duration-120 hover:border-rule-strong max-md:hidden"
+          >
             <UserAvatar {...face(store.me, "You")} />
             Reply…
           </button>
-          <Button type="button" variant="ghost" className={cn("flex w-fit border-0 max-md:h-8 max-md:px-0 max-md:text-[13px] md:hidden", reply?.active ? "text-signal-text" : "text-ink-2")} onClick={startReply}>
+          <Button
+            type="button"
+            variant="ghost"
+            className={cn(
+              "flex w-fit border-0 md:hidden max-md:h-8 max-md:px-0 max-md:text-[13px]",
+              reply?.active ? "text-signal-text" : "text-ink-2",
+            )}
+            onClick={startReply}
+          >
             <ArrowBendUpLeftIcon className="size-[15px]" />
             {reply?.active ? "Replying below" : "Reply to thread"}
           </Button>
@@ -620,7 +820,13 @@ export const Thread = observer(function Thread({
   );
   // Only a comment that just arrived slides in: not every thread each time an issue opens, which shakes J/K (PLNR-82).
   return (
-    <div className={cn(Date.now() - Date.parse(comment.createdAt) < FRESH_MS && "animate-in duration-300 fade-in-0 slide-in-from-bottom-1", className)}>
+    <div
+      className={cn(
+        Date.now() - Date.parse(comment.createdAt) < FRESH_MS &&
+          "animate-in duration-300 fade-in-0 slide-in-from-bottom-1",
+        className,
+      )}
+    >
       <CommentView
         comment={comment}
         feed={feed}

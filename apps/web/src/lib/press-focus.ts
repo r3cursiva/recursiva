@@ -15,7 +15,8 @@
 
 const CONTROL =
   "button, a[href], summary, [role=button], [role=link], [role=tab], [role=switch], [role=checkbox], [role=radio], input[type=checkbox], input[type=radio], input[type=button], input[type=submit], input[type=reset]";
-const OWN_FOCUS = "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]:not([data-page-list]), [contenteditable=''], [contenteditable=true]";
+const OWN_FOCUS =
+  "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]:not([data-page-list]), [contenteditable=''], [contenteditable=true]";
 
 export function keepFocusOnPress(): void {
   let mouse = false;

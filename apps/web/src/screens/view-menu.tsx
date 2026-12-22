@@ -34,7 +34,13 @@ import { deleteView, moveTab } from "./view-actions.ts";
 import { viewPanel } from "./view-panel-state.ts";
 import { FavoriteStar } from "./favorite-button.tsx";
 
-export const ViewMenu = observer(function ViewMenu({ open, onOpenChange, trigger, saved, project }: MenuProps & { saved: SavedView; project: Project | null }) {
+export const ViewMenu = observer(function ViewMenu({
+  open,
+  onOpenChange,
+  trigger,
+  saved,
+  project,
+}: MenuProps & { saved: SavedView; project: Project | null }) {
   const editable = mayEdit(saved);
   const pin = pinRef("view", saved.id);
   const pinned = store.views.pinned(pin);
@@ -84,7 +90,10 @@ export const ViewMenu = observer(function ViewMenu({ open, onOpenChange, trigger
           <DropdownMenuItem
             onClick={() => {
               store.views.save(saved.id, { shared: !saved.shared });
-              notice.show(saved.shared ? `${saved.name} is only yours now` : `Everyone in ${ws} sees ${saved.name}`, () => store.views.save(saved.id, { shared: saved.shared }));
+              notice.show(
+                saved.shared ? `${saved.name} is only yours now` : `Everyone in ${ws} sees ${saved.name}`,
+                () => store.views.save(saved.id, { shared: saved.shared }),
+              );
             }}
           >
             {saved.shared ? <LockSimpleIcon /> : <UsersThreeIcon />}

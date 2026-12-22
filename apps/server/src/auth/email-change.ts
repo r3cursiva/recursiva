@@ -15,9 +15,9 @@
 // The address lives in `user`, which every workspace's snapshot carries: as a new name does (account.ts), it reaches
 // every workspace of the person as a User action, all of them in one transaction with the row. Open invites to the old
 // address move to the new one: they were sent to this person, and an account that has only invites keeps its session.
-import { randomBytes, randomInt } from "node:crypto";
-import { and, eq, gte, inArray, sql as dsql } from "drizzle-orm";
-import { db, schema, type Tx } from "../db.ts";
+import { randomInt } from "node:crypto";
+import { and, eq, getTableColumns, gte, inArray, sql as dsql } from "drizzle-orm";
+import { db, exactTime, schema, type Tx } from "../db.ts";
 import { emailChangedMail, emailCodeMail, emailRevertedMail, emailTakenMail } from "../mail/emails.ts";
 import { unlinkChat } from "../telegram/chats.ts";
 import { uniqueViolation } from "../sync/retry.ts";
@@ -44,7 +44,11 @@ const hashCode = (userId: string, email: string, code: string) => sha256(`email-
 
 /** Whoever has an account with this (lower-cased) address, of any kind, or null. */
 async function holder(email: string, q: Tx | typeof db = db): Promise<string | null> {
-  const [u] = await q.select({ id: user.id }).from(user).where(eq(dsql`lower(${user.email})`, email)).limit(1);
+  const [u] = await q
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(dsql`lower(${user.email})`, email))
+    .limit(1);
   return u?.id ?? null;
 }
 
@@ -60,40 +64,55 @@ export async function requestEmailChange(userId: string, rawEmail: string, origi
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   const row = {
     email,
-    codeHash: taken ? randomBytes(32).toString("base64url") : hashCode(userId, email, code),
+    codeHash: taken ? randomSecret() : hashCode(userId, email, code),
     attempts: 0,
     createdAt: new Date().toISOString(),
     expiresAt: new Date(Date.now() + CODE_MS).toISOString(),
   };
-  await db.insert(emailChange).values({ userId, ...row }).onConflictDoUpdate({ target: emailChange.userId, set: row });
+  await db
+    .insert(emailChange)
+    .values({ userId, ...row })
+    .onConflictDoUpdate({ target: emailChange.userId, set: row });
   return taken ? emailTakenMail(email, origin) : emailCodeMail(email, code, new Date(row.expiresAt), origin);
 }
 
-export type ChangeResult = { from: string; to: string; mail: Mail } | { error: "invalid_code" | "expired_code" | "email_taken" };
+export type ChangeResult =
+  { from: string; to: string; mail: Mail } | { error: "invalid_code" | "expired_code" | "email_taken" };
 
 /**
  * Step 2: a right code changes the address and returns the mail for the old one, with its link back. A wrong code
  * counts, and the fifth ends the change. An address taken since the code went out is refused, the code used up.
  */
-export async function confirmEmailChange(userId: string, code: string, userAgent: string, origin: string): Promise<ChangeResult> {
-  const checked = await db.transaction(async (tx): Promise<{ email: string; from: string } | { error: "invalid_code" | "expired_code" }> => {
-    const [row] = await tx.select().from(emailChange).where(eq(emailChange.userId, userId)).for("update");
-    if (!row) return { error: "expired_code" };
-    if (Date.parse(row.expiresAt) <= Date.now()) {
+export async function confirmEmailChange(
+  userId: string,
+  code: string,
+  userAgent: string,
+  origin: string,
+): Promise<ChangeResult> {
+  const checked = await db.transaction(
+    async (tx): Promise<{ email: string; from: string } | { error: "invalid_code" | "expired_code" }> => {
+      const [row] = await tx.select().from(emailChange).where(eq(emailChange.userId, userId)).for("update");
+      if (!row) return { error: "expired_code" };
+      if (Date.parse(row.expiresAt) <= Date.now()) {
+        await tx.delete(emailChange).where(eq(emailChange.userId, userId));
+        return { error: "expired_code" };
+      }
+      if (await capped(row.email, tx)) return { error: "invalid_code" };
+      if (!/^\d{6}$/.test(code) || !sameSecret(hashCode(userId, row.email, code), row.codeHash)) {
+        if (row.attempts + 1 >= MAX_ATTEMPTS) await tx.delete(emailChange).where(eq(emailChange.userId, userId));
+        else
+          await tx
+            .update(emailChange)
+            .set({ attempts: row.attempts + 1 })
+            .where(eq(emailChange.userId, userId));
+        await countFailure(row.email, tx);
+        return { error: "invalid_code" };
+      }
       await tx.delete(emailChange).where(eq(emailChange.userId, userId));
-      return { error: "expired_code" };
-    }
-    if (await capped(row.email, tx)) return { error: "invalid_code" };
-    if (!/^\d{6}$/.test(code) || !sameSecret(hashCode(userId, row.email, code), row.codeHash)) {
-      if (row.attempts + 1 >= MAX_ATTEMPTS) await tx.delete(emailChange).where(eq(emailChange.userId, userId));
-      else await tx.update(emailChange).set({ attempts: row.attempts + 1 }).where(eq(emailChange.userId, userId));
-      await countFailure(row.email, tx);
-      return { error: "invalid_code" };
-    }
-    await tx.delete(emailChange).where(eq(emailChange.userId, userId));
-    const [u] = await tx.select({ email: user.email }).from(user).where(eq(user.id, userId));
-    return { email: row.email, from: u!.email };
-  });
+      const [u] = await tx.select({ email: user.email }).from(user).where(eq(user.id, userId));
+      return { email: row.email, from: u!.email };
+    },
+  );
   if ("error" in checked) return checked;
 
   const secret = randomSecret();
@@ -102,10 +121,20 @@ export async function confirmEmailChange(userId: string, code: string, userAgent
       // A link back used since the code was checked put another address on the account: this change is void, or it
       // would undo what the owner just took back.
       if (old !== checked.from) throw new TxError("expired_code", "changed meanwhile");
-      await tx.insert(emailRevert).values({ hash: sha256(secret), userId, oldEmail: old.toLowerCase(), newEmail: checked.email, expiresAt: new Date(Date.now() + REVERT_MS).toISOString() });
+      await tx.insert(emailRevert).values({
+        hash: sha256(secret),
+        userId,
+        oldEmail: old.toLowerCase(),
+        newEmail: checked.email,
+        expiresAt: new Date(Date.now() + REVERT_MS).toISOString(),
+      });
     });
     const revert = `${origin}/#${new URLSearchParams({ "email-revert": secret })}`;
-    return { from, to: checked.email, mail: emailChangedMail({ to: from, newEmail: checked.email, userAgent, revert, origin }) };
+    return {
+      from,
+      to: checked.email,
+      mail: emailChangedMail({ to: from, newEmail: checked.email, userAgent, revert, origin }),
+    };
   } catch (e) {
     if (e instanceof TxError && (e.code === "email_taken" || e.code === "expired_code")) return { error: e.code };
     throw e;
@@ -119,7 +148,9 @@ interface Removed {
   telegram: number;
 }
 
-export type RevertResult = { userId: string; restored: string; removed: Removed; ended: string[]; mail: Mail | null } | { error: "invalid_link" | "email_taken" };
+export type RevertResult =
+  | { userId: string; restored: string; removed: Removed; ended: string[]; mail: Mail | null }
+  | { error: "invalid_link" | "email_taken" };
 
 /**
  * The link from the old address: puts it back, whatever the address is now (a second change does not void the first
@@ -130,7 +161,8 @@ export type RevertResult = { userId: string; restored: string; removed: Removed;
 export async function revertEmailChange(secret: string, origin: string): Promise<RevertResult> {
   if (!REVERT_SECRET.test(secret)) return { error: "invalid_link" };
   const [row] = await db
-    .select()
+    // Its time exactly: links made after it go (`>=` below), and a Date's milliseconds would take older ones too.
+    .select({ ...getTableColumns(emailRevert), createdAt: exactTime(emailRevert.createdAt) })
     .from(emailRevert)
     .where(and(eq(emailRevert.hash, sha256(secret)), dsql`${emailRevert.expiresAt} > now()`));
   if (!row) return { error: "invalid_link" };
@@ -153,7 +185,12 @@ export async function revertEmailChange(secret: string, origin: string): Promise
         .returning({ hash: emailRevert.hash });
       if (!gone.some((g) => g.hash === row.hash)) throw new TxError("invalid_link", "used");
       await tx.delete(emailChange).where(eq(emailChange.userId, row.userId));
-      removed.passkeys = (await tx.delete(passkey).where(and(eq(passkey.userId, row.userId), gte(passkey.createdAt, since))).returning({ id: passkey.id })).length;
+      removed.passkeys = (
+        await tx
+          .delete(passkey)
+          .where(and(eq(passkey.userId, row.userId), gte(passkey.createdAt, since)))
+          .returning({ id: passkey.id })
+      ).length;
       revoked = await revokeTokensSince(tx, row.userId, since);
       removed.tokens = revoked.length;
       removed.telegram = await unlinkChat(tx, row.userId, since);
@@ -162,7 +199,13 @@ export async function revertEmailChange(secret: string, origin: string): Promise
     });
     forgetTokens(revoked);
     forgetUser(row.userId);
-    return { userId: row.userId, restored: row.oldEmail, removed, ended, mail: from.toLowerCase() === row.oldEmail ? null : emailRevertedMail(from, row.oldEmail, origin) };
+    return {
+      userId: row.userId,
+      restored: row.oldEmail,
+      removed,
+      ended,
+      mail: from.toLowerCase() === row.oldEmail ? null : emailRevertedMail(from, row.oldEmail, origin),
+    };
   } catch (e) {
     if (e instanceof TxError && (e.code === "email_taken" || e.code === "invalid_link")) return { error: e.code };
     throw e;
@@ -177,19 +220,23 @@ export async function revertEmailChange(secret: string, origin: string): Promise
 async function setEmail(userId: string, to: string, also: (tx: Tx, from: string) => Promise<void>): Promise<string> {
   let from = "";
   try {
-    await changeOwnRow(userId, async (tx) => {
-      const [u] = await tx.select({ email: user.email }).from(user).where(eq(user.id, userId)).for("update");
-      from = u!.email;
-      const other = await holder(to, tx);
-      if (other && other !== userId) throw new TxError("email_taken", "That address already has an account.");
-      await also(tx, from);
-      if (from === to) return null;
-      await tx.update(user).set({ email: to }).where(eq(user.id, userId));
-      await moveInvites(tx, from.toLowerCase(), to);
-      // A sign-in code on its way to the old address signs nobody in any more; this drops it now.
-      await tx.delete(loginCode).where(eq(loginCode.email, from.toLowerCase()));
-      return { d: { email: to }, p: { email: from } };
-    }, { limited: false });
+    await changeOwnRow(
+      userId,
+      async (tx) => {
+        const [u] = await tx.select({ email: user.email }).from(user).where(eq(user.id, userId)).for("update");
+        from = u!.email;
+        const other = await holder(to, tx);
+        if (other && other !== userId) throw new TxError("email_taken", "That address already has an account.");
+        await also(tx, from);
+        if (from === to) return null;
+        await tx.update(user).set({ email: to }).where(eq(user.id, userId));
+        await moveInvites(tx, from.toLowerCase(), to);
+        // A sign-in code on its way to the old address signs nobody in any more; this drops it now.
+        await tx.delete(loginCode).where(eq(loginCode.email, from.toLowerCase()));
+        return { d: { email: to }, p: { email: from } };
+      },
+      { limited: false },
+    );
   } catch (e) {
     // Two accounts taking one address at once: the unique index stops the second.
     if (uniqueViolation(e)) throw new TxError("email_taken", "That address already has an account.");
@@ -200,9 +247,18 @@ async function setEmail(userId: string, to: string, also: (tx: Tx, from: string)
 
 /** Open invites to `from` go to `to`; where `to` has an open invite of its own in that workspace, that one stays. */
 async function moveInvites(tx: Tx, from: string, to: string): Promise<void> {
-  const theirs = tx.select({ ws: invite.workspaceId }).from(invite).where(and(eq(invite.email, to), openInvite()));
-  await tx.update(invite).set({ revokedAt: dsql`now()` }).where(and(eq(invite.email, from), openInvite(), inArray(invite.workspaceId, theirs)));
-  await tx.update(invite).set({ email: to }).where(and(eq(invite.email, from), openInvite()));
+  const theirs = tx
+    .select({ ws: invite.workspaceId })
+    .from(invite)
+    .where(and(eq(invite.email, to), openInvite()));
+  await tx
+    .update(invite)
+    .set({ revokedAt: dsql`now()` })
+    .where(and(eq(invite.email, from), openInvite(), inArray(invite.workspaceId, theirs)));
+  await tx
+    .update(invite)
+    .set({ email: to })
+    .where(and(eq(invite.email, from), openInvite()));
 }
 
 /** Deletes changes and links back past their time; run now and then (main.ts). */

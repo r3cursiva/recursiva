@@ -10,13 +10,21 @@ import { pullRef } from "../lib/github.ts";
 /** The mark in a feed line and for the GitHub bot in a row. */
 export function GithubMark({ className, title }: { className?: string; title?: string }) {
   return (
-    <span title={title} className={cn("grid size-5 shrink-0 place-items-center rounded-full bg-inverse text-inverse-ink", className)}>
+    <span
+      title={title}
+      className={cn("grid size-5 shrink-0 place-items-center rounded-full bg-inverse text-inverse-ink", className)}
+    >
       <GithubLogoIcon className="size-3" />
     </span>
   );
 }
 
-const STATE_COLOR: Record<PullState, string> = { open: "text-status-review", draft: "text-ink-3", merged: "text-status-done", closed: "text-error" };
+const STATE_COLOR: Record<PullState, string> = {
+  open: "text-status-review",
+  draft: "text-ink-3",
+  merged: "text-status-done",
+  closed: "text-error",
+};
 
 export function PullStateIcon({ state, className }: { state: PullState | null; className?: string }) {
   const Icon = state === "merged" ? GitMergeIcon : GitPullRequestIcon;
@@ -45,14 +53,21 @@ export function PullChip({ gh }: { gh: GithubEvent }) {
         <PullStateIcon state={gh.state} className="size-3 shrink-0" />
         <span className="font-mono text-[11px] text-ink-3">{ref}</span>
       </span>
-      <span className={cn("ml-[5px] max-w-[240px] truncate max-md:max-w-[150px]", !gh.closing && "max-md:hidden")}>{gh.title}</span>
+      <span className={cn("ml-[5px] max-w-[240px] truncate max-md:max-w-[150px]", !gh.closing && "max-md:hidden")}>
+        {gh.title}
+      </span>
     </a>
   );
 }
 
 export function CommitChip({ gh }: { gh: GithubEvent }) {
   return (
-    <a href={commitUrl(gh)} target="_blank" rel="noopener" className="link-plate font-mono text-[11.5px] font-medium text-ink no-underline">
+    <a
+      href={commitUrl(gh)}
+      target="_blank"
+      rel="noopener"
+      className="link-plate font-mono text-[11.5px] font-medium text-ink no-underline"
+    >
       {gh.sha?.slice(0, SHA_SHOWN)}
     </a>
   );

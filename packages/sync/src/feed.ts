@@ -2,7 +2,14 @@
 // the engine's optimistic machinery covers them as it covers issues; the feed adds the history list, the load state and
 // derived views (threads, reaction groups).
 import type { Action, HistoryEntry } from "@rsva/protocol";
-import { compareStructural, computed, makeObservable, observable, type IComputedValue, type IObservableArray } from "mobx";
+import {
+  compareStructural,
+  computed,
+  makeObservable,
+  observable,
+  type IComputedValue,
+  type IObservableArray,
+} from "mobx";
 import type { Pool } from "./pool.ts";
 import type { CommentThread, IssueFeed, NotSentComment, ReactionGroup } from "./store.ts";
 import { groupBy } from "@rsva/schema/util";
@@ -44,7 +51,14 @@ export class Feed implements IssueFeed {
     this.me = me;
     this.fetchOlder = fetchOlder;
     this.reload = reload;
-    makeObservable(this, { status: observable, older: observable, behind: observable, loadingOlder: observable, threads: computed, hasOlder: computed });
+    makeObservable(this, {
+      status: observable,
+      older: observable,
+      behind: observable,
+      loadingOlder: observable,
+      threads: computed,
+      hasOlder: computed,
+    });
   }
 
   get hasOlder(): boolean {

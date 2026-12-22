@@ -7,7 +7,13 @@
  * itself, once: closed after that, it stays closed, as before the reload.
  */
 export function drafts(handed: unknown) {
-  const texts = new Map<string, string>(Array.isArray(handed) ? handed.filter((d): d is [string, string] => Array.isArray(d) && typeof d[0] === "string" && typeof d[1] === "string") : []);
+  const texts = new Map<string, string>(
+    Array.isArray(handed)
+      ? handed.filter(
+          (d): d is [string, string] => Array.isArray(d) && typeof d[0] === "string" && typeof d[1] === "string",
+        )
+      : [],
+  );
   const reopen = new Set(texts.keys());
   return {
     texts,

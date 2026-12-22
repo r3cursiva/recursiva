@@ -14,9 +14,9 @@
 // this device, kept for each list, and no part of a view. A list they have not switched shows as a list.
 //
 // The saved views and the query lookups come in as a ListSource rather than from the store (PLNR-346), so these rules
-// run under node --test. Compared: stubbing store.ts with a loader hook or mock.module (the test then checks a stand-in
-// module graph, and mock.module is behind a flag); making store.ts importable in Node (it opens sync engines and reads
-// the router and the DOM on import). The source is two functions, and the store's is view-state.ts's.
+// run under bun test. Compared: stubbing store.ts with a loader hook or mock.module (the test then checks a stand-in
+// module graph); making store.ts importable outside a browser (it opens sync engines and reads the router and the DOM
+// on import). The source is two functions, and the store's is view-state.ts's.
 import {
   DEFAULT_DISPLAY,
   DISPLAY_PROPERTY_OPTIONS,
@@ -82,7 +82,15 @@ export class ProjectView {
     this.viewId = viewId;
     this.source = source;
     this.base = base;
-    makeAutoObservable(this, { display: observableRef, filter: observableRef, key: false, scope: false, viewId: false, source: false, base: false });
+    makeAutoObservable(this, {
+      display: observableRef,
+      filter: observableRef,
+      key: false,
+      scope: false,
+      viewId: false,
+      source: false,
+      base: false,
+    });
   }
 
   setLayout(layout: Layout): void {
@@ -104,7 +112,11 @@ export class ProjectView {
    */
   get query(): string {
     const order = this.display.orderBy;
-    return formatQuery(this.filter, this.source.context(this.scope), order === DEFAULT_DISPLAY.orderBy ? undefined : order);
+    return formatQuery(
+      this.filter,
+      this.source.context(this.scope),
+      order === DEFAULT_DISPLAY.orderBy ? undefined : order,
+    );
   }
 
   /**
@@ -213,10 +225,12 @@ export function displayOf(d: Partial<Record<keyof DisplayOptions, unknown>> | un
   const next = blankDisplay();
   if (!d || typeof d !== "object") return next;
   if (typeof d.groupBy === "string" && GROUPS.has(d.groupBy)) next.groupBy = d.groupBy as DisplayOptions["groupBy"];
-  if (d.subGroupBy === null || (typeof d.subGroupBy === "string" && GROUPS.has(d.subGroupBy))) next.subGroupBy = d.subGroupBy as DisplayOptions["subGroupBy"];
+  if (d.subGroupBy === null || (typeof d.subGroupBy === "string" && GROUPS.has(d.subGroupBy)))
+    next.subGroupBy = d.subGroupBy as DisplayOptions["subGroupBy"];
   if (typeof d.orderBy === "string" && ORDERS.has(d.orderBy)) next.orderBy = d.orderBy as DisplayOptions["orderBy"];
   if (typeof d.showEmptyGroups === "boolean") next.showEmptyGroups = d.showEmptyGroups;
   if (typeof d.showSubIssues === "boolean") next.showSubIssues = d.showSubIssues;
-  if (Array.isArray(d.properties)) next.properties = d.properties.filter((p): p is DisplayOptions["properties"][number] => PROPS.has(p));
+  if (Array.isArray(d.properties))
+    next.properties = d.properties.filter((p): p is DisplayOptions["properties"][number] => PROPS.has(p));
   return next;
 }

@@ -23,7 +23,8 @@ const PREFIX = "rsva:";
 export const copyName = (slug: string): string => PREFIX + slug;
 
 /** The workspace a copy belongs to, by its name; null for a name that is not a copy's. */
-export const copySlug = (name: string | undefined): string | null => (name?.startsWith(PREFIX) ? name.slice(PREFIX.length) : null);
+export const copySlug = (name: string | undefined): string | null =>
+  name?.startsWith(PREFIX) ? name.slice(PREFIX.length) : null;
 
 /** One copy per workspace, by name (copyName). */
 export interface Disks {

@@ -57,7 +57,8 @@ function previewOf(card: HTMLElement, cardAttr: string): HTMLElement {
   copy.removeAttribute(cardAttr);
   if (card.closest("[data-strip]")) copy.dataset.strip = "";
   if (!(card instanceof HTMLTableRowElement)) return copy;
-  for (const [i, cell] of [...card.cells].entries()) (copy as HTMLTableRowElement).cells[i]!.style.width = `${cell.offsetWidth}px`;
+  for (const [i, cell] of [...card.cells].entries())
+    (copy as HTMLTableRowElement).cells[i]!.style.width = `${cell.offsetWidth}px`;
   const table = document.createElement("table");
   table.style.borderCollapse = "collapse";
   table.style.tableLayout = "fixed";
@@ -159,7 +160,8 @@ export function attachDragDrop(root: HTMLElement, opts: DragOptions): () => void
     const d = drag;
     const dx = opts.vertical ? 0 : d.x - d.dx - parseFloat(d.preview.style.left);
     d.preview.style.transform = `translate(${dx}px, ${d.y - d.dy - parseFloat(d.preview.style.top)}px)${opts.vertical ? "" : " rotate(1.5deg)"}`;
-    const cell = document.elementFromPoint(opts.vertical ? start!.x : d.x, d.y)?.closest<HTMLElement>(`[${cellAttr}]`) ?? null;
+    const cell =
+      document.elementFromPoint(opts.vertical ? start!.x : d.x, d.y)?.closest<HTMLElement>(`[${cellAttr}]`) ?? null;
     if (cell !== d.cell) {
       d.cell?.removeAttribute(overAttr);
       cell?.setAttribute(overAttr, "");

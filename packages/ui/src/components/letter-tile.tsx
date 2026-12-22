@@ -1,8 +1,8 @@
-import type { ReactNode } from "react"
-import { tileTone, type TileTone } from "@rsva/display/tile"
-import { cn } from "../lib/utils.ts"
+import type { ReactNode } from "react";
+import { tileTone, type TileTone } from "@rsva/display/tile";
+import { cn } from "../lib/utils.ts";
 
-export { tileTone, type TileTone }
+export { tileTone, type TileTone };
 
 /** A tile's fill and letter colors, for tiles drawn at other sizes. In the order the picker shows them. */
 export const TILE_TONE: Record<TileTone, string> = {
@@ -18,10 +18,20 @@ export const TILE_TONE: Record<TileTone, string> = {
   indigo: "bg-ws-indigo text-white",
   plum: "bg-ws-plum text-white",
   rose: "bg-ws-rose text-white",
-}
+};
 
 /** A workspace or project mark: its first letter, or `children`, on a small colored square, until they get logos. */
-function LetterTile({ name, tone, className, children }: { name: string; tone?: TileTone; className?: string; children?: ReactNode }) {
+function LetterTile({
+  name,
+  tone,
+  className,
+  children,
+}: {
+  name: string;
+  tone?: TileTone;
+  className?: string;
+  children?: ReactNode;
+}) {
   return (
     <span
       aria-hidden
@@ -29,12 +39,12 @@ function LetterTile({ name, tone, className, children }: { name: string; tone?: 
       className={cn(
         "grid size-[15px] shrink-0 place-items-center rounded-xs text-[9px] leading-none font-semibold uppercase",
         TILE_TONE[tone ?? tileTone(name)],
-        className
+        className,
       )}
     >
       {children ?? name[0]}
     </span>
-  )
+  );
 }
 
-export { LetterTile }
+export { LetterTile };

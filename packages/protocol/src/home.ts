@@ -17,7 +17,8 @@ export type HomeScope = "project" | "all";
  * The workspace's default home: a home whose query names no project, so it has nothing but white space. Every project
  * without a home of its own shows it. The test is on the text, so the server applies it without the query's parser.
  */
-export const isDefaultHome = (v: { layout: string; query: string }): boolean => v.layout === "home" && v.query.trim() === "";
+export const isDefaultHome = (v: { layout: string; query: string }): boolean =>
+  v.layout === "home" && v.query.trim() === "";
 
 type HomeView = { layout: string; query: string; shared: boolean };
 
@@ -31,7 +32,8 @@ export interface HomeLists<V extends HomeView> {
  * The saved home at one place. A home is everyone's (RSVA-577): one a person kept for themselves before is not read, so
  * a project shows the same page to all.
  */
-export const homeAt = <V extends HomeView>(lists: HomeLists<V>, scope: HomeScope): V | undefined => lists[scope].find((v) => v.shared);
+export const homeAt = <V extends HomeView>(lists: HomeLists<V>, scope: HomeScope): V | undefined =>
+  lists[scope].find((v) => v.shared);
 
 /** The saved home a project shows: its own, else the default; undefined: the built-in template. */
 export function pickHome<V extends HomeView>(lists: HomeLists<V>): { view: V; scope: HomeScope } | undefined {
@@ -47,7 +49,18 @@ export function pickHome<V extends HomeView>(lists: HomeLists<V>): { view: V; sc
  * (RSVA-519), Closed, 12 months with RSVA-576: in the library only, no template has it, as it looks back and the home
  * a project opens with is what to act on. Brief, Links, Milestones and Status update wait for their data (RSVA-518…522).
  */
-export const HOME_KINDS = ["list", "count", "chart", "figures", "structure", "cycle", "wait", "pulls", "year", "activity"] as const;
+export const HOME_KINDS = [
+  "list",
+  "count",
+  "chart",
+  "figures",
+  "structure",
+  "cycle",
+  "wait",
+  "pulls",
+  "year",
+  "activity",
+] as const;
 export type HomeKind = (typeof HOME_KINDS)[number];
 
 /** The kinds that show the issues of a query, and how each shows them. */
@@ -98,7 +111,18 @@ export const KIND_NAMES: Record<HomeKind, string> = {
   year: "Closed, 12 months",
 };
 
-const DEFAULT_WIDTH: Record<HomeKind, HomeWidth> = { list: 6, count: 3, chart: 6, cycle: 4, wait: 6, activity: 6, figures: 12, structure: 8, pulls: 6, year: 8 };
+const DEFAULT_WIDTH: Record<HomeKind, HomeWidth> = {
+  list: 6,
+  count: 3,
+  chart: 6,
+  cycle: 4,
+  wait: 6,
+  activity: 6,
+  figures: 12,
+  structure: 8,
+  pulls: 6,
+  year: 8,
+};
 
 const pick = <T>(list: readonly T[], v: unknown, fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
 const text = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
@@ -146,7 +170,11 @@ const OPEN = "-group:completed -group:cancelled";
 
 export const HOME_TEMPLATES = ["engineering", "agents", "launch"] as const;
 export type HomeTemplate = (typeof HOME_TEMPLATES)[number];
-export const TEMPLATE_NAMES: Record<HomeTemplate, string> = { engineering: "Engineering", agents: "Agent ops", launch: "Launch" };
+export const TEMPLATE_NAMES: Record<HomeTemplate, string> = {
+  engineering: "Engineering",
+  agents: "Agent ops",
+  launch: "Launch",
+};
 
 type Spec = [HomeKind, Partial<Omit<HomeWidget, "id" | "kind">>?];
 const SPECS: Record<HomeTemplate, Spec[]> = {
@@ -194,21 +222,59 @@ export interface HomePreset {
 }
 
 export const HOME_PRESETS: readonly HomePreset[] = [
-  { id: "overdue", name: "Overdue", line: "Open issues past their due date", kind: "list", query: `due:<today ${OPEN} order:due` },
-  { id: "week", name: "Due this week", line: "Open issues due this week", kind: "list", query: `due:this-week ${OPEN} order:due` },
+  {
+    id: "overdue",
+    name: "Overdue",
+    line: "Open issues past their due date",
+    kind: "list",
+    query: `due:<today ${OPEN} order:due`,
+  },
+  {
+    id: "week",
+    name: "Due this week",
+    line: "Open issues due this week",
+    kind: "list",
+    query: `due:this-week ${OPEN} order:due`,
+  },
   { id: "blocked", name: "Blocked", line: "Waiting on another open issue", kind: "list", query: `is:blocked ${OPEN}` },
-  { id: "unassigned", name: "Unassigned", line: "Open issues nobody has taken", kind: "list", query: `assignee:none ${OPEN} order:priority` },
-  { id: "mine", name: "Mine, open", line: "Yours, most urgent first; each viewer sees their own", kind: "list", query: `assignee:me ${OPEN} order:priority` },
+  {
+    id: "unassigned",
+    name: "Unassigned",
+    line: "Open issues nobody has taken",
+    kind: "list",
+    query: `assignee:none ${OPEN} order:priority`,
+  },
+  {
+    id: "mine",
+    name: "Mine, open",
+    line: "Yours, most urgent first; each viewer sees their own",
+    kind: "list",
+    query: `assignee:me ${OPEN} order:priority`,
+  },
   { id: "urgent", name: "Urgent", line: "Urgent and still open", kind: "count", query: `priority:urgent ${OPEN}` },
-  { id: "done", name: "Done this week", line: "Finished in the last seven days", kind: "count", query: "group:completed updated:last-7-days" },
-  { id: "proposed", name: "Proposed", line: "Proposals waiting for triage", kind: "list", query: "label:proposed group:backlog" },
+  {
+    id: "done",
+    name: "Done this week",
+    line: "Finished in the last seven days",
+    kind: "count",
+    query: "group:completed updated:last-7-days",
+  },
+  {
+    id: "proposed",
+    name: "Proposed",
+    line: "Proposals waiting for triage",
+    kind: "list",
+    query: "label:proposed group:backlog",
+  },
 ];
 
 /** The widget a ready query adds. */
-export const presetWidget = (id: string, p: HomePreset): HomeWidget => newWidget(id, p.kind, { title: p.name, query: p.query });
+export const presetWidget = (id: string, p: HomePreset): HomeWidget =>
+  newWidget(id, p.kind, { title: p.name, query: p.query });
 
 /** A template's widgets, with ids `t0`, `t1`… */
-export const templateWidgets = (t: HomeTemplate): HomeWidget[] => SPECS[t].map(([kind, set], i) => newWidget(`t${i}`, kind, set));
+export const templateWidgets = (t: HomeTemplate): HomeWidget[] =>
+  SPECS[t].map(([kind, set], i) => newWidget(`t${i}`, kind, set));
 
 /** The home a project shows before anyone has saved one for it or for the workspace: the built-in one. */
 export const DEFAULT_TEMPLATE: HomeTemplate = "engineering";

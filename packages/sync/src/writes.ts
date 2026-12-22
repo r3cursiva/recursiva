@@ -1,6 +1,17 @@
 // The ops a write sends: pure functions of the pool (and the viewer), so the engine only queues what they return and a
 // test can check a write without an engine. An empty list means the write changes nothing and sends nothing.
-import { ISSUE_LISTS, completeCycleOps, defaultOffOps, deleteCycleOps, deleteLabelOps, deleteStateOps, uuidv7, type ListBase, type Op, type SplitOps } from "@rsva/protocol";
+import {
+  ISSUE_LISTS,
+  completeCycleOps,
+  defaultOffOps,
+  deleteCycleOps,
+  deleteLabelOps,
+  deleteStateOps,
+  uuidv7,
+  type ListBase,
+  type Op,
+  type SplitOps,
+} from "@rsva/protocol";
 import { cleanName, cleanUrl, isClosedGroup, moveLabels, moveState, relationPatches } from "@rsva/schema/models";
 import type { IssueUpdate, Label, RelationType, StateGroup, StatePatch, WorkspacePatch } from "@rsva/schema/models";
 import { same, type Pool, type Row } from "./pool.ts";
@@ -90,7 +101,9 @@ export function linkUpdate(pool: Pool, id: string, patch: { url?: string; title?
 export function workspaceUpdate(ws: WorkspaceInfo | null, patch: WorkspacePatch): Op[] {
   if (!ws) return [];
   const set: Row = {};
-  for (const k in patch) if (!same(ws[k as keyof WorkspaceInfo], patch[k as keyof WorkspacePatch])) set[k] = patch[k as keyof WorkspacePatch];
+  for (const k in patch)
+    if (!same(ws[k as keyof WorkspaceInfo], patch[k as keyof WorkspacePatch]))
+      set[k] = patch[k as keyof WorkspacePatch];
   return Object.keys(set).length ? [{ op: "update", m: "Workspace", id: ws.id, set: set as WorkspacePatch }] : [];
 }
 
@@ -136,8 +149,14 @@ export function cycleComplete(pool: Pool, id: string, moveTo: string | null, kee
   const row = pool.maps.Cycle.get(id);
   if (!row || row.completedAt) return null;
   const skip = new Set(keep);
-  const moving = pool.issuesInCycle(id).filter((i) => !skip.has(i.id) && !isClosedGroup(pool.maps.WorkflowState.get(i.stateId)?.group));
-  return completeCycleOps(id, moving.map((i) => i.id), moveTo);
+  const moving = pool
+    .issuesInCycle(id)
+    .filter((i) => !skip.has(i.id) && !isClosedGroup(pool.maps.WorkflowState.get(i.stateId)?.group));
+  return completeCycleOps(
+    id,
+    moving.map((i) => i.id),
+    moveTo,
+  );
 }
 
 export function cycleDelete(pool: Pool, id: string): SplitOps | null {
@@ -151,5 +170,7 @@ export function cycleDelete(pool: Pool, id: string): SplitOps | null {
 /** The viewer's reaction off if they have it, on if not. */
 export function reactionToggle(pool: Pool, me: string, issueId: string, commentId: string | null, emoji: string): Op[] {
   const mine = pool.reactionsOf(issueId).find((r) => r.userId === me && r.commentId === commentId && r.emoji === emoji);
-  return mine ? [{ op: "delete", m: "Reaction", id: mine.id }] : [{ op: "create", m: "Reaction", id: uuidv7(), set: { issueId, commentId, emoji } }];
+  return mine
+    ? [{ op: "delete", m: "Reaction", id: mine.id }]
+    : [{ op: "create", m: "Reaction", id: uuidv7(), set: { issueId, commentId, emoji } }];
 }

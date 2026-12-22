@@ -44,13 +44,19 @@ export function setAll<F extends OneField>(issues: readonly Issue[], field: F, v
  * A list picker went from `before` (what onAll showed) to `after`: what was ticked is added to every issue, what was
  * unticked is taken off every issue, and each keeps the rest of its own list.
  */
-export function changeLists(issues: readonly Issue[], field: ListField, before: readonly string[], after: readonly string[]): IssueChange[] {
+export function changeLists(
+  issues: readonly Issue[],
+  field: ListField,
+  before: readonly string[],
+  after: readonly string[],
+): IssueChange[] {
   const added = after.filter((id) => !before.includes(id));
   const removed = new Set(before.filter((id) => !after.includes(id)));
   const out: IssueChange[] = [];
   for (const i of issues) {
     const list = [...i[field].filter((id) => !removed.has(id)), ...added.filter((id) => !i[field].includes(id))];
-    if (list.length !== i[field].length || list.some((id, n) => id !== i[field][n])) out.push({ id: i.id, patch: { [field]: list } });
+    if (list.length !== i[field].length || list.some((id, n) => id !== i[field][n]))
+      out.push({ id: i.id, patch: { [field]: list } });
   }
   return out;
 }

@@ -6,12 +6,14 @@ import { completeCycleOps, deleteCycleOps, type Op } from "@rsva/protocol";
 import { cyclesAhead, sortedCycles } from "@rsva/query";
 import { cycleStatus, isClosedGroup, type Cycle, type Issue } from "@rsva/schema/models";
 import { and, eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
 import { cycleId, issueOfKey, loadIssues, NameError, userId, type Names } from "./api-names.ts";
 import { createInProject, needChange, okTx, projectOf, writeAll, writeTx } from "./api-tx.ts";
 import { HttpError } from "./http.ts";
 import { db, schema } from "./db.ts";
 import { COMPLETED_KEPT, todayUtc } from "./sync/cycles.ts";
+import type { Registrar } from "./http/app.ts";
+import type { Ctx } from "./http/route.ts";
+import { answer } from "./http/reply.ts";
 
 type Ws = { ws: string };
 type CycleParams = Ws & { cycle: string };
@@ -46,7 +48,7 @@ function cycleFields(n: Names, me: string, b: Record<string, unknown>): Record<s
 }
 
 /** The project of `?project=` and the cycle of the path. */
-async function cycleOf(req: FastifyRequest<{ Params: CycleParams } & InProject>) {
+async function cycleOf(req: Ctx<{ Params: CycleParams } & InProject>) {
   const found = await projectOf(req, req.query.project);
   return { ...found, c: found.n.cycles.get(cycleId(found.n, found.p.id, req.params.cycle))! };
 }
@@ -58,7 +60,11 @@ async function cycleOf(req: FastifyRequest<{ Params: CycleParams } & InProject>)
 function moveTarget(n: Names, c: Cycle, moveTo: unknown): string | null {
   if (moveTo === null) return null;
   if (typeof moveTo !== "string") throw new NameError('moveTo: a cycle, "next", or null for no cycle');
-  const ahead = cyclesAhead([...n.cycles.values()].filter((x) => x.projectId === c.projectId), c.id, todayUtc());
+  const ahead = cyclesAhead(
+    [...n.cycles.values()].filter((x) => x.projectId === c.projectId),
+    c.id,
+    todayUtc(),
+  );
   if (moveTo.toLowerCase() === "next") {
     const next = ahead.find((x) => x.startDate);
     if (!next) throw new NameError(`${c.name} has no next cycle: create one, or pass null for no cycle`);
@@ -66,17 +72,21 @@ function moveTarget(n: Names, c: Cycle, moveTo: unknown): string | null {
   }
   const id = cycleId(n, c.projectId, moveTo);
   if (id === c.id) throw new NameError(`${c.name} cannot take its own open issues`);
-  if (!ahead.some((x) => x.id === id)) throw new NameError(`${n.cycles.get(id)!.name} is over: open issues move to a cycle ahead`);
+  if (!ahead.some((x) => x.id === id))
+    throw new NameError(`${n.cycles.get(id)!.name} is over: open issues move to a cycle ahead`);
   return id;
 }
 
-export function cycleRoutes(app: FastifyInstance): void {
+export function cycleRoutes(app: Registrar): void {
   // A project's cycles in time order: an agent plans into one by name (`cycle` on an issue) and lists its issues with
   // `q=cycle:active`.
   app.get<{ Params: Ws } & InProject>("/api/v1/workspaces/:ws/cycles", async (req) => {
     const { w, n, p } = await projectOf(req, req.query.project);
     const issues = await loadIssues(w.workspaceId, p.id);
-    return sortedCycles([...n.cycles.values()].filter((c) => c.projectId === p.id), true).map((c) => cycleView(n, c, issues));
+    return sortedCycles(
+      [...n.cycles.values()].filter((c) => c.projectId === p.id),
+      true,
+    ).map((c) => cycleView(n, c, issues));
   });
 
   app.get<{ Params: CycleParams } & InProject>("/api/v1/workspaces/:ws/cycles/:cycle", async (req) => {
@@ -86,9 +96,15 @@ export function cycleRoutes(app: FastifyInstance): void {
 
   // A new cycle: {"project": "PLNR", "name": "…", "startDate": "2026-11-02", "endDate": "2026-11-08", "description": "…",
   // "lead": "me"}. No dates makes a draft.
-  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/cycles", async (req, reply) => {
+  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/cycles", async (req) => {
     const made = await createInProject(req, "Cycle", (n, _, b) => cycleFields(n, req.actor!.userId, b));
-    return reply.code(201).send({ ok: true, short: `C${made.row.number as number}`, name: made.row.name, id: made.id, lastSyncId: made.r.s });
+    return answer(201, {
+      ok: true,
+      short: `C${made.row.number as number}`,
+      name: made.row.name,
+      id: made.id,
+      lastSyncId: made.r.s,
+    });
   });
 
   // Fields by name, only those given; null dates make a draft again, a null lead clears it.
@@ -103,27 +119,33 @@ export function cycleRoutes(app: FastifyInstance): void {
   // the summary is frozen from the issues as they are, the moves in as many as they take (writeAll). `moveTo` is
   // required: where the unfinished work goes is the point of completing a cycle, so leaving it out is a mistake, not a
   // default. `keep` lists issues left in the completed cycle.
-  app.post<{ Params: CycleParams; Body: Body } & InProject>("/api/v1/workspaces/:ws/cycles/:cycle/complete", async (req) => {
-    const { w, n, p, c } = await cycleOf(req);
-    if (c.completedAt) throw new HttpError(400, "invalid", `${c.name} is already completed`);
-    const b = req.body ?? {};
-    const open = (await loadIssues(w.workspaceId, p.id)).filter((i) => i.cycleId === c.id && !isClosedGroup(n.states.get(i.stateId)?.group));
-    // Checked against the open issues read above: a list of keys costs no query per key, however long it is.
-    if (b.moveTo === undefined) throw new NameError('moveTo: a cycle, "next", or null for no cycle');
-    if (b.keep !== undefined && !(Array.isArray(b.keep) && b.keep.every((k) => typeof k === "string"))) throw new NameError("keep: a list of issue keys");
-    // By any key the issue answers to (a former project key, a key before a move), as an issue's own path does.
-    const keep = new Set<string>();
-    for (const k of (b.keep ?? []) as string[]) {
-      const i = issueOfKey(n, open, k);
-      if (!i) throw new NameError(`${k.toUpperCase()} is not an open issue of ${c.name}`);
-      keep.add(i.id);
-    }
-    const moving = open.filter((i) => !keep.has(i.id)).map((i) => i.id);
-    // Nothing to move: no target is needed, as in the browser, which then asks nothing.
-    const moveTo = moving.length ? moveTarget(n, c, b.moveTo) : null;
-    const s = await writeAll(req, w, completeCycleOps(c.id, moving, moveTo));
-    return { ok: true, moved: moving.length, kept: open.length - moving.length, lastSyncId: s };
-  });
+  app.post<{ Params: CycleParams; Body: Body } & InProject>(
+    "/api/v1/workspaces/:ws/cycles/:cycle/complete",
+    async (req) => {
+      const { w, n, p, c } = await cycleOf(req);
+      if (c.completedAt) throw new HttpError(400, "invalid", `${c.name} is already completed`);
+      const b = req.body ?? {};
+      const open = (await loadIssues(w.workspaceId, p.id)).filter(
+        (i) => i.cycleId === c.id && !isClosedGroup(n.states.get(i.stateId)?.group),
+      );
+      // Checked against the open issues read above: a list of keys costs no query per key, however long it is.
+      if (b.moveTo === undefined) throw new NameError('moveTo: a cycle, "next", or null for no cycle');
+      if (b.keep !== undefined && !(Array.isArray(b.keep) && b.keep.every((k) => typeof k === "string")))
+        throw new NameError("keep: a list of issue keys");
+      // By any key the issue answers to (a former project key, a key before a move), as an issue's own path does.
+      const keep = new Set<string>();
+      for (const k of (b.keep ?? []) as string[]) {
+        const i = issueOfKey(n, open, k);
+        if (!i) throw new NameError(`${k.toUpperCase()} is not an open issue of ${c.name}`);
+        keep.add(i.id);
+      }
+      const moving = open.filter((i) => !keep.has(i.id)).map((i) => i.id);
+      // Nothing to move: no target is needed, as in the browser, which then asks nothing.
+      const moveTo = moving.length ? moveTarget(n, c, b.moveTo) : null;
+      const s = await writeAll(req, w, completeCycleOps(c.id, moving, moveTo));
+      return { ok: true, moved: moving.length, kept: open.length - moving.length, lastSyncId: s };
+    },
+  );
 
   // Takes every issue out, archived and deleted ones too (the pipeline refuses while any is in), then deletes the cycle;
   // in as many transactions as that takes (writeAll). A completed cycle is kept: refused here, before any issue moves out.
@@ -131,8 +153,18 @@ export function cycleRoutes(app: FastifyInstance): void {
     const found = await cycleOf(req);
     if (found.c.completedAt) throw new HttpError(400, "invalid", `${found.c.name}: ${COMPLETED_KEPT}`);
     const { issue } = schema;
-    const rows = await db.select({ id: issue.id }).from(issue).where(and(eq(issue.workspaceId, found.w.workspaceId), eq(issue.cycleId, found.c.id)));
-    const s = await writeAll(req, found.w, deleteCycleOps(found.c.id, rows.map((i) => i.id)));
+    const rows = await db
+      .select({ id: issue.id })
+      .from(issue)
+      .where(and(eq(issue.workspaceId, found.w.workspaceId), eq(issue.cycleId, found.c.id)));
+    const s = await writeAll(
+      req,
+      found.w,
+      deleteCycleOps(
+        found.c.id,
+        rows.map((i) => i.id),
+      ),
+    );
     return { ok: true, moved: rows.length, lastSyncId: s };
   });
 }

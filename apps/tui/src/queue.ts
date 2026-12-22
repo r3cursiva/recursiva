@@ -8,7 +8,18 @@ import { widthOf } from "@rsva/terminal/width";
 import type { Grid, Pen } from "./grid.ts";
 import type { Field, HomeView } from "./home.ts";
 import { DRAG, helpOf, hintsOf, QUIT, type Binding } from "./keys.ts";
-import { centre, hints, labels, panel, segs, stateLine, type LabelMark, type Priority, type Seg, type StateMark } from "./widgets.ts";
+import {
+  centre,
+  hints,
+  labels,
+  panel,
+  segs,
+  stateLine,
+  type LabelMark,
+  type Priority,
+  type Seg,
+  type StateMark,
+} from "./widgets.ts";
 
 interface QueueCard {
   key: string;
@@ -70,9 +81,21 @@ function head(g: Grid, q: QueueView): void {
 
 /** The cards so far and to come: ✓ dispatched, ✗ skipped, ■ this one, · the rest; then the next keys. */
 function progress(g: Grid, y: number, x: number, q: QueueView): void {
-  const glyph: Record<Mark, [string, Pen]> = { dispatched: ["✓", { fg: "success" }], skipped: ["✗", { fg: "faint" }], now: ["■", { fg: "ink" }], next: ["·", { fg: "faint" }] };
+  const glyph: Record<Mark, [string, Pen]> = {
+    dispatched: ["✓", { fg: "success" }],
+    skipped: ["✗", { fg: "faint" }],
+    now: ["■", { fg: "ink" }],
+    next: ["·", { fg: "faint" }],
+  };
   q.marks.forEach((m, i) => g.text(x + i * 2, y, ...glyph[m]));
-  if (q.next.length) g.text(x + q.marks.length * 2 + 1, y, `next: ${q.next.slice(0, 3).join(", ")}${q.next.length > 3 ? " …" : ""}`, { fg: "ink-3" }, g.w - 2);
+  if (q.next.length)
+    g.text(
+      x + q.marks.length * 2 + 1,
+      y,
+      `next: ${q.next.slice(0, 3).join(", ")}${q.next.length > 3 ? " …" : ""}`,
+      { fg: "ink-3" },
+      g.w - 2,
+    );
 }
 
 /** The card's frame: its key in the top border, who filed it at the right (the floating panel's frame). */
@@ -90,7 +113,18 @@ function frame(g: Grid, x: number, y: number, w: number, h: number, c: QueueCard
 /** The card's state line: state, priority, project, labels; `proposed` in the signal colour. */
 function meta(g: Grid, x: number, y: number, c: QueueCard, end: number): void {
   const dot: Seg = ["  ·  ", { fg: "faint", bg: P }];
-  let mx = segs(g, x, y, [...stateLine(c.state, c.priority, dot, P, true), dot, [c.project.key, { fg: "ink-2", bg: P }], [` ${c.project.name}`, { fg: "ink-3", bg: P }]], end);
+  let mx = segs(
+    g,
+    x,
+    y,
+    [
+      ...stateLine(c.state, c.priority, dot, P, true),
+      dot,
+      [c.project.key, { fg: "ink-2", bg: P }],
+      [` ${c.project.name}`, { fg: "ink-3", bg: P }],
+    ],
+    end,
+  );
   if (!c.labels.length) return;
   mx = segs(g, mx, y, [dot], end);
   const proposed = c.labels.filter((l) => isProposalLabel(l.name));
@@ -131,7 +165,12 @@ export interface QueueMoves {
 /** The queue's keys: what they do, under the card and in the ? sheet. */
 export const QUEUE_KEYS: readonly Binding<QueueMoves>[] = [
   { keys: ["enter"], hint: ["↵", "read"], help: ["↵", "read the whole issue"], run: (m) => m.read() },
-  { keys: ["d"], hint: ["d", "dispatch"], help: ["d", "dispatch to Claude; approves a proposed one"], run: (m) => m.dispatch() },
+  {
+    keys: ["d"],
+    hint: ["d", "dispatch"],
+    help: ["d", "dispatch to Claude; approves a proposed one"],
+    run: (m) => m.dispatch(),
+  },
   { keys: ["right"], hint: ["→", "approve"], help: ["→", "approve: Todo, without an agent"], run: (m) => m.approve() },
   { keys: ["left"], hint: ["←", "skip"], help: ["←", "skip: nothing changes"], run: (m) => m.skip() },
   { keys: ["c"], hint: ["c", "cancel"], help: ["c", "cancel the issue"], run: (m) => m.cancel() },
@@ -165,7 +204,18 @@ export function paintQueue(g: Grid, q: QueueView, allKeys = "all keys"): void {
     meta(g, ix, top + 3, c, end);
     let y = top + 5;
     if (c.proposed) {
-      segs(g, ix, y, [["◐", { fg: "accent", bg: P }], [" ", { fg: "ink", bg: P }], ["Proposed by an agent. ", { fg: "accent-text", bg: P, at: "B" }], ["It waits for you to approve it (→) or cancel it (c).", { fg: "ink-2", bg: P }]], end);
+      segs(
+        g,
+        ix,
+        y,
+        [
+          ["◐", { fg: "accent", bg: P }],
+          [" ", { fg: "ink", bg: P }],
+          ["Proposed by an agent. ", { fg: "accent-text", bg: P, at: "B" }],
+          ["It waits for you to approve it (→) or cancel it (c).", { fg: "ink-2", bg: P }],
+        ],
+        end,
+      );
       y += 1;
     }
     g.run(ix, y, "─", end - ix, { fg: "rule", bg: P });

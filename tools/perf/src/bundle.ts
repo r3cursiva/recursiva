@@ -2,9 +2,11 @@
 // later, and which packages make up the startup JS.
 //
 // The main metric is brotli: the server picks it for every modern browser (apps/server/src/static.ts).
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { brotliCompressSync, constants, gzipSync, zstdCompressSync } from "node:zlib";
+// Brotli has no Bun function. gzip and zstd are Bun's, as in the build's own precompression (apps/web/build/shell.ts),
+// so a file measured here comes out as the one the build would write.
+import { brotliCompressSync, constants } from "node:zlib";
 import { check, fmt, printTable, ROOT, type Metric } from "./report.ts";
 
 const DIST = join(ROOT, "apps/web/dist");
@@ -41,14 +43,12 @@ const walk = (c: Chunk) => {
 };
 walk(entry);
 
-const assets = readdirSync(join(DIST, "assets"))
-  .filter((f) => /\.(js|css)$/.test(f))
-  .map((f) => `assets/${f}`);
+const assets = [...new Bun.Glob("assets/*.{js,css}").scanSync(DIST)];
 const lazy = assets.filter((f) => !initial.has(f));
 // Fonts are already compressed (woff2) and fetched by unicode-range, only the subsets needed. We count every file
 // so a new weight or subset shows up in the report.
-const fonts = readdirSync(join(DIST, "assets")).filter((f) => f.endsWith(".woff2"));
-const fontBytes = fonts.reduce((n, f) => n + readFileSync(join(DIST, "assets", f)).length, 0);
+const fonts = [...new Bun.Glob("*.woff2").scanSync(join(DIST, "assets"))];
+const fontBytes = fonts.reduce((n, f) => n + Bun.file(join(DIST, "assets", f)).size, 0);
 
 const sum = (files: Iterable<string>): Sizes => {
   const t: Sizes = { raw: 0, br: 0, zst: 0, gz: 0 };
@@ -80,7 +80,9 @@ printTable(
   parts.map((p) => [p.name, fmt(p.raw, "B"), fmt(p.br, "B"), ((p.raw / ini.raw) * 100).toFixed(1) + "%"]),
 );
 console.log(`\nLazy files: ${lazy.length}, ${fmt(sum(lazy).br, "B")} brotli.`);
-console.log(`Fonts: ${fonts.length}, ${fmt(fontBytes, "B")}: ${fonts.map((f) => f.replace(/-[\w-]{8}\.woff2$/, "")).join(", ")}.\n`);
+console.log(
+  `Fonts: ${fonts.length}, ${fmt(fontBytes, "B")}: ${fonts.map((f) => f.replace(/-[\w-]{8}\.woff2$/, "")).join(", ")}.\n`,
+);
 
 const metrics: Metric[] = [
   { key: "bundle.initial.br", label: "startup, brotli", value: ini.br, unit: "B", ratchet: true },
@@ -95,12 +97,13 @@ check("bundle", metrics, { initial: [...initial], lazy, composition: parts });
 function sizes(file: string): Sizes {
   const abs = join(DIST, file);
   const raw = readFileSync(abs);
-  const pre = (suffix: string, make: () => Buffer) => (existsSync(abs + suffix) ? readFileSync(abs + suffix).length : Math.min(raw.length, make().length));
+  const pre = (suffix: string, make: () => Uint8Array) =>
+    existsSync(abs + suffix) ? Bun.file(abs + suffix).size : Math.min(raw.length, make().length);
   return {
     raw: raw.length,
     br: pre(".br", () => brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } })),
-    zst: pre(".zst", () => zstdCompressSync(raw, { params: { [constants.ZSTD_c_compressionLevel]: 19 } })),
-    gz: pre(".gz", () => gzipSync(raw, { level: 9 })),
+    zst: pre(".zst", () => Bun.zstdCompressSync(raw, { level: 19 })),
+    gz: pre(".gz", () => Bun.gzipSync(raw, { level: 9 })),
   };
 }
 
@@ -130,7 +133,11 @@ function composition(files: string[]): { name: string; raw: number; br: number }
   return [...byPkg]
     .map(([name, chunks]) => {
       const text = Buffer.from(chunks.join(""));
-      return { name, raw: text.length, br: brotliCompressSync(text, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length };
+      return {
+        name,
+        raw: text.length,
+        br: brotliCompressSync(text, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length,
+      };
     })
     .sort((a, b) => b.raw - a.raw);
 }

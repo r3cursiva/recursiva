@@ -8,7 +8,12 @@ import type { SyncStore } from "@rsva/sync";
 
 export const GROUP_BYS = ["section", "status", "priority", "project"] as const;
 export type MyWorkGroupBy = (typeof GROUP_BYS)[number];
-export const GROUP_BY_NAMES: Record<MyWorkGroupBy, string> = { section: "Section", status: "Status", priority: "Priority", project: "Project" };
+export const GROUP_BY_NAMES: Record<MyWorkGroupBy, string> = {
+  section: "Section",
+  status: "Status",
+  priority: "Priority",
+  project: "Project",
+};
 
 /** A status column: a state group, or a stage of the started one. */
 type StatusKey = Exclude<StateGroup, "started"> | StartedStage;
@@ -35,21 +40,39 @@ export interface Lane {
 function statusOf(e: SyncStore, issue: Issue): StatusKey | null {
   const s = e.states.get(issue.stateId);
   if (!s) return null;
-  return s.group === "started" ? (startedStage(e.statesOf(issue.projectId), s.id) ?? "progress") : (s.group as StatusKey);
+  return s.group === "started"
+    ? (startedStage(e.statesOf(issue.projectId), s.id) ?? "progress")
+    : (s.group as StatusKey);
 }
 
 /**
  * The lanes of `items` (in their order, which they keep within a lane). Status and priority have every column, empty
  * ones too, so a card can be dropped there; projects are those that have work, the busiest first.
  */
-export function regroup(by: Exclude<MyWorkGroupBy, "section">, items: readonly WorkItem[], engineOf: (x: WorkItem) => SyncStore, workspaceName: (slug: string) => string, many: boolean): Lane[] {
+export function regroup(
+  by: Exclude<MyWorkGroupBy, "section">,
+  items: readonly WorkItem[],
+  engineOf: (x: WorkItem) => SyncStore,
+  workspaceName: (slug: string) => string,
+  many: boolean,
+): Lane[] {
   if (by === "status") {
-    const lanes = STATUS.map((s) => ({ id: `g:${s.key}`, name: s.name, rows: [] as WorkItem[], status: { group: s.group, ...(s.stage ? { stage: s.stage } : {}) } }));
+    const lanes = STATUS.map((s) => ({
+      id: `g:${s.key}`,
+      name: s.name,
+      rows: [] as WorkItem[],
+      status: { group: s.group, ...(s.stage ? { stage: s.stage } : {}) },
+    }));
     for (const x of items) lanes.find((l) => l.id === `g:${statusOf(engineOf(x), x.issue)}`)?.rows.push(x);
     return lanes;
   }
   if (by === "priority") {
-    const lanes = PRIORITIES.map((p) => ({ id: `g:${p.code}`, name: p.name, rows: [] as WorkItem[], priority: p.code }));
+    const lanes = PRIORITIES.map((p) => ({
+      id: `g:${p.code}`,
+      name: p.name,
+      rows: [] as WorkItem[],
+      priority: p.code,
+    }));
     for (const x of items) lanes.find((l) => l.priority === x.issue.priority)?.rows.push(x);
     return lanes;
   }

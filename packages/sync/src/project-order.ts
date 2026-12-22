@@ -15,7 +15,12 @@ export function orderProjects(projects: Project[], order: readonly string[]): Pr
  * projects the order does not name yet are held where they stand. Ids only the order knows stay, so an archived project
  * comes back to its place.
  */
-export function movedOrder(order: readonly string[], shown: readonly string[], id: string, next: string | undefined): string[] {
+export function movedOrder(
+  order: readonly string[],
+  shown: readonly string[],
+  id: string,
+  next: string | undefined,
+): string[] {
   const named = new Set(order);
   const out = [...order, ...shown.filter((p) => !named.has(p))].filter((p) => p !== id);
   out.splice(next === undefined ? out.length : out.indexOf(next), 0, id);

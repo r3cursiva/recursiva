@@ -71,7 +71,8 @@ export function CommitInput({
       }}
       className={cn(
         inputFieldClass,
-        inline && "h-7 border-transparent bg-transparent px-1.5 font-medium hover:border-control-border focus-visible:bg-field dark:bg-transparent dark:focus-visible:bg-field",
+        inline &&
+          "h-7 border-transparent bg-transparent px-1.5 font-medium hover:border-control-border focus-visible:bg-field dark:bg-transparent dark:focus-visible:bg-field",
         className,
       )}
     />
@@ -82,11 +83,27 @@ export function CommitInput({
  * The Only people switch of a state or a label (ADR 0037): on, agents leave it to people. Only a signed-in admin flips it
  * (`editable`); the others see the lock while it is on. Off, it shows on the row's hover, as Make default does.
  */
-export function OnlyPeopleButton({ name, on, editable, hint, onChange }: { name: string; on: boolean; editable: boolean; hint: string; onChange: (on: boolean) => void }) {
+export function OnlyPeopleButton({
+  name,
+  on,
+  editable,
+  hint,
+  onChange,
+}: {
+  name: string;
+  on: boolean;
+  editable: boolean;
+  hint: string;
+  onChange: (on: boolean) => void;
+}) {
   if (!editable)
     return on ? (
       <Hint label={hint}>
-        <span role="img" aria-label={`${name}: ${hint}`} className="grid size-7 place-items-center text-ink-2 [&>svg]:size-3.5">
+        <span
+          role="img"
+          aria-label={`${name}: ${hint}`}
+          className="grid size-7 place-items-center text-ink-2 [&>svg]:size-3.5"
+        >
           <LockSimpleIcon weight="bold" />
         </span>
       </Hint>
@@ -100,7 +117,11 @@ export function OnlyPeopleButton({ name, on, editable, hint, onChange }: { name:
         size="icon-sm"
         aria-label={`Only people: ${name}`}
         aria-pressed={on}
-        className={cn(on ? "text-ink" : "text-ink-3 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100")}
+        className={cn(
+          on
+            ? "text-ink"
+            : "text-ink-3 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100",
+        )}
         onClick={() => onChange(!on)}
       >
         <LockSimpleIcon weight={on ? "bold" : "regular"} />
@@ -110,10 +131,30 @@ export function OnlyPeopleButton({ name, on, editable, hint, onChange }: { name:
 }
 
 /** A row's trash button: opens the ConfirmBar under the row. */
-export function DeleteButton({ name, open, onToggle, hint = "Delete", disabled = false }: { name: string; open: boolean; onToggle: () => void; hint?: string; disabled?: boolean }) {
+export function DeleteButton({
+  name,
+  open,
+  onToggle,
+  hint = "Delete",
+  disabled = false,
+}: {
+  name: string;
+  open: boolean;
+  onToggle: () => void;
+  hint?: string;
+  disabled?: boolean;
+}) {
   return (
     <Hint label={hint}>
-      <Button variant="ghost" size="icon-sm" className="text-ink-3 hover:text-signal-text" aria-label={`Delete ${name}`} disabled={disabled} aria-expanded={open} onClick={onToggle}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="text-ink-3 hover:text-signal-text"
+        aria-label={`Delete ${name}`}
+        disabled={disabled}
+        aria-expanded={open}
+        onClick={onToggle}
+      >
         <TrashIcon />
       </Button>
     </Hint>
@@ -124,7 +165,17 @@ export function DeleteButton({ name, open, onToggle, hint = "Delete", disabled =
  * A destructive step confirmed in place, under the row it belongs to: what will happen, the controls it needs, the
  * button. Esc or Cancel closes it; it takes focus so the keyboard lands on it.
  */
-export function ConfirmBar({ children, action, onConfirm, onCancel }: { children: ReactNode; action: string; onConfirm: () => void; onCancel: () => void }) {
+export function ConfirmBar({
+  children,
+  action,
+  onConfirm,
+  onCancel,
+}: {
+  children: ReactNode;
+  action: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   useEffect(() => el?.querySelector<HTMLElement>("select, button")?.focus(), [el]);
   return (
@@ -180,7 +231,10 @@ export function CredentialRow({
   return (
     <div className="flex flex-col border-b transition-colors duration-200 last:border-b-0 hover:bg-row-hover">
       <div className="flex min-h-12 items-center gap-2.5 px-3 py-1.5">
-        <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full border border-control-border text-ink-2 [&>svg]:size-3.5">
+        <span
+          aria-hidden
+          className="grid size-7 shrink-0 place-items-center rounded-full border border-control-border text-ink-2 [&>svg]:size-3.5"
+        >
           {icon}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
@@ -191,7 +245,14 @@ export function CredentialRow({
           <span className="text-xs text-ink-3 md:truncate">{facts}</span>
         </span>
         {extra}
-        <Button variant="ghost" size="sm" className="shrink-0 text-signal-text" aria-label={`${action}: ${title}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="shrink-0 text-signal-text"
+          aria-label={`${action}: ${title}`}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
           {action}
         </Button>
       </div>
@@ -214,7 +275,19 @@ export function CredentialRow({
 }
 
 /** A row of a box of choices: what leads it, a name with its hint, then the control (a quiet Segmented): token access, member rights, notifications per workspace. */
-export function ChoiceRow({ name, hint, lead, hintClass, children }: { name: string; hint?: string | undefined; lead?: ReactNode; hintClass?: string; children: ReactNode }) {
+export function ChoiceRow({
+  name,
+  hint,
+  lead,
+  hintClass,
+  children,
+}: {
+  name: string;
+  hint?: string | undefined;
+  lead?: ReactNode;
+  hintClass?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="flex min-h-10 items-center gap-2.5 border-t border-rule-soft py-1.5 first:border-t-0 max-md:flex-wrap">
       {lead}
@@ -231,7 +304,9 @@ export function ChoiceRow({ name, hint, lead, hintClass, children }: { name: str
 export const Count = ({ n }: { n: number }) => <span className="font-mono text-[11px] text-ink-3">{n}</span>;
 
 /** A list's empty state or a load that failed. */
-export const ListNote = ({ children }: { children: ReactNode }) => <p className="m-0 rounded-(--float-radius) border border-dashed p-4 text-label text-ink-3">{children}</p>;
+export const ListNote = ({ children }: { children: ReactNode }) => (
+  <p className="m-0 rounded-(--float-radius) border border-dashed p-4 text-label text-ink-3">{children}</p>
+);
 
 /**
  * The end of a dialog's form: its error, if any, then Cancel and the submit button. With `busy` both are off and the
@@ -259,7 +334,11 @@ export function FormEnd({
         <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
           Cancel
         </Button>
-        <Button type={onSubmit ? "button" : "submit"} disabled={disabled} {...(onSubmit ? { onClick: () => void onSubmit() } : {})}>
+        <Button
+          type={onSubmit ? "button" : "submit"}
+          disabled={disabled}
+          {...(onSubmit ? { onClick: () => void onSubmit() } : {})}
+        >
           {busy && <Spinner className="size-3.5" />}
           {children}
         </Button>
@@ -269,7 +348,17 @@ export function FormEnd({
 }
 
 /** A picture dialog's end: Cancel and Save, both off while it saves. */
-export const SaveFooter = ({ busy, error, onCancel, onSave }: { busy: boolean; error: string | null; onCancel: () => void; onSave: () => Promise<void> }) => (
+export const SaveFooter = ({
+  busy,
+  error,
+  onCancel,
+  onSave,
+}: {
+  busy: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onSave: () => Promise<void>;
+}) => (
   <FormEnd error={error} busy={busy} disabled={busy} onCancel={onCancel} onSubmit={onSave}>
     Save
   </FormEnd>
@@ -292,7 +381,19 @@ export function Field({ label, htmlFor, children }: { label: string; htmlFor?: s
 }
 
 /** A secret in a dialog, shown this once (a new token, a terminal's sign-in code), with Copy and Done. */
-export function SecretOnce({ title, description, what, secret, onDone }: { title: string; description: ReactNode; what: string; secret: string; onDone: () => void }) {
+export function SecretOnce({
+  title,
+  description,
+  what,
+  secret,
+  onDone,
+}: {
+  title: string;
+  description: ReactNode;
+  what: string;
+  secret: string;
+  onDone: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <>
@@ -300,7 +401,10 @@ export function SecretOnce({ title, description, what, secret, onDone }: { title
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
-      <code aria-label={`The ${what}`} className="block rounded-md border border-control-border bg-field p-2.5 font-mono text-[12.5px] break-all select-all">
+      <code
+        aria-label={`The ${what}`}
+        className="block rounded-md border border-control-border bg-field p-2.5 font-mono text-[12.5px] break-all select-all"
+      >
         {secret}
       </code>
       <DialogFooter>

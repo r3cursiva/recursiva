@@ -24,14 +24,24 @@ function rows(): [name: string, value: string][] {
 
 type ConnectionPanelProps = Omit<MenuProps, "trigger"> & Partial<Pick<MenuProps, "trigger">>;
 
-export const ConnectionPanel = observer(function ConnectionPanel({ open, onOpenChange, trigger }: ConnectionPanelProps) {
+export const ConnectionPanel = observer(function ConnectionPanel({
+  open,
+  onOpenChange,
+  trigger,
+}: ConnectionPanelProps) {
   useEffect(() => {
     if (open) store.measureLink(); // the regular ping is up to 20 s old
   }, [open]);
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       {trigger && <PopoverTrigger render={trigger} />}
-      <PopoverContent anchor={trigger ? undefined : document.body} side="top" align="start" sideOffset={6} className="w-52 gap-2.5 p-3 max-md:w-full">
+      <PopoverContent
+        anchor={trigger ? undefined : document.body}
+        side="top"
+        align="start"
+        sideOffset={6}
+        className="w-52 gap-2.5 p-3 max-md:w-full"
+      >
         <PopoverTitle className="flex items-center gap-2 text-caption font-medium">
           <SyncStatus />
         </PopoverTitle>

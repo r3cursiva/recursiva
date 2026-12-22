@@ -24,7 +24,8 @@ export function monthGrid(year: number, month: number, weekStart = 1): string[] 
   return out;
 }
 
-const dated = (cycles: readonly Cycle[], self: string | null) => cycles.filter((c) => c.id !== self && c.startDate && c.endDate);
+const dated = (cycles: readonly Cycle[], self: string | null) =>
+  cycles.filter((c) => c.id !== self && c.startDate && c.endDate);
 
 /** The first of the project's other cycles the range meets, else null. */
 export function clashWith(cycles: readonly Cycle[], self: string | null, r: Range): Cycle | null {
@@ -56,7 +57,8 @@ export function suggestDates(cycles: readonly Cycle[], today: string): Range {
 }
 
 /** The name a new cycle is offered: "Cycle N" after the project's highest number. */
-export const nextCycleName = (cycles: readonly Cycle[]): string => `Cycle ${Math.max(0, ...cycles.map((c) => c.number)) + 1}`;
+export const nextCycleName = (cycles: readonly Cycle[]): string =>
+  `Cycle ${Math.max(0, ...cycles.map((c) => c.number)) + 1}`;
 
 /** The page of a calendar that shows `day` (YYYY-MM-DD). */
 export const monthOf = (day: string) => ({ y: Number(day.slice(0, 4)), m: Number(day.slice(5, 7)) - 1 });

@@ -1,11 +1,7 @@
 // What a row of My work shows of an issue (my-work.tsx): the workspace's tile with the key, the started stage, and the
 // context and time each group has on the right.
 import { CaretRightIcon } from "@phosphor-icons/react";
-import {
-  isClosedGroup,
-  startedStage,
-  type WorkflowState,
-} from "@rsva/schema/models";
+import { isClosedGroup, startedStage, type WorkflowState } from "@rsva/schema/models";
 import type { SyncStore } from "@rsva/sync";
 import { CollapsibleTrigger } from "@rsva/ui/components/collapsible";
 import { LetterTile } from "@rsva/ui/components/letter-tile";
@@ -17,14 +13,7 @@ import { observer } from "mobx-react-lite";
 import type { ReactNode } from "react";
 import { localToday } from "@rsva/query";
 import { formatDate } from "@rsva/display/time";
-import {
-  age,
-  ASK_LABELS,
-  dueText,
-  isIdle,
-  shortDay,
-  type WorkItem,
-} from "../lib/my-work.ts";
+import { age, ASK_LABELS, dueText, isIdle, shortDay, type WorkItem } from "../lib/my-work.ts";
 import { workspaceTileTone } from "./workspace-switcher.tsx";
 
 export type { Workspace } from "../held-engines.ts";
@@ -41,9 +30,7 @@ export function LaneMark({ lane }: { lane: Lane }) {
         className="size-3.5 shrink-0"
       />
     );
-  return lane.priority !== undefined ? (
-    <PriorityIcon priority={lane.priority} className="size-3.5 shrink-0" />
-  ) : null;
+  return lane.priority !== undefined ? <PriorityIcon priority={lane.priority} className="size-3.5 shrink-0" /> : null;
 }
 
 /**
@@ -72,24 +59,15 @@ export function SectionHead({
     >
       <CollapsibleTrigger className="flex h-[26px] items-center gap-[7px] rounded-[5px] px-1.5 text-[12.5px] font-semibold outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring max-md:h-10 max-md:text-[13px]">
         <CaretRightIcon
-          className={cn(
-            "size-[11px] text-ink-3 transition-transform duration-200",
-            !folded && "rotate-90",
-          )}
+          className={cn("size-[11px] text-ink-3 transition-transform duration-200", !folded && "rotate-90")}
         />
         {mark}
         {name}
-        <span className="font-mono text-meta font-normal text-ink-3">
-          {count}
-        </span>
+        <span className="font-mono text-meta font-normal text-ink-3">{count}</span>
       </CollapsibleTrigger>
       {children}
       <span className="flex-1" />
-      {right && (
-        <span className="font-mono text-[10.5px] whitespace-nowrap text-ink-3 max-lg:hidden">
-          {right}
-        </span>
-      )}
+      {right && <span className="font-mono text-[10.5px] whitespace-nowrap text-ink-3 max-lg:hidden">{right}</span>}
     </div>
   );
 }
@@ -117,20 +95,13 @@ export const Ref = observer(function Ref({
         tone={workspaceTileTone(workspace, current)}
         className="size-[13px] text-[8px]"
       />
-      <span className="font-mono text-[11.5px] text-ink-3">
-        {engine.issueKey(item.issue)}
-      </span>
+      <span className="font-mono text-[11.5px] text-ink-3">{engine.issueKey(item.issue)}</span>
     </span>
   );
 });
 
-export function stageOf(
-  states: readonly WorkflowState[],
-  state: WorkflowState,
-) {
-  return state.group === "started"
-    ? (startedStage(states, state.id) ?? "progress")
-    : undefined;
+export function stageOf(states: readonly WorkflowState[], state: WorkflowState) {
+  return state.group === "started" ? (startedStage(states, state.id) ?? "progress") : undefined;
 }
 
 /** The context column and the time on the right, by group. */
@@ -187,9 +158,7 @@ export function describe(
         bits.push(
           `${subs.filter((s) => isClosedGroup(e.states.get(s.stateId)?.group)).length}/${subs.length} sub-issues`,
         );
-      const parent = x.issue.parentId
-        ? e.issues.get(x.issue.parentId)
-        : undefined;
+      const parent = x.issue.parentId ? e.issues.get(x.issue.parentId) : undefined;
       if (parent) bits.push(`in ${e.issueKey(parent)}`);
       const with_ = others(x.issue.assigneeIds);
       if (with_) bits.push(`with ${with_}`);
@@ -209,10 +178,7 @@ export function describe(
     }
     case "next":
     case "later": {
-      const start =
-        x.issue.startDate && x.issue.startDate > today
-          ? `Starts ${formatDate(x.issue.startDate)}`
-          : "";
+      const start = x.issue.startDate && x.issue.startDate > today ? `Starts ${formatDate(x.issue.startDate)}` : "";
       const with_ = others(x.issue.assigneeIds);
       return {
         ctx: start || (with_ ? `With ${with_}` : ""),

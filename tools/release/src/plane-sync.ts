@@ -1,5 +1,5 @@
-#!/usr/bin/env node
-// `pnpm plane:sync <workspace>`: brings a workspace from Plane to app.rsva.dev, with its images and attachments, for as
+#!/usr/bin/env bun
+// `bun run plane:sync <workspace>`: brings a workspace from Plane to app.rsva.dev, with its images and attachments, for as
 // long as a workspace is still worked on in Plane. docs/research/plane-db-mapping-2026-10-27.md.
 //
 // Everything before the import works on copies: a dump of Plane's database from its host, its uploads, a copy of the live
@@ -10,8 +10,7 @@
 //
 // A repeated import overwrites what it imported, so work done here on the workspace since the last import stops the
 // script (--overwrite-edits lets it through), and a workspace that moved here for good is refused outright.
-import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -20,7 +19,7 @@ import { moscow, writeJournal } from "./journal.ts";
 import { editsFrom, parseActions, refusal } from "./plane-sync-plan.ts";
 import { confirm } from "./run.ts";
 
-const HELP = `pnpm plane:sync <workspace> [options]      a workspace from Plane to app.rsva.dev
+const HELP = `bun run plane:sync <workspace> [options]      a workspace from Plane to app.rsva.dev
 
   --dry-run             stop after the rehearsal on a copy; the live server is not touched
   --yes                 do not ask before importing (needed without a terminal)
@@ -48,7 +47,8 @@ if (refused) {
 }
 
 /** The ssh host Plane runs on (PLANE_HOST). */
-const need = (name: string) => process.env[name] || (console.error(`${name} is not set (see the top of this file)`), process.exit(1));
+const need = (name: string) =>
+  process.env[name] || (console.error(`${name} is not set (see the top of this file)`), process.exit(1));
 const PLANE_HOST = need("PLANE_HOST");
 /** Where Plane serves the workspace's uploads (export.ts --plane-url). */
 const PLANE_URL = need("PLANE_URL");
@@ -64,15 +64,24 @@ let stopped = false;
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => (stopped = true));
 
 /** Runs a bash pipeline; a failure anywhere in it, or a signal, stops the script. */
-function bash(script: string, stdio: "inherit" | ["ignore", "pipe", "inherit"], env: Record<string, string> = {}): string {
-  const r = spawnSync("bash", ["-c", `set -euo pipefail; ${script}`], { stdio, encoding: "utf8", maxBuffer: 2 ** 26, env: { ...process.env, ...env } });
+function bash(
+  script: string,
+  stdio: ["inherit", "inherit", "inherit"] | ["ignore", "pipe", "inherit"],
+  env: Record<string, string> = {},
+): string {
+  const r = Bun.spawnSync(["bash", "-c", `set -euo pipefail; ${script}`], {
+    stdio,
+    maxBuffer: 2 ** 26,
+    env: { ...process.env, ...env },
+  });
   if (stopped) throw new Error("stopped");
-  if (r.status !== 0) throw new Error(`failed (${r.status}): ${script.slice(0, 200)}`);
-  return r.stdout ?? "";
+  // A signal (and output past maxBuffer, which ends it with SIGTERM) leaves no exit code: a failure all the same.
+  if (!r.success) throw new Error(`failed (${r.exitCode}): ${script.slice(0, 200)}`);
+  return r.stdout?.toString() ?? "";
 }
 
 /** Output shows. */
-const sh = (script: string, env?: Record<string, string>) => void bash(script, "inherit", env);
+const sh = (script: string, env?: Record<string, string>) => void bash(script, ["inherit", "inherit", "inherit"], env);
 /** Returns stdout. */
 const out = (script: string) => bash(script, ["ignore", "pipe", "inherit"]);
 
@@ -86,22 +95,32 @@ function restore(db: string, file: string): void {
 }
 
 function importLocal(db: string, bundle: string, files: string, store: string): void {
-  sh(`node apps/server/src/cli/import.ts --files ${quote(files)} ${quote(bundle)}`, { DATABASE_URL: `${LOCAL}/${db}`, RSVA_FILES_DIR: store });
+  sh(`bun apps/server/src/cli/import.ts --files ${quote(files)} ${quote(bundle)}`, {
+    DATABASE_URL: `${LOCAL}/${db}`,
+    RSVA_FILES_DIR: store,
+  });
 }
 
 const verify = (planeDb: string, db: string) =>
-  sh(`node connectors/plane-db/src/verify.ts --plane ${LOCAL}/${planeDb} --rsva ${LOCAL}/${db} --workspace ${slug}`);
+  sh(`bun connectors/plane-db/src/verify.ts --plane ${LOCAL}/${planeDb} --rsva ${LOCAL}/${db} --workspace ${slug}`);
 
 /** The log position of the live workspace, null when it is not there yet; stops on work an import would overwrite. */
 function checkLive(): number | null {
   const position = out(psqlLive(`select last_sync_id from workspace where slug = '${slug}'`)).trim();
   if (!position) return null;
-  const actions = out(psqlLive(`select s.model, case when jsonb_typeof(s.data) = 'object' then (select string_agg(k, ',') from jsonb_object_keys(s.data) k) end
+  const actions = out(
+    psqlLive(`select s.model, case when jsonb_typeof(s.data) = 'object' then (select string_agg(k, ',') from jsonb_object_keys(s.data) k) end
     from sync_action s join workspace w on w.id = s.workspace_id where w.slug = '${slug}'
-    and s.id > coalesce((select max(a.id) from sync_action a where a.workspace_id = w.id and a.model = 'Workspace' and a.action = 'R'), 0)`));
+    and s.id > coalesce((select max(a.id) from sync_action a where a.workspace_id = w.id and a.model = 'Workspace' and a.action = 'R'), 0)`),
+  );
   const edits = editsFrom(parseActions(actions));
-  const list = Object.entries(edits).map(([m, n]) => `${m} ${n}`).join(", ");
-  if (list && !v["overwrite-edits"]) throw new Error(`"${slug}" was edited here since the last import (${list}). The import would overwrite those rows; --overwrite-edits lets it.`);
+  const list = Object.entries(edits)
+    .map(([m, n]) => `${m} ${n}`)
+    .join(", ");
+  if (list && !v["overwrite-edits"])
+    throw new Error(
+      `"${slug}" was edited here since the last import (${list}). The import would overwrite those rows; --overwrite-edits lets it.`,
+    );
   if (list) console.log(`Edits here since the last import will be overwritten: ${list}`);
   return Number(position);
 }
@@ -124,10 +143,14 @@ async function importLive(): Promise<void> {
   try {
     safety = await sshHost.dump(`plane-sync-${slug}`);
     touchedLive = true;
-    sh(`COPYFILE_DISABLE=1 tar cf - -C ${quote(files)} . | ssh ${SSH_HOST} ${quote(`set -e; install -d -m 700 -o 3820 -g 3820 ${incoming}; tar xf - -C ${incoming} --no-same-owner; chown -R 3820:3820 ${incoming}`)}`);
+    sh(
+      `COPYFILE_DISABLE=1 tar cf - -C ${quote(files)} . | ssh ${SSH_HOST} ${quote(`set -e; install -d -m 700 -o 3820 -g 3820 ${incoming}; tar xf - -C ${incoming} --no-same-owner; chown -R 3820:3820 ${incoming}`)}`,
+    );
     const position = checkLive();
     const expect = position === null ? "" : `--expect-sync-id ${position}`;
-    sh(`ssh ${SSH_HOST} ${quote(`docker exec -i rsva-app-1 node apps/server/dist/import-cli.js --files /data/files/${incoming.split("/").at(-1)} ${expect} /dev/stdin`)} < ${quote(bundle)}`);
+    sh(
+      `ssh ${SSH_HOST} ${quote(`docker exec -i rsva-app-1 bun apps/server/dist/import-cli.js --files /data/files/${incoming.split("/").at(-1)} ${expect} /dev/stdin`)} < ${quote(bundle)}`,
+    );
     imported = true;
 
     say("5. Check of the live server against Plane's copy");
@@ -137,12 +160,14 @@ async function importLive(): Promise<void> {
     const [issues, comments, blobs, attachments, id] = out(
       psqlLive(`select (select count(*) from issue i where i.workspace_id = w.id), (select count(*) from comment c where c.workspace_id = w.id),
         (select count(*) from blob b where b.workspace_id = w.id), (select count(*) from attachment a where a.workspace_id = w.id and a.kind = 'file'), w.id from workspace w where w.slug = '${slug}'`),
-    ).trim().split("|");
+    )
+      .trim()
+      .split("|");
     const onDisk = out(`ssh ${SSH_HOST} ${quote(`find /opt/rsva/data/files/${id} -type f | wc -l`)}`).trim();
     if (Number(onDisk) !== Number(blobs)) throw new Error(`${blobs} files in the database, ${onDisk} on disk`);
     console.log(
       await writeJournal(
-        `- ${moscow(new Date())} — **пространство \`${slug}\` обновлено из Plane** (\`pnpm plane:sync\`): задач ${issues}, комментариев ${comments}, файлов ${blobs}, из них вложений ${attachments}. \`verify.ts\` на копии и на снимке после импорта без расхождений, файлы на диске сходятся с базой. Дамп до импорта \`${safety}\` (600).`,
+        `- ${moscow(new Date())} — **пространство \`${slug}\` обновлено из Plane** (\`bun run plane:sync\`): задач ${issues}, комментариев ${comments}, файлов ${blobs}, из них вложений ${attachments}. \`verify.ts\` на копии и на снимке после импорта без расхождений, файлы на диске сходятся с базой. Дамп до импорта \`${safety}\` (600).`,
         `${slug} synced from Plane`,
       ),
     );
@@ -150,7 +175,12 @@ async function importLive(): Promise<void> {
     if (imported) {
       const why = e instanceof Error ? e.message.split("\n")[0] : String(e);
       console.error(`The import is committed, the check after it failed. Dump from before: ${safety}`);
-      console.log(await writeJournal(`- ${moscow(new Date())} — **импорт \`${slug}\` из Plane прошёл, проверка после него нет** (\`pnpm plane:sync\`): ${why}. Дамп до импорта \`${safety}\` (600).`, `${slug} sync failed its check`));
+      console.log(
+        await writeJournal(
+          `- ${moscow(new Date())} — **импорт \`${slug}\` из Plane прошёл, проверка после него нет** (\`bun run plane:sync\`): ${why}. Дамп до импорта \`${safety}\` (600).`,
+          `${slug} sync failed its check`,
+        ),
+      );
     }
     throw e;
   } finally {
@@ -162,13 +192,17 @@ async function importLive(): Promise<void> {
 async function cleanUp(): Promise<void> {
   const left: string[] = [];
   for (const db of Object.values(databases)) {
-    const r = spawnSync("bash", ["-c", psqlLocal("postgres", `drop database if exists ${db} with (force)`)], { stdio: ["ignore", "ignore", "inherit"] });
-    if (r.status !== 0) left.push(`database ${db} in rsva-db-1`);
+    const r = Bun.spawnSync(["bash", "-c", psqlLocal("postgres", `drop database if exists ${db} with (force)`)], {
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    if (!r.success) left.push(`database ${db} in rsva-db-1`);
   }
   await rm(dir, { recursive: true, force: true }).catch(() => left.push(dir));
   if (touchedLive) {
-    const r = spawnSync("ssh", ["-o", "ConnectTimeout=15", SSH_HOST, `rm -rf ${incoming}`], { stdio: "inherit" });
-    if (r.status !== 0) left.push(`${incoming} on ${SSH_HOST}`);
+    const r = Bun.spawnSync(["ssh", "-o", "ConnectTimeout=15", SSH_HOST, `rm -rf ${incoming}`], {
+      stdio: ["inherit", "inherit", "inherit"],
+    });
+    if (!r.success) left.push(`${incoming} on ${SSH_HOST}`);
   }
   if (left.length) {
     console.error(`Not removed:\n  ${left.join("\n  ")}`);
@@ -183,14 +217,18 @@ try {
   sh(`ssh ${PLANE_HOST} ${quote(DUMP_PLANE)} > ${quote(join(dir, "plane.dump"))}`);
   restore(databases.plane, join(dir, "plane.dump"));
   await mkdir(assets, { mode: 0o700 });
-  const script = await readFile("connectors/plane-db/assets.py", "utf8");
+  const script = await Bun.file("connectors/plane-db/assets.py").text();
   const uploads = `select f.id, f.asset from file_assets f join workspaces w on w.id = f.workspace_id where w.slug = '${slug}' and f.is_uploaded
     and f.deleted_at is null and not f.is_deleted and f.entity_type in ('ISSUE_DESCRIPTION', 'COMMENT_DESCRIPTION', 'ISSUE_ATTACHMENT')`;
   const api = `$(docker ps -qf name='^plane-ce-api-[0-9]+$' | head -1)`;
-  sh(`${psqlLocal(databases.plane, uploads)} | ssh ${PLANE_HOST} ${quote(`docker exec -i ${api} python -c ${quote(script)}`)} | tar xf - -C ${quote(assets)}`);
+  sh(
+    `${psqlLocal(databases.plane, uploads)} | ssh ${PLANE_HOST} ${quote(`docker exec -i ${api} python -c ${quote(script)}`)} | tar xf - -C ${quote(assets)}`,
+  );
 
   say("2. The bundle");
-  sh(`node connectors/plane-db/src/export.ts --db ${LOCAL}/${databases.plane} --workspace ${slug} --plane-url ${PLANE_URL} --out ${quote(bundle)} --assets ${quote(assets)} --files-out ${quote(files)}`);
+  sh(
+    `bun connectors/plane-db/src/export.ts --db ${LOCAL}/${databases.plane} --workspace ${slug} --plane-url ${PLANE_URL} --out ${quote(bundle)} --assets ${quote(assets)} --files-out ${quote(files)}`,
+  );
 
   say("3. Rehearsal on a copy of the live server");
   sh(`ssh ${SSH_HOST} ${quote(LIVE_DUMP)} > ${quote(join(dir, "live.dump"))}`);

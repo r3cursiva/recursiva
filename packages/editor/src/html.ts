@@ -10,7 +10,24 @@
 // files, doc.ts). A table becomes a table (doc.ts): its rows in order, the first one the header; a cell keeps its text
 // and marks on one line (paragraphs joined by a space, lists and breaks too), a merged cell spreads into empty ones.
 import { readFilePath } from "@rsva/schema/models";
-import { decodeEntity, fitItem, imageAltOf, MARK_TAGS, MAX_DEPTH, mentionLabelOf, mentionNode, node, orEmpty, pushText, safeHref, sectionBlocks, TABLE_CELLS_MAX, TABLE_COLUMNS_MAX, type DocMark, type DocNode } from "./doc.ts";
+import {
+  decodeEntity,
+  fitItem,
+  imageAltOf,
+  MARK_TAGS,
+  MAX_DEPTH,
+  mentionLabelOf,
+  mentionNode,
+  node,
+  orEmpty,
+  pushText,
+  safeHref,
+  sectionBlocks,
+  TABLE_CELLS_MAX,
+  TABLE_COLUMNS_MAX,
+  type DocMark,
+  type DocNode,
+} from "./doc.ts";
 import type { MentionResolver } from "./markdown.ts";
 
 interface El {
@@ -19,9 +36,41 @@ interface El {
   children: (El | string)[];
 }
 
-const VOID = new Set(["br", "hr", "img", "input", "meta", "link", "col", "source", "wbr", "area", "base", "embed", "param", "track"]);
-const DROP = new Set(["script", "style", "template", "iframe", "object", "embed", "svg", "math", "noscript", "textarea", "select", "button", "head", "title", "label"]);
-const decodeEntities = (s: string): string => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e: string) => decodeEntity(e) ?? m);
+const VOID = new Set([
+  "br",
+  "hr",
+  "img",
+  "input",
+  "meta",
+  "link",
+  "col",
+  "source",
+  "wbr",
+  "area",
+  "base",
+  "embed",
+  "param",
+  "track",
+]);
+const DROP = new Set([
+  "script",
+  "style",
+  "template",
+  "iframe",
+  "object",
+  "embed",
+  "svg",
+  "math",
+  "noscript",
+  "textarea",
+  "select",
+  "button",
+  "head",
+  "title",
+  "label",
+]);
+const decodeEntities = (s: string): string =>
+  s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e: string) => decodeEntity(e) ?? m);
 
 const SPACE = /[\t\n\f\r ]/;
 const LETTER = /[a-zA-Z]/;
@@ -35,7 +84,10 @@ const LETTER = /[a-zA-Z]/;
  * failed match was retried from the next `<`. The rules follow the HTML tokenizer: a name runs to a space, `/` or `>`;
  * a value is double-quoted, single-quoted or runs to a space or `>`; a tag the input ends inside is dropped with the rest.
  */
-function scanTag(html: string, at: number): { close: boolean; tag: string; attrs: Record<string, string>; selfClose: boolean; end: number } | null {
+function scanTag(
+  html: string,
+  at: number,
+): { close: boolean; tag: string; attrs: Record<string, string>; selfClose: boolean; end: number } | null {
   const close = html[at + 1] === "/";
   let i = at + (close ? 2 : 1);
   const nameStart = i;
@@ -80,7 +132,7 @@ function parse(html: string): El {
     if (text) stack.at(-1)!.children.push(decodeEntities(text));
     text = "";
   };
-  for (let i = 0; i < html.length; ) {
+  for (let i = 0; i < html.length;) {
     const lt = html.indexOf("<", i);
     if (lt < 0) {
       text += html.slice(i);
@@ -121,11 +173,35 @@ function parse(html: string): El {
 }
 
 const BLOCK_TAGS = new Set([
-  "p", "div", "ul", "ol", "li", "pre", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "table", "thead", "tbody", "tr",
-  "section", "article", "header", "footer", "details", "summary", "figure",
+  "p",
+  "div",
+  "ul",
+  "ol",
+  "li",
+  "pre",
+  "blockquote",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "hr",
+  "table",
+  "thead",
+  "tbody",
+  "tr",
+  "section",
+  "article",
+  "header",
+  "footer",
+  "details",
+  "summary",
+  "figure",
 ]);
 
-const textOf = (n: El | string): string => (typeof n === "string" ? n : n.tag === "br" ? "\n" : n.children.map(textOf).join(""));
+const textOf = (n: El | string): string =>
+  typeof n === "string" ? n : n.tag === "br" ? "\n" : n.children.map(textOf).join("");
 const isBlock = (n: El | string) => typeof n !== "string" && (BLOCK_TAGS.has(n.tag) || n.children.some(isBlock));
 
 /** Table cells the fromHtml call in progress may still make, across all its tables (as in markdown.ts). */
@@ -228,16 +304,23 @@ function list(el: El, depth: number): DocNode[] {
   const items = el.children.filter((c): c is El => typeof c !== "string" && c.tag === "li");
   const out: DocNode[] = [];
   // Task items and plain items in one list become separate lists: the schema keeps them apart.
-  for (let k = 0; k < items.length; ) {
+  for (let k = 0; k < items.length;) {
     const isTask = isTaskItem(items[k]!);
     const run: DocNode[] = [];
     for (; k < items.length && isTaskItem(items[k]!) === isTask; k++) {
       const li = items[k]!;
       const content = fitItem(blocks(li.children, depth));
-      run.push(isTask ? node("task_item", { checked: li.attrs["data-checked"] === "true" }, content) : node("list_item", null, content));
+      run.push(
+        isTask
+          ? node("task_item", { checked: li.attrs["data-checked"] === "true" }, content)
+          : node("list_item", null, content),
+      );
     }
     if (isTask) out.push(node("task_list", null, run));
-    else if (ordered) out.push(node("ordered_list", { order: Math.max(0, Math.min(1e9 - 1, parseInt(el.attrs.start ?? "1", 10) || 1)) }, run));
+    else if (ordered)
+      out.push(
+        node("ordered_list", { order: Math.max(0, Math.min(1e9 - 1, parseInt(el.attrs.start ?? "1", 10) || 1)) }, run),
+      );
     else out.push(node("bullet_list", null, run));
   }
   return out;
@@ -272,7 +355,18 @@ function table(el: El, depth: number): DocNode[] {
   }
   if (!grid.length) return [];
   cellBudget -= width * grid.length;
-  return [node("table", null, grid.map((r) => node("table_row", null, [...r, ...Array.from({ length: width - r.length }, () => node("table_cell", { align: "" }))])))];
+  return [
+    node(
+      "table",
+      null,
+      grid.map((r) =>
+        node("table_row", null, [
+          ...r,
+          ...Array.from({ length: width - r.length }, () => node("table_cell", { align: "" })),
+        ]),
+      ),
+    ),
+  ];
 }
 
 /** A cell's content on one line: its blocks' inline content, a space between them; breaks and images become spaces. */
@@ -283,12 +377,18 @@ function cell(c: El, depth: number): DocNode {
     else if (n.type === "mention") out.push(n);
     else if (n.type === "hard_break") pushText(out, " ", []);
     else if (n.content) {
-      if (out.length && !n.type.endsWith("_list") && n.type !== "list_item" && n.type !== "task_item") pushText(out, " ", []);
+      if (out.length && !n.type.endsWith("_list") && n.type !== "list_item" && n.type !== "task_item")
+        pushText(out, " ", []);
       n.content.forEach(add);
     }
   };
   blocks(c.children, depth).forEach(add);
-  const align = (c.attrs["data-align"] ?? /text-align:\s*(left|center|right)/i.exec(c.attrs.style ?? "")?.[1] ?? c.attrs.align ?? "").toLowerCase();
+  const align = (
+    c.attrs["data-align"] ??
+    /text-align:\s*(left|center|right)/i.exec(c.attrs.style ?? "")?.[1] ??
+    c.attrs.align ??
+    ""
+  ).toLowerCase();
   return node("table_cell", { align: ["left", "center", "right"].includes(align) ? align : "" }, trimRuns(out));
 }
 
@@ -301,7 +401,10 @@ function trimRuns(runs: DocNode[]): DocNode[] {
       continue;
     }
     const prev = out.at(-1);
-    const text = (!prev || (prev.type === "text" && /\s$/.test(prev.text!)) ? n.text!.trimStart() : n.text!).replace(/\s+/g, " ");
+    const text = (!prev || (prev.type === "text" && /\s$/.test(prev.text!)) ? n.text!.trimStart() : n.text!).replace(
+      /\s+/g,
+      " ",
+    );
     if (text) pushText(out, text, n.marks ?? []);
   }
   const last = out.at(-1);
@@ -359,11 +462,20 @@ function walk(children: (El | string)[], marks: DocMark[], out: DocNode[]): void
     } else if (mark) walk(c.children, marks.some((m) => m.type === mark) ? marks : [...marks, { type: mark }], out);
     else if (c.tag === "a") {
       const href = safeHref(c.attrs.href);
-      walk(c.children, href ? [...marks.filter((m) => m.type !== "link"), { type: "link", attrs: { href } }] : marks, out);
+      walk(
+        c.children,
+        href ? [...marks.filter((m) => m.type !== "link"), { type: "link", attrs: { href } }] : marks,
+        out,
+      );
     } else if (c.tag === "img") {
       const href = safeHref(c.attrs.src);
       const alt = c.attrs.alt?.trim() || "image";
-      if (href) out.push({ type: "text", text: alt, marks: [...marks.filter((m) => m.type !== "link"), { type: "link", attrs: { href } }] });
+      if (href)
+        out.push({
+          type: "text",
+          text: alt,
+          marks: [...marks.filter((m) => m.type !== "link"), { type: "link", attrs: { href } }],
+        });
     } else if (c.tag === "mention-component") {
       // A mention carries the person (`user`, resolved by the caller) and a label: what a reader saw.
       const label = mentionLabelOf(c.attrs.label || textOf(c).replace(/^@/, "")) || "user";

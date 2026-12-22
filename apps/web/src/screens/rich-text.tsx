@@ -14,10 +14,26 @@ import { issueHref } from "./issue-ref.ts";
 const mentionName = (id: string) => store.users.get(id)?.name;
 
 /** A document as stored (DocJSON, checked by the server against the editor's schema) or as parsed here. */
-function RichText({ doc, className, comment }: { doc: DocJSON | DocNode | null | undefined; className?: string; comment?: boolean }) {
+function RichText({
+  doc,
+  className,
+  comment,
+}: {
+  doc: DocJSON | DocNode | null | undefined;
+  className?: string;
+  comment?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    ref.current?.replaceChildren(doc ? renderDoc(doc as DocNode, { mentionName, issueHref, ...(comment ? { foldCode: true, fileSize: formatSize } : {}) }) : "");
+    ref.current?.replaceChildren(
+      doc
+        ? renderDoc(doc as DocNode, {
+            mentionName,
+            issueHref,
+            ...(comment ? { foldCode: true, fileSize: formatSize } : {}),
+          })
+        : "",
+    );
   }, [doc, comment]);
   return <div ref={ref} className={cn("rich-text", className)} />;
 }

@@ -14,7 +14,20 @@ export type ViewLayout = (typeof VIEW_LAYOUTS)[number];
 export const isHome = (v: Pick<SavedView, "layout">): boolean => v.layout === "home";
 
 /** Icons a view may have: Phosphor names the client maps to components (one short list, so the bundle stays small). */
-export const VIEW_ICONS = ["stack", "eye", "robot", "flag", "tag", "warning", "calendar", "clock", "star", "user", "lightning", "bug"] as const;
+export const VIEW_ICONS = [
+  "stack",
+  "eye",
+  "robot",
+  "flag",
+  "tag",
+  "warning",
+  "calendar",
+  "clock",
+  "star",
+  "user",
+  "lightning",
+  "bug",
+] as const;
 export type ViewIcon = (typeof VIEW_ICONS)[number];
 
 /** Longest query text of a view, and the most bytes its display options take as JSON. */
@@ -81,7 +94,10 @@ export interface SavedView {
 }
 
 /** What a client sends to create a view (a new id) or change one (the fields it changes). */
-export type ViewFields = Pick<SavedView, "name" | "icon" | "query" | "display" | "layout" | "shared" | "tab" | "position">;
+export type ViewFields = Pick<
+  SavedView,
+  "name" | "icon" | "query" | "display" | "layout" | "shared" | "tab" | "position"
+>;
 export type ViewWrite =
   | { op: "save"; id: string; set: Partial<ViewFields> }
   | { op: "delete"; id: string }

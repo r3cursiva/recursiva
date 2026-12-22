@@ -23,9 +23,11 @@ export function QuickAdd({ centered, ...props }: QuickAddProps & { centered?: bo
       type="button"
       onClick={() => setOpen(true)}
       className={cn(
-        "flex items-center gap-2 text-caption text-ink-3 outline-none transition-colors duration-120 hover:text-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "flex items-center gap-2 text-caption text-ink-3 transition-colors duration-120 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         centered ? "self-center" : "w-full",
-        props.variant === "card" ? "h-[30px] rounded-[5px] px-1 hover:bg-row-hover" : "list-row h-(--row) pr-6 pl-[30px] hover:bg-row-hover",
+        props.variant === "card"
+          ? "h-[30px] rounded-[5px] px-1 hover:bg-row-hover"
+          : "h-(--row) list-row pr-6 pl-[30px] hover:bg-row-hover",
       )}
     >
       <PlusIcon className="size-3" />

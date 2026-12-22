@@ -7,11 +7,10 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p .",
-    "test": "node --test --test-force-exit --test-timeout=60000 --import=../test-watchdog/src/watchdog.ts 'src/**/*.test.ts'"
+    "typecheck": "bun check -p .",
+    "test": "bun test --parallel --timeout=60000 --preload=../test-watchdog/src/watchdog.ts ./src"
   },
   "devDependencies": {
-    "@types/node": "26.6.5",
-    "typescript": "7.0.2"
+    "@types/bun": "1.4.5"
   }
 }

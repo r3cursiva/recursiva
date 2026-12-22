@@ -19,7 +19,6 @@ import { saving } from "./save-status.tsx";
 import { EmailChange } from "./email-change.tsx";
 import { CommitInput, fieldClass } from "./settings-fields.tsx";
 
-
 export const AccountProfile = observer(function AccountProfile() {
   // Another device may have changed them since this one saved its copy.
   useEffect(() => void account.refresh(), []);
@@ -42,7 +41,12 @@ export const AccountProfile = observer(function AccountProfile() {
         <AccountPicture />
       </SettingRow>
       <SettingRow label="Name" hint="On your issues, comments and mentions, in every workspace." htmlFor="profile-name">
-        <CommitInput id="profile-name" value={name} className="max-w-[420px]" onCommit={(v) => saving(account.rename(v))} />
+        <CommitInput
+          id="profile-name"
+          value={name}
+          className="max-w-[420px]"
+          onCommit={(v) => saving(account.rename(v))}
+        />
       </SettingRow>
       <SettingRow label="Email" hint="You sign in with it; codes, notifications and security emails go here.">
         <div className="flex max-w-[420px] items-center gap-2">

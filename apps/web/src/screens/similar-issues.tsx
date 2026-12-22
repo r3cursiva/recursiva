@@ -25,7 +25,11 @@ function useSimilarIssues(title: string, projectId: string): Issue[] {
     const timer = setTimeout(() => {
       // An issue the server has not numbered yet reads "KEY-?" and has no page to open.
       const pool = [...store.issues.values()].filter((i) => i.number > 0);
-      setFound(similarIssues(probe, pool, (i) => store.states.get(i.stateId)?.group, { limit: SHOWN, projectId }).map((m) => m.issue));
+      setFound(
+        similarIssues(probe, pool, (i) => store.states.get(i.stateId)?.group, { limit: SHOWN, projectId }).map(
+          (m) => m.issue,
+        ),
+      );
     }, IDLE_MS);
     return () => clearTimeout(timer);
   }, [title, projectId]);
@@ -37,7 +41,15 @@ function useSimilarIssues(title: string, projectId: string): Issue[] {
  * next "new issue". The links are out of the form's Tab order (a title is followed by its description); a click or a tap
  * opens them, and a modified click opens a new tab and leaves the panel alone.
  */
-export const SimilarIssues = observer(function SimilarIssues({ title, projectId, onOpen }: { title: string; projectId: string; onOpen: () => void }) {
+export const SimilarIssues = observer(function SimilarIssues({
+  title,
+  projectId,
+  onOpen,
+}: {
+  title: string;
+  projectId: string;
+  onOpen: () => void;
+}) {
   const issues = useSimilarIssues(title, projectId);
   if (!issues.length) return null;
   return (

@@ -42,7 +42,11 @@ export function columnIssues(group: IssueGroup, lanes: readonly Lane[] | null): 
  * holds it, else the first that does, so a state change takes the column along. An issue no column shows (filtered
  * out by an edit) keeps `preferred`; nothing at all falls back to the first column with cards.
  */
-export function columnOf(groups: readonly IssueGroup[], issueId: string | null, preferred: string | null): IssueGroup | undefined {
+export function columnOf(
+  groups: readonly IssueGroup[],
+  issueId: string | null,
+  preferred: string | null,
+): IssueGroup | undefined {
   const has = (g: IssueGroup) => g.issues.some((i) => i.id === issueId);
   const pref = groups.find((g) => g.key === preferred);
   if (pref && (!issueId || has(pref))) return pref;
@@ -54,5 +58,13 @@ export function columnOf(groups: readonly IssueGroup[], issueId: string | null, 
  * `there` is shorter: where ←/→ land in the neighbouring column, on the board and beside an open card.
  */
 export function sameHeight(here: readonly Issue[], there: readonly Issue[], id: string | null): Issue | undefined {
-  return there[Math.min(Math.max(0, here.findIndex((i) => i.id === id)), there.length - 1)];
+  return there[
+    Math.min(
+      Math.max(
+        0,
+        here.findIndex((i) => i.id === id),
+      ),
+      there.length - 1,
+    )
+  ];
 }

@@ -34,10 +34,7 @@ import {
 } from "@phosphor-icons/react";
 import type { SyncStore } from "@rsva/sync";
 import { Button } from "@rsva/ui/components/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-} from "@rsva/ui/components/collapsible";
+import { Collapsible, CollapsibleContent } from "@rsva/ui/components/collapsible";
 import { LabelTags } from "@rsva/ui/components/color-chip";
 import {
   DropdownMenu,
@@ -60,14 +57,7 @@ import { keys } from "@rsva/ui/lib/keys";
 import { cn } from "@rsva/ui/lib/utils";
 import { computed, when } from "mobx";
 import { observer } from "mobx-react-lite";
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type ComponentProps,
-} from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type ComponentProps } from "react";
 import { localToday } from "@rsva/query";
 import {
   actionsFor,
@@ -94,33 +84,11 @@ import { exactTime, useNow } from "../lib/time.ts";
 import { typing } from "../lib/typing.ts";
 import { myWorkView } from "../my-work-view.ts";
 import { account } from "../account.ts";
-import {
-  groupSections,
-  toggleFolded,
-} from "../lib/my-work-sections.ts";
+import { groupSections, toggleFolded } from "../lib/my-work-sections.ts";
 import { sectionTitle, type MyWorkSection } from "@rsva/protocol/my-work";
-import {
-  describe,
-  LaneMark,
-  Ref,
-  SectionHead,
-  stageOf,
-  type Workspace,
-} from "./my-work-parts.tsx";
-import {
-  entryId,
-  foldProposals,
-  isBundle,
-  type Bundle,
-  type Entry,
-} from "../lib/my-work-projects.ts";
-import {
-  GROUP_BY_NAMES,
-  GROUP_BYS,
-  regroup,
-  type Lane,
-  type MyWorkGroupBy,
-} from "../lib/my-work-groups.ts";
+import { describe, LaneMark, Ref, SectionHead, stageOf, type Workspace } from "./my-work-parts.tsx";
+import { entryId, foldProposals, isBundle, type Bundle, type Entry } from "../lib/my-work-projects.ts";
+import { GROUP_BY_NAMES, GROUP_BYS, regroup, type Lane, type MyWorkGroupBy } from "../lib/my-work-groups.ts";
 import { paths, router } from "../router.ts";
 import { plural } from "@rsva/schema/util";
 import { store } from "../store.ts";
@@ -156,7 +124,12 @@ const dateLine = new Intl.DateTimeFormat("en", {
  * agents made come first and open; the proposals follow, one section per project, folded, so that a project's pile is a
  * section of its own and not a row that unfolds inside one. They are not among the saved sections: their folds are this page's.
  */
-const triageSection = (id: string, title: string, folded: boolean): MyWorkSection => ({ id, kind: "wait", title, folded });
+const triageSection = (id: string, title: string, folded: boolean): MyWorkSection => ({
+  id,
+  kind: "wait",
+  title,
+  folded,
+});
 
 /** My work (assigned to the viewer), or with `triage` the other screen over the same rows: what waits on them but is not theirs. */
 export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: string; triage?: boolean }) {
@@ -179,11 +152,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
   const view = myWorkView;
   // A saved scope of a workspace the viewer has left shows everything.
   const scope =
-    view.scope === "all" ||
-    list.some(
-      (w) =>
-        view.scope === `ws:${w.slug}` || view.scope.startsWith(`p:${w.slug}/`),
-    )
+    view.scope === "all" || list.some((w) => view.scope === `ws:${w.slug}` || view.scope.startsWith(`p:${w.slug}/`))
       ? view.scope
       : "all";
   const shown = all.filter((x) => inScope(scope, x));
@@ -198,9 +167,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
     ]),
   ) as Record<GroupId, WorkItem[]>;
   const failed = (e: unknown) =>
-    notice.show(
-      `My work's folds were not saved: ${e instanceof Error ? e.message : String(e)}`,
-    );
+    notice.show(`My work's folds were not saved: ${e instanceof Error ? e.message : String(e)}`);
   const [triageFolds, setTriageFolds] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const triageSections: MyWorkSection[] = [];
   const triageRows = new Map<string, WorkItem[]>();
@@ -216,7 +183,9 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
       const project = engines.get(x.ws)?.projects.get(x.issue.projectId);
       return `${project?.key ?? ""} ${project?.name ?? ""}`.trim() || "Project";
     };
-    const ids = [...byProject.keys()].sort((a, b) => (a === "reviews" ? -1 : b === "reviews" ? 1 : byProject.get(b)!.length - byProject.get(a)!.length));
+    const ids = [...byProject.keys()].sort((a, b) =>
+      a === "reviews" ? -1 : b === "reviews" ? 1 : byProject.get(b)!.length - byProject.get(a)!.length,
+    );
     for (const id of ids) {
       const rows = byProject.get(id)!;
       triageRows.set(id, rows);
@@ -229,9 +198,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
   });
   // Grouped by status, priority or project (lib/my-work-groups.ts): the same issues laid out in lanes, each row keeping
   // the name of the section it came from; a lane's fold is this page's, an empty one starts folded.
-  const [laneFolds, setLaneFolds] = useState<ReadonlyMap<string, boolean>>(
-    () => new Map(),
-  );
+  const [laneFolds, setLaneFolds] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const groupBy = triage ? "section" : view.groupBy;
   const sectionOf = new Map<string, string>();
   const lanes =
@@ -239,14 +206,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
       ? null
       : regroup(
           groupBy,
-          blocks.flatMap(
-            (b) => (
-              b.rows.forEach((x) =>
-                sectionOf.set(rowId(x), sectionTitle(b.sec)),
-              ),
-              b.rows
-            ),
-          ),
+          blocks.flatMap((b) => (b.rows.forEach((x) => sectionOf.set(rowId(x), sectionTitle(b.sec))), b.rows)),
           (x) => engines.get(x.ws)!,
           (slug) => list.find((w) => w.slug === slug)?.name ?? slug,
           list.length > 1,
@@ -271,21 +231,18 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
   const folds = !lanes && !scope.startsWith("p:") && !triage;
   const entries = new Map(
     shownBlocks.map((b) => {
-      const all: Entry[] =
-        folds && b.sec.kind === "wait" ? foldProposals(b.rows, piles) : b.rows;
+      const all: Entry[] = folds && b.sec.kind === "wait" ? foldProposals(b.rows, piles) : b.rows;
       return [b.sec.id, all];
     }),
   );
   const flat: Entry[] = columns.flatMap((c) => entries.get(c.sec.id)!);
   const fold = (id: string, value?: boolean) => {
     const lane = shownBlocks.find((b) => b.sec.id === id && b.lane);
-    if (lane)
-      setLaneFolds((m) => new Map(m).set(id, value ?? !lane.sec.folded));
+    if (lane) setLaneFolds((m) => new Map(m).set(id, value ?? !lane.sec.folded));
     else if (triage) {
       const now = shownBlocks.find((b) => b.sec.id === id)?.sec.folded ?? false;
       setTriageFolds((m) => new Map(m).set(id, value ?? !now));
-    }
-    else toggleFolded(id, failed, value);
+    } else toggleFolded(id, failed, value);
   };
   useEffect(() => void account.refresh(), []);
 
@@ -311,9 +268,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
   const engineOf = (x: WorkItem) => engines.get(x.ws)!;
   const select = (x: Entry) => {
     setSelId(entryId(x));
-    document
-      .getElementById(`mw-${entryId(x)}`)
-      ?.scrollIntoView({ block: "nearest" });
+    document.getElementById(`mw-${entryId(x)}`)?.scrollIntoView({ block: "nearest" });
   };
   /** Keeps a selection when the row leaves its group: the next row, else the one before. */
   const leave = (x: WorkItem) => {
@@ -340,12 +295,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
   };
   const actionsOf = (x: WorkItem) => {
     const e = engineOf(x);
-    return actionsFor(
-      x,
-      e.statesOf(x.issue.projectId),
-      e.me?.id ?? "",
-      proposedLabels(e),
-    );
+    return actionsFor(x, e.statesOf(x.issue.projectId), e.me?.id ?? "", proposedLabels(e));
   };
   const [docked, setDocked] = useState(false);
   const wide = useMatches(DOCK);
@@ -362,10 +312,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
     else page(x);
   };
   // The docked issue is the selected one, as the store of this workspace holds it.
-  const dockIssue =
-    docked && item && dockable(item)
-      ? store.issues.get(item.issue.id)
-      : undefined;
+  const dockIssue = docked && item && dockable(item) ? store.issues.get(item.issue.id) : undefined;
   const dockProject = dockIssue && store.projects.get(dockIssue.projectId);
   /** Brings the group's header to the top and blinks it, so that even an empty group answers; keys go to the list. */
   const jump = (g: string) => {
@@ -377,8 +324,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
     section?.querySelector("[data-group-head]")?.animate(
       [
         {
-          backgroundColor:
-            "color-mix(in oklab, var(--color-signal) 22%, var(--color-sidebar))",
+          backgroundColor: "color-mix(in oklab, var(--color-signal) 22%, var(--color-sidebar))",
         },
         {},
       ],
@@ -392,44 +338,25 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
 
   // On the window, not the list: a click on the header or the summary takes the focus out of the list.
   useWindowKeys((e) => {
-    if (
-      e.defaultPrevented ||
-      e.metaKey ||
-      e.ctrlKey ||
-      e.altKey ||
-      typing(e.target)
-    )
-      return;
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
     const k = e.key;
     if (k === "Enter" && (e.target as Element).closest("a, button")) return;
     const by = stepKey(k);
     if (by) {
       const next = stepIn(flat, selected ? flat.indexOf(selected) : -1, by);
       if (next) select(next);
-    } else if (
-      pile &&
-      (k === "Enter" ||
-        k === "l" ||
-        k === "ArrowRight" ||
-        k === "h" ||
-        k === "ArrowLeft")
-    )
-      togglePile(
-        pile,
-        k === "Enter" ? !pile.open : k === "l" || k === "ArrowRight",
-      );
+    } else if (pile && (k === "Enter" || k === "l" || k === "ArrowRight" || k === "h" || k === "ArrowLeft"))
+      togglePile(pile, k === "Enter" ? !pile.open : k === "l" || k === "ArrowRight");
     else if (k === "Enter" && item) open(item, true);
     else if (k === "D") toggleFolded("done", failed);
     else if (k === "f") setScopeOpen(true);
     else if (k === "0") view.setScope("all");
-    else if (k >= "1" && k <= "9" && shownBlocks[Number(k) - 1])
-      jump(shownBlocks[Number(k) - 1]!.sec.id);
+    else if (k >= "1" && k <= "9" && shownBlocks[Number(k) - 1]) jump(shownBlocks[Number(k) - 1]!.sec.id);
     else if (k === "Escape") {
       if (replyFor) setReplyFor(null);
       else setDocked(false);
     } else {
-      const hit =
-        item && actionsOf(item).find((a) => a.key.toLowerCase() === k);
+      const hit = item && actionsOf(item).find((a) => a.key.toLowerCase() === k);
       if (!hit) return;
       run(item, hit);
     }
@@ -443,9 +370,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
   // Reviews, mentions and replies apart from proposals: the first are today's, the second a pile (RSVA-563).
   const asks = lists.wait.filter(asksViewer).length;
   const proposals = lists.wait.length - asks;
-  const proposalProjects = new Set(
-    lists.wait.filter(toTriage).map((x) => `${x.ws}/${x.issue.projectId}`),
-  ).size;
+  const proposalProjects = new Set(lists.wait.filter(toTriage).map((x) => `${x.ws}/${x.issue.projectId}`)).size;
   const noteOf = (sec: MyWorkSection, rows: readonly WorkItem[]) =>
     sec.kind === "agents"
       ? idleNote(rows, now)
@@ -455,12 +380,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 gap-(--pane-gap) max-md:gap-0">
-      <main
-        className={cn(
-          "flex min-h-0 min-w-0 flex-1 flex-col bg-ground",
-          dockIssue && "pane",
-        )}
-      >
+      <main className={cn("flex min-h-0 min-w-0 flex-1 flex-col bg-ground", dockIssue && "pane")}>
         <header className="flex h-(--topbar) shrink-0 items-center gap-2.5 border-b bg-panel pr-4 pl-6 max-md:h-auto max-md:border-b-0 max-md:pt-2.5 max-md:pr-1 max-md:pb-0.5 max-md:pl-4">
           <h1 className="text-sm font-semibold max-md:text-[24px] max-md:tracking-[-0.02em]">
             {triage ? "Triage" : "My work"}
@@ -477,11 +397,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
               onOpenChange={setScopeOpen}
             />
             {scope !== "all" && (
-              <Button
-                variant="ghost"
-                onClick={() => view.setScope("all")}
-                aria-label="Show all workspaces"
-              >
+              <Button variant="ghost" onClick={() => view.setScope("all")} aria-label="Show all workspaces">
                 <XIcon />
                 All workspaces
               </Button>
@@ -500,55 +416,33 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
               {loading && <Spinner className="size-3.5 text-ink-3" />}
             </>
           ) : (
-          <>
-          <span className="font-mono text-meta text-ink-3 max-md:hidden">
-            {dateLine.format(now)}
-          </span>
-          <Summary onClick={() => jump("wait")} bold>
-            {asks
-              ? `${asks} waiting on you`
-              : proposals
-                ? "Nothing to review or answer"
-                : "Nothing waits on you"}
-          </Summary>
-          {proposals > 0 && (
-            <Summary onClick={() => jump("wait")}>
-              {proposals} to triage in {plural(proposalProjects, "project")}
-            </Summary>
-          )}
-          <Summary onClick={() => jump("doing")}>
-            {lists.doing.length} in progress
-          </Summary>
-          <Summary
-            onClick={() => jump("agents")}
-            note={idleNote(lists.agents, now, ", ")}
-          >
-            {lists.agents.length} with agents
-          </Summary>
-          <Summary
-            onClick={() => jump("next")}
-            note={overdueNote([...lists.doing, ...lists.next, ...lists.later], today, ", ")}
-          >
-            {lists.next.length} up next
-          </Summary>
-          {lists.later.length > 0 && (
-            <Summary onClick={() => jump("later")}>
-              {lists.later.length} later
-            </Summary>
-          )}
-          {loading && <Spinner className="size-3.5 text-ink-3" />}
-          </>
+            <>
+              <span className="font-mono text-meta text-ink-3 max-md:hidden">{dateLine.format(now)}</span>
+              <Summary onClick={() => jump("wait")} bold>
+                {asks ? `${asks} waiting on you` : proposals ? "Nothing to review or answer" : "Nothing waits on you"}
+              </Summary>
+              {proposals > 0 && (
+                <Summary onClick={() => jump("wait")}>
+                  {proposals} to triage in {plural(proposalProjects, "project")}
+                </Summary>
+              )}
+              <Summary onClick={() => jump("doing")}>{lists.doing.length} in progress</Summary>
+              <Summary onClick={() => jump("agents")} note={idleNote(lists.agents, now, ", ")}>
+                {lists.agents.length} with agents
+              </Summary>
+              <Summary
+                onClick={() => jump("next")}
+                note={overdueNote([...lists.doing, ...lists.next, ...lists.later], today, ", ")}
+              >
+                {lists.next.length} up next
+              </Summary>
+              {lists.later.length > 0 && <Summary onClick={() => jump("later")}>{lists.later.length} later</Summary>}
+              {loading && <Spinner className="size-3.5 text-ink-3" />}
+            </>
           )}
         </div>
-        <ScopeChips
-          ws={ws}
-          list={list}
-          engines={engines}
-          items={active}
-          counts={counts}
-          scope={scope}
-        />
-        {(
+        <ScopeChips ws={ws} list={list} engines={engines} items={active} counts={counts} scope={scope} />
+        {
           // No ring on the list: its selected row marks the place, as WAI-ARIA asks of aria-activedescendant (PLNR-245).
           <div className="@container/mw min-h-0 flex-1 overflow-y-auto pb-6">
             <div
@@ -557,19 +451,13 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
               data-page-list
               data-roving="list"
               aria-label={`${triage ? "Triage" : "My work"}, j and k to move`}
-              aria-activedescendant={
-                selected ? `mw-${entryId(selected)}` : undefined
-              }
+              aria-activedescendant={selected ? `mw-${entryId(selected)}` : undefined}
               tabIndex={0}
               className="outline-none"
             >
               {shownBlocks.map(({ sec, rows, lane }, i) => {
                 const shownRows = entries.get(sec.id)!;
-                const inPile = new Set(
-                  shownRows
-                    .filter(isBundle)
-                    .flatMap((b) => (b.open ? b.items : [])),
-                );
+                const inPile = new Set(shownRows.filter(isBundle).flatMap((b) => (b.open ? b.items : [])));
                 const g = GROUPS.find((x) => x.id === sec.kind);
                 const folded = sec.folded;
                 const name = sectionTitle(sec);
@@ -579,31 +467,18 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
                     key={sec.id}
                     open={!folded}
                     onOpenChange={() => fold(sec.id)}
-                    render={
-                      <section
-                        id={`mw-group-${sec.id}`}
-                        role="group"
-                        aria-label={name}
-                        className="list-group"
-                      />
-                    }
+                    render={<section id={`mw-group-${sec.id}`} role="group" aria-label={name} className="list-group" />}
                   >
                     <SectionHead
                       folded={folded}
                       mark={lane && <LaneMark lane={lane} />}
                       name={name}
-                      count={
-                        sec.kind === "wait" && !triage
-                          ? rows.filter(asksViewer).length
-                          : rows.length
-                      }
+                      count={sec.kind === "wait" && !triage ? rows.filter(asksViewer).length : rows.length}
                       right={`${g?.keys ?? ""}   ${i < 9 ? `${i + 1} jump` : ""}`}
                     >
                       {/* The section's count is what asks the viewer; the proposals in it are named beside it. */}
                       {sec.kind === "wait" && !triage && rows.some(toTriage) && (
-                        <span className="font-mono text-meta text-ink-3">
-                          {rows.filter(toTriage).length} to triage
-                        </span>
+                        <span className="font-mono text-meta text-ink-3">{rows.filter(toTriage).length} to triage</span>
                       )}
                       <span className="text-xs text-signal-text">{note}</span>
                     </SectionHead>
@@ -637,9 +512,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
                               now={now}
                               today={today}
                               actions={actionsOf(x)}
-                              label={
-                                lanes ? (sectionOf.get(rowId(x)) ?? null) : null
-                              }
+                              label={lanes ? (sectionOf.get(rowId(x)) ?? null) : null}
                               onSelect={() => setSelId(rowId(x))}
                               onRun={(a) => run(x, a)}
                               onOpen={() => open(x)}
@@ -654,63 +527,51 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
                             />
                           ),
                         )}
-                      {!folded &&
-                        sec.kind === "wait" &&
-                        rows.length === 0 &&
-                        !loading && (
-                          <div className="flex min-h-11 flex-wrap items-center gap-2.5 border-b border-rule-soft px-[18px] py-2 text-ink-2">
-                            <CheckCircleIcon
-                              weight="fill"
-                              className="size-4 text-status-done"
-                            />
-                            <span className="font-medium text-ink">
-                              Nothing waits for you.
+                      {!folded && sec.kind === "wait" && rows.length === 0 && !loading && (
+                        <div className="flex min-h-11 flex-wrap items-center gap-2.5 border-b border-rule-soft px-[18px] py-2 text-ink-2">
+                          <CheckCircleIcon weight="fill" className="size-4 text-status-done" />
+                          <span className="font-medium text-ink">Nothing waits for you.</span>
+                          <span>Your reviews and new assignments land here.</span>
+                          {nextUp && (
+                            <span className="flex items-center gap-2 text-ink-3">
+                              Next up
+                              <Ref
+                                item={nextUp}
+                                engine={engineOf(nextUp)}
+                                workspace={list.find((w) => w.slug === nextUp.ws)!}
+                                current={nextUp.ws === ws}
+                              />
+                              <span className="text-ink">{nextUp.issue.title}</span>
+                              <span className="font-mono text-meta">{dueText(nextUp.issue.dueDate, today)?.text}</span>
+                              {actionsOf(nextUp).map((a) => (
+                                <Button key={a.id} variant="outline" size="sm" onClick={() => run(nextUp, a)}>
+                                  {a.label}
+                                  <Kbd>{a.key}</Kbd>
+                                </Button>
+                              ))}
                             </span>
-                            <span>
-                              Your reviews and new assignments land here.
-                            </span>
-                            {nextUp && (
-                              <span className="flex items-center gap-2 text-ink-3">
-                                Next up
-                                <Ref
-                                  item={nextUp}
-                                  engine={engineOf(nextUp)}
-                                  workspace={list.find(
-                                    (w) => w.slug === nextUp.ws,
-                                  )!}
-                                  current={nextUp.ws === ws}
-                                />
-                                <span className="text-ink">
-                                  {nextUp.issue.title}
-                                </span>
-                                <span className="font-mono text-meta">
-                                  {dueText(nextUp.issue.dueDate, today)?.text}
-                                </span>
-                                {actionsOf(nextUp).map((a) => (
-                                  <Button
-                                    key={a.id}
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => run(nextUp, a)}
-                                  >
-                                    {a.label}
-                                    <Kbd>{a.key}</Kbd>
-                                  </Button>
-                                ))}
-                              </span>
-                            )}
-                          </div>
-                        )}
+                          )}
+                        </div>
+                      )}
                     </CollapsibleContent>
                   </Collapsible>
                 );
               })}
             </div>
           </div>
-        )}
+        }
         <footer className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-t bg-panel px-6 py-2 font-mono text-[10.5px] text-ink-3 pointer-coarse:hidden max-md:hidden">
           {(triage
-            ? ["J K move", "↵ open", "A accept", "D decline", "1–9 jump", "F scope", "0 all workspaces", `${keys("mod", "Z")} undo`]
+            ? [
+                "J K move",
+                "↵ open",
+                "A accept",
+                "D decline",
+                "1–9 jump",
+                "F scope",
+                "0 all workspaces",
+                `${keys("mod", "Z")} undo`,
+              ]
             : [
                 "J K move",
                 "↵ open",
@@ -732,10 +593,7 @@ export const MyWork = observer(function MyWork({ ws, triage = false }: { ws: str
         </footer>
       </main>
       {dockIssue && dockProject && (
-        <div
-          data-region
-          className="pane flex w-[400px] shrink-0 flex-col max-md:hidden"
-        >
+        <div data-region className="pane flex w-[400px] shrink-0 flex-col max-md:hidden">
           <IssueDetail
             key={dockIssue.id}
             ws={ws}
@@ -763,14 +621,8 @@ function idleNote(rows: readonly WorkItem[], now: number, prefix = ""): string {
   return `${prefix}${idle.length} idle ${age(oldest)}`;
 }
 
-function overdueNote(
-  rows: readonly WorkItem[],
-  today: string,
-  prefix = "",
-): string {
-  const n = rows.filter(
-    (x) => x.issue.dueDate && x.issue.dueDate < today,
-  ).length;
+function overdueNote(rows: readonly WorkItem[], today: string, prefix = ""): string {
+  const n = rows.filter((x) => x.issue.dueDate && x.issue.dueDate < today).length;
   return n ? `${prefix}${n} overdue` : "";
 }
 
@@ -789,12 +641,10 @@ function Summary({
     <Button
       variant="ghost"
       onClick={onClick}
-      className="-mx-1.5 h-[26px] rounded-[5px] border-0 px-1.5 text-[13px] font-normal max-md:h-[30px] max-md:rounded-[5px] max-md:px-1.5 max-md:text-[13px] transition-none active:scale-100!"
+      className="-mx-1.5 h-[26px] rounded-[5px] border-0 px-1.5 text-[13px] font-normal transition-none active:scale-100! max-md:h-[30px] max-md:rounded-[5px] max-md:px-1.5 max-md:text-[13px]"
     >
       <span>
-        <span className={cn("text-ink", bold && "font-semibold")}>
-          {children}
-        </span>
+        <span className={cn("text-ink", bold && "font-semibold")}>{children}</span>
         {note && <span className="text-signal-text">{note}</span>}
       </span>
     </Button>
@@ -803,17 +653,12 @@ function Summary({
 
 /** How the queue's rows are grouped: the viewer's sections, or lanes of status, priority or project (lib/my-work-groups.ts). */
 const GroupMenu = observer(function GroupMenu({ by }: { by: MyWorkGroupBy }) {
-  const name = (g: MyWorkGroupBy) =>
-    g === "section" ? "Sections" : GROUP_BY_NAMES[g];
+  const name = (g: MyWorkGroupBy) => (g === "section" ? "Sections" : GROUP_BY_NAMES[g]);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button
-            variant="ghost"
-            className="font-normal max-md:hidden"
-            aria-label={`Group by: ${name(by)}`}
-          >
+          <Button variant="ghost" className="font-normal max-md:hidden" aria-label={`Group by: ${name(by)}`}>
             <RowsIcon />
             Group by
             <CaretDownIcon className="size-3" />
@@ -822,10 +667,7 @@ const GroupMenu = observer(function GroupMenu({ by }: { by: MyWorkGroupBy }) {
       />
       <DropdownMenuContent align="end" className="w-[200px]">
         <DropdownMenuGroup>
-          <DropdownMenuRadioGroup
-            value={by}
-            onValueChange={(v) => myWorkView.setGroupBy(v as MyWorkGroupBy)}
-          >
+          <DropdownMenuRadioGroup value={by} onValueChange={(v) => myWorkView.setGroupBy(v as MyWorkGroupBy)}>
             {GROUP_BYS.map((g) => (
               <DropdownMenuRadioItem key={g} value={g}>
                 {g === "section" ? "Sections (yours)" : name(g)}
@@ -856,9 +698,7 @@ function scopeOptions(
   items: readonly WorkItem[],
   counts: (s: Scope) => number,
 ): ScopeOption[] {
-  const out: ScopeOption[] = [
-    { scope: "all", label: "All workspaces", all: true, count: counts("all") },
-  ];
+  const out: ScopeOption[] = [{ scope: "all", label: "All workspaces", all: true, count: counts("all") }];
   for (const w of list) {
     out.push({
       scope: `ws:${w.slug}`,
@@ -867,9 +707,7 @@ function scopeOptions(
       count: counts(`ws:${w.slug}`),
     });
     const e = engines.get(w.slug);
-    const projects = new Set(
-      items.filter((x) => x.ws === w.slug).map((x) => x.issue.projectId),
-    );
+    const projects = new Set(items.filter((x) => x.ws === w.slug).map((x) => x.issue.projectId));
     const keyed = [...projects]
       .map((id) => ({ id, key: e?.projects.get(id)?.key ?? "?" }))
       .sort((a, b) => a.key.localeCompare(b.key));
@@ -889,22 +727,12 @@ function ScopeLabel({ o, current }: { o: ScopeOption; current: boolean }) {
       {o.all ? (
         <UsersThreeIcon className="size-[15px]" />
       ) : o.workspace ? (
-        <LetterTile
-          name={o.workspace.name}
-          tone={workspaceTileTone(o.workspace, current)}
-        />
+        <LetterTile name={o.workspace.name} tone={workspaceTileTone(o.workspace, current)} />
       ) : null}
-      <span
-        className={cn(
-          "min-w-0 flex-1 truncate",
-          !o.all && !o.workspace && "font-mono text-[11.5px]",
-        )}
-      >
+      <span className={cn("min-w-0 flex-1 truncate", !o.all && !o.workspace && "font-mono text-[11.5px]")}>
         {o.label}
       </span>
-      <span className="font-mono text-meta font-normal text-ink-3">
-        {o.count}
-      </span>
+      <span className="font-mono text-meta font-normal text-ink-3">{o.count}</span>
     </>
   );
 }
@@ -919,9 +747,7 @@ function ScopeChips({
   scope,
 }: Omit<ComponentProps<typeof ScopeMenu>, "open" | "onOpenChange">) {
   if (list.length < 2) return null;
-  const chips = scopeOptions(list, engines, items, counts).filter(
-    (o) => o.all || o.workspace,
-  );
+  const chips = scopeOptions(list, engines, items, counts).filter((o) => o.all || o.workspace);
   return (
     <ToggleGroup
       aria-label="Workspace"
@@ -979,11 +805,7 @@ function ScopeMenu({
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
         render={
-          <Button
-            variant="outline"
-            className="pr-1.5 pl-2.5 font-normal"
-            aria-label={`Limit My work to: ${label}`}
-          >
+          <Button variant="outline" className="pr-1.5 pl-2.5 font-normal" aria-label={`Limit My work to: ${label}`}>
             <FunnelSimpleIcon />
             {label}
             <CaretDownIcon className="size-3" />
@@ -996,10 +818,7 @@ function ScopeMenu({
           <DropdownMenuLabel className="pb-1 font-mono text-[10.5px] tracking-[.08em] text-ink-3 uppercase max-md:px-2 max-md:text-[10.5px] max-md:leading-[inherit]">
             Show work from
           </DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={scope}
-            onValueChange={(v) => myWorkView.setScope(v as Scope)}
-          >
+          <DropdownMenuRadioGroup value={scope} onValueChange={(v) => myWorkView.setScope(v as Scope)}>
             {options.map((o) => (
               <DropdownMenuRadioItem
                 key={o.scope}
@@ -1059,9 +878,7 @@ const Row = observer(function Row({
   const states = e.statesOf(issue.projectId);
   const state = e.states.get(issue.stateId);
   const stage = state && stageOf(states, state);
-  const labels = issue.labelIds
-    .map((id) => e.labels.get(id))
-    .filter((l) => l !== undefined);
+  const labels = issue.labelIds.map((id) => e.labels.get(id)).filter((l) => l !== undefined);
   const d = describe(x, e, now, today);
   const actor = x.group === "wait" || x.group === "agents" || x.fresh ? x.from : null;
   const href = paths.browse(x.ws, e.issueKey(issue));
@@ -1071,12 +888,10 @@ const Row = observer(function Row({
     <>
       <div
         className={cn(
-          "list-row group/row relative transition-colors duration-120 hover:bg-row-hover",
+          "group/row relative list-row transition-colors duration-120 hover:bg-row-hover",
           nested &&
             "before:absolute before:inset-y-0 before:left-[21px] before:w-px before:bg-rule max-md:before:left-[19px]",
-          card
-            ? "max-md:bg-panel max-md:active:bg-row-hover"
-            : "max-md:bg-ground",
+          card ? "max-md:bg-panel max-md:active:bg-row-hover" : "max-md:bg-ground",
           selected && "bg-row-selected hover:bg-row-selected",
         )}
       >
@@ -1094,12 +909,7 @@ const Row = observer(function Row({
             nested && "pl-[30px] max-md:pl-7",
           )}
         >
-          <span
-            className={cn(
-              "grid shrink-0 max-md:order-3",
-              issue.priority === 0 && "max-md:hidden",
-            )}
-          >
+          <span className={cn("grid shrink-0 max-md:order-3", issue.priority === 0 && "max-md:hidden")}>
             <PriorityIcon priority={issue.priority} className="size-3.5" />
           </span>
           <span className="w-[98px] shrink-0 max-md:order-2 max-md:ml-[24px] max-md:w-auto">
@@ -1118,7 +928,7 @@ const Row = observer(function Row({
           {labels.length > 0 && (
             <span
               title={`Labels: ${labels.map((l) => l.name).join(", ")}`}
-              className="flex max-w-56 shrink-0 items-center gap-2 overflow-hidden font-mono text-meta text-ink-3 max-md:hidden md:@max-[640px]/mw:hidden"
+              className="flex max-w-56 shrink-0 items-center gap-2 overflow-hidden font-mono text-meta text-ink-3 md:@max-[640px]/mw:hidden max-md:hidden"
             >
               <LabelTags labels={labels} />
             </span>
@@ -1130,25 +940,15 @@ const Row = observer(function Row({
             )}
           >
             {label && (
-              <span className="shrink-0 font-mono text-[10.5px] tracking-[.04em] text-ink-3 uppercase">
-                {label}
-              </span>
+              <span className="shrink-0 font-mono text-[10.5px] tracking-[.04em] text-ink-3 uppercase">{label}</span>
             )}
             {actor && <Actor engine={e} id={actor} />}
-            <span
-              className={cn("min-w-0 truncate", d.accent && "text-signal-text")}
-            >
-              {d.ctx}
-            </span>
+            <span className={cn("min-w-0 truncate", d.accent && "text-signal-text")}>{d.ctx}</span>
           </span>
           <span
             className={cn(
               "flex w-[92px] shrink-0 items-center justify-end gap-1 font-mono text-meta whitespace-nowrap max-md:order-4 max-md:ml-auto max-md:w-auto",
-              d.metaTone === "accent"
-                ? "text-signal-text"
-                : d.metaTone === "ink"
-                  ? "text-ink"
-                  : "text-ink-3",
+              d.metaTone === "accent" ? "text-signal-text" : d.metaTone === "ink" ? "text-ink" : "text-ink-3",
             )}
             title={exactTime(x.since)}
           >
@@ -1201,20 +1001,13 @@ const Row = observer(function Row({
             aria-label={`Open ${e.issueKey(issue)} (Enter)`}
             render={<Link href={href} />}
             nativeButton={false}
-            className="rounded-[5px] border-0 text-ink-3 hover:bg-panel max-md:hidden transition-none active:scale-100!"
+            className="rounded-[5px] border-0 text-ink-3 transition-none hover:bg-panel active:scale-100! max-md:hidden"
           >
             <ArrowSquareOutIcon className="size-3.5" />
           </Button>
         </RowHoverActions>
       </div>
-      {replying && (
-        <ReplyBar
-          item={x}
-          engine={e}
-          onDone={onReplied}
-          onCancel={onCancelReply}
-        />
-      )}
+      {replying && <ReplyBar item={x} engine={e} onDone={onReplied} onCancel={onCancelReply} />}
     </>
   );
 });
@@ -1248,13 +1041,12 @@ const PileRow = observer(function PileRow({
   const since = now - Date.parse(pile.oldest);
   // Who proposed most of them, and how many others did.
   const by = new Map<string, number>();
-  for (const x of pile.items)
-    if (x.from) by.set(x.from, (by.get(x.from) ?? 0) + 1);
+  for (const x of pile.items) if (x.from) by.set(x.from, (by.get(x.from) ?? 0) + 1);
   const top = [...by].sort((a, b) => b[1] - a[1])[0]?.[0];
   return (
     <div
       className={cn(
-        "list-row group/row relative transition-colors duration-120 hover:bg-row-hover max-md:bg-panel",
+        "group/row relative list-row transition-colors duration-120 hover:bg-row-hover max-md:bg-panel",
         selected && "bg-row-selected hover:bg-row-selected",
       )}
     >
@@ -1268,10 +1060,7 @@ const PileRow = observer(function PileRow({
         className="flex h-(--row) cursor-default items-center gap-2.5 pr-4 pl-[18px] max-md:h-[52px] max-md:pl-4"
       >
         <CaretRightIcon
-          className={cn(
-            "size-3.5 shrink-0 text-ink-3 transition-transform duration-200",
-            pile.open && "rotate-90",
-          )}
+          className={cn("size-3.5 shrink-0 text-ink-3 transition-transform duration-200", pile.open && "rotate-90")}
         />
         <span
           className="flex w-[98px] shrink-0 items-center gap-1.5 whitespace-nowrap max-md:w-auto"
@@ -1284,27 +1073,17 @@ const PileRow = observer(function PileRow({
               className="size-[13px] text-[8px]"
             />
           )}
-          {project && (
-            <ProjectIcon project={project} className="size-[13px] text-[8px]" />
-          )}
-          <span className="font-mono text-[11.5px] text-ink-3">
-            {project?.key}
-          </span>
+          {project && <ProjectIcon project={project} className="size-[13px] text-[8px]" />}
+          <span className="font-mono text-[11.5px] text-ink-3">{project?.key}</span>
         </span>
         <StackIcon className="size-3.5 shrink-0 text-ink-3" />
         <span className="min-w-0 flex-1 truncate text-ink max-md:text-[15px] max-md:font-medium">
           {pile.items.length} proposals to triage
-          {project && (
-            <span className="ml-2 text-ink-3 max-md:hidden">
-              {project.name}
-            </span>
-          )}
+          {project && <span className="ml-2 text-ink-3 max-md:hidden">{project.name}</span>}
         </span>
-        <span className="flex w-[300px] min-w-0 shrink-0 items-center gap-[7px] text-xs text-ink-2 max-md:hidden md:@max-[1180px]/mw:w-[220px] md:@max-[1000px]/mw:hidden">
+        <span className="flex w-[300px] min-w-0 shrink-0 items-center gap-[7px] text-xs text-ink-2 md:@max-[1180px]/mw:w-[220px] md:@max-[1000px]/mw:hidden max-md:hidden">
           {top && <Actor engine={e} id={top} />}
-          {by.size > 1 && (
-            <span className="text-ink-3">+{plural(by.size - 1, "other")}</span>
-          )}
+          {by.size > 1 && <span className="text-ink-3">+{plural(by.size - 1, "other")}</span>}
         </span>
         <span
           className={cn(
@@ -1353,9 +1132,7 @@ function ReplyBar({
     const key = e.issueKey(item.issue);
     void when(() => feed.status !== "loading").then(() => {
       const thread = feed.threads.find(
-        (t) =>
-          t.comment.id === item.replyTo ||
-          t.replies.some((r) => r.id === item.replyTo),
+        (t) => t.comment.id === item.replyTo || t.replies.some((r) => r.id === item.replyTo),
       );
       e.addComment(item.issue.id, body, thread?.comment.id ?? null);
       e.inbox.read([item.issue.id]);

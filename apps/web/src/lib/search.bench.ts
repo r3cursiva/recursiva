@@ -1,7 +1,10 @@
 // node apps/web/src/lib/search.bench.ts: the palette search on 10 000 synthetic issues (see @rsva/display search.ts for the comparison).
 import { buildIndex, search } from "@rsva/display/search";
 
-const WORDS = "beacon caddy deploy backup postgres tailscale review security owner rotate key plane board list sync server client".split(" ");
+const WORDS =
+  "beacon caddy deploy backup postgres tailscale review security owner rotate key plane board list sync server client".split(
+    " ",
+  );
 let seed = 1;
 const rnd = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
 const issues = Array.from({ length: 10_000 }, (_, i) => ({
@@ -11,10 +14,18 @@ const issues = Array.from({ length: 10_000 }, (_, i) => ({
 
 const median = (xs: number[]) => xs.sort((a, b) => a - b)[xs.length >> 1]!;
 const builds: number[] = [];
-let docs = buildIndex(issues, (i) => i.key, (i) => i.title);
+let docs = buildIndex(
+  issues,
+  (i) => i.key,
+  (i) => i.title,
+);
 for (let r = 0; r < 20; r++) {
   const t = performance.now();
-  docs = buildIndex(issues, (i) => i.key, (i) => i.title);
+  docs = buildIndex(
+    issues,
+    (i) => i.key,
+    (i) => i.title,
+  );
   builds.push(performance.now() - t);
 }
 const queries = ["infra-1", "caddy", "postgres backup", "zzz", "rev", "plane-4242", "s", "security owner rotate"];

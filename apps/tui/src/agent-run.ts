@@ -10,7 +10,6 @@
 // renewals can be missed (a network blip) before it lapses, and a Mac that sleeps or closes frees the issue for other
 // agents within the hour. A lapsed lease stays the holder's until another agent claims: a late renewal, and the agent's
 // own `complete`, just work.
-import { readFile } from "node:fs/promises";
 import type { RunStage } from "@rsva/schema/models";
 import { Client } from "@rsva/terminal/client";
 
@@ -47,7 +46,8 @@ export type Claim = Pick<ServerRun, "id" | "stage" | "attempt">;
 const runsPath = (key: string, tail = "") => `/issues/${encodeURIComponent(key)}/runs${tail}`;
 
 function restRunCalls(api: Client): RunCalls {
-  const post = async (key: string, tail: string, body: Record<string, unknown>) => (await api.request<{ run: ServerRun }>("POST", runsPath(key, tail), { body })).run;
+  const post = async (key: string, tail: string, body: Record<string, unknown>) =>
+    (await api.request<{ run: ServerRun }>("POST", runsPath(key, tail), { body })).run;
   return {
     claim: (key, stage) => post(key, "", { stage, lease: LEASE_S }),
     renew: (key) => post(key, "/renew", { lease: LEASE_S }),
@@ -64,7 +64,7 @@ export const restCallsOf: CallsOf = (env) => restRunCalls(new Client(env));
 export async function sessionCalls(settings: string, callsOf: CallsOf = restCallsOf): Promise<RunCalls | null> {
   let env: Record<string, string> | undefined;
   try {
-    env = (JSON.parse(await readFile(settings, "utf8")) as { env?: Record<string, string> }).env;
+    env = ((await Bun.file(settings).json()) as { env?: Record<string, string> }).env;
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw e;
@@ -87,7 +87,9 @@ export type Tended =
 export async function tend(key: string, claim: Claim, alive: boolean, calls: RunCalls): Promise<Tended> {
   const now = await calls.latest(key);
   if (!now || now.id !== claim.id || now.outcome !== null) return { did: "ended", run: now };
-  return alive ? { did: "renewed", run: await calls.renew(key) } : { did: "failed", run: await calls.fail(key, SESSION_ENDED) };
+  return alive
+    ? { did: "renewed", run: await calls.renew(key) }
+    : { did: "failed", run: await calls.fail(key, SESSION_ENDED) };
 }
 
 /** Looks in a row that must miss a session before it counts as ended: Rex may list none for a moment. */
@@ -109,7 +111,13 @@ export class Tending {
   }
 
   /** The look, if one is due: what it did, or null. `seen`: whether this look found the session. */
-  async look(key: string, claim: Claim, startedAt: string, seen: boolean, calls: () => Promise<RunCalls | null>): Promise<Tended | null> {
+  async look(
+    key: string,
+    claim: Claim,
+    startedAt: string,
+    seen: boolean,
+    calls: () => Promise<RunCalls | null>,
+  ): Promise<Tended | null> {
     const id = claim.id;
     const missed = seen ? 0 : (this.missed.get(id) ?? 0) + 1;
     this.missed.set(id, missed);
@@ -149,7 +157,11 @@ export function tendedText(key: string, t: Tended): string | null {
  * The sessions Rex lists, looked at twice when one of `wanted` is missing: a one-shot listing (`rsva-tui agents`) holds
  * a session ended only when two looks in a row miss it, as the screen does.
  */
-export async function sessionsSeen(list: () => Promise<Set<string>>, wanted: readonly string[], pause: () => Promise<void>): Promise<Set<string>> {
+export async function sessionsSeen(
+  list: () => Promise<Set<string>>,
+  wanted: readonly string[],
+  pause: () => Promise<void>,
+): Promise<Set<string>> {
   const first = await list();
   if (wanted.every((id) => first.has(id))) return first;
   await pause();
@@ -158,4 +170,3 @@ export async function sessionsSeen(list: () => Promise<Set<string>>, wanted: rea
 
 /** A run's state in a word: its outcome, or live, or expired when its lease passed with nobody closing it yet. */
 export const runWord = (r: ServerRun) => r.outcome ?? (r.live ? "live" : "expired");
-

@@ -88,7 +88,11 @@ export function wrap(list: Seg[], room: number): Seg[][] {
 
 /** Plain text wrapped to `room` cells, one string a line: each line break kept, runs of spaces read as one. */
 export const wrapText = (text: string, room: number): string[] =>
-  text.split("\n").flatMap((para) => wrap([[para.split(/\s+/).filter(Boolean).join(" "), { fg: "ink" }]], room).map((l) => l.map(([t]) => t).join("")));
+  text
+    .split("\n")
+    .flatMap((para) =>
+      wrap([[para.split(/\s+/).filter(Boolean).join(" "), { fg: "ink" }]], room).map((l) => l.map(([t]) => t).join("")),
+    );
 
 /**
  * Typed text as it was typed, for a field: every space kept (a trailing one too, where the cursor goes next), lines
@@ -130,10 +134,23 @@ const cursor = (g: Grid, x: number, y: number) => g.text(x, y, " ", { fg: "ink",
  * begin with the cursor's. Empty, the cursor and the placeholder at a reading measure. The dispatch's context and the
  * issue screen's reply.
  */
-export function fieldText(g: Grid, x: number, y: number, room: number, rows: number, text: string, at: number, placeholder: string, bg: Colour, end: number): void {
+export function fieldText(
+  g: Grid,
+  x: number,
+  y: number,
+  room: number,
+  rows: number,
+  text: string,
+  at: number,
+  placeholder: string,
+  bg: Colour,
+  end: number,
+): void {
   if (!text) {
     cursor(g, x, y);
-    wrapText(placeholder, Math.min(room, 60)).forEach((l, i) => g.text(x + (i ? 0 : 1), y + i, l, { fg: "faint", bg }, end));
+    wrapText(placeholder, Math.min(room, 60)).forEach((l, i) =>
+      g.text(x + (i ? 0 : 1), y + i, l, { fg: "faint", bg }, end),
+    );
     return;
   }
   const lines = wrapField(text, room);
@@ -182,7 +199,8 @@ export function prioritySegs(p: Priority, bg?: Token): Seg[] {
   ];
 }
 
-export const priority = (g: Grid, x: number, y: number, p: Priority, bg?: Token): number => segs(g, x, y, prioritySegs(p, bg), g.w);
+export const priority = (g: Grid, x: number, y: number, p: Priority, bg?: Token): number =>
+  segs(g, x, y, prioritySegs(p, bg), g.w);
 
 /**
  * A card's line of state: the state, then the priority's bars and name after `dot`. Without a priority the line stops at
@@ -277,7 +295,9 @@ export function box(g: Grid, x: number, y: number, w: number, h: number, b: Box)
   g.run(x + 1, y, "─", w - 2, pen);
   g.text(r, y, "╮", pen);
   if (b.title) g.text(g.text(g.text(x + 1, y, "─ ", pen), y, ...b.title), y, " ", pen);
-  const rightW = b.actions ? b.actions.reduce((n, [k, d], i) => n + (i ? GAP.line : 0) + widthOf(k) + 1 + widthOf(d), 0) : (b.right ?? []).reduce((n, [t]) => n + widthOf(t), 0);
+  const rightW = b.actions
+    ? b.actions.reduce((n, [k, d], i) => n + (i ? GAP.line : 0) + widthOf(k) + 1 + widthOf(d), 0)
+    : (b.right ?? []).reduce((n, [t]) => n + widthOf(t), 0);
   if (rightW) {
     const rx = g.text(r - 3 - rightW, y, " ", pen);
     const ex = b.actions ? hints(g, rx, y, b.actions, { gap: GAP.line, bg: pen.bg }) : segs(g, rx, y, b.right!, r);
@@ -291,7 +311,8 @@ export function box(g: Grid, x: number, y: number, w: number, h: number, b: Box)
   g.text(x, by, "╰", pen);
   g.run(x + 1, by, "─", w - 2, pen);
   g.text(r, by, "╯", pen);
-  if (b.keys?.length) g.text(hints(g, g.text(x + 2, by, " ", pen), by, b.keys, { gap: GAP.line, bg: pen.bg, does: pen }), by, " ", pen);
+  if (b.keys?.length)
+    g.text(hints(g, g.text(x + 2, by, " ", pen), by, b.keys, { gap: GAP.line, bg: pen.bg, does: pen }), by, " ", pen);
   if (b.note) g.text(b.note.end - widthOf(b.note.text), by, b.note.text, b.note.pen);
 }
 
@@ -301,13 +322,23 @@ const BORDER: Pen = { fg: "ink-3", bg: "panel" };
  * A floating panel (TuiStatePicker, the component sheet): the panel's ground, a rounded ink-3 border, its name in bold
  * ink unless `title` says otherwise; it takes the clicks over its rectangle.
  */
-export function panel(g: Grid, x: number, y: number, w: number, h: number, b: Omit<Box, "pen" | "fill" | "title"> & { title?: string | Seg }): void {
+export function panel(
+  g: Grid,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  b: Omit<Box, "pen" | "fill" | "title"> & { title?: string | Seg },
+): void {
   const title: Seg | undefined = typeof b.title === "string" ? [b.title, { fg: "ink", bg: "panel", at: "B" }] : b.title;
   box(g, x, y, w, h, { ...b, pen: BORDER, fill: "panel", title });
 }
 
 /** Where a panel `w` × `h` stands in the middle of the screen, above the status line and never on the head. */
-export const centre = (g: Grid, w: number, h: number) => ({ x: Math.floor((g.w - w) / 2), y: Math.max(1, Math.floor((g.h - 2 - h) / 2)) });
+export const centre = (g: Grid, w: number, h: number) => ({
+  x: Math.floor((g.w - w) / 2),
+  y: Math.max(1, Math.floor((g.h - 2 - h) / 2)),
+});
 
 // ── Lists ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -315,7 +346,16 @@ export const centre = (g: Grid, w: number, h: number) => ({ x: Math.floor((g.w -
  * A list's row, `w` cells from x: the cursor's lit (its ground, a bar at the left in the signal colour, or `bar`),
  * a click on it presses `keys`. Returns the row's ground: the cursor's, or `ground`.
  */
-export function listRow(g: Grid, x: number, y: number, w: number, on: boolean, keys: string[], ground?: Token, bar: Token = "accent"): Token | undefined {
+export function listRow(
+  g: Grid,
+  x: number,
+  y: number,
+  w: number,
+  on: boolean,
+  keys: string[],
+  ground?: Token,
+  bar: Token = "accent",
+): Token | undefined {
   const bg: Token | undefined = on ? "row-selected" : ground;
   if (on) {
     g.fill(x, y, w, 1, "row-selected");
@@ -326,4 +366,5 @@ export function listRow(g: Grid, x: number, y: number, w: number, on: boolean, k
 }
 
 /** The first of `length` lines to show in `room` rows so that line `at` is on screen: at the bottom once it is past it. */
-export const scrollWindow = (at: number, length: number, room: number) => Math.max(0, Math.min(at - room + 1, length - room));
+export const scrollWindow = (at: number, length: number, room: number) =>
+  Math.max(0, Math.min(at - room + 1, length - room));

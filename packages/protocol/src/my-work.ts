@@ -30,7 +30,13 @@ export const GROUPS: readonly { id: GroupId; name: string; keys: string }[] = [
   { id: "done", name: "Done this week", keys: "⇧D show or hide" },
 ];
 
-export const ASK_LABELS: Record<Ask, string> = { review: "Review requested", proposed: "Proposal to triage", mention: "Mentioned you", reply: "Replied to you", decide: "Assigned to you" };
+export const ASK_LABELS: Record<Ask, string> = {
+  review: "Review requested",
+  proposed: "Proposal to triage",
+  mention: "Mentioned you",
+  reply: "Replied to you",
+  decide: "Assigned to you",
+};
 
 /** One line of the viewer's inbox, as much of it as My work reads. */
 export interface WorkInboxRow {
@@ -96,12 +102,23 @@ type ReviewSource = Pick<WorkSource, "statesOf" | "users">;
 /** In review, and the review is the viewer's. An agent's work waits on whoever triages, as its proposals do: agents do not approve. */
 function reviewWaits(s: ReviewSource, me: string, triages: boolean, issue: Issue): boolean {
   if (startedStage(s.statesOf(issue.projectId), issue.stateId) !== "review") return false;
-  return isReviewer(me, triages, issue.createdById, !!issue.createdById && s.users.get(issue.createdById)?.kind === "agent");
+  return isReviewer(
+    me,
+    triages,
+    issue.createdById,
+    !!issue.createdById && s.users.get(issue.createdById)?.kind === "agent",
+  );
 }
 
 /** Who asks for the review (the agent at work, else an assignee other than the viewer) and since when: the move to review. */
-export function reviewAsk(s: Pick<WorkSource, "inbox">, me: string, issue: Issue): { from: string | null; since: string } {
-  const since = s.inbox.rows.find((r) => r.issue.id === issue.id)?.events.findLast((e) => e.kind === "review")?.at ?? issue.updatedAt;
+export function reviewAsk(
+  s: Pick<WorkSource, "inbox">,
+  me: string,
+  issue: Issue,
+): { from: string | null; since: string } {
+  const since =
+    s.inbox.rows.find((r) => r.issue.id === issue.id)?.events.findLast((e) => e.kind === "review")?.at ??
+    issue.updatedAt;
   return { from: issue.delegateId ?? issue.assigneeIds.find((id) => id !== me) ?? null, since };
 }
 
@@ -109,7 +126,10 @@ export function reviewAsk(s: Pick<WorkSource, "inbox">, me: string, issue: Issue
  * Whether the open issue waits on the viewer's review: the rule My work's rows follow, for one issue, so the issue's
  * review bar (RSVA-597) does not walk the workspace to learn it.
  */
-export function waitsOnReview(s: ReviewSource & Pick<WorkSource, "me" | "role" | "projects" | "workspace">, issue: Issue): boolean {
+export function waitsOnReview(
+  s: ReviewSource & Pick<WorkSource, "me" | "role" | "projects" | "workspace">,
+  issue: Issue,
+): boolean {
   const me = s.me?.id;
   if (!me || !isLiveIssue(issue) || s.projects.get(issue.projectId)?.archivedAt) return false;
   return reviewWaits(s, me, canTriage(s), issue);
@@ -119,7 +139,12 @@ export function waitsOnReview(s: ReviewSource & Pick<WorkSource, "me" | "role" |
  * Whether a decision still waits for an answer at all (RSVA-644): open, on a live issue that is not closed, in a project
  * that is not archived. One rule for the screen, the sidebar's count, `GET /decisions` and the claim a question blocks.
  */
-export const decisionOpen = (d: { status: string }, issue: Pick<Issue, "archivedAt" | "deletedAt">, group: string | null | undefined, projectArchived: boolean): boolean =>
+export const decisionOpen = (
+  d: { status: string },
+  issue: Pick<Issue, "archivedAt" | "deletedAt">,
+  group: string | null | undefined,
+  projectArchived: boolean,
+): boolean =>
   d.status === "open" && isLiveIssue(issue) && group !== "completed" && group !== "cancelled" && !projectArchived;
 
 /**
@@ -133,7 +158,12 @@ export function decisionWaits(
   issue: Issue | undefined,
 ): boolean {
   const me = s.me?.id;
-  if (!me || !issue || !decisionOpen(d, issue, s.states.get(issue.stateId)?.group, !!s.projects.get(issue.projectId)?.archivedAt)) return false;
+  if (
+    !me ||
+    !issue ||
+    !decisionOpen(d, issue, s.states.get(issue.stateId)?.group, !!s.projects.get(issue.projectId)?.archivedAt)
+  )
+    return false;
   const byAgent = !!issue.createdById && s.users.get(issue.createdById)?.kind === "agent";
   return issue.assigneeIds.includes(me) || isReviewer(me, canTriage(s), issue.createdById, byAgent);
 }
@@ -189,7 +219,8 @@ export function collect(ws: string, s: WorkSource, now: number, { others = false
     const state = s.states.get(issue.stateId);
     if (!state || state.group === "cancelled") continue;
     const mine = issue.assigneeIds.includes(me);
-    const item = (group: GroupId, from: string | null, since: string, extra?: Partial<WorkItem>) => out.push({ ws, issue, group, from, since, ...extra });
+    const item = (group: GroupId, from: string | null, since: string, extra?: Partial<WorkItem>) =>
+      out.push({ ws, issue, group, from, since, ...extra });
     // The viewer's own work, new while its assignment is unread: who assigned it and when, instead of the last change.
     const own = (group: GroupId) => {
       const a = mine ? assigned.get(issue.id) : undefined;
@@ -207,9 +238,16 @@ export function collect(ws: string, s: WorkSource, now: number, { others = false
       item("wait", given.latest.by, given.latest.at, { ask: "decide", fresh: true });
     } else if (asked) {
       const ask = asked.latest.kind === "mention" ? "mention" : "reply";
-      item("wait", asked.latest.by, asked.latest.at, { ask, ...(asked.latest.commentId ? { replyTo: asked.latest.commentId } : {}) });
+      item("wait", asked.latest.by, asked.latest.at, {
+        ask,
+        ...(asked.latest.commentId ? { replyTo: asked.latest.commentId } : {}),
+      });
     } else if (state.group === "completed") {
-      if ((mine || (others && issue.delegateId && issue.createdById === me)) && issue.completedAt && now - Date.parse(issue.completedAt) < WEEK_MS)
+      if (
+        (mine || (others && issue.delegateId && issue.createdById === me)) &&
+        issue.completedAt &&
+        now - Date.parse(issue.completedAt) < WEEK_MS
+      )
         item("done", issue.delegateId, issue.completedAt);
     } else if (issue.delegateId && (mine || (others && issue.createdById === me))) {
       item("agents", issue.delegateId, issue.updatedAt);
@@ -226,7 +264,8 @@ export function collect(ws: string, s: WorkSource, now: number, { others = false
 
 // Urgent first, no priority last, as in the issue lists.
 const rank = (p: number) => (p === 0 ? 5 : p);
-const byDue = (a: Issue, b: Issue) => (a.dueDate ?? "9999") < (b.dueDate ?? "9999") ? -1 : (a.dueDate ?? "9999") > (b.dueDate ?? "9999") ? 1 : 0;
+const byDue = (a: Issue, b: Issue) =>
+  (a.dueDate ?? "9999") < (b.dueDate ?? "9999") ? -1 : (a.dueDate ?? "9999") > (b.dueDate ?? "9999") ? 1 : 0;
 /** An agent's issue that has not changed for IDLE_MS. */
 export const isIdle = (x: WorkItem, now: number): boolean => now - Date.parse(x.since) >= IDLE_MS;
 
@@ -245,7 +284,8 @@ export function sortGroup(id: GroupId, items: WorkItem[], now: number): WorkItem
     later: byPlan,
     done: (a, b) => b.since.localeCompare(a.since),
   };
-  const fresh = (a: WorkItem, b: WorkItem) => Number(!!b.fresh) - Number(!!a.fresh) || (a.fresh && b.fresh ? b.since.localeCompare(a.since) : 0);
+  const fresh = (a: WorkItem, b: WorkItem) =>
+    Number(!!b.fresh) - Number(!!a.fresh) || (a.fresh && b.fresh ? b.since.localeCompare(a.since) : 0);
   return items.sort((a, b) => fresh(a, b) || cmp[id](a, b));
 }
 
@@ -277,11 +317,17 @@ export function myWorkFolds(raw: unknown): GroupId[] {
   if (!Array.isArray(raw)) return [...DEFAULT_FOLDED];
   const out = new Set<GroupId>();
   for (const r of raw) {
-    const id = typeof r === "string" ? r : r && typeof r === "object" && (r as { folded?: unknown }).folded === true ? (r as { kind?: unknown }).kind : null;
+    const id =
+      typeof r === "string"
+        ? r
+        : r && typeof r === "object" && (r as { folded?: unknown }).folded === true
+          ? (r as { kind?: unknown }).kind
+          : null;
     if (typeof id === "string" && GROUP_IDS.has(id)) out.add(id as GroupId);
   }
   return GROUPS.map((g) => g.id).filter((id) => out.has(id));
 }
 
 /** A section's name as shown. */
-export const sectionTitle = (s: Pick<MyWorkSection, "kind" | "title">): string => s.title || (GROUPS.find((g) => g.id === s.kind)?.name ?? "");
+export const sectionTitle = (s: Pick<MyWorkSection, "kind" | "title">): string =>
+  s.title || (GROUPS.find((g) => g.id === s.kind)?.name ?? "");

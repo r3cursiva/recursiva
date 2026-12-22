@@ -1,0 +1,1 @@
+CREATE INDEX "sync_action_issue_rows_idx" ON "sync_action" USING btree ("workspace_id",("data" ->> 'issueId')) WHERE "sync_action"."model" in ('Attachment', 'GithubLink', 'Decision') and "sync_action"."action" = 'I';

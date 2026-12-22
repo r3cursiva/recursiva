@@ -10,7 +10,18 @@ import { Grid } from "./grid.ts";
 import type { IssueDetails } from "./issue.ts";
 import { briefLine, paintProperties, panelWidth } from "./properties.ts";
 import type { Token } from "./theme.ts";
-import { box, labels, listRow, priority, segs, stateLine, type LabelMark, type Priority, type Seg, type StateMark } from "./widgets.ts";
+import {
+  box,
+  labels,
+  listRow,
+  priority,
+  segs,
+  stateLine,
+  type LabelMark,
+  type Priority,
+  type Seg,
+  type StateMark,
+} from "./widgets.ts";
 
 /** `text` for 120 columns ("opus 4m"), `short` for 80 ("4m", "waits"). */
 export type AgentMark = { state: "running" | "waits" | "idle" | "done" | "failed"; text: string; short: string };
@@ -48,7 +59,13 @@ export interface Card {
   /** The keys in its top border, when not an issue's (o, e, y; ↵ open folded): a new issue's ↵ create. */
   actions?: [string, string][];
   /** The card folded at 80 columns: one line of who and what is linked. */
-  brief: { labels: LabelMark[]; assignee: string | null; pr: { number: number; state: string; checks: "pass" | "fail" | "run" | null } | null; parent: string | null; relations: number };
+  brief: {
+    labels: LabelMark[];
+    assignee: string | null;
+    pr: { number: number; state: string; checks: "pass" | "fail" | "run" | null } | null;
+    parent: string | null;
+    relations: number;
+  };
 }
 
 export interface HomeView {
@@ -184,15 +201,24 @@ const DOT: Seg = ["  ·  ", { fg: "faint" }];
  * A resting panel across the screen, `h` rows from `top`: the key in its top border, its actions at the border's right,
  * and in the bottom one how many lines are left below, ending at `end`: under what it counts, not under a panel beside it.
  */
-function cardBox(g: Grid, top: number, h: number, key: string, actions: [string, string][], more = 0, end = g.w - 2): void {
-  const note = more ? { text: ` ↓ ${plural(more, "more line")} `, pen: { fg: "ink-3" }, end } as const : undefined;
+function cardBox(
+  g: Grid,
+  top: number,
+  h: number,
+  key: string,
+  actions: [string, string][],
+  more = 0,
+  end = g.w - 2,
+): void {
+  const note = more ? ({ text: ` ↓ ${plural(more, "more line")} `, pen: { fg: "ink-3" }, end } as const) : undefined;
   box(g, 1, top, g.w - 2, h, { pen: { fg: "rule-strong" }, title: [key, { fg: "ink-3" }], actions, note });
 }
 
 /** The card's line of state: the state, the priority, the cycle with its dates, when it was updated. */
 function cardMeta(g: Grid, x: number, y: number, card: Card, end: number): void {
   let mx = segs(g, x, y, stateLine(card.state, card.priority, DOT), end);
-  if (card.cycle) mx = segs(g, mx, y, [DOT, [card.cycle.name, { fg: "ink-2" }], [` ${card.cycle.dates}`, { fg: "ink-3" }]], end);
+  if (card.cycle)
+    mx = segs(g, mx, y, [DOT, [card.cycle.name, { fg: "ink-2" }], [` ${card.cycle.dates}`, { fg: "ink-3" }]], end);
   if (card.updated) segs(g, mx, y, [DOT, [card.updated, { fg: "ink-3" }]], end);
 }
 
@@ -208,7 +234,14 @@ const CARD_ACTIONS: [string, string][] = [
  * issue screen's properties panel on the right (PLNR-398: the fields were on the left and the description on the right,
  * the other way round from the issue screen). The description keeps the issue screen's measure.
  */
-function paintCard(g: Grid, card: Card, details: IssueDetails | null | undefined, top: number, height: number, lead = 0): void {
+function paintCard(
+  g: Grid,
+  card: Card,
+  details: IssueDetails | null | undefined,
+  top: number,
+  height: number,
+  lead = 0,
+): void {
   const left = 1;
   const right = g.w - 2;
   const bottom = top + height - 1;
@@ -221,7 +254,15 @@ function paintCard(g: Grid, card: Card, details: IssueDetails | null | undefined
   // The bottom border, with how much of the description is left below.
   const desc = layoutDescription(card.description, room);
   const rows = bottom - (c + 4);
-  cardBox(g, top, height, card.key, card.actions ?? CARD_ACTIONS, Math.max(0, desc.length - rows), details ? rule : right);
+  cardBox(
+    g,
+    top,
+    height,
+    card.key,
+    card.actions ?? CARD_ACTIONS,
+    Math.max(0, desc.length - rows),
+    details ? rule : right,
+  );
   // Title and the state line.
   g.text(x, c + 1, card.title, { fg: "ink", at: "B" }, end);
   cardMeta(g, x, c + 2, card, end);
@@ -231,7 +272,8 @@ function paintCard(g: Grid, card: Card, details: IssueDetails | null | undefined
     segs(g, x, y, d.segs, x + room);
   });
   // The panel beside it, from the title down, as on the issue screen; e edit is in the card's border already.
-  if (details) paintProperties(g, card, details, { rule, from: c + 1, bottom, end: right - 1 }, false, "↵ opens the issue");
+  if (details)
+    paintProperties(g, card, details, { rule, from: c + 1, bottom, end: right - 1 }, false, "↵ opens the issue");
 }
 
 function paintHead(g: Grid, h: HomeView["head"]): void {
@@ -241,7 +283,12 @@ function paintHead(g: Grid, h: HomeView["head"]): void {
   // The agents at the right; the query takes what is left, cut before it touches them.
   const waiting = h.waiting ? ` ${h.waiting} waits for you` : "";
   const running = h.running ? ` ${h.running} running` : "";
-  let rx = g.w - 1 - (waiting ? 1 + widthOf(waiting) : 0) - (running && waiting ? 3 : 0) - (running ? 1 + widthOf(running) : 0);
+  let rx =
+    g.w -
+    1 -
+    (waiting ? 1 + widthOf(waiting) : 0) -
+    (running && waiting ? 3 : 0) -
+    (running ? 1 + widthOf(running) : 0);
   const agentsAt = rx;
   if (running) {
     rx = g.text(rx, 0, "●", { fg: "ink", bg });
@@ -255,12 +302,14 @@ function paintHead(g: Grid, h: HomeView["head"]): void {
   headQuery(g, x + 3, h.query, agentsAt - 2, bg);
 }
 
-
 /** Below 120 columns or 30 rows the screen is the narrow one (TuiHome80): fewer columns, the card folded. */
 const isNarrow = (columns: number, rows: number) => columns < 120 || rows < 30;
 
 /** Rows of the screen at this size (the notes artboard): the card keeps 17 rows until 50, then grows with the list. */
-export function layout(rows: number, columns = 120): { list: [from: number, height: number]; card: [top: number, height: number] | null } {
+export function layout(
+  rows: number,
+  columns = 120,
+): { list: [from: number, height: number]; card: [top: number, height: number] | null } {
   const status = rows - 2;
   if (rows < 20) return { list: [2, status - 2], card: null };
   // Narrow (TuiHome80): the card folds to five rows right under the list, one blank row before the status.
@@ -345,7 +394,11 @@ export function cardAnchor(size: { columns: number; rows: number }): { x: number
   return { x: 3, y: card ? card[0] + 3 : 2 };
 }
 
-export function paintHome(view: HomeView, size: { columns: number; rows: number }, allKeys?: string): { grid: Grid; top: number } {
+export function paintHome(
+  view: HomeView,
+  size: { columns: number; rows: number },
+  allKeys?: string,
+): { grid: Grid; top: number } {
   const g = new Grid(size.columns, size.rows);
   const narrow = isNarrow(size.columns, size.rows);
   const l = layout(size.rows, size.columns);

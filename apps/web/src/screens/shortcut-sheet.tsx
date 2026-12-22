@@ -25,12 +25,23 @@ function PressKeys({ press }: { press: string | Press }) {
 export const ShortcutSheet = observer(function ShortcutSheet() {
   const [query, setQuery] = useState("");
   // Opened by a key, the sheet has no trigger to give the focus back to: it goes back where it was, a row or the pane.
-  const back = useRef(document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
+  const back = useRef(
+    document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+      ? document.activeElement
+      : null,
+  );
   const q = query.trim().toLowerCase();
-  const sections = SECTIONS.map((s) => ({ ...s, rows: q ? s.rows.filter((r) => `${s.title} ${r[0]}`.toLowerCase().includes(q)) : s.rows })).filter((s) => s.rows.length);
+  const sections = SECTIONS.map((s) => ({
+    ...s,
+    rows: q ? s.rows.filter((r) => `${s.title} ${r[0]}`.toLowerCase().includes(q)) : s.rows,
+  })).filter((s) => s.rows.length);
   return (
     <Dialog open onOpenChange={(open) => !open && shortcutSheet.close()}>
-      <DialogContent finalFocus={back} className="top-[8vh] flex max-h-[84vh] max-w-[calc(100%-2rem)] translate-y-0 flex-col gap-0 p-0 text-sm md:max-w-[780px]" aria-describedby={undefined}>
+      <DialogContent
+        finalFocus={back}
+        className="top-[8vh] flex max-h-[84vh] max-w-[calc(100%-2rem)] translate-y-0 flex-col gap-0 p-0 text-sm md:max-w-[780px]"
+        aria-describedby={undefined}
+      >
         <div className="flex shrink-0 items-center gap-3 border-b px-5 py-3">
           <DialogTitle className="shrink-0">Keyboard shortcuts</DialogTitle>
           <label className="ml-auto flex h-8 w-56 items-center gap-2 rounded-md border border-control-border px-2 text-ink-3 focus-within:border-ring max-md:w-full">
@@ -55,7 +66,10 @@ export const ShortcutSheet = observer(function ShortcutSheet() {
                 {s.note && !q && <p className="mb-1.5 text-caption text-ink-2">{s.note}</p>}
                 <dl className="m-0">
                   {s.rows.map(([label, ...presses]) => (
-                    <div key={label} className="flex min-h-7 items-center gap-3 border-b border-rule-soft py-1 last:border-0">
+                    <div
+                      key={label}
+                      className="flex min-h-7 items-center gap-3 border-b border-rule-soft py-1 last:border-0"
+                    >
                       <dt className="min-w-0 flex-1 text-ink-2">{label}</dt>
                       <dd className="m-0 flex shrink-0 flex-wrap items-center justify-end gap-1">
                         {presses.map((p, i) => (

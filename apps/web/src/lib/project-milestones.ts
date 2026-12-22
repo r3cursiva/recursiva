@@ -25,7 +25,12 @@ export interface CycleDay {
   rows: CycleEvent[];
 }
 
-const event = (cycle: Cycle, edge: CycleEvent["edge"], mark: CycleMark): CycleEvent => ({ key: `${edge}:${cycle.id}`, edge, mark, cycle });
+const event = (cycle: Cycle, edge: CycleEvent["edge"], mark: CycleMark): CycleEvent => ({
+  key: `${edge}:${cycle.id}`,
+  edge,
+  mark,
+  cycle,
+});
 
 /** Where a day stands among the cycles. */
 function contextOf(day: string, cycles: readonly Cycle[]): string {
@@ -110,7 +115,12 @@ export interface CycleLine {
 const keys = (issues: readonly Issue[], words: CycleWords) => issues.map((i) => words.key(i)).join(", ");
 
 /** What an opened cycle says: who finished what, where the unfinished went, how far the scope grew. */
-export function cycleLines(c: Cycle, counts: CycleCounts, words: CycleWords, name: (userId: string) => string): CycleLine[] {
+export function cycleLines(
+  c: Cycle,
+  counts: CycleCounts,
+  words: CycleWords,
+  name: (userId: string) => string,
+): CycleLine[] {
   const by = new Map<string | null, number>();
   for (const i of words.issuesIn(c.id)) {
     if (!words.done(i)) continue;
@@ -123,7 +133,8 @@ export function cycleLines(c: Cycle, counts: CycleCounts, words: CycleWords, nam
     .join(", ");
   const lines: CycleLine[] = [{ label: `Done ${counts.completed}`, value: credit }];
   const { moved, out, stayed } = openIssues(c, words);
-  for (const [cycleId, list] of moved) lines.push({ label: `Moved to ${words.cycleName(cycleId) ?? "another cycle"}`, value: keys(list, words) });
+  for (const [cycleId, list] of moved)
+    lines.push({ label: `Moved to ${words.cycleName(cycleId) ?? "another cycle"}`, value: keys(list, words) });
   if (out.length) lines.push({ label: "Moved out of cycles", value: keys(out, words) });
   if (stayed.length) lines.push({ label: "Left unfinished", value: keys(stayed, words) });
   const scope = c.summary?.scope;

@@ -27,7 +27,8 @@ export const uiChoice = (): UiChoice => uiFrom(account.settings.ui) ?? device;
 export const setUi = (patch: Partial<UiChoice>): Promise<void> => account.update({ ui: { ...uiChoice(), ...patch } });
 
 /** Where a project opens from the sidebar, All projects and ⌘K: its home or its issues, as the person chose. */
-export const projectPath = (ws: string, key: string): string => (uiChoice().project === "issues" ? paths.issues : paths.projectHome)(ws, key);
+export const projectPath = (ws: string, key: string): string =>
+  (uiChoice().project === "issues" ? paths.issues : paths.projectHome)(ws, key);
 
 autorun(() => {
   const c = uiChoice();

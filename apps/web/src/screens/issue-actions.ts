@@ -59,7 +59,13 @@ export const copyBranchHint = keys("mod", "shift", ".");
 export const issueBranch = (issue: Issue): string => branchName(store.issueKey(issue), issue.title);
 
 export function copyIssueBranch(issue: Issue): void {
-  void copyName(issueBranch(issue), "Branch name", isPhone() ? "Press and hold the name to copy it." : `The browser blocked the clipboard. Select it and press ${keys("mod", "C")}.`);
+  void copyName(
+    issueBranch(issue),
+    "Branch name",
+    isPhone()
+      ? "Press and hold the name to copy it."
+      : `The browser blocked the clipboard. Select it and press ${keys("mod", "C")}.`,
+  );
 }
 
 // ── Archive, delete, copy (PLNR-33) ───────────────────────────────────────────────────────────────────────────
@@ -103,11 +109,15 @@ export async function copyIssue(issue: Issue): Promise<void> {
   const { stateId, priority, assigneeIds, delegateId, labelIds, startDate, dueDate } = issue;
   // A parent in the trash cannot take a new sub-issue: the copy goes without it.
   const parentId = liveParent(issue)?.id ?? null;
-  createIssue.show({ stateId, priority, assigneeIds, delegateId, labelIds, startDate, dueDate, parentId }, issue.projectId, {
-    // A title near the limit gives up its end, not the mark: the server refuses a title past TITLE_MAX.
-    title: `${issue.title.slice(0, TITLE_MAX - " (copy)".length)} (copy)`,
-    description: store.description(issue.id)?.doc ?? null,
-  });
+  createIssue.show(
+    { stateId, priority, assigneeIds, delegateId, labelIds, startDate, dueDate, parentId },
+    issue.projectId,
+    {
+      // A title near the limit gives up its end, not the mark: the server refuses a title past TITLE_MAX.
+      title: `${issue.title.slice(0, TITLE_MAX - " (copy)".length)} (copy)`,
+      description: store.description(issue.id)?.doc ?? null,
+    },
+  );
 }
 
 // ── Move to another project (PLNR-448) ────────────────────────────────────────────────────────────────────────

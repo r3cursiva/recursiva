@@ -48,7 +48,12 @@ export const BLOCKS: Block[] = [
   { cmd: "code_block", label: "Code block", icon: icon(CodeBlockIcon) },
 ];
 /** What "/" offers: the text styles, lists and blocks above, without inline code, which is not a block, and a table. */
-export const SLASH_BLOCKS = [...STYLES, ...LISTS, ...BLOCKS.filter((b) => b.cmd !== "code"), { cmd: "table", label: "Table", icon: icon(TableIcon) } satisfies Block];
+export const SLASH_BLOCKS = [
+  ...STYLES,
+  ...LISTS,
+  ...BLOCKS.filter((b) => b.cmd !== "code"),
+  { cmd: "table", label: "Table", icon: icon(TableIcon) } satisfies Block,
+];
 /** What "/" offers in a table cell (view/table.ts). */
 const TABLE_ACTIONS: Block[] = [
   { cmd: "row_above", label: "Row above", icon: icon(RowsPlusTopIcon) },

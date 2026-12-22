@@ -19,7 +19,9 @@ export const Board = chunk("Board");
 export const BoardColumn = chunk("BoardColumn");
 
 /** List and Board; Board only where it can show (`boardable`). */
-export const layoutOptions = (canBoard: boolean): { value: Layout; label: string; icon: ReactNode; title: string; disabled?: boolean }[] => [
+export const layoutOptions = (
+  canBoard: boolean,
+): { value: Layout; label: string; icon: ReactNode; title: string; disabled?: boolean }[] => [
   { value: "list", label: "List", icon: <ListBulletsIcon />, title: "List (V)" },
   {
     value: "board",
@@ -84,7 +86,10 @@ export function SettingsLink({ ws, project }: { ws: string; project: Project }) 
       href={href}
       aria-label="Project settings"
       onPointerEnter={loadBoard}
-      className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "group/gear relative rounded-[5px] text-ink max-md:hidden")}
+      className={cn(
+        buttonVariants({ variant: "ghost", size: "icon" }),
+        "group/gear relative rounded-[5px] text-ink max-md:hidden",
+      )}
     >
       <GearSixIcon className="size-4" />
       <span
@@ -131,15 +136,26 @@ export const FAB =
 /** The screen's one primary action: a button in its header, the corner button on a phone. */
 export function AddButton({ label, kbd, onClick }: { label: string; kbd?: string; onClick: () => void }) {
   return (
-    <Button className={`shrink-0 ${FAB}`} onClick={onClick} aria-label={label} title={kbd ? `${label} (${kbd})` : label}>
+    <Button
+      className={`shrink-0 ${FAB}`}
+      onClick={onClick}
+      aria-label={label}
+      title={kbd ? `${label} (${kbd})` : label}
+    >
       <PlusIcon className="size-[13px] max-md:size-[22px]" />
       <span className={HEAD_FIT.add}>{label}</span>
-      {kbd && <Kbd inverse className={HEAD_FIT.kbd}>{kbd}</Kbd>}
+      {kbd && (
+        <Kbd inverse className={HEAD_FIT.kbd}>
+          {kbd}
+        </Kbd>
+      )}
     </Button>
   );
 }
 
 /** New issue. C opens the plain form; a preset one (a cycle's) has no key. */
 export function AddIssueButton({ onClick }: { onClick?: () => void }) {
-  return <AddButton label="New issue" onClick={onClick ?? (() => createIssue.show())} {...(onClick ? {} : { kbd: "C" })} />;
+  return (
+    <AddButton label="New issue" onClick={onClick ?? (() => createIssue.show())} {...(onClick ? {} : { kbd: "C" })} />
+  );
 }

@@ -12,8 +12,17 @@ export function remembered(file: string | null): Remembered {
   if (!file) return { queries: {} };
   try {
     const v = JSON.parse(readFileSync(file, "utf8")) as { workspace?: unknown; queries?: unknown; theme?: unknown };
-    const queries = v.queries && typeof v.queries === "object" ? Object.fromEntries(Object.entries(v.queries).filter((e): e is [string, string] => typeof e[1] === "string" && !!e[1].trim())) : {};
-    return { ...(typeof v.workspace === "string" && v.workspace ? { workspace: v.workspace } : {}), queries, ...(typeof v.theme === "string" && v.theme ? { theme: v.theme } : {}) };
+    const queries =
+      v.queries && typeof v.queries === "object"
+        ? Object.fromEntries(
+            Object.entries(v.queries).filter((e): e is [string, string] => typeof e[1] === "string" && !!e[1].trim()),
+          )
+        : {};
+    return {
+      ...(typeof v.workspace === "string" && v.workspace ? { workspace: v.workspace } : {}),
+      queries,
+      ...(typeof v.theme === "string" && v.theme ? { theme: v.theme } : {}),
+    };
   } catch {
     return { queries: {} };
   }

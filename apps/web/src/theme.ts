@@ -4,7 +4,14 @@
 //
 // localStorage "rsva:theme" holds what index.html needs before the first paint, so it never flashes another theme:
 // the choice and the panel color of each side for the browser's own bars. Sign-out keeps it (auth.ts).
-import { isThemeChoice, THEME_DEFAULTS, type DarkTheme, type LightTheme, type ThemeChoice, type ThemeMode } from "@rsva/protocol";
+import {
+  isThemeChoice,
+  THEME_DEFAULTS,
+  type DarkTheme,
+  type LightTheme,
+  type ThemeChoice,
+  type ThemeMode,
+} from "@rsva/protocol";
 import { autorun, makeAutoObservable } from "mobx";
 import { account } from "./account.ts";
 import { readLocal, writeLocal } from "./lib/local-storage.ts";

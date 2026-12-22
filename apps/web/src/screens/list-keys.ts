@@ -62,7 +62,11 @@ interface PaneKeys {
  * The keys of a list beside its issue (a project's list, the Inbox) and of the issue's page: true when the key was one of
  * them and has been acted on, so the caller prevents its default.
  */
-export function paneKeys(e: KeyboardEvent, key: string, { move, enter, ownEnter = "button, [data-slot=split-detail]", leave, issue }: PaneKeys): boolean {
+export function paneKeys(
+  e: KeyboardEvent,
+  key: string,
+  { move, enter, ownEnter = "button, [data-slot=split-detail]", leave, issue }: PaneKeys,
+): boolean {
   const by = stepKey(key);
   if (by) {
     if (!move) return false;

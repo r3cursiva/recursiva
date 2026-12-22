@@ -28,7 +28,17 @@ import { myAsks } from "../lib/my-asks.ts";
 import { store } from "../store.ts";
 import { LazyMenu, type MenuProps } from "./lazy-menu.tsx";
 import { chunk, chunkWhen, loadEditChunk } from "./load-edit-chunk.ts";
-import { attachProjects, Divider, DragArea, dropCell, heading, itemLabel, navItem, ProjectIcon, rowButton } from "./sidebar-parts.tsx";
+import {
+  attachProjects,
+  Divider,
+  DragArea,
+  dropCell,
+  heading,
+  itemLabel,
+  navItem,
+  ProjectIcon,
+  rowButton,
+} from "./sidebar-parts.tsx";
 import { sidebar } from "./sidebar-state.ts";
 import { Tip, TipNote } from "./sidebar-tip.tsx";
 
@@ -60,7 +70,8 @@ export const quietNow = (id: string): boolean => isQuiet(id, store.views.groups,
 const groupHead =
   "flex h-6 w-full items-center gap-1.5 rounded-[5px] pr-2 pl-1.5 text-left text-[12px] font-medium text-ink-3 outline-none transition-colors duration-120 hover:bg-row-hover hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-ring";
 /** The group a dragged project is over: its name lights up, as the drop joins it. */
-const dropOver = "in-data-drop-over:bg-row-selected in-data-drop-over:text-ink in-data-drop-over:shadow-[inset_0_0_0_1.5px_var(--color-ink)]";
+const dropOver =
+  "in-data-drop-over:bg-row-selected in-data-drop-over:text-ink in-data-drop-over:shadow-[inset_0_0_0_1.5px_var(--color-ink)]";
 const dot = "size-1.5 shrink-0 rounded-full bg-signal";
 
 /**
@@ -69,7 +80,13 @@ const dot = "size-1.5 shrink-0 rounded-full bg-signal";
  * projects too (ADR 0020), and onto a group it joins that group. The ones they hid stay in All projects, behind one
  * line; the open one shows even when hidden or quiet, so the page has its place.
  */
-export const ProjectsSection = observer(function ProjectsSection({ ws, activeKey }: { ws: string; activeKey: string | null }) {
+export const ProjectsSection = observer(function ProjectsSection({
+  ws,
+  activeKey,
+}: {
+  ws: string;
+  activeKey: string | null;
+}) {
   const hidden = new Set(store.views.hiddenProjects);
   const all = store.projectList();
   const shown = hidden.size ? all.filter((p) => !hidden.has(p.id) || p.key === activeKey) : all;
@@ -83,7 +100,13 @@ export const ProjectsSection = observer(function ProjectsSection({ ws, activeKey
   return (
     <>
       <div className="group/head flex items-center strip:hidden">
-        <Link href={href} title="All projects (G P)" aria-current={router.route.name === "projects" ? "page" : undefined} data-roving-item className={heading}>
+        <Link
+          href={href}
+          title="All projects (G P)"
+          aria-current={router.route.name === "projects" ? "page" : undefined}
+          data-roving-item
+          className={heading}
+        >
           Projects
         </Link>
         <LazyMenu
@@ -112,7 +135,11 @@ export const ProjectsSection = observer(function ProjectsSection({ ws, activeKey
         </div>
         {sidebar.naming && <GroupNameField />}
         {/* The groups are cards of their own cell too: a group's name or caption drags the whole group (RSVA-567). */}
-        <div data-group-cell data-group="groups" className="relative flex flex-col strip:items-center strip:self-stretch">
+        <div
+          data-group-cell
+          data-group="groups"
+          className="relative flex flex-col strip:items-center strip:self-stretch"
+        >
           {lay.groups.map(({ group, projects }) => (
             <Group key={group.id} ws={ws} group={group} projects={projects} activeId={activeId} />
           ))}
@@ -120,7 +147,12 @@ export const ProjectsSection = observer(function ProjectsSection({ ws, activeKey
       </DragArea>
       {lay.quiet.length > 0 && <Quiet ws={ws} rows={lay.quiet} />}
       {away > 0 && (
-        <Link href={href} title="Hidden from your sidebar: show them from a project's ⋯ in All projects" data-roving-item className={cn(navItem, "text-ink-3 strip:hidden")}>
+        <Link
+          href={href}
+          title="Hidden from your sidebar: show them from a project's ⋯ in All projects"
+          data-roving-item
+          className={cn(navItem, "text-ink-3 strip:hidden")}
+        >
           <EyeSlashIcon className="size-4 shrink-0" />
           <span className={itemLabel}>{away} hidden</span>
         </Link>
@@ -132,11 +164,26 @@ export const ProjectsSection = observer(function ProjectsSection({ ws, activeKey
 });
 
 /** A group: its name and count, its projects while open; in the strip a caption over its tiles, or the caption alone while folded. */
-const Group = observer(function Group({ ws, group, projects, activeId }: { ws: string; group: ProjectGroup; projects: Project[]; activeId: string | null }) {
+const Group = observer(function Group({
+  ws,
+  group,
+  projects,
+  activeId,
+}: {
+  ws: string;
+  group: ProjectGroup;
+  projects: Project[];
+  activeId: string | null;
+}) {
   const open = !group.folded;
   const waits = projects.some((p) => signals.waits(p.id));
   return (
-    <div data-cell data-group={group.id} data-group-card={group.id} className={cn(dropCell, "mt-2.5 data-dragging:opacity-40 strip:mt-0 strip:pt-2.5")}>
+    <div
+      data-cell
+      data-group={group.id}
+      data-group-card={group.id}
+      className={cn(dropCell, "mt-2.5 data-dragging:opacity-40 strip:mt-0 strip:pt-2.5")}
+    >
       {sidebar.renaming === group.id ? (
         <GroupNameField group={group} />
       ) : (
@@ -158,7 +205,10 @@ const Group = observer(function Group({ ws, group, projects, activeId }: { ws: s
           <HeadDots name={group.name} menu={GroupMenu} props={{ group }} />
           {/* Over what follows, taking no room: a line pushing the rows below would move them under the pointer mid-drag
               and the drop would land in the wrong group. Invisible to the pointer, so the drop finds what is under it. */}
-          <span aria-hidden className="pointer-events-none absolute top-full left-0 z-10 hidden rounded-[5px] bg-sidebar px-2 py-0.5 text-[11px] text-ink-3 shadow-pop in-data-drop-over:block">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-full left-0 z-10 hidden rounded-[5px] bg-sidebar px-2 py-0.5 text-[11px] text-ink-3 shadow-pop in-data-drop-over:block"
+          >
             Drop to move into {group.name}
           </span>
         </div>
@@ -166,31 +216,43 @@ const Group = observer(function Group({ ws, group, projects, activeId }: { ws: s
       {/* The strip's caption: a click folds the group to this one line, or opens it. Always on a plate with a caret, down
           while open and right while folded, as the name in the full sidebar; a dot when something folded inside waits. */}
       <button
-          type="button"
-          data-roving-item
-          aria-expanded={open}
-          aria-label={`${group.name}, ${projects.length} projects${!open && waits ? ", something waits on you" : ""}: ${open ? "fold" : "unfold"}`}
-          title={open ? group.name : undefined}
-          onClick={() => toggleGroup(group.id)}
-          onContextMenu={menuOn("group", group.id)}
-          data-group-anchor={group.id}
-          data-group-handle
-          className={cn(
-            "relative mb-1 hidden h-4 items-center gap-0.5 rounded-[4px] bg-row-hover px-1 font-mono text-[8.5px] leading-none font-medium tracking-[0.06em] text-ink-2 outline-none hover:bg-row-selected hover:text-ink focus-visible:ring-2 focus-visible:ring-ring strip:flex",
-          )}
-        >
-          {caption(group.name)}
-          <CollapsibleCaret open={open} className="size-2" />
-          {!open && waits && <span aria-hidden className={cn(dot, "absolute -top-1 -right-1 ring-2 ring-sidebar")} />}
-        </button>
-      {open && !projects.length && <span className="px-2 pt-0.5 pb-1 text-[11px] text-ink-3 strip:hidden">Empty. Pick projects or drag them here.</span>}
+        type="button"
+        data-roving-item
+        aria-expanded={open}
+        aria-label={`${group.name}, ${projects.length} projects${!open && waits ? ", something waits on you" : ""}: ${open ? "fold" : "unfold"}`}
+        title={open ? group.name : undefined}
+        onClick={() => toggleGroup(group.id)}
+        onContextMenu={menuOn("group", group.id)}
+        data-group-anchor={group.id}
+        data-group-handle
+        className={cn(
+          "relative mb-1 hidden h-4 items-center gap-0.5 rounded-[4px] bg-row-hover px-1 font-mono text-[8.5px] leading-none font-medium tracking-[0.06em] text-ink-2 outline-none hover:bg-row-selected hover:text-ink focus-visible:ring-2 focus-visible:ring-ring strip:flex",
+        )}
+      >
+        {caption(group.name)}
+        <CollapsibleCaret open={open} className="size-2" />
+        {!open && waits && <span aria-hidden className={cn(dot, "absolute -top-1 -right-1 ring-2 ring-sidebar")} />}
+      </button>
+      {open && !projects.length && (
+        <span className="px-2 pt-0.5 pb-1 text-[11px] text-ink-3 strip:hidden">
+          Empty. Pick projects or drag them here.
+        </span>
+      )}
       {open && projects.map((p) => <ProjectLink key={p.id} ws={ws} project={p} active={p.id === activeId} />)}
     </div>
   );
 });
 
 /** The ⋯ of a group's name or the Quiet line: shown on hover or focus, in place of the count. */
-function HeadDots<P extends object>({ name, menu, props }: { name: string; menu: ComponentType<MenuProps & P>; props?: P }) {
+function HeadDots<P extends object>({
+  name,
+  menu,
+  props,
+}: {
+  name: string;
+  menu: ComponentType<MenuProps & P>;
+  props?: P;
+}) {
   return (
     <LazyMenu
       menu={menu}
@@ -202,7 +264,10 @@ function HeadDots<P extends object>({ name, menu, props }: { name: string; menu:
           size="icon-sm"
           aria-label={`${name} options`}
           onPointerEnter={loadEditChunk}
-          className={cn(rowButton, "top-px size-[22px] opacity-0 group-hover/gh:opacity-100 group-focus-within/gh:opacity-100 data-popup-open:opacity-100")}
+          className={cn(
+            rowButton,
+            "top-px size-[22px] opacity-0 group-focus-within/gh:opacity-100 group-hover/gh:opacity-100 data-popup-open:opacity-100",
+          )}
           {...b}
         >
           <DotsThreeIcon className="size-4" weight="bold" />
@@ -213,14 +278,17 @@ function HeadDots<P extends object>({ name, menu, props }: { name: string; menu:
 }
 
 /** The count or note at a head's right end, giving way to its ⋯ on hover or focus. */
-const headNote = "ml-auto truncate text-[11px] font-normal text-faint transition-opacity duration-120 group-hover/gh:opacity-0 group-focus-within/gh:opacity-0 group-has-data-popup-open/gh:opacity-0";
+const headNote =
+  "ml-auto truncate text-[11px] font-normal text-faint transition-opacity duration-120 group-hover/gh:opacity-0 group-focus-within/gh:opacity-0 group-has-data-popup-open/gh:opacity-0";
 
 /**
  * A right click opens the row's ⋯ menu, as the artboards say: under its ⋯ in the full sidebar, at the pointer in the
  * strip, where a tile or a caption has no ⋯ to hold it (StripMenu in the lazy chunk).
  */
 const menuOn = (kind: "project" | "group" | "quiet", id: string) => (e: MouseEvent<HTMLElement>) => {
-  const button = e.currentTarget.closest("[data-card], [data-project], [data-group-head]")?.querySelector<HTMLButtonElement>("button[aria-label$=' options']");
+  const button = e.currentTarget
+    .closest("[data-card], [data-project], [data-group-head]")
+    ?.querySelector<HTMLButtonElement>("button[aria-label$=' options']");
   if (button && button.offsetParent !== null) {
     e.preventDefault();
     button.click();
@@ -240,7 +308,14 @@ const Quiet = observer(function Quiet({ ws, rows }: { ws: string; rows: QuietRow
     <div className="mt-3 flex flex-col gap-px strip:mt-2.5 strip:items-center">
       {/* Its ⋯ (or a right click) chooses after how many days projects come here, as Settings › Preferences does. */}
       <div data-group-head="quiet" className="group/gh relative strip:hidden">
-        <button type="button" data-roving-item aria-expanded={open} onClick={() => sidebar.toggleQuiet()} onContextMenu={menuOn("quiet", "")} className={cn(groupHead, "font-normal")}>
+        <button
+          type="button"
+          data-roving-item
+          aria-expanded={open}
+          onClick={() => sidebar.toggleQuiet()}
+          onContextMenu={menuOn("quiet", "")}
+          className={cn(groupHead, "font-normal")}
+        >
           <CollapsibleCaret open={open} className="text-faint" />
           <span className="min-w-0 truncate">{head}</span>
           {open && <span className={headNote}>{why}</span>}
@@ -261,7 +336,10 @@ const Quiet = observer(function Quiet({ ws, rows }: { ws: string; rows: QuietRow
       >
         +{rows.length}
       </button>
-      {open && rows.map((r) => <ProjectLink key={r.project.id} ws={ws} project={r.project} active={false} quiet={r.from ?? ""} />)}
+      {open &&
+        rows.map((r) => (
+          <ProjectLink key={r.project.id} ws={ws} project={r.project} active={false} quiet={r.from ?? ""} />
+        ))}
     </div>
   );
 });
@@ -273,13 +351,25 @@ const Quiet = observer(function Quiet({ ws, rows }: { ws: string; rows: QuietRow
  * the tile becomes a tag as wide as the whole key (Collapsed A artboard); a dot marks an urgent issue or one waiting on the
  * viewer, the tooltip has the rest. Its own observer: a rename or a new count redraws only this row.
  */
-const ProjectLink = observer(function ProjectLink({ ws, project, active, quiet }: { ws: string; project: Project; active: boolean; quiet?: string }) {
+const ProjectLink = observer(function ProjectLink({
+  ws,
+  project,
+  active,
+  quiet,
+}: {
+  ws: string;
+  project: Project;
+  active: boolean;
+  quiet?: string;
+}) {
   const href = projectPath(ws, project.key);
   const n = store.activeCount(project.id);
   const waits = signals.waits(project.id);
   const urgent = sidebar.strip && store.hasUrgent(project.id);
   const still = quiet !== undefined;
-  const note = [n ? `${n} active` : "nothing active", waits && "waits on you", urgent && "urgent"].filter(Boolean).join(" · ");
+  const note = [n ? `${n} active` : "nothing active", waits && "waits on you", urgent && "urgent"]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div
       {...(still ? {} : { "data-card": project.id })}
@@ -295,7 +385,11 @@ const ProjectLink = observer(function ProjectLink({ ws, project, active, quiet }
         title={sidebar.strip ? undefined : `${n ? `${n} active` : "Nothing active"} · ${project.key}`}
         {...(active ? {} : { before: markNavStart })}
         data-roving-item
-        className={cn(navItem, "pr-8 group-has-data-popup-open/project:bg-row-hover strip:h-[30px] strip:w-[52px] strip:pr-0", still && "text-ink-3")}
+        className={cn(
+          navItem,
+          "pr-8 group-has-data-popup-open/project:bg-row-hover strip:h-[30px] strip:w-[52px] strip:pr-0",
+          still && "text-ink-3",
+        )}
       >
         {/* Idle projects step back: the strip has no count to tell them apart. */}
         <ProjectIcon
@@ -310,7 +404,9 @@ const ProjectLink = observer(function ProjectLink({ ws, project, active, quiet }
           <span className="hidden strip:inline">{project.key}</span>
         </ProjectIcon>
         <span className={itemLabel}>{project.name}</span>
-        {(urgent || (sidebar.strip && waits)) && <span aria-hidden className={cn(dot, "absolute top-1 right-1 ring-2 ring-sidebar")} />}
+        {(urgent || (sidebar.strip && waits)) && (
+          <span aria-hidden className={cn(dot, "absolute top-1 right-1 ring-2 ring-sidebar")} />
+        )}
         <Tip>
           {project.name}
           <TipNote>{note}</TipNote>
@@ -319,7 +415,7 @@ const ProjectLink = observer(function ProjectLink({ ws, project, active, quiet }
       {(n > 0 || waits || still) && (
         <span
           aria-hidden
-          className="pointer-events-none absolute top-0 right-2 flex h-7 max-w-24 min-w-[18px] items-center justify-end gap-1 font-mono text-meta text-ink-3 tabular-nums transition-opacity duration-120 group-hover/project:opacity-0 group-focus-within/project:opacity-0 group-has-data-popup-open/project:opacity-0 strip:hidden"
+          className="pointer-events-none absolute top-0 right-2 flex h-7 max-w-24 min-w-[18px] items-center justify-end gap-1 font-mono text-meta text-ink-3 tabular-nums transition-opacity duration-120 group-focus-within/project:opacity-0 group-hover/project:opacity-0 group-has-data-popup-open/project:opacity-0 strip:hidden"
         >
           {still ? (
             <span className="truncate font-sans text-[11px] text-faint">{quiet}</span>
@@ -341,7 +437,10 @@ const ProjectLink = observer(function ProjectLink({ ws, project, active, quiet }
             size="icon-sm"
             aria-label={`${project.name} options`}
             onPointerEnter={loadEditChunk}
-            className={cn(rowButton, "opacity-0 group-hover/project:opacity-100 group-focus-within/project:opacity-100 aria-expanded:bg-transparent aria-expanded:text-ink-2 data-popup-open:opacity-100")}
+            className={cn(
+              rowButton,
+              "opacity-0 group-focus-within/project:opacity-100 group-hover/project:opacity-100 aria-expanded:bg-transparent aria-expanded:text-ink-2 data-popup-open:opacity-100",
+            )}
             {...props}
           >
             <DotsThreeIcon className="size-4" weight="bold" />
@@ -351,4 +450,3 @@ const ProjectLink = observer(function ProjectLink({ ws, project, active, quiet }
     </div>
   );
 });
-

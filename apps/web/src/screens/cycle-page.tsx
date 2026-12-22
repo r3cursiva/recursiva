@@ -17,7 +17,18 @@ import { face } from "../lib/face.ts";
 import { observer } from "mobx-react-lite";
 import { Suspense, useState, type ReactNode } from "react";
 import { formatDate } from "@rsva/display/time";
-import { burnSeries, countIssues, cycleDays, cycleProgress, cycleRange, cycleShort, cycleWhen, lengthText, percentDone, statusOf } from "../lib/cycles.ts";
+import {
+  burnSeries,
+  countIssues,
+  cycleDays,
+  cycleProgress,
+  cycleRange,
+  cycleShort,
+  cycleWhen,
+  lengthText,
+  percentDone,
+  statusOf,
+} from "../lib/cycles.ts";
 import { isPhone } from "../lib/phone.ts";
 import { store } from "../store.ts";
 import { cycleList, type Layout } from "../view-state.ts";
@@ -41,13 +52,26 @@ function endedNote(project: Pick<Project, "cycleRollover">, c: Cycle, cycles: It
     : `${past} Automatic rollover is on, but there is no next cycle: its unfinished issues wait for one, or complete it now.`;
 }
 
-export const CyclePage = observer(function CyclePage({ ws, project, number }: { ws: string; project: Project; number: number }) {
+export const CyclePage = observer(function CyclePage({
+  ws,
+  project,
+  number,
+}: {
+  ws: string;
+  project: Project;
+  number: number;
+}) {
   const cycle = store.cyclesOf(project.id).find((c) => c.number === number);
   const { dialog, open } = useCycleDialogs(project);
   const [panel, setPanel] = useState(true);
   // A phone has no room beside the list: the same details open as a sheet.
   const [sheet, setSheet] = useState(false);
-  if (!cycle) return <p className="p-6 text-ink-3">{store.status === "loading" ? "Loading…" : `No cycle ${number} in ${project.key}`}</p>;
+  if (!cycle)
+    return (
+      <p className="p-6 text-ink-3">
+        {store.status === "loading" ? "Loading…" : `No cycle ${number} in ${project.key}`}
+      </p>
+    );
   const view = cycleList(cycle);
   const status = statusOf(cycle);
   const done = status === "completed";
@@ -56,15 +80,36 @@ export const CyclePage = observer(function CyclePage({ ws, project, number }: { 
   const counts = cycleCounts(cycle);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-ground">
-      <ProjectHeader ws={ws} project={project} page={cycle.name} favorite={<FavoriteButton pin={pinRef("cycle", cycle.id)} name={cycle.name} />}>
-        <span className={cn("mr-2 shrink-0 font-mono text-meta whitespace-nowrap text-ink-3 max-md:hidden", HEAD_FIT.when)} title={cycleRange(cycle)}>
+      <ProjectHeader
+        ws={ws}
+        project={project}
+        page={cycle.name}
+        favorite={<FavoriteButton pin={pinRef("cycle", cycle.id)} name={cycle.name} />}
+      >
+        <span
+          className={cn("mr-2 shrink-0 font-mono text-meta whitespace-nowrap text-ink-3 max-md:hidden", HEAD_FIT.when)}
+          title={cycleRange(cycle)}
+        >
           <span className={HEAD_FIT.dates}>{cycleRange(cycle)} · </span>
           {cycleWhen(cycle)}
         </span>
-        <Segmented label="Layout" variant="quiet" labelClassName={HEAD_FIT.layout} options={layoutOptions(true)} value={view.layout} onChange={(l: Layout) => view.setLayout(l)} />
+        <Segmented
+          label="Layout"
+          variant="quiet"
+          labelClassName={HEAD_FIT.layout}
+          options={layoutOptions(true)}
+          value={view.layout}
+          onChange={(l: Layout) => view.setLayout(l)}
+        />
         <CycleHeaderTools ws={ws} project={project}>
           <Hint label="Details">
-            <Button variant="ghost" size="icon" aria-label="Details" aria-pressed={panel} onClick={() => (isPhone() ? setSheet(true) : setPanel(!panel))}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Details"
+              aria-pressed={panel}
+              onClick={() => (isPhone() ? setSheet(true) : setPanel(!panel))}
+            >
               <InfoIcon />
             </Button>
           </Hint>
@@ -76,13 +121,14 @@ export const CyclePage = observer(function CyclePage({ ws, project, number }: { 
             </Hint>
           )}
           {(status === "active" || status === "ended") && (
-            <Button variant={status === "ended" ? "default" : "outline"} onClick={() => open({ kind: "complete", cycle })}>
+            <Button
+              variant={status === "ended" ? "default" : "outline"}
+              onClick={() => open({ kind: "complete", cycle })}
+            >
               <FlagCheckeredIcon /> <span className={HEAD_FIT.done}>Complete</span>
             </Button>
           )}
-          {!done && (
-            <AddIssueButton onClick={() => createIssue.show({ cycleId: cycle.id }, project.id)} />
-          )}
+          {!done && <AddIssueButton onClick={() => createIssue.show({ cycleId: cycle.id }, project.id)} />}
         </CycleHeaderTools>
       </ProjectHeader>
       {done && (
@@ -95,7 +141,8 @@ export const CyclePage = observer(function CyclePage({ ws, project, number }: { 
             It’s read-only: issues can’t be added, and its numbers are final.
           </span>
           <span className="font-mono text-meta text-ink-2">
-            {counts.completed} of {counts.total - counts.cancelled} done · {percentDone(counts)}% · {moved(cycle.summary?.open ?? [], cycle.id)} moved on
+            {counts.completed} of {counts.total - counts.cancelled} done · {percentDone(counts)}% ·{" "}
+            {moved(cycle.summary?.open ?? [], cycle.id)} moved on
           </span>
         </div>
       )}
@@ -110,7 +157,11 @@ export const CyclePage = observer(function CyclePage({ ws, project, number }: { 
           <span className="font-semibold">Waiting on you</span>
           <span className="font-mono text-meta text-signal-text">{waiting.length} to review</span>
           {waiting.map((i) => (
-            <Link key={i.id} href={listIssuePath(ws, i)} className="flex h-[26px] max-w-[300px] items-center gap-1.5 rounded-full border bg-ground px-2.5 outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring max-md:h-9">
+            <Link
+              key={i.id}
+              href={listIssuePath(ws, i)}
+              className="flex h-[26px] max-w-[300px] items-center gap-1.5 rounded-full border bg-ground px-2.5 outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring max-md:h-9"
+            >
               <IssueLine issue={i} />
             </Link>
           ))}
@@ -129,7 +180,10 @@ export const CyclePage = observer(function CyclePage({ ws, project, number }: { 
           )}
         </div>
         {panel && (
-          <aside aria-label="Cycle details" className="w-[340px] shrink-0 overflow-y-auto border-l bg-panel max-lg:hidden">
+          <aside
+            aria-label="Cycle details"
+            className="w-[340px] shrink-0 overflow-y-auto border-l bg-panel max-lg:hidden"
+          >
             <CycleDetails cycle={cycle} />
           </aside>
         )}
@@ -154,7 +208,10 @@ const CycleDetails = observer(function CycleDetails({ cycle }: { cycle: Cycle })
   const issues = store.issuesInCycle(cycle.id);
   return (
     <>
-      <Panel title={done ? "Final" : "Progress"} note={status === "active" ? (cycleWhen(cycle).split(" · ")[0] ?? "") : done ? "final" : ""}>
+      <Panel
+        title={done ? "Final" : "Progress"}
+        note={status === "active" ? (cycleWhen(cycle).split(" · ")[0] ?? "") : done ? "final" : ""}
+      >
         <ProgressBlock counts={cycleCounts(cycle)} frozen={done} />
       </Panel>
       <BurnUpPanel cycleId={cycle.id} />
@@ -174,7 +231,9 @@ const CycleDetails = observer(function CycleDetails({ cycle }: { cycle: Cycle })
           <dt className="text-ink-3">Short</dt>
           <dd className="m-0 font-mono text-meta">{cycleShort(cycle)}</dd>
           <dt className="text-ink-3">Lead</dt>
-          <dd className="m-0">{cycle.leadId ? <Lead id={cycle.leadId} /> : <span className="text-ink-3">No lead</span>}</dd>
+          <dd className="m-0">
+            {cycle.leadId ? <Lead id={cycle.leadId} /> : <span className="text-ink-3">No lead</span>}
+          </dd>
           {cycle.description && (
             <>
               <dt className="text-ink-3">Description</dt>
@@ -187,7 +246,8 @@ const CycleDetails = observer(function CycleDetails({ cycle }: { cycle: Cycle })
   );
 });
 
-const moved = (open: readonly string[], cycleId: string) => open.filter((id) => store.issues.get(id)?.cycleId !== cycleId).length;
+const moved = (open: readonly string[], cycleId: string) =>
+  open.filter((id) => store.issues.get(id)?.cycleId !== cycleId).length;
 
 function Lead({ id }: { id: string }) {
   const u = store.users.get(id);

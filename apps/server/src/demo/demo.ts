@@ -2,12 +2,11 @@
 // no sign-up. A visitor becomes a member "Visitor 4821" of it, so visitors see each other's changes live, and the whole
 // database starts over every day. It holds nothing else: the server refuses to run in this mode on a database with other
 // workspaces or people, and with mail or Telegram set up (a visitor's invite or notification must reach nobody).
-import { randomInt, randomUUID } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { appendFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DEMO } from "@rsva/protocol";
 import { and, eq, like, ne, notLike, sql as dsql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
 import { createToken, revokeToken } from "../auth/tokens.ts";
 import { db, schema, sql } from "../db.ts";
 import { HttpError } from "../http.ts";
@@ -17,7 +16,6 @@ import { applyServerChange } from "../sync/write.ts";
 import { backdateDemo, demo, DEMO_AGENTS, DEMO_CYCLES, DEMO_DELEGATES, DEMO_FINISHED, DEMO_OWNER } from "./lumen.ts";
 
 const { workspace, user } = schema;
-
 
 /** How long the demo lives before it starts over, and how often that is checked. */
 const DEMO_LIFE_MS = 24 * 3_600_000;
@@ -35,14 +33,22 @@ const visitorEmails = like(user.email, `%@${DEMO.emailDomain}`);
 export async function checkDemo(env: NodeJS.ProcessEnv): Promise<void> {
   if (env.RESEND_API_KEY) throw new Error("RSVA_DEMO=on with RESEND_API_KEY: the demo sends no mail");
   if (env.TELEGRAM_BOT_TOKEN) throw new Error("RSVA_DEMO=on with TELEGRAM_BOT_TOKEN: the demo sends no messages");
-  const [other] = await db.select({ slug: workspace.slug }).from(workspace).where(ne(workspace.slug, DEMO.slug)).limit(1);
-  if (other) throw new Error(`RSVA_DEMO=on on a database with workspace "${other.slug}": the demo needs a database of its own`);
+  const [other] = await db
+    .select({ slug: workspace.slug })
+    .from(workspace)
+    .where(ne(workspace.slug, DEMO.slug))
+    .limit(1);
+  if (other)
+    throw new Error(`RSVA_DEMO=on on a database with workspace "${other.slug}": the demo needs a database of its own`);
   const [person] = await db
     .select({ email: user.email })
     .from(user)
-    .where(and(eq(user.kind, "human"), notLike(user.email, "%@example.com"), notLike(user.email, `%@${DEMO.emailDomain}`)))
+    .where(
+      and(eq(user.kind, "human"), notLike(user.email, "%@example.com"), notLike(user.email, `%@${DEMO.emailDomain}`)),
+    )
     .limit(1);
-  if (person) throw new Error("RSVA_DEMO=on on a database with real people in it: the demo needs a database of its own");
+  if (person)
+    throw new Error("RSVA_DEMO=on on a database with real people in it: the demo needs a database of its own");
 }
 
 /** The demo workspace's id; null before the first seed. */
@@ -57,16 +63,24 @@ const madeAt = (id: string): number => parseInt(id.replace(/-/g, "").slice(0, 12
 /**
  * Makes the demo workspace if there is none: the bundle, then what a bundle cannot carry through the agents' API, as the
  * people of the demo (cycles, finished issues, delegations, the agents' questions to Maya), then the log's dates moved
- * back so the cycle's burn-up has a past. Before the server listens: nothing has read the log yet.
+ * back so the cycle's burn-up has a past. Through `url`, a server of its own on loopback before the real one listens
+ * (main.ts): nothing has read the log yet.
  */
-export async function seedDemo(app: FastifyInstance): Promise<boolean> {
+export async function seedDemo(url: string): Promise<boolean> {
   if (await demoWorkspace()) return false;
   await importBundle(demo());
   const ws = (await demoWorkspace())!;
   const tokens: string[] = [];
   const tokenOf = async (email: string) => {
     const [u] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
-    const t = await createToken({ workspaceId: ws.id, userId: u!.id, name: "demo seed", scope: "write", createdById: null, expiresAt: new Date(Date.now() + 10 * 60_000) });
+    const t = await createToken({
+      workspaceId: ws.id,
+      userId: u!.id,
+      name: "demo seed",
+      scope: "write",
+      createdById: null,
+      expiresAt: new Date(Date.now() + 10 * 60_000),
+    });
     tokens.push(t.id);
     return t.secret;
   };
@@ -75,8 +89,12 @@ export async function seedDemo(app: FastifyInstance): Promise<boolean> {
   // A host the guard lets in (guard.ts): a deployed server takes only its own.
   const host = process.env.RSVA_ALLOWED_HOSTS?.split(",")[0]?.trim() || "localhost";
   const api = async (token: string, method: "POST" | "PATCH", path: string, body: unknown) => {
-    const r = await app.inject({ method, url: `/api/v1/workspaces/${DEMO.slug}${path}`, headers: { host, authorization: `Bearer ${token}` }, payload: body as object });
-    if (r.statusCode >= 300) throw new Error(`demo seed: ${method} ${path}: HTTP ${r.statusCode} ${r.body}`);
+    const r = await fetch(`${url}/api/v1/workspaces/${DEMO.slug}${path}`, {
+      method,
+      headers: { host, authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (r.status >= 300) throw new Error(`demo seed: ${method} ${path}: HTTP ${r.status} ${await r.text()}`);
   };
   try {
     const day = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
@@ -85,11 +103,19 @@ export async function seedDemo(app: FastifyInstance): Promise<boolean> {
       for (const n of numbers) await api(owner, "PATCH", `/issues/${project}-${n}`, { cycle: name });
     }
     for (const [issue] of DEMO_FINISHED) await api(owner, "PATCH", `/issues/${issue}`, { state: "Done" });
-    for (const [issue, agent] of DEMO_DELEGATES) await api(owner, "PATCH", `/issues/${issue}`, { delegate: DEMO_AGENTS[agent] });
+    for (const [issue, agent] of DEMO_DELEGATES)
+      await api(owner, "PATCH", `/issues/${issue}`, { delegate: DEMO_AGENTS[agent] });
     // What lands in Maya's inbox: the agents ask, and only a comment made now does that (an imported one is history).
-    const ask = (issue: string, text: string) => api(atlas, "POST", `/issues/${issue}/comments`, { body: `[](mention:${DEMO_OWNER}) ${text}` });
-    await ask("API-1", "The limit is in a PR: the 11th request in an hour gets 429, tests pass, CI is green. Is 10 an hour per address too strict for a team behind one office address? I need your call before I merge.");
-    await ask("MOB-6", "The share extension creates an issue in the project you last used; a project picker is a follow-up. Is it fine to ship without it?");
+    const ask = (issue: string, text: string) =>
+      api(atlas, "POST", `/issues/${issue}/comments`, { body: `[](mention:${DEMO_OWNER}) ${text}` });
+    await ask(
+      "API-1",
+      "The limit is in a PR: the 11th request in an hour gets 429, tests pass, CI is green. Is 10 an hour per address too strict for a team behind one office address? I need your call before I merge.",
+    );
+    await ask(
+      "MOB-6",
+      "The share extension creates an issue in the project you last used; a project picker is a follow-up. Is it fine to ship without it?",
+    );
   } finally {
     for (const id of tokens) await revokeToken(ws.id, id);
   }
@@ -104,11 +130,19 @@ export async function seedDemo(app: FastifyInstance): Promise<boolean> {
 export async function enterDemo(): Promise<string> {
   const ws = await demoWorkspace();
   if (!ws) throw new HttpError(503, "unavailable", "The demo is starting. Try again in a minute.");
-  const [count] = await db.select({ n: dsql<number>`count(*)::int` }).from(user).where(visitorEmails);
-  if (count!.n >= VISITORS_MAX) throw new HttpError(503, "unavailable", "The demo is full for today. Try again tomorrow.");
+  const [count] = await db
+    .select({ n: dsql<number>`count(*)::int` })
+    .from(user)
+    .where(visitorEmails);
+  if (count!.n >= VISITORS_MAX)
+    throw new HttpError(503, "unavailable", "The demo is full for today. Try again tomorrow.");
   const [u] = await db
     .insert(user)
-    .values({ email: `visitor-${randomUUID()}@${DEMO.emailDomain}`, name: `Visitor ${randomInt(1000, 10_000)}`, kind: "human" })
+    .values({
+      email: `visitor-${crypto.randomUUID()}@${DEMO.emailDomain}`,
+      name: `Visitor ${randomInt(1000, 10_000)}`,
+      kind: "human",
+    })
     .returning({ id: user.id });
   await applyServerChange(ws.id, u!.id, async (tx) => {
     const added = await addMember(tx, ws.id, u!.id, "member");
@@ -144,7 +178,10 @@ async function demoDay(): Promise<DemoDay | null> {
  * Keeps the day before the data goes: a line of JSON in demo-days.jsonl in the files directory (RSVA_FILES_DIR), which
  * the reset does not touch, and the log. Without the directory, the log alone.
  */
-export async function keepDemoDay(dir: string | undefined, log: { info: (o: object, m: string) => void }): Promise<void> {
+export async function keepDemoDay(
+  dir: string | undefined,
+  log: { info: (o: object, m: string) => void },
+): Promise<void> {
   const day = await demoDay();
   if (!day) return;
   log.info({ ...day }, "a day of the demo");
@@ -156,12 +193,17 @@ export async function keepDemoDay(dir: string | undefined, log: { info: (o: obje
  * ends, and the next start seeds a fresh copy (the container is restarted by Docker). A process that ends drops every
  * cache and socket with the data.
  */
-export function demoResets(log: { info: (o: object, m: string) => void; error: (e: unknown, m: string) => void }): void {
+export function demoResets(log: {
+  info: (o: object, m: string) => void;
+  error: (e: unknown, m: string) => void;
+}): void {
   const check = async () => {
     const ws = await demoWorkspace();
     if (!ws || Date.now() - madeAt(ws.id) < DEMO_LIFE_MS) return;
     await checkDemo(process.env);
-    await keepDemoDay(process.env.RSVA_FILES_DIR, log).catch((e: unknown) => log.error(e, "the demo's day was not kept"));
+    await keepDemoDay(process.env.RSVA_FILES_DIR, log).catch((e: unknown) =>
+      log.error(e, "the demo's day was not kept"),
+    );
     const tables = await sql<{ name: string }[]>`select tablename as name from pg_tables where schemaname = 'public'`;
     await sql.unsafe(`truncate table ${tables.map((t) => `"${t.name}"`).join(", ")} restart identity cascade`);
     log.info({ tables: tables.length }, "the demo starts over");

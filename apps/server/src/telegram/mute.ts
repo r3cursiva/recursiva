@@ -38,12 +38,19 @@ export const muteRunning = (mutedUntil: string | null | undefined, now: Date): D
 
 /** Mutes the person's chat until then, or ends the mute with null: /mute, its buttons and Resume on the Telegram page. */
 export async function setMute(userId: string, until: Date | null): Promise<void> {
-  await db.update(telegramChat).set({ mutedUntil: until?.toISOString() ?? null }).where(eq(telegramChat.userId, userId));
+  await db
+    .update(telegramChat)
+    .set({ mutedUntil: until?.toISOString() ?? null })
+    .where(eq(telegramChat.userId, userId));
 }
 
 /** Where things stand and the buttons to change it; Off only while muted. */
 async function mutePage(userId: string, now: Date): Promise<Page> {
-  const [chat] = await db.select({ mutedUntil: telegramChat.mutedUntil }).from(telegramChat).where(eq(telegramChat.userId, userId)).limit(1);
+  const [chat] = await db
+    .select({ mutedUntil: telegramChat.mutedUntil })
+    .from(telegramChat)
+    .where(eq(telegramChat.userId, userId))
+    .limit(1);
   const until = muteRunning(chat?.mutedUntil, now);
   const { timeZone } = (await prefsOf([userId])).get(userId)!;
   const row = [
@@ -52,22 +59,37 @@ async function mutePage(userId: string, now: Date): Promise<Page> {
     { text: `Until ${MORNING}`, data: "mu:am" },
     ...(until ? [{ text: "Off", data: "mu:off" }] : []),
   ];
-  return { text: until ? html`Muted until ${clock(until, now, timeZone)}. Urgent issues still come.`.value : "Notifications are on.", buttons: [row] satisfies Buttons };
+  return {
+    text: until
+      ? html`Muted until ${clock(until, now, timeZone)}. Urgent issues still come.`.value
+      : "Notifications are on.",
+    buttons: [row] satisfies Buttons,
+  };
 }
 
 /** `/mute` with what follows it: the state with buttons for no argument, otherwise the choice applied and said. */
-export async function muteCommand(userId: string, args: string, now = new Date()): Promise<{ text: string; buttons?: Buttons }> {
+export async function muteCommand(
+  userId: string,
+  args: string,
+  now = new Date(),
+): Promise<{ text: string; buttons?: Buttons }> {
   if (!args) return mutePage(userId, now);
   if (/^(off|stop|0)$/i.test(args)) {
     await setMute(userId, null);
     return { text: "Notifications are on again." };
   }
   const ms = muteFor(args);
-  if (ms === null) return { text: "Mute for how long? <code>/mute 30m</code>, <code>/mute 2h</code> or <code>/mute 1d</code>, a week at most. <code>/mute off</code> turns notifications back on." };
+  if (ms === null)
+    return {
+      text: "Mute for how long? <code>/mute 30m</code>, <code>/mute 2h</code> or <code>/mute 1d</code>, a week at most. <code>/mute off</code> turns notifications back on.",
+    };
   const until = new Date(now.getTime() + ms);
   await setMute(userId, until);
   const { timeZone } = (await prefsOf([userId])).get(userId)!;
-  return { text: html`Muted until ${clock(until, now, timeZone)}. Urgent issues still come; the rest waits in your inbox. <code>/mute off</code> ends it.`.value };
+  return {
+    text: html`Muted until ${clock(until, now, timeZone)}. Urgent issues still come; the rest waits in your inbox. <code>/mute off</code> ends it.`
+      .value,
+  };
 }
 
 /** A pressed `mu:` button (`mu:60` minutes, `mu:am` until the morning, `mu:off`): applied, and the message drawn anew. */

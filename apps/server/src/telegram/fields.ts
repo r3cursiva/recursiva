@@ -34,19 +34,29 @@ export async function todayOf(userId: string, now = new Date()): Promise<string>
 }
 
 /** "#INFRA", "project:INFRA" or "project:"Web App"" in the line, if any. */
-export const projectToken = (text: string) => /(?:^|\s)(?:#|project:)(?:"([^"]+)"|([^\s",]+))/i.exec(text)?.slice(1).find(Boolean);
+export const projectToken = (text: string) =>
+  /(?:^|\s)(?:#|project:)(?:"([^"]+)"|([^\s",]+))/i.exec(text)?.slice(1).find(Boolean);
 
 /** The workspaces the person may create issues in, the one of `first` first. */
-export async function writable(userId: string, first?: string): Promise<{ workspaceId: string; slug: string; role: Role }[]> {
+export async function writable(
+  userId: string,
+  first?: string,
+): Promise<{ workspaceId: string; slug: string; role: Role }[]> {
   const rows = await workspacesOf(userId, "issues.write");
-  return rows.sort((a, b) => Number(b.id === first) - Number(a.id === first)).map((w) => ({ workspaceId: w.id, slug: w.slug, role: w.role }));
+  return rows
+    .sort((a, b) => Number(b.id === first) - Number(a.id === first))
+    .map((w) => ({ workspaceId: w.id, slug: w.slug, role: w.role }));
 }
 
 /**
  * Where /new puts the issue: the project the line names (`#INFRA`), else `fallback` (the project of the person's last
  * issue). A project they cannot write in, or none at all, is an error that lists the ones they can.
  */
-export async function placeOf(userId: string, text: string, fallback: { workspaceId: string; projectId: string } | null): Promise<Place | { error: string }> {
+export async function placeOf(
+  userId: string,
+  text: string,
+  fallback: { workspaceId: string; projectId: string } | null,
+): Promise<Place | { error: string }> {
   const asked = projectToken(text);
   const spaces = await writable(userId, fallback?.workspaceId);
   const keys: string[] = [];
@@ -54,7 +64,10 @@ export async function placeOf(userId: string, text: string, fallback: { workspac
     const n = await loadNames(w.workspaceId);
     const live = (p: Project | undefined) => (p && !p.archivedAt ? p : undefined);
     const project = asked
-      ? live(n.byKey.get(asked.toUpperCase()) ?? [...n.projects.values()].find((p) => p.name.toLowerCase() === asked.toLowerCase()))
+      ? live(
+          n.byKey.get(asked.toUpperCase()) ??
+            [...n.projects.values()].find((p) => p.name.toLowerCase() === asked.toLowerCase()),
+        )
       : w.workspaceId === fallback?.workspaceId
         ? live(n.projects.get(fallback.projectId))
         : undefined;
@@ -62,14 +75,22 @@ export async function placeOf(userId: string, text: string, fallback: { workspac
     keys.push(...[...n.projects.values()].filter((p) => !p.archivedAt).map((p) => p.key));
   }
   if (!keys.length) return { error: "You cannot create issues in any project." };
-  return { error: `${asked ? `No project "${asked}".` : "Which project?"} Name it with #: ${keys.map((k) => `#${k.toLowerCase()}`).join(", ")}.` };
+  return {
+    error: `${asked ? `No project "${asked}".` : "Which project?"} Name it with #: ${keys.map((k) => `#${k.toLowerCase()}`).join(", ")}.`,
+  };
 }
 
 /**
  * The fields a line sets on an issue of `projectId`; only those it names. `me` resolves @me. Free text is returned as the
  * title, its quotes taken off. @none and label:none leave the list empty.
  */
-export async function readFields(text: string, place: Pick<Place, "workspaceId" | "n">, projectId: string, me: string, today: string): Promise<IssueFields | { error: string }> {
+export async function readFields(
+  text: string,
+  place: Pick<Place, "workspaceId" | "n">,
+  projectId: string,
+  me: string,
+  today: string,
+): Promise<IssueFields | { error: string }> {
   const { n } = place;
   const issues = needsIssueIndex(text) ? await loadIssueIndex(n, place.workspaceId) : undefined;
   const ctx = { ...queryContext(n, me, projectId, issues), today };

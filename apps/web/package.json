@@ -4,11 +4,11 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "dev": "portless rsva vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc -p .",
-    "test": "node --test --test-force-exit --test-timeout=60000 --import=../../tools/test-watchdog/src/watchdog.ts 'src/**/*.test.ts' 'build/**/*.test.ts'"
+    "dev": "portless rsva bun --bun vite",
+    "build": "bun --bun vite build",
+    "preview": "bun --bun vite preview",
+    "typecheck": "bun check -p . && bun check -p tsconfig.node.json",
+    "test": "bun test --parallel --timeout=60000 --preload=../../tools/test-watchdog/src/watchdog.ts ./src ./build"
   },
   "dependencies": {
     "@phosphor-icons/react": "2.1.10",
@@ -28,13 +28,12 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",
-    "@types/node": "26.6.5",
+    "bun-types": "1.4.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
     "cn": "0.5.0",
     "lightningcss": "1.33.0",
-    "typescript": "7.0.2",
     "vite": "8.3.4"
   }
 }

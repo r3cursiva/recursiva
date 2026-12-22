@@ -31,7 +31,11 @@ export class PasskeyRefused extends Error {
 }
 
 async function postJson<T>(path: string, body: unknown = {}): Promise<T> {
-  const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
   const data = (await r.json().catch(() => ({}))) as T & { error?: string; message?: string };
   if (!r.ok) throw new PasskeyRefused(data.error ?? "error", data.message ?? `HTTP ${r.status}`);
   return data;
@@ -43,7 +47,10 @@ interface Descriptor {
   transports?: AuthenticatorTransport[];
 }
 
-interface CreationOptionsJSON extends Omit<PublicKeyCredentialCreationOptions, "challenge" | "user" | "excludeCredentials"> {
+interface CreationOptionsJSON extends Omit<
+  PublicKeyCredentialCreationOptions,
+  "challenge" | "user" | "excludeCredentials"
+> {
   challenge: string;
   user: { id: string; name: string; displayName: string };
   excludeCredentials: Descriptor[];
@@ -62,7 +69,12 @@ const descriptor = (d: Descriptor): PublicKeyCredentialDescriptor => ({ ...d, id
 export async function addPasskey(): Promise<string> {
   const o = await postJson<CreationOptionsJSON>("/auth/passkeys/options");
   const cred = (await navigator.credentials.create({
-    publicKey: { ...o, challenge: b64u.decode(o.challenge), user: { ...o.user, id: b64u.decode(o.user.id) }, excludeCredentials: o.excludeCredentials.map(descriptor) },
+    publicKey: {
+      ...o,
+      challenge: b64u.decode(o.challenge),
+      user: { ...o.user, id: b64u.decode(o.user.id) },
+      excludeCredentials: o.excludeCredentials.map(descriptor),
+    },
   })) as PublicKeyCredential | null;
   if (!cred) throw new Error("No passkey was created");
   const r = cred.response as AuthenticatorAttestationResponse;

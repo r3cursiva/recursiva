@@ -7,7 +7,19 @@
 // page's values with the current one checked, Esc goes back to all commands.
 import { widthOf } from "@rsva/terminal/width";
 import type { Grid, Pen } from "./grid.ts";
-import { centre, GAP, hints, inputLine, listRow, panel, priority, scrollWindow, type Priority, type Seg, type StateMark } from "./widgets.ts";
+import {
+  centre,
+  GAP,
+  hints,
+  inputLine,
+  listRow,
+  panel,
+  priority,
+  scrollWindow,
+  type Priority,
+  type Seg,
+  type StateMark,
+} from "./widgets.ts";
 import { plural } from "@rsva/schema/util";
 import { buildIndex, byKey, queryOf, rank } from "@rsva/display/search";
 
@@ -130,7 +142,14 @@ export function paintPalette(g: Grid, v: PaletteView): void {
       else if (e.priority !== undefined) lead = priority(g, ix, r, e.priority, bg) + 1;
       // A command the query found reads in ink; the rest of the list in ink-2.
       const lx = marked(g, lead, r, e, e.label, { fg: e.match || on ? "ink" : "ink-2", bg }, right - 1);
-      if (e.detail) g.text(e.section === "VIEWS" ? lx + 2 : lx + (e.label.endsWith(" ") ? 0 : 1), r, e.detail, { fg: "ink-3", bg }, right - 1);
+      if (e.detail)
+        g.text(
+          e.section === "VIEWS" ? lx + 2 : lx + (e.label.endsWith(" ") ? 0 : 1),
+          r,
+          e.detail,
+          { fg: "ink-3", bg },
+          right - 1,
+        );
     }
     if (e.checked) g.textRight(end, r, "✓", { fg: "accent", bg, at: "B" });
     else if (e.shortcut) g.textRight(end, r, e.shortcut, { fg: "ink-2", bg, at: "B" });

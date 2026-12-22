@@ -14,9 +14,28 @@ export const panelWidth = (columns: number) => (columns >= 160 ? 46 : 36);
 /** A pull request in two lines, as the panel shows it: number and title, then its state and checks. */
 function pullLines(p: IssueDetails["pulls"][number]): Seg[][] {
   const quiet = { fg: "ink-3" } as const;
-  const checks: Seg[] = p.checks === "pass" ? [["  ✓", { fg: "success", at: "B" }], [` ${checksName("pass", 0).short}`, { fg: "success" }]] : p.checks === "fail" ? [["  ✗", { fg: "error", at: "B" }], [` ${checksName("fail", p.failing).short}`, { fg: "error" }]] : p.checks ? [["  ◌", { fg: "faint" }], [` ${checksName("run", 0).short}`, quiet]] : [];
+  const checks: Seg[] =
+    p.checks === "pass"
+      ? [
+          ["  ✓", { fg: "success", at: "B" }],
+          [` ${checksName("pass", 0).short}`, { fg: "success" }],
+        ]
+      : p.checks === "fail"
+        ? [
+            ["  ✗", { fg: "error", at: "B" }],
+            [` ${checksName("fail", p.failing).short}`, { fg: "error" }],
+          ]
+        : p.checks
+          ? [
+              ["  ◌", { fg: "faint" }],
+              [` ${checksName("run", 0).short}`, quiet],
+            ]
+          : [];
   return [
-    [[`#${p.number}`, { fg: "ink-2", at: "B" }], [` ${p.title}`, { fg: "ink" }]],
+    [
+      [`#${p.number}`, { fg: "ink-2", at: "B" }],
+      [` ${p.title}`, { fg: "ink" }],
+    ],
     [chip(p.state || "open", { fg: "ink-2", bg: "nav-current" }), ...checks],
   ];
 }
@@ -27,7 +46,14 @@ function pullLines(p: IssueDetails["pulls"][number]): Seg[][] {
  * line says how to dispatch. Its rule at `rule`, rows `from` to `bottom` (not included), text up to `end`; `edit` puts
  * `e edit` by its head, `rest` says where the lines it leaves out are.
  */
-export function paintProperties(g: Grid, c: Card, d: IssueDetails, at: { rule: number; from: number; bottom: number; end: number }, edit: boolean, rest: string): void {
+export function paintProperties(
+  g: Grid,
+  c: Card,
+  d: IssueDetails,
+  at: { rule: number; from: number; bottom: number; end: number },
+  edit: boolean,
+  rest: string,
+): void {
   const { rule, from, bottom, end } = at;
   for (let y = from; y < bottom; y++) g.text(rule, y, "│", { fg: "rule" });
   const x = rule + 2;
@@ -43,25 +69,82 @@ export function paintProperties(g: Grid, c: Card, d: IssueDetails, at: { rule: n
     lines.push({ segs: [] });
     lines.push({ head: true, segs: [[name, { fg: "ink-3", at: "B" }]] });
   };
-  row("State", [[`${c.state.glyph} `, { fg: c.state.tone }], [c.state.name, { fg: c.state.tone, at: "B" }]], "s");
+  row(
+    "State",
+    [
+      [`${c.state.glyph} `, { fg: c.state.tone }],
+      [c.state.name, { fg: c.state.tone, at: "B" }],
+    ],
+    "s",
+  );
   if (c.priority) row("Priority", [...prioritySegs(c.priority), [` ${priorityName(c.priority)}`, { fg: "ink" }]], "p");
   if (d.cycle) {
-    row("Cycle", [[d.cycle.name, { fg: "ink", at: "B" }], [` ${d.cycle.dates}`, quiet]]);
+    row("Cycle", [
+      [d.cycle.name, { fg: "ink", at: "B" }],
+      [` ${d.cycle.dates}`, quiet],
+    ]);
     const filled = d.cycle.total ? Math.round((10 * d.cycle.done) / d.cycle.total) : 0;
-    row("", [["█".repeat(filled), { fg: "status-progress" }], ["█".repeat(10 - filled), { fg: "rule-strong" }], [` ${d.cycle.done}/${d.cycle.total}`, quiet]]);
+    row("", [
+      ["█".repeat(filled), { fg: "status-progress" }],
+      ["█".repeat(10 - filled), { fg: "rule-strong" }],
+      [` ${d.cycle.done}/${d.cycle.total}`, quiet],
+    ]);
   }
-  d.assignees.forEach((a, i) => row(i ? "" : "Assignee", [[a.initials || "?", { fg: "ink", bg: `avatar-${a.tone}`, at: "B" }], [` ${a.email}`, { fg: "ink" }]], "a"));
-  row("Delegate", d.delegate ? [[d.delegate.agent ? "◈" : "·", { fg: "status-done", bg: "tint-done", at: "B" }], [` ${d.delegate.email}`, { fg: "ink" }]] : [["—", { fg: "faint" }], ...(d.draft ? [] : [["   d dispatches", quiet] as Seg])], d.delegate ? undefined : "d");
-  c.brief.labels.forEach((l, i) => row(i ? "" : "Labels", [["▪", { fg: l.swatch }], [` ${l.name}`, { fg: "ink-2" }]], "l"));
+  d.assignees.forEach((a, i) =>
+    row(
+      i ? "" : "Assignee",
+      [
+        [a.initials || "?", { fg: "ink", bg: `avatar-${a.tone}`, at: "B" }],
+        [` ${a.email}`, { fg: "ink" }],
+      ],
+      "a",
+    ),
+  );
+  row(
+    "Delegate",
+    d.delegate
+      ? [
+          [d.delegate.agent ? "◈" : "·", { fg: "status-done", bg: "tint-done", at: "B" }],
+          [` ${d.delegate.email}`, { fg: "ink" }],
+        ]
+      : [["—", { fg: "faint" }], ...(d.draft ? [] : [["   d dispatches", quiet] as Seg])],
+    d.delegate ? undefined : "d",
+  );
+  c.brief.labels.forEach((l, i) =>
+    row(
+      i ? "" : "Labels",
+      [
+        ["▪", { fg: l.swatch }],
+        [` ${l.name}`, { fg: "ink-2" }],
+      ],
+      "l",
+    ),
+  );
   // The key once when the project is named by it.
-  if (d.project) row("Project", [[d.project.key, { fg: d.project.tile[0], bg: d.project.tile[1], at: "B" }], ...(d.project.name !== d.project.key ? [[`  ${d.project.name}`, { fg: "ink-2" }] as Seg] : [])], "m");
+  if (d.project)
+    row(
+      "Project",
+      [
+        [d.project.key, { fg: d.project.tile[0], bg: d.project.tile[1], at: "B" }],
+        ...(d.project.name !== d.project.key ? [[`  ${d.project.name}`, { fg: "ink-2" }] as Seg] : []),
+      ],
+      "m",
+    );
   if (d.parent) {
     row("Parent", [[d.parent.key, { fg: "ink-2" }]], `issue:${d.parent.key}`);
     row("", [[d.parent.title, quiet]], `issue:${d.parent.key}`);
   }
   if (d.relations.length) {
     head("RELATIONS");
-    for (const r of d.relations) row(r.kind, [[`${r.mark.glyph} `, { fg: r.mark.tone }], [r.key, { fg: "ink-2" }]], `issue:${r.key}`);
+    for (const r of d.relations)
+      row(
+        r.kind,
+        [
+          [`${r.mark.glyph} `, { fg: r.mark.tone }],
+          [r.key, { fg: "ink-2" }],
+        ],
+        `issue:${r.key}`,
+      );
   }
   if (d.pulls.length) {
     head(d.pulls.length === 1 ? "PULL REQUEST" : "PULL REQUESTS");
@@ -69,7 +152,11 @@ export function paintProperties(g: Grid, c: Card, d: IssueDetails, at: { rule: n
   }
   if (d.links.length) {
     head("LINKS");
-    for (const l of d.links) plainRow([[l.site, { fg: "ink", at: "U" }], ...(l.title ? [[` ${l.title}`, quiet] as Seg] : [])], `open:${l.url}`);
+    for (const l of d.links)
+      plainRow(
+        [[l.site, { fg: "ink", at: "U" }], ...(l.title ? [[` ${l.title}`, quiet] as Seg] : [])],
+        `open:${l.url}`,
+      );
   }
   if (!d.draft) {
     lines.push({ segs: [] });
@@ -99,10 +186,24 @@ export function briefLine(card: Card): Seg[] {
   const who: Seg[][] = [];
   if (b.assignee) who.push([[b.assignee, { fg: "ink-2" }]]);
   if (b.pr) {
-    const mark: Seg[] = b.pr.checks === "pass" ? [["✓", { fg: "success" }]] : b.pr.checks === "fail" ? [["✗", { fg: "error" }]] : b.pr.checks ? [["◌", { fg: "faint" }]] : [];
-    who.push([["PR ", { fg: "ink-3" }], [`#${b.pr.number}`, { fg: "ink-2" }], [` ${b.pr.state}${mark.length ? " " : ""}`, { fg: "ink-3" }], ...mark]);
+    const mark: Seg[] =
+      b.pr.checks === "pass"
+        ? [["✓", { fg: "success" }]]
+        : b.pr.checks === "fail"
+          ? [["✗", { fg: "error" }]]
+          : b.pr.checks
+            ? [["◌", { fg: "faint" }]]
+            : [];
+    who.push([
+      ["PR ", { fg: "ink-3" }],
+      [`#${b.pr.number}`, { fg: "ink-2" }],
+      [` ${b.pr.state}${mark.length ? " " : ""}`, { fg: "ink-3" }],
+      ...mark,
+    ]);
   }
-  const rest = [b.parent ? `parent ${b.parent}` : "", b.relations ? plural(b.relations, "relation") : ""].filter(Boolean).join(" · ");
+  const rest = [b.parent ? `parent ${b.parent}` : "", b.relations ? plural(b.relations, "relation") : ""]
+    .filter(Boolean)
+    .join(" · ");
   if (rest) who.push([[rest, { fg: "ink-3" }]]);
   return who.flatMap((w, i) => (i ? [dot, ...w] : w));
 }

@@ -1,5 +1,4 @@
 // The host side of a release: every command run on rsva over ssh, as root (docs/stand-rsva.md). Secrets stay there.
-import { spawn } from "node:child_process";
 import { parseCounts, parseStatus } from "./plan.ts";
 import { attempt, run, runWithInput } from "./run.ts";
 import type { Host, Site } from "./release.ts";
@@ -17,7 +16,7 @@ const ssh = (script: string) => run("ssh", [SSH_HOST, script]);
 
 /**
  * The database in its container (compose.yaml, service db). The local development stack has the same names, so these
- * serve `pnpm plane:sync`'s copies on this machine too; `db` picks one of its databases, `rsva` is the live one.
+ * serve `bun run plane:sync`'s copies on this machine too; `db` picks one of its databases, `rsva` is the live one.
  */
 export const DB_CONTAINER = "rsva-db-1";
 export const psql = (db = "rsva") => `docker exec ${DB_CONTAINER} psql -U rsva -d ${db}`;
@@ -64,23 +63,23 @@ export const sshHost: Host = {
    * Held by this ssh connection, so it cannot go stale: the remote `cat` ends with the connection, however this
    * process dies, and flock lets go.
    */
-  lock() {
-    return new Promise((resolve, reject) => {
-      const child = spawn("ssh", [SSH_HOST, `flock -n ${LOCK} -c 'echo locked; exec cat' || echo busy`], { stdio: ["pipe", "pipe", "inherit"] });
-      child.once("error", reject);
-      child.once("exit", (code) => reject(new Error(`ssh for the lock ended early (${code})`)));
-      child.stdout.setEncoding("utf8").once("data", (line: string) => {
-        if (!line.startsWith("locked")) return resolve(null);
-        child.removeAllListeners("exit");
-        resolve({
-          release: () =>
-            new Promise((done) => {
-              child.once("exit", () => done());
-              child.stdin.end();
-            }),
-        });
-      });
+  async lock() {
+    const child = Bun.spawn(["ssh", SSH_HOST, `flock -n ${LOCK} -c 'echo locked; exec cat' || echo busy`], {
+      env: { ...process.env },
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "inherit",
     });
+    // The first thing the host says; nothing at all means ssh ended before it got there.
+    const { value } = await child.stdout.getReader().read();
+    if (!value) throw new Error(`ssh for the lock ended early (${await child.exited})`);
+    if (!new TextDecoder().decode(value).startsWith("locked")) return null;
+    return {
+      release: async () => {
+        await child.stdin.end();
+        await child.exited;
+      },
+    };
   },
   async dump(tag) {
     const script = `set -e; umask 077; f=${DUMPS}/pre-deploy-${tag}-$(date -u +%Y%m%d-%H%M%S).dump
@@ -109,17 +108,26 @@ export const sshHost: Host = {
     return bundleOf(await ssh("docker exec rsva-app-1 cat apps/web/dist/index.html"));
   },
   async errorsSince(since) {
-    const out = await ssh(`docker logs --since ${since} rsva-app-1 2>&1 | grep -E '"level":(50|60)|"statusCode":5[0-9][0-9]' | cut -c1-300 || true`);
+    const out = await ssh(
+      `docker logs --since ${since} rsva-app-1 2>&1 | grep -E '"level":(50|60)|"statusCode":5[0-9][0-9]' | cut -c1-300 || true`,
+    );
     return out.split("\n").filter(Boolean);
   },
 };
 
 const get = (url: string) => fetch(url, { signal: AbortSignal.timeout(10_000), redirect: "manual" });
-const statusOf = (url: string) => get(url).then((r) => r.status, () => 0);
+const statusOf = (url: string) =>
+  get(url).then(
+    (r) => r.status,
+    () => 0,
+  );
 
 export const publicSite: Site = {
   healthy: async () => (await statusOf(`${ORIGIN}/healthz`)) === 200,
-  bundle: () => get(`${ORIGIN}/`).then((r) => r.text()).then(bundleOf, () => null),
+  bundle: () =>
+    get(`${ORIGIN}/`)
+      .then((r) => r.text())
+      .then(bundleOf, () => null),
   async brokenNeighbours() {
     const answers = await Promise.all(NEIGHBOURS.map(async (url) => ({ url, code: await statusOf(url) })));
     return answers.filter((a) => a.code !== 200).map((a) => `${a.url} ${a.code}`);

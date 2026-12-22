@@ -13,17 +13,16 @@
     "./util": "./src/util.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p .",
-    "generate": "drizzle-kit generate",
-    "test": "node --test --test-force-exit --test-timeout=60000 --import=../../tools/test-watchdog/src/watchdog.ts 'test/**/*.test.ts'"
+    "typecheck": "bun check -p .",
+    "generate": "bun --bun drizzle-kit generate",
+    "test": "bun test --parallel --timeout=60000 --preload=../../tools/test-watchdog/src/watchdog.ts ./test"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4"
   },
   "devDependencies": {
     "@rsva/policy": "workspace:*",
-    "@types/node": "26.6.5",
-    "drizzle-kit": "0.31.11",
-    "typescript": "7.0.2"
+    "@types/bun": "1.4.5",
+    "drizzle-kit": "0.31.11"
   }
 }

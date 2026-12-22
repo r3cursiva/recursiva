@@ -52,7 +52,12 @@ const committed = (t: IDBTransaction) =>
  * a quota error usually aborts the transaction at commit, after the request itself succeeded. A closed database throws
  * in db.transaction, which the executor turns into a rejection.
  */
-function run<T>(db: IDBDatabase, s: Store, mode: IDBTransactionMode, make: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+function run<T>(
+  db: IDBDatabase,
+  s: Store,
+  mode: IDBTransactionMode,
+  make: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const t = db.transaction(s, mode);
     const r = make(t.objectStore(s));
@@ -63,9 +68,11 @@ function run<T>(db: IDBDatabase, s: Store, mode: IDBTransactionMode, make: (stor
   });
 }
 
-const get = <T>(db: IDBDatabase, s: Store, key: string) => run(db, s, "readonly", (st) => st.get(key)) as Promise<T | undefined>;
+const get = <T>(db: IDBDatabase, s: Store, key: string) =>
+  run(db, s, "readonly", (st) => st.get(key)) as Promise<T | undefined>;
 const getAll = <T>(db: IDBDatabase, s: Store) => run(db, s, "readonly", (st) => st.getAll()) as Promise<T[]>;
-const put = (db: IDBDatabase, s: Store, key: string, value: unknown) => run(db, s, "readwrite", (st) => st.put(value, key));
+const put = (db: IDBDatabase, s: Store, key: string, value: unknown) =>
+  run(db, s, "readwrite", (st) => st.put(value, key));
 const del = (db: IDBDatabase, s: Store, key: string) => run(db, s, "readwrite", (st) => st.delete(key));
 
 /** Changes waiting in a workspace's queue on this device. */

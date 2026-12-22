@@ -31,7 +31,9 @@ export function settingsHeaders(s: AccountSettings): Record<string, string> {
     [VIEWER_HEADERS.weekStart]: String(s.weekStart),
     ...(s.timeZone ? { [VIEWER_HEADERS.timeZone]: s.timeZone } : {}),
     ...(s.theme ? { [VIEWER_HEADERS.theme]: `${s.theme.mode} ${s.theme.light} ${s.theme.dark}` } : {}),
-    ...(s.ui ? { [VIEWER_HEADERS.ui]: `${s.ui.panes} ${s.ui.density} ${s.ui.start} ${s.ui.project} ${s.ui.quiet}` } : {}),
+    ...(s.ui
+      ? { [VIEWER_HEADERS.ui]: `${s.ui.panes} ${s.ui.density} ${s.ui.start} ${s.ui.project} ${s.ui.quiet}` }
+      : {}),
   };
 }
 
@@ -62,8 +64,38 @@ export type ThemeMode = (typeof THEME_MODES)[number];
  * Aubergine and Harbor), then Catppuccin, Gruvbox, One, GitHub, Solarized, Night Owl and Dracula. A light one and a dark
  * one in the same place are a pair.
  */
-export const LIGHT_THEMES = ["ledger", "blueprint-light", "moss-light", "newsprint-light", "dune-light", "aubergine-light", "harbor-light", "latte", "gruvbox-light", "one-light", "github-light", "solarized-light", "night-owl-light", "alucard"] as const;
-export const DARK_THEMES = ["graphite", "blueprint-dark", "moss-dark", "newsprint-dark", "dune-dark", "aubergine-dark", "harbor-dark", "mocha", "gruvbox-dark", "one-dark", "github-dark", "solarized-dark", "night-owl", "dracula"] as const;
+export const LIGHT_THEMES = [
+  "ledger",
+  "blueprint-light",
+  "moss-light",
+  "newsprint-light",
+  "dune-light",
+  "aubergine-light",
+  "harbor-light",
+  "latte",
+  "gruvbox-light",
+  "one-light",
+  "github-light",
+  "solarized-light",
+  "night-owl-light",
+  "alucard",
+] as const;
+export const DARK_THEMES = [
+  "graphite",
+  "blueprint-dark",
+  "moss-dark",
+  "newsprint-dark",
+  "dune-dark",
+  "aubergine-dark",
+  "harbor-dark",
+  "mocha",
+  "gruvbox-dark",
+  "one-dark",
+  "github-dark",
+  "solarized-dark",
+  "night-owl",
+  "dracula",
+] as const;
 export type LightTheme = (typeof LIGHT_THEMES)[number];
 export type DarkTheme = (typeof DARK_THEMES)[number];
 /** The mode, and which theme is used for light and which for dark. */
@@ -76,7 +108,13 @@ export const THEME_DEFAULTS: ThemeChoice = { mode: "system", light: "ledger", da
 
 export function isThemeChoice(v: unknown): v is ThemeChoice {
   const t = v as Partial<ThemeChoice> | null;
-  return !!t && typeof t === "object" && THEME_MODES.includes(t.mode!) && LIGHT_THEMES.includes(t.light!) && DARK_THEMES.includes(t.dark!);
+  return (
+    !!t &&
+    typeof t === "object" &&
+    THEME_MODES.includes(t.mode!) &&
+    LIGHT_THEMES.includes(t.light!) &&
+    DARK_THEMES.includes(t.dark!)
+  );
 }
 
 /**
@@ -108,9 +146,16 @@ export interface UiChoice {
   /** Settings › Preferences › Navigation: after how many still days the sidebar's Quiet takes a project. */
   quiet: QuietDays;
 }
-export const UI_DEFAULTS: UiChoice = { panes: "framed", density: "compact", start: "project", project: "home", quiet: 14 };
+export const UI_DEFAULTS: UiChoice = {
+  panes: "framed",
+  density: "compact",
+  start: "project",
+  project: "home",
+  quiet: 14,
+};
 
-const known = <T extends string | number>(list: readonly T[], v: unknown, otherwise: T): T => (list.includes(v as T) ? (v as T) : otherwise);
+const known = <T extends string | number>(list: readonly T[], v: unknown, otherwise: T): T =>
+  list.includes(v as T) ? (v as T) : otherwise;
 
 /**
  * A saved choice as this build reads it, or null if it is not one: a field it lacks or no longer knows takes the

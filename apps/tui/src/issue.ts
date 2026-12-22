@@ -8,7 +8,18 @@ import { widthOf } from "@rsva/terminal/width";
 import type { Colour, Grid } from "./grid.ts";
 import type { Card, HomeView } from "./home.ts";
 import { briefLine, paintProperties, panelWidth } from "./properties.ts";
-import { chip, clicking, cutSegs, fieldLines, fieldText, panel, prioritySegs, segs, type Seg, type StateMark } from "./widgets.ts";
+import {
+  chip,
+  clicking,
+  cutSegs,
+  fieldLines,
+  fieldText,
+  panel,
+  prioritySegs,
+  segs,
+  type Seg,
+  type StateMark,
+} from "./widgets.ts";
 import type { Placement } from "./images.ts";
 import type { Field } from "./terminal.ts";
 import { tintOf, type Token } from "./theme.ts";
@@ -81,10 +92,24 @@ export interface IssueDetails {
   delegate: { email: string; agent: boolean } | null;
   cycle: { name: string; dates: string; done: number; total: number } | null;
   relations: { kind: string; key: string; mark: StateMark }[];
-  pulls: { number: number; title: string; state: string; checks: "pass" | "fail" | "run" | null; failing: number; url: string }[];
+  pulls: {
+    number: number;
+    title: string;
+    state: string;
+    checks: "pass" | "fail" | "run" | null;
+    failing: number;
+    url: string;
+  }[];
   links: { site: string; title: string; url: string }[];
   /** Its sub-issues, as the TuiIssue artboard lists them: state, key, title, who works on it, when it last moved. */
-  children: { key: string; title: string; mark: StateMark; done: boolean; who: { initials: string; tone: NameTone } | "agent" | null; when: string }[];
+  children: {
+    key: string;
+    title: string;
+    mark: StateMark;
+    done: boolean;
+    who: { initials: string; tone: NameTone } | "agent" | null;
+    when: string;
+  }[];
   created: { day: string; by: string | null };
   /** "2m ago". */
   updated: string;
@@ -121,7 +146,13 @@ const BLANK: BodyLine = { cols: [] };
 /** A section's head in what scrolls: its name, its count, a rule to the end; `tail` sits at the end over the rule. */
 const sectionHead = (name: string, count: string, room: number, tail: Seg[] = []): BodyLine => {
   const tailWidth = widthOf(tail.map(([t]) => t).join(""));
-  return { cols: [[0, [[`${name} `, { fg: "ink-3", at: "B" }], ...(count ? [[` ${count} `, { fg: "ink-2" }] as Seg] : [])]], ...(tail.length ? [[room - tailWidth - 1, [[" ", { fg: "ink" }], ...tail]] as [number, Seg[]]] : [])], rule: true };
+  return {
+    cols: [
+      [0, [[`${name} `, { fg: "ink-3", at: "B" }], ...(count ? [[` ${count} `, { fg: "ink-2" }] as Seg] : [])]],
+      ...(tail.length ? [[room - tailWidth - 1, [[" ", { fg: "ink" }], ...tail]] as [number, Seg[]]] : []),
+    ],
+    rule: true,
+  };
 };
 
 /**
@@ -159,7 +190,17 @@ function bodyOf(v: IssueView, room: number, fields: boolean): { lines: BodyLine[
   };
   // The properties above the text where no panel shows them, once `i` asked for them.
   if (fields) {
-    for (const f of c.fields) f.lines.forEach((l, i) => out.push({ cols: i ? [[FIELD, l]] : [[0, [[f.label, { fg: "ink-3" }]]], [FIELD, l]] }));
+    for (const f of c.fields)
+      f.lines.forEach((l, i) =>
+        out.push({
+          cols: i
+            ? [[FIELD, l]]
+            : [
+                [0, [[f.label, { fg: "ink-3" }]]],
+                [FIELD, l],
+              ],
+        }),
+      );
     out.push({ cols: [], rule: true });
   }
   // A line of text, or an image's rows where it can be drawn.
@@ -178,10 +219,29 @@ function bodyOf(v: IssueView, room: number, fields: boolean): { lines: BodyLine[
     out.push(BLANK);
     const done = children.filter((x) => x.done).length;
     const filled = Math.round((10 * done) / children.length);
-    head(sectionHead("SUB-ISSUES", `${done} of ${children.length}`, room, [["█".repeat(filled), { fg: "status-done" }], ["█".repeat(10 - filled), { fg: "rule-strong" }]]));
+    head(
+      sectionHead("SUB-ISSUES", `${done} of ${children.length}`, room, [
+        ["█".repeat(filled), { fg: "status-done" }],
+        ["█".repeat(10 - filled), { fg: "rule-strong" }],
+      ]),
+    );
     for (const x of children) {
-      const who: Seg[] = x.who === "agent" ? [["◈", { fg: "status-done", bg: "tint-done", at: "B" }]] : x.who ? [[x.who.initials || "?", { fg: "ink", bg: `avatar-${x.who.tone}`, at: "B" }]] : [];
-      out.push({ cols: [[1, [[x.mark.glyph, { fg: x.mark.tone }]]], [3, [[x.key, { fg: "ink-3" }]]], [14, [[x.title, { fg: x.done ? "ink-3" : "ink" }]]], [room - 12, [[" ", { fg: "ink" }], ...who]], [room - widthOf(x.when), [[x.when, { fg: "ink-3" }]]]], click: `issue:${x.key}` });
+      const who: Seg[] =
+        x.who === "agent"
+          ? [["◈", { fg: "status-done", bg: "tint-done", at: "B" }]]
+          : x.who
+            ? [[x.who.initials || "?", { fg: "ink", bg: `avatar-${x.who.tone}`, at: "B" }]]
+            : [];
+      out.push({
+        cols: [
+          [1, [[x.mark.glyph, { fg: x.mark.tone }]]],
+          [3, [[x.key, { fg: "ink-3" }]]],
+          [14, [[x.title, { fg: x.done ? "ink-3" : "ink" }]]],
+          [room - 12, [[" ", { fg: "ink" }], ...who]],
+          [room - widthOf(x.when), [[x.when, { fg: "ink-3" }]]],
+        ],
+        click: `issue:${x.key}`,
+      });
     }
   }
   out.push(BLANK);
@@ -198,36 +258,109 @@ function bodyOf(v: IssueView, room: number, fields: boolean): { lines: BodyLine[
   const quiet = { fg: "ink-3" } as const;
   // Times and "edited" are the faintest the theme has: they place a line, they are not read (owner, 2026-11-06).
   const faint = { fg: "faint" } as const;
-  const right = (line: BodyLine, time: string, at: number): BodyLine => ({ ...line, cols: [...line.cols, [Math.max(at, room - widthOf(time)), [[time, faint]]]] });
+  const right = (line: BodyLine, time: string, at: number): BodyLine => ({
+    ...line,
+    cols: [...line.cols, [Math.max(at, room - widthOf(time)), [[time, faint]]]],
+  });
   const comment = (cm: CommentView, at: number, headed: boolean) => {
     const chip = avatarOf(cm);
     const name = at + widthOf(chip.map(([t]) => t).join("")) + 2;
     if (headed) {
-      const who: Seg[] = cm.deleted ? [[`Comment deleted by ${cm.name}`, quiet]] : [[cm.name, { fg: cm.agent ? "status-done" : NAME_TONE[cm.tone], at: "B" }], ...(cm.agent ? [[" agent", quiet] as Seg] : []), ...(cm.via ? [[` · ${cm.via}`, faint] as Seg] : []), ...(cm.edited ? [[" · edited", faint] as Seg] : [])];
-      out.push(right({ cols: [[at, chip], [name, who]] }, cm.time, name));
+      const who: Seg[] = cm.deleted
+        ? [[`Comment deleted by ${cm.name}`, quiet]]
+        : [
+            [cm.name, { fg: cm.agent ? "status-done" : NAME_TONE[cm.tone], at: "B" }],
+            ...(cm.agent ? [[" agent", quiet] as Seg] : []),
+            ...(cm.via ? [[` · ${cm.via}`, faint] as Seg] : []),
+            ...(cm.edited ? [[" · edited", faint] as Seg] : []),
+          ];
+      out.push(
+        right(
+          {
+            cols: [
+              [at, chip],
+              [name, who],
+            ],
+          },
+          cm.time,
+          name,
+        ),
+      );
     }
     if (cm.deleted) return name;
     // The text keeps clear of the time at the right on a grouped comment's first line.
     const first = out.length;
     for (const d of reading(cm.body, Math.max(1, room - name - (headed ? 0 : widthOf(cm.time) + 2)))) line(d, name);
-    if (!headed && out.length > first) out[first] = right(out[first]!, `${cm.edited ? "edited · " : ""}${cm.time}`, name);
-    if (cm.reactions.length) out.push({ cols: [[name, cm.reactions.flatMap(({ emoji, count }, i): Seg[] => [...(i ? [[" ", quiet] as Seg] : []), [` ${emoji} ${count} `, { fg: "ink-2", bg: "nav-current" }]])]] });
+    if (!headed && out.length > first)
+      out[first] = right(out[first]!, `${cm.edited ? "edited · " : ""}${cm.time}`, name);
+    if (cm.reactions.length)
+      out.push({
+        cols: [
+          [
+            name,
+            cm.reactions.flatMap(({ emoji, count }, i): Seg[] => [
+              ...(i ? [[" ", quiet] as Seg] : []),
+              [` ${emoji} ${count} `, { fg: "ink-2", bg: "nav-current" }],
+            ]),
+          ],
+        ],
+      });
     return name;
   };
   let last: ActivityRow | null = null;
   for (const r of rows) {
     if (r.kind === "day") {
-      out.push(BLANK, { cols: [[0, [["── ", { fg: "rule-soft" }], [r.label, quiet], [" ", quiet]]], [widthOf(r.label) + 4, [["─".repeat(Math.max(0, room - widthOf(r.label) - 4)), { fg: "rule-soft" }]]]] });
+      out.push(BLANK, {
+        cols: [
+          [
+            0,
+            [
+              ["── ", { fg: "rule-soft" }],
+              [r.label, quiet],
+              [" ", quiet],
+            ],
+          ],
+          [widthOf(r.label) + 4, [["─".repeat(Math.max(0, room - widthOf(r.label) - 4)), { fg: "rule-soft" }]]],
+        ],
+      });
     } else if (r.kind === "event") {
       if (last?.kind === "thread") out.push(BLANK);
       // The sentence ends before the time: a long one is cut there with an ellipsis, the time stays whole.
-      const said = cutSegs([...(r.who ? [[r.who, { fg: "ink-2" }], [" ", quiet]] as Seg[] : []), ...r.text], room - 3 - widthOf(r.when) - 2);
-      out.push(right({ cols: [[1, [r.mark]], [3, said]] }, r.when, 3));
+      const said = cutSegs(
+        [
+          ...(r.who
+            ? ([
+                [r.who, { fg: "ink-2" }],
+                [" ", quiet],
+              ] as Seg[])
+            : []),
+          ...r.text,
+        ],
+        room - 3 - widthOf(r.when) - 2,
+      );
+      out.push(
+        right(
+          {
+            cols: [
+              [1, [r.mark]],
+              [3, said],
+            ],
+          },
+          r.when,
+          3,
+        ),
+      );
     } else {
       const t = r.thread;
       // The same person again within GROUP_MS, with nothing between: no head of its own.
       const prev = last?.kind === "thread" && !last.thread.replies.length ? last.thread : null;
-      const grouped = !!prev && !prev.deleted && !t.deleted && t.author !== "" && prev.author === t.author && Date.parse(t.at) - Date.parse(prev.at) < GROUP_MS;
+      const grouped =
+        !!prev &&
+        !prev.deleted &&
+        !t.deleted &&
+        t.author !== "" &&
+        prev.author === t.author &&
+        Date.parse(t.at) - Date.parse(prev.at) < GROUP_MS;
       // Comments follow each other without blank lines (owner, 2026-11-06: the conversation took too much room): the
       // avatar and the coloured name start each. A blank line stays under a day mark and between comments and history.
       if (!grouped && last?.kind !== "thread") out.push(BLANK);
@@ -256,7 +389,8 @@ function avatarOf(cm: CommentView): Seg[] {
 const titleLines = (title: string, room: number) => fieldLines(title, room).slice(0, 2);
 
 /** The reply's text rows: its lines, at least one, at most six and never more than a third of the window. */
-const replyRows = (text: string, room: number, h: number) => Math.max(1, Math.min(fieldLines(text, room).length, 6, Math.floor(h / 3)));
+const replyRows = (text: string, room: number, h: number) =>
+  Math.max(1, Math.min(fieldLines(text, room).length, 6, Math.floor(h / 3)));
 
 /** The reply's box (TuiIssueComments): from the left edge to the scrollbar's column, its keys in the bottom border. */
 function paintReply(g: Grid, reply: Field, end: number, y: number, h: number): void {
@@ -270,7 +404,18 @@ function paintReply(g: Grid, reply: Field, end: number, y: number, h: number): v
       ["⌃E", "editor"],
     ],
   });
-  fieldText(g, 3, y + 1, w - 4, h - 2, reply.text, reply.at, "A comment on the issue, in Markdown. @ mentions a person.", "panel", end - 1);
+  fieldText(
+    g,
+    3,
+    y + 1,
+    w - 4,
+    h - 2,
+    reply.text,
+    reply.at,
+    "A comment on the issue, in Markdown. @ mentions a person.",
+    "panel",
+    end - 1,
+  );
 }
 
 /** From this width the properties sit in a panel on the right (TuiIssue); below it, a line under the title (TuiIssue80). */
@@ -298,12 +443,44 @@ function chipsOf(c: Card, d: IssueDetails | undefined, narrow: boolean): Seg[] {
   // Chips carry a cell of ground on each side: one more between them makes the artboard's three.
   const gap: Seg = [" ", { fg: "ink" }];
   // A click on a chip presses its key (RSVA-479): the state's picker, the priority's, the labels'.
-  const out: Seg[] = [chip(`${c.state.glyph} ${c.state.name}`, { fg: c.state.tone, bg: tintOf(c.state.tone), at: "B", click: "s" })];
-  if (c.priority) out.push(gap, ...clicking([[" ", { fg: "ink", bg: "row-selected" }], ...prioritySegs(c.priority, "row-selected"), [` ${priorityName(c.priority)} `, { fg: "ink", bg: "row-selected" }]], "p"));
+  const out: Seg[] = [
+    chip(`${c.state.glyph} ${c.state.name}`, { fg: c.state.tone, bg: tintOf(c.state.tone), at: "B", click: "s" }),
+  ];
+  if (c.priority)
+    out.push(
+      gap,
+      ...clicking(
+        [
+          [" ", { fg: "ink", bg: "row-selected" }],
+          ...prioritySegs(c.priority, "row-selected"),
+          [` ${priorityName(c.priority)} `, { fg: "ink", bg: "row-selected" }],
+        ],
+        "p",
+      ),
+    );
   if (c.cycle) out.push(gap, chip(c.cycle.name, { fg: "ink", bg: "row-selected", at: "B" }));
   // At 80 columns the agent is its diamond alone, as TuiIssue80 has it.
-  if (d?.delegate) out.push(gap, chip(narrow && d.delegate.agent ? "◈" : `${d.delegate.agent ? "◈ " : ""}${d.delegate.email}`, { fg: "status-done", bg: "tint-done", at: "B" }));
-  c.brief.labels.forEach((l) => out.push(["  ", { fg: "ink" }], ...clicking([["▪", { fg: l.swatch }], [` ${l.name}`, { fg: "ink-2" }]], "l")));
+  if (d?.delegate)
+    out.push(
+      gap,
+      chip(narrow && d.delegate.agent ? "◈" : `${d.delegate.agent ? "◈ " : ""}${d.delegate.email}`, {
+        fg: "status-done",
+        bg: "tint-done",
+        at: "B",
+      }),
+    );
+  c.brief.labels.forEach((l) =>
+    out.push(
+      ["  ", { fg: "ink" }],
+      ...clicking(
+        [
+          ["▪", { fg: l.swatch }],
+          [` ${l.name}`, { fg: "ink-2" }],
+        ],
+        "l",
+      ),
+    ),
+  );
   return out;
 }
 
@@ -313,7 +490,11 @@ function chipsOf(c: Card, d: IssueDetails | undefined, narrow: boolean): Seg[] {
  * project's tile, the key and the parent, the title, its chips, the text with its scrollbar, and from 120 columns the
  * properties in a panel on the right.
  */
-export function paintIssue(g: Grid, v: IssueView, allKeys?: string): { top: number; page: number; pictures: Placement[]; heads: number[] } {
+export function paintIssue(
+  g: Grid,
+  v: IssueView,
+  allKeys?: string,
+): { top: number; page: number; pictures: Placement[]; heads: number[] } {
   const c = v.card;
   const d = v.details;
   const narrow = g.w < WIDE;
@@ -325,7 +506,10 @@ export function paintIssue(g: Grid, v: IssueView, allKeys?: string): { top: numb
   if (v.place) {
     const p = v.place;
     const middle = `${p.at} of ${p.of}`;
-    const near = !narrow && (p.prev || p.next) ? `${p.prev ?? ""}${p.prev ? "    " : ""}${middle}${p.next ? "    " : ""}${p.next ?? ""}` : middle;
+    const near =
+      !narrow && (p.prev || p.next)
+        ? `${p.prev ?? ""}${p.prev ? "    " : ""}${middle}${p.next ? "    " : ""}${p.next ?? ""}`
+        : middle;
     if (near === middle) placeAt = g.textRight(g.w - 1, 0, middle, { fg: "ink-3", bg: "sidebar" });
     else {
       const bracket = { fg: "ink-2", bg: "sidebar", at: "B" } as const;
@@ -340,7 +524,13 @@ export function paintIssue(g: Grid, v: IssueView, allKeys?: string): { top: numb
   }
   const headEnd = placeAt - 2;
   // A click on where it was opened from goes back there, as Esc does (RSVA-479).
-  let x = g.text(markEnd, 0, `  ${v.source}`, { fg: "ink", bg: "sidebar", click: "esc" }, Math.max(markEnd + 4, headEnd - widthOf(c.key) - 3));
+  let x = g.text(
+    markEnd,
+    0,
+    `  ${v.source}`,
+    { fg: "ink", bg: "sidebar", click: "esc" },
+    Math.max(markEnd + 4, headEnd - widthOf(c.key) - 3),
+  );
   x = g.text(x, 0, " › ", { fg: "faint", bg: "sidebar" }, headEnd);
   g.text(x, 0, c.key, { fg: "ink", bg: "sidebar", at: "B" }, headEnd);
   const { left, room, end } = mainColumn(g.w, panel);
@@ -349,7 +539,21 @@ export function paintIssue(g: Grid, v: IssueView, allKeys?: string): { top: numb
   let px = left + 1;
   if (d?.project) px = g.text(px, 2, d.project.key, { fg: d.project.tile[0], bg: d.project.tile[1], at: "B" }) + 2;
   px = g.text(px, 2, c.key, { fg: "ink-3" }, right);
-  if (d?.parent) segs(g, px + 2, 2, clicking([["in ", { fg: "ink-3" }], [d.parent.key, { fg: "ink-2" }], [` ${d.parent.title}`, { fg: "ink-3" }]], `issue:${d.parent.key}`), right);
+  if (d?.parent)
+    segs(
+      g,
+      px + 2,
+      2,
+      clicking(
+        [
+          ["in ", { fg: "ink-3" }],
+          [d.parent.key, { fg: "ink-2" }],
+          [` ${d.parent.title}`, { fg: "ink-3" }],
+        ],
+        `issue:${d.parent.key}`,
+      ),
+      right,
+    );
   const title = titleLines(c.title, room);
   title.forEach((t, i) => g.text(left, 3 + i, t, { fg: "ink", at: "B" }, right));
   const chips = chipsRow(title.length);
@@ -358,7 +562,23 @@ export function paintIssue(g: Grid, v: IssueView, allKeys?: string): { top: numb
   if (narrow) {
     // The properties folded into a line, as TuiIssue80: `i` opens them above the text.
     const brief = briefLine(c);
-    segs(g, left, chips + 1, [...clicking([["i", { fg: "ink-2", at: "B" }], [v.properties ? " hide properties" : " all properties", { fg: "ink-3" }]], "i"), ...(brief.length ? [[" · ", { fg: "faint" }] as Seg] : []), ...brief], right);
+    segs(
+      g,
+      left,
+      chips + 1,
+      [
+        ...clicking(
+          [
+            ["i", { fg: "ink-2", at: "B" }],
+            [v.properties ? " hide properties" : " all properties", { fg: "ink-3" }],
+          ],
+          "i",
+        ),
+        ...(brief.length ? [[" · ", { fg: "faint" }] as Seg] : []),
+        ...brief,
+      ],
+      right,
+    );
     from++;
   }
   const { lines: body, heads } = bodyOf(v, room, !!v.properties);
@@ -384,14 +604,32 @@ export function paintIssue(g: Grid, v: IssueView, allKeys?: string): { top: numb
   if (body.length > page) {
     const thumb = Math.max(1, Math.round((page * page) / body.length));
     const at = Math.round((top / (body.length - page)) * (page - thumb));
-    for (let i = 0; i < page; i++) g.text(end, from + i, i >= at && i < at + thumb ? "┃" : "│", i >= at && i < at + thumb ? { fg: "ink-3" } : { fg: "rule" });
+    for (let i = 0; i < page; i++)
+      g.text(
+        end,
+        from + i,
+        i >= at && i < at + thumb ? "┃" : "│",
+        i >= at && i < at + thumb ? { fg: "ink-3" } : { fg: "rule" },
+      );
   }
   if (v.reply !== undefined) paintReply(g, v.reply, end, bottom, box);
-  if (panel) paintProperties(g, c, d, { rule: g.w - panelWidth(g.w), from: 2, bottom: g.h - 2, end: g.w - 1 }, true, "i opens them all");
+  if (panel)
+    paintProperties(
+      g,
+      c,
+      d,
+      { rule: g.w - panelWidth(g.w), from: 2, bottom: g.h - 2, end: g.w - 1 },
+      true,
+      "i opens them all",
+    );
   if (narrow) paintStatusNarrow(g, g.h - 2, v.status);
   else paintStatus(g, g.h - 2, v.status);
   // Tab goes from heading to heading: said only where there is somewhere to go.
-  paintKeys(g, g.h - 1, body.length > page ? v.keys : v.keys.filter(([k]) => k !== "Tab"), allKeys ?? (narrow ? "keys" : "all keys"));
+  paintKeys(
+    g,
+    g.h - 1,
+    body.length > page ? v.keys : v.keys.filter(([k]) => k !== "Tab"),
+    allKeys ?? (narrow ? "keys" : "all keys"),
+  );
   return { top, page, pictures: [...pictures.values()], heads };
 }
-

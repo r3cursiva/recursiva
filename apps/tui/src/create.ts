@@ -44,7 +44,10 @@ const SIMILAR_FROM = 3;
  * The project the line puts the issue in (#KEY, else the parent's, else the one `c` started in), and the names it reads
  * against: that project's states, labels and cycles, as the server reads them (inProject).
  */
-export function lineContext(s: CreateSource, c: Creating): { ctx: QueryContext; projectId: string | null; projects: number } {
+export function lineContext(
+  s: CreateSource,
+  c: Creating,
+): { ctx: QueryContext; projectId: string | null; projects: number } {
   const all = contextOf(s);
   const named = parseQuery(c.text, all).filter.project ?? [];
   const parent = c.parentId ? s.issues.get(c.parentId) : undefined;
@@ -58,7 +61,8 @@ export function draftOf(s: CreateSource, c: Creating): Draft {
   let error = errors.length ? errorSentence(c.text, errors[0]!) : null;
   if (projects > 1) error ??= "One project only.";
   const parent = c.parentId ? s.issues.get(c.parentId) : undefined;
-  if (!projectId) return { projectId: null, set: {}, title: "", error: error ?? "Which project? Name it with #, as #web." };
+  if (!projectId)
+    return { projectId: null, set: {}, title: "", error: error ?? "Which project? Name it with #, as #web." };
   const read = issueFields(filter, ctx, projectId);
   if ("error" in read) error ??= read.error;
   const set: Draft["set"] = { ...(parent ? { parentId: parent.id } : {}), ...("error" in read ? {} : read.set) };
@@ -71,24 +75,60 @@ export function draftOf(s: CreateSource, c: Creating): Draft {
 /** The draft as the issue it would be, for the card's painters: the row the engine shows until the server echoes it. */
 function draftIssue(s: CreateSource, d: Draft & { projectId: string; set: { stateId: string } }, now: number): Issue {
   const at = new Date(now).toISOString();
-  return { id: "", projectId: d.projectId, number: 0, ...blankIssueFields(), sortOrder: "", createdById: s.me?.id ?? null, createdAt: at, updatedAt: at, completedAt: null, archivedAt: null, deletedAt: null, formerKeys: [], ...d.set, title: d.title };
+  return {
+    id: "",
+    projectId: d.projectId,
+    number: 0,
+    ...blankIssueFields(),
+    sortOrder: "",
+    createdById: s.me?.id ?? null,
+    createdAt: at,
+    updatedAt: at,
+    completedAt: null,
+    archivedAt: null,
+    deletedAt: null,
+    formerKeys: [],
+    ...d.set,
+    title: d.title,
+  };
 }
 
 /** How to write the line: the card's text before a title, and the status line's at 80 columns, where the card is folded. */
-export const HOW = "Type a title. #project @person !priority +label, and state: cycle: due: start: parent: agent: set the rest; Tab completes.";
+export const HOW =
+  "Type a title. #project @person !priority +label, and state: cycle: due: start: parent: agent: set the rest; Tab completes.";
 
 /** The card under the line while it is typed: the new issue with its fields, the description, issues that look like it. */
-export function draftCard(s: CreateSource, c: Creating, d: Draft, now: number): { card: Card; details: IssueDetails } | null {
+export function draftCard(
+  s: CreateSource,
+  c: Creating,
+  d: Draft,
+  now: number,
+): { card: Card; details: IssueDetails } | null {
   const { projectId, set } = d;
   if (!projectId || !set.stateId) return null;
   const issue = draftIssue(s, { ...d, projectId, set: { ...set, stateId: set.stateId } }, now);
   const similar =
-    d.title.length >= SIMILAR_FROM ? similarIssues(d.title, s.issues.values(), (x) => s.states.get(x.stateId)?.group, { limit: SIMILAR, projectId }).map(({ issue: x }) => `- ${s.issueKey(x)} ${x.title}`) : [];
-  const parts = [c.description.trim() || (d.title ? "" : HOW), similar.length ? `Open issues that look like it:\n\n${similar.join("\n")}` : ""].filter(Boolean);
+    d.title.length >= SIMILAR_FROM
+      ? similarIssues(d.title, s.issues.values(), (x) => s.states.get(x.stateId)?.group, {
+          limit: SIMILAR,
+          projectId,
+        }).map(({ issue: x }) => `- ${s.issueKey(x)} ${x.title}`)
+      : [];
+  const parts = [
+    c.description.trim() || (d.title ? "" : HOW),
+    similar.length ? `Open issues that look like it:\n\n${similar.join("\n")}` : "",
+  ].filter(Boolean);
   const key = s.projects.get(projectId)?.key ?? "?";
   const details = detailsOf(s, issue, now);
   return {
-    card: { ...cardOf(s, issue, now, details), key: `New ${key} issue`, title: d.title || "Untitled", updated: null, description: parts.join("\n\n"), actions: [["↵", "create"]] },
+    card: {
+      ...cardOf(s, issue, now, details),
+      key: `New ${key} issue`,
+      title: d.title || "Untitled",
+      updated: null,
+      description: parts.join("\n\n"),
+      actions: [["↵", "create"]],
+    },
     details: { ...details, draft: true },
   };
 }

@@ -8,7 +8,7 @@
 // Checked on both: the client data's type, the challenge (issued here, single use), the origin; the authenticator data's
 // RP ID hash and the user-present and user-verified flags. A passkey is the whole sign-in, so user verification
 // (biometrics or PIN) is required, not preferred.
-import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
+import { createPublicKey, verify, type KeyObject } from "node:crypto";
 
 /** ES256, EdDSA, RS256: what browsers create and node:crypto verifies. */
 export const ALGORITHMS = [-7, -8, -257] as const;
@@ -24,7 +24,8 @@ const fail = (msg: string): never => {
 };
 
 export const b64u = {
-  decode: (s: unknown): Buffer => (typeof s === "string" && /^[A-Za-z0-9_-]*$/.test(s) ? Buffer.from(s, "base64url") : fail("not base64url")),
+  decode: (s: unknown): Buffer =>
+    typeof s === "string" && /^[A-Za-z0-9_-]*$/.test(s) ? Buffer.from(s, "base64url") : fail("not base64url"),
   encode: (b: Uint8Array): string => Buffer.from(b).toString("base64url"),
 };
 
@@ -76,7 +77,7 @@ function parseAuthData(b: Buffer): AuthData {
 }
 
 function checkAuthData(a: AuthData, exp: Expected): void {
-  if (!a.rpIdHash.equals(createHash("sha256").update(exp.rpId).digest())) fail("the RP ID does not match");
+  if (!a.rpIdHash.equals(Bun.CryptoHasher.hash("sha256", exp.rpId))) fail("the RP ID does not match");
   if (!(a.flags & FLAG_UP)) fail("the user was not present");
   if (!(a.flags & FLAG_UV)) fail("the user was not verified");
 }
@@ -107,7 +108,8 @@ function keyFor(spki: Buffer, alg: number): KeyObject {
     return fail("the public key cannot be read");
   }
   const want = alg === -7 ? "ec" : alg === -8 ? "ed25519" : alg === -257 ? "rsa" : null;
-  if (!want || key.asymmetricKeyType !== want) fail(`unsupported key ${String(key.asymmetricKeyType)} for algorithm ${alg}`);
+  if (!want || key.asymmetricKeyType !== want)
+    fail(`unsupported key ${String(key.asymmetricKeyType)} for algorithm ${alg}`);
   if (alg === -7 && key.asymmetricKeyDetails?.namedCurve !== "prime256v1") fail("ES256 needs a P-256 key");
   if (alg === -257 && (key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048) fail("the RSA key is too short");
   return key;
@@ -118,11 +120,20 @@ export function verifyRegistration(r: RegistrationJSON, exp: Expected): NewCrede
   const auth = parseAuthData(b64u.decode(r.authenticatorData));
   checkAuthData(auth, exp);
   const id = b64u.decode(r.id);
-  if (!auth.credentialId || !auth.credentialId.equals(id)) fail("the credential id does not match the authenticator data");
+  if (!auth.credentialId || !auth.credentialId.equals(id))
+    fail("the credential id does not match the authenticator data");
   const spki = b64u.decode(r.publicKey);
   keyFor(spki, r.publicKeyAlgorithm);
-  const transports = Array.isArray(r.transports) ? r.transports.filter((t): t is string => typeof t === "string" && t.length < 20).slice(0, 8) : [];
-  return { id: r.id, publicKey: b64u.encode(spki), algorithm: r.publicKeyAlgorithm, signCount: auth.signCount, transports };
+  const transports = Array.isArray(r.transports)
+    ? r.transports.filter((t): t is string => typeof t === "string" && t.length < 20).slice(0, 8)
+    : [];
+  return {
+    id: r.id,
+    publicKey: b64u.encode(spki),
+    algorithm: r.publicKeyAlgorithm,
+    signCount: auth.signCount,
+    transports,
+  };
 }
 
 /** What the browser sends after navigator.credentials.get(), base64url fields. */
@@ -148,12 +159,13 @@ export function verifyAssertion(r: AssertionJSON, cred: StoredCredential, exp: E
   const auth = parseAuthData(authRaw);
   checkAuthData(auth, exp);
   const key = keyFor(b64u.decode(cred.publicKey), cred.algorithm);
-  const signed = Buffer.concat([authRaw, createHash("sha256").update(clientData).digest()]);
+  const signed = Buffer.concat([authRaw, Bun.CryptoHasher.hash("sha256", clientData)]);
   const sig = b64u.decode(r.signature);
   const ok = cred.algorithm === -8 ? verify(null, signed, key, sig) : verify("sha256", signed, key, sig);
   if (!ok) fail("the signature is wrong");
   // Counters only grow on authenticators that keep one; synced passkeys always report 0. A counter that went back
   // means a cloned authenticator.
-  if (auth.signCount !== 0 && auth.signCount <= cred.signCount) fail("the signature counter went back: the authenticator may be cloned");
+  if (auth.signCount !== 0 && auth.signCount <= cred.signCount)
+    fail("the signature counter went back: the authenticator may be cloned");
   return auth.signCount;
 }

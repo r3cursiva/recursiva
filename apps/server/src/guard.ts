@@ -43,7 +43,12 @@ const LOOPBACK_BIND = new Set(["127.0.0.1", "::1", "localhost"]);
 export function guardConfig(env: NodeJS.ProcessEnv = process.env): GuardConfig {
   const origins = list(env.RSVA_ALLOWED_ORIGINS);
   const deployed = [...origins].some((o) => o.startsWith("https://")) && !LOOPBACK_BIND.has(env.HOST ?? "127.0.0.1");
-  return { hosts: list(env.RSVA_ALLOWED_HOSTS), origins, loopback: !deployed, waitlist: list(env.RSVA_WAITLIST_ORIGINS) };
+  return {
+    hosts: list(env.RSVA_ALLOWED_HOSTS),
+    origins,
+    loopback: !deployed,
+    waitlist: list(env.RSVA_WAITLIST_ORIGINS),
+  };
 }
 
 /** Host name without the port; IPv6 keeps its brackets. */
@@ -72,10 +77,15 @@ export function originAllowed(origin: string | undefined, cfg: GuardConfig): boo
 }
 
 /** Whether a page at this origin may call the waitlist (and so may read its answer: waitlist.ts sends it back as CORS). */
-export const waitlistOrigin = (origin: string | undefined, cfg: GuardConfig): boolean => origin !== undefined && cfg.waitlist.has(origin.toLowerCase());
+export const waitlistOrigin = (origin: string | undefined, cfg: GuardConfig): boolean =>
+  origin !== undefined && cfg.waitlist.has(origin.toLowerCase());
 
 /** Status for a rejected request, or null when it may proceed. `url` lets the landing's origin reach the waitlist. */
-export function rejectStatus(headers: { host?: string | undefined; origin?: string | undefined }, cfg: GuardConfig, url = ""): number | null {
+export function rejectStatus(
+  headers: { host?: string | undefined; origin?: string | undefined },
+  cfg: GuardConfig,
+  url = "",
+): number | null {
   if (!hostAllowed(headers.host, cfg)) return 421;
   if (url.split("?", 1)[0] === WAITLIST_PATH && waitlistOrigin(headers.origin, cfg)) return null;
   if (!originAllowed(headers.origin, cfg)) return 403;

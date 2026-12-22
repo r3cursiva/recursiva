@@ -3,7 +3,14 @@
 // days that are over; today's point is counted here from the issues the store holds, so it moves with every delta.
 import { addDays, dayStart, daysBetween } from "@rsva/schema/days";
 import { doneShare, type CycleProgress } from "@rsva/protocol";
-import { cycleStatus, startedStage, type Cycle, type CycleStatus, type Issue, type WorkflowState } from "@rsva/schema/models";
+import {
+  cycleStatus,
+  startedStage,
+  type Cycle,
+  type CycleStatus,
+  type Issue,
+  type WorkflowState,
+} from "@rsva/schema/models";
 import { observable, runInAction } from "mobx";
 import { dayRange, formatDate } from "@rsva/display/time";
 import { localToday } from "@rsva/query";
@@ -21,7 +28,8 @@ export function cycleRange(c: Pick<Cycle, "startDate" | "endDate">): string {
 }
 
 /** Days in the cycle, both ends counted; 0 for a draft. */
-export const cycleDays = (c: Pick<Cycle, "startDate" | "endDate">): number => (c.startDate && c.endDate ? daysBetween(c.startDate, c.endDate) + 1 : 0);
+export const cycleDays = (c: Pick<Cycle, "startDate" | "endDate">): number =>
+  c.startDate && c.endDate ? daysBetween(c.startDate, c.endDate) + 1 : 0;
 
 /** "2 weeks", "10 days". */
 export function lengthText(days: number): string {
@@ -70,8 +78,22 @@ export interface CycleCounts {
   approved: number;
 }
 
-export function countIssues(issues: readonly Issue[], states: ReadonlyMap<string, WorkflowState>, statesOf: (projectId: string) => readonly WorkflowState[]): CycleCounts {
-  const n: CycleCounts = { total: 0, backlog: 0, unstarted: 0, started: 0, completed: 0, cancelled: 0, progress: 0, review: 0, approved: 0 };
+export function countIssues(
+  issues: readonly Issue[],
+  states: ReadonlyMap<string, WorkflowState>,
+  statesOf: (projectId: string) => readonly WorkflowState[],
+): CycleCounts {
+  const n: CycleCounts = {
+    total: 0,
+    backlog: 0,
+    unstarted: 0,
+    started: 0,
+    completed: 0,
+    cancelled: 0,
+    progress: 0,
+    review: 0,
+    approved: 0,
+  };
   for (const i of issues) {
     const s = states.get(i.stateId);
     n.total++;
@@ -131,7 +153,12 @@ export const pointAt = (s: BurnSeries, k: number): number => (k === s.today && s
  * reads its frozen summary. Points the server has not answered yet repeat the last known count, or today's before any,
  * so the line never drops to zero while loading.
  */
-export function burnSeries(c: Cycle, past: CycleProgress | null, counts: CycleCounts, at = new Date()): BurnSeries | null {
+export function burnSeries(
+  c: Cycle,
+  past: CycleProgress | null,
+  counts: CycleCounts,
+  at = new Date(),
+): BurnSeries | null {
   if (!c.startDate || !c.endDate) return null;
   const days = cycleDays(c);
   const empty = { start: c.startDate, days, today: null, now: null };
@@ -141,7 +168,14 @@ export function burnSeries(c: Cycle, past: CycleProgress | null, counts: CycleCo
   if (status === "upcoming") return { ...empty, scope: [], started: [], done: [] };
   const today = status === "active" ? daysBetween(c.startDate, day) + 1 : null;
   const point = { scope: counts.total, started: counts.started + counts.completed, done: counts.completed };
-  const out: BurnSeries = { ...empty, scope: [], started: [], done: [], today, now: today === null ? null : today - 1 + dayShare(day, at) };
+  const out: BurnSeries = {
+    ...empty,
+    scope: [],
+    started: [],
+    done: [],
+    today,
+    now: today === null ? null : today - 1 + dayShare(day, at),
+  };
   for (let k = 0; k <= (today ?? days); k++) {
     for (const f of ["scope", "started", "done"] as const) {
       if (k === today) out[f].push(point[f]);
@@ -159,7 +193,8 @@ function dayShare(day: string, at: Date): number {
 }
 
 /** The straight line from nothing at the start to the scope at the end of the last day, `x` days in. */
-export const idealAt = (s: BurnSeries, x: number): number => Math.round(((s.scope.at(-1) ?? 0) * x) / Math.max(1, s.days));
+export const idealAt = (s: BurnSeries, x: number): number =>
+  Math.round(((s.scope.at(-1) ?? 0) * x) / Math.max(1, s.days));
 
 /**
  * Where the done line ends if the cycle goes on as it has: what is done now, at the same rate to the last day, the scope

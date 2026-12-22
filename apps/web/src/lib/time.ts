@@ -25,7 +25,6 @@ export function exactTime(iso: string): string {
   return exact.format(new Date(iso));
 }
 
-
 /** A row's small time: "40m", "2h" for the last hours, "10:05" earlier today, then "Oct 29". */
 export function shortTime(iso: string, now: number): string {
   const ms = now - Date.parse(iso);

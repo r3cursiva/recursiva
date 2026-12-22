@@ -19,13 +19,21 @@ export const UpdateCard = observer(function UpdateCard({ className }: { classNam
       role="status"
       className={cn(
         // Over a list of the same ground on the phone, it takes the toast's shadow and a stronger edge.
-        "absolute z-50 flex flex-col gap-2.5 rounded-[10px] bg-panel py-3 pr-3 pl-3.5 shadow-pop ring-1 ring-rule max-md:shadow-toast max-md:ring-rule-strong animate-in fade-in slide-in-from-bottom-2 duration-350 ease-out",
+        "absolute z-50 flex animate-in flex-col gap-2.5 rounded-[10px] bg-panel py-3 pr-3 pl-3.5 shadow-pop ring-1 ring-rule duration-350 ease-out fade-in slide-in-from-bottom-2 max-md:shadow-toast max-md:ring-rule-strong",
         className,
       )}
     >
       <div className="flex items-center gap-2 text-body font-semibold text-ink">
         <ArrowsClockwiseIcon className="size-3.5 shrink-0" />A new version is ready
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Later" title="Later" onClick={later} className="-mr-1 ml-auto text-ink-3 max-md:size-11">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Later"
+          title="Later"
+          onClick={later}
+          className="-mr-1 ml-auto text-ink-3 max-md:size-11"
+        >
           <XIcon />
         </Button>
       </div>

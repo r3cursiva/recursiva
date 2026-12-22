@@ -64,10 +64,14 @@ export function EmailChange({ open, onClose }: { open: boolean; onClose: () => v
             <DialogTitle>Change email</DialogTitle>
             <DialogDescription>
               {sentTo === null ? (
-                <>Sign-in codes and every email from recursiva will go to the new address. We'll send a code there to check it's yours.</>
+                <>
+                  Sign-in codes and every email from recursiva will go to the new address. We'll send a code there to
+                  check it's yours.
+                </>
               ) : (
                 <>
-                  We sent a 6-digit code to <span className="font-medium text-ink">{sentTo}</span>. It works for 10 minutes.
+                  We sent a 6-digit code to <span className="font-medium text-ink">{sentTo}</span>. It works for 10
+                  minutes.
                 </>
               )}
             </DialogDescription>
@@ -100,17 +104,35 @@ export function EmailChange({ open, onClose }: { open: boolean; onClose: () => v
                 onChange={(e) => typed(e.target.value)}
               />
               <div className="flex flex-wrap items-center gap-x-3 text-caption text-ink-3">
-                <Button type="button" variant="link" size="xs" className="-mx-2" disabled={busy} onClick={() => void send(true)}>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="xs"
+                  className="-mx-2"
+                  disabled={busy}
+                  onClick={() => void send(true)}
+                >
                   Send a new code
                 </Button>
-                <Button type="button" variant="link" size="xs" className="-mx-2" disabled={busy} onClick={() => (setSentTo(null), setError(null))}>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="xs"
+                  className="-mx-2"
+                  disabled={busy}
+                  onClick={() => (setSentTo(null), setError(null))}
+                >
                   Use another address
                 </Button>
                 {resent && <span>A new code is on its way.</span>}
               </div>
             </Field>
           )}
-          <FormEnd error={error} onCancel={onClose} disabled={busy || (sentTo === null ? !email.trim() : code.length !== 6)}>
+          <FormEnd
+            error={error}
+            onCancel={onClose}
+            disabled={busy || (sentTo === null ? !email.trim() : code.length !== 6)}
+          >
             {sentTo === null ? "Send code" : "Change email"}
           </FormEnd>
         </form>

@@ -27,12 +27,26 @@ export interface FieldGuard {
  * Projects keep labels and states of the same name ("bug", "In Progress"): a name must find this project's.
  */
 export function inProject(ctx: QueryContext, projectId: string): QueryContext {
-  const own = <T extends { projectId: string | null }>(m: ReadonlyMap<string, T>) => new Map([...m].filter(([, v]) => v.projectId === null || v.projectId === projectId));
-  return { ...ctx, states: own(ctx.states), labels: own(ctx.labels), ...(ctx.cycles ? { cycles: own(ctx.cycles) } : {}) };
+  const own = <T extends { projectId: string | null }>(m: ReadonlyMap<string, T>) =>
+    new Map([...m].filter(([, v]) => v.projectId === null || v.projectId === projectId));
+  return {
+    ...ctx,
+    states: own(ctx.states),
+    labels: own(ctx.labels),
+    ...(ctx.cycles ? { cycles: own(ctx.cycles) } : {}),
+  };
 }
 
 /** Keys that narrow a list and set nothing, by the name the parser's Filter uses. */
-const NOT_FIELDS: Partial<Record<keyof Filter, string>> = { stateGroup: "group:", createdBy: "author:", is: "is:", createdAt: "created:", updatedAt: "updated:", completedAt: "closed:", not: "-key:" };
+const NOT_FIELDS: Partial<Record<keyof Filter, string>> = {
+  stateGroup: "group:",
+  createdBy: "author:",
+  is: "is:",
+  createdAt: "created:",
+  updatedAt: "updated:",
+  completedAt: "closed:",
+  not: "-key:",
+};
 
 /** The parser's error in a sentence; a suggestion is written with the sign (`!`) or key (`priority:`) the person typed. */
 export function errorSentence(text: string, e: QueryError): string {
@@ -61,8 +75,16 @@ function cycleOf(v: string, ctx: QueryContext, projectId: string, today: string)
   if (v === "none") return null;
   if (v !== "active" && v !== "next") return v;
   const mine = [...(ctx.cycles?.values() ?? [])].filter((c) => c.projectId === projectId);
-  const c = v === "active" ? mine.find((x) => cycleStatus(x, today) === "active") : mine.filter((x) => cycleStatus(x, today) === "upcoming").sort((a, b) => (a.startDate! < b.startDate! ? -1 : 1))[0];
-  if (!c) throw new Error(`${ctx.projects?.get(projectId)?.key ?? "The project"} has no ${v === "active" ? "active" : "upcoming"} cycle.`);
+  const c =
+    v === "active"
+      ? mine.find((x) => cycleStatus(x, today) === "active")
+      : mine
+          .filter((x) => cycleStatus(x, today) === "upcoming")
+          .sort((a, b) => (a.startDate! < b.startDate! ? -1 : 1))[0];
+  if (!c)
+    throw new Error(
+      `${ctx.projects?.get(projectId)?.key ?? "The project"} has no ${v === "active" ? "active" : "upcoming"} cycle.`,
+    );
   return c.id;
 }
 
@@ -70,10 +92,17 @@ function cycleOf(v: string, ctx: QueryContext, projectId: string, today: string)
  * The fields a parsed line sets on a new issue of `projectId`. `ctx.me` resolves @me; @none and label:none leave the list
  * empty. The free text is the title, its quotes taken off.
  */
-export function issueFields(f: Filter, ctx: QueryContext, projectId: string, guard: FieldGuard = {}): IssueFields | { error: string } {
+export function issueFields(
+  f: Filter,
+  ctx: QueryContext,
+  projectId: string,
+  guard: FieldGuard = {},
+): IssueFields | { error: string } {
   try {
-    for (const [k, name] of Object.entries(NOT_FIELDS)) if (f[k as keyof Filter] !== undefined) throw new Error(`"${name}" narrows a list; it sets no field.`);
-    if (f.project?.some((id) => id !== projectId)) throw new Error("An issue stays in its project: create it there instead.");
+    for (const [k, name] of Object.entries(NOT_FIELDS))
+      if (f[k as keyof Filter] !== undefined) throw new Error(`"${name}" narrows a list; it sets no field.`);
+    if (f.project?.some((id) => id !== projectId))
+      throw new Error("An issue stays in its project: create it there instead.");
     const set: IssuePatch = {};
     const state = one(f.state, "state");
     const s = state ? ctx.states.get(state) : undefined;
@@ -83,7 +112,10 @@ export function issueFields(f: Filter, ctx: QueryContext, projectId: string, gua
     const priority = one(f.priority, "priority");
     if (priority !== undefined) set.priority = priority;
     const me = ctx.me;
-    if (f.assignee) set.assigneeIds = f.assignee.includes("none") ? [] : [...new Set(f.assignee.flatMap((u) => (u !== "me" ? [u] : me ? [me] : [])))];
+    if (f.assignee)
+      set.assigneeIds = f.assignee.includes("none")
+        ? []
+        : [...new Set(f.assignee.flatMap((u) => (u !== "me" ? [u] : me ? [me] : [])))];
     for (const id of f.label ?? []) {
       const l = ctx.labels.get(id);
       const no = l && guard.label?.(l);
@@ -102,7 +134,13 @@ export function issueFields(f: Filter, ctx: QueryContext, projectId: string, gua
     if (due !== undefined) set.dueDate = due;
     const start = day(f.startDate, "start:");
     if (start !== undefined) set.startDate = start;
-    return { set, title: (f.text ?? "").replace(/"([^"]*)"/g, "$1").replace(/\s+/g, " ").trim() };
+    return {
+      set,
+      title: (f.text ?? "")
+        .replace(/"([^"]*)"/g, "$1")
+        .replace(/\s+/g, " ")
+        .trim(),
+    };
   } catch (e) {
     return { error: (e as Error).message };
   }

@@ -7,7 +7,11 @@ import { stepIn, stepKey } from "../lib/step-keys.ts";
  * Takes a key the rows answer: a step, ↵ on the selected row, Esc that lets it go. `selected` is the caller's ref, read
  * after a false for the keys the screen adds on a row (a picker). True when the key was the rows'.
  */
-export function walkRows(rows: readonly HTMLElement[], selected: { current: HTMLElement | null }, key: string): boolean {
+export function walkRows(
+  rows: readonly HTMLElement[],
+  selected: { current: HTMLElement | null },
+  key: string,
+): boolean {
   const row = selected.current?.isConnected ? selected.current : null;
   selected.current = row;
   const by = stepKey(key);

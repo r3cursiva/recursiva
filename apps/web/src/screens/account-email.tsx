@@ -29,7 +29,8 @@ export const AccountEmail = observer(function AccountEmail() {
   if (!settings.view) return settings.placeholder;
   const { view, save } = settings;
   const p = view.prefs;
-  const set = <K extends keyof NotifyPrefs>(key: K, value: Partial<NotifyPrefs[K]>) => save({ ...p, [key]: typeof value === "object" && value !== null ? { ...(p[key] as object), ...value } : value });
+  const set = <K extends keyof NotifyPrefs>(key: K, value: Partial<NotifyPrefs[K]>) =>
+    save({ ...p, [key]: typeof value === "object" && value !== null ? { ...(p[key] as object), ...value } : value });
   const rules = paths.accountNotifications();
   // The days from the person's first day of the week (Profile), as the calendars show them.
   const start = account.settings.weekStart;
@@ -50,12 +51,23 @@ export const AccountEmail = observer(function AccountEmail() {
 
       <SettingsSection id="instant" title="Instant emails" description={`${emailSummary(p)}.`}>
         <SettingRow label="Which events" hint="Set per event on the Notifications page.">
-          <Link href={rules} className={cn(buttonVariants({ variant: "outline", size: "sm", className: "font-normal text-ink-2" }))}>
+          <Link
+            href={rules}
+            className={cn(buttonVariants({ variant: "outline", size: "sm", className: "font-normal text-ink-2" }))}
+          >
             Change which
             <CaretRightIcon data-icon="inline-end" />
           </Link>
         </SettingRow>
-        <SettingRow label="Sending" hint={p.email.bundle ? "Everything from 30 minutes in one email. Urgent ones go at once." : "Each event is its own email, threaded per issue."} top>
+        <SettingRow
+          label="Sending"
+          hint={
+            p.email.bundle
+              ? "Everything from 30 minutes in one email. Urgent ones go at once."
+              : "Each event is its own email, threaded per issue."
+          }
+          top
+        >
           <Segmented
             variant="quiet"
             label="Sending"
@@ -78,20 +90,42 @@ export const AccountEmail = observer(function AccountEmail() {
         id="digest"
         title="Morning digest"
         aside={
-          <a href="/auth/notifications/digest-example" target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "outline", size: "sm", className: "ml-auto self-center font-normal text-ink-2" }))}>
+          <a
+            href="/auth/notifications/digest-example"
+            target="_blank"
+            rel="noreferrer"
+            className={cn(
+              buttonVariants({
+                variant: "outline",
+                size: "sm",
+                className: "ml-auto self-center font-normal text-ink-2",
+              }),
+            )}
+          >
             See an example
             <ArrowSquareOutIcon data-icon="inline-end" />
           </a>
         }
       >
-        <SettingRow label="Send" hint="Waiting on you, due today, what agents finished overnight, and the events you put in the digest.">
+        <SettingRow
+          label="Send"
+          hint="Waiting on you, due today, what agents finished overnight, and the events you put in the digest."
+        >
           <Toggle checked={p.digest.on} onChange={(on) => set("digest", { on })}>
             {p.digest.on ? "On" : "Off: Digest cells send nothing"}
           </Toggle>
         </SettingRow>
         {p.digest.on && (
           <>
-            <SettingRow label="When" hint={account.settings.timeZone ? `In your time zone, ${account.settings.timeZone.replaceAll("_", " ")}.` : "It needs your time zone: set it in Preferences."} top>
+            <SettingRow
+              label="When"
+              hint={
+                account.settings.timeZone
+                  ? `In your time zone, ${account.settings.timeZone.replaceAll("_", " ")}.`
+                  : "It needs your time zone: set it in Preferences."
+              }
+              top
+            >
               <div className="flex flex-col items-start gap-2.5">
                 <TimeField label="Digest time" value={p.digest.time} onChange={(time) => set("digest", { time })} />
                 <div role="group" aria-label="Days" className="flex flex-wrap gap-1.5">
@@ -102,10 +136,16 @@ export const AccountEmail = observer(function AccountEmail() {
                         key={d}
                         type="button"
                         aria-pressed={on}
-                        onClick={() => set("digest", { days: on ? p.digest.days.filter((x) => x !== d) : [...p.digest.days, d].sort() })}
+                        onClick={() =>
+                          set("digest", {
+                            days: on ? p.digest.days.filter((x) => x !== d) : [...p.digest.days, d].sort(),
+                          })
+                        }
                         className={cn(
                           "h-7 w-[38px] rounded-[6px] border text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:h-9 max-md:w-11",
-                          on ? "border-inverse bg-inverse text-inverse-ink" : "border-control-border bg-panel text-ink-3 hover:border-rule-strong",
+                          on
+                            ? "border-inverse bg-inverse text-inverse-ink"
+                            : "border-control-border bg-panel text-ink-3 hover:border-rule-strong",
                         )}
                       >
                         {DAY[d]}
@@ -122,7 +162,10 @@ export const AccountEmail = observer(function AccountEmail() {
             </SettingRow>
           </>
         )}
-        <SettingRow label="Weekly summary" hint="Mondays at 09:00. Cycles that ended, done per project, how much agents did.">
+        <SettingRow
+          label="Weekly summary"
+          hint="Mondays at 09:00. Cycles that ended, done per project, how much agents did."
+        >
           <Toggle checked={p.weekly} onChange={(weekly) => save({ ...p, weekly })}>
             {p.weekly ? "On" : "Off"}
           </Toggle>
@@ -131,7 +174,10 @@ export const AccountEmail = observer(function AccountEmail() {
 
       {view.replyDomain && (
         <SettingsSection id="replying" title="Replying">
-          <SettingRow label="Reply by email" hint={`Each email has its own reply address, like infra-112.…@${view.replyDomain}. A reply posts from ${store.me?.email ?? "your address"} only, for ${REPLY_DAYS} days after the email.`}>
+          <SettingRow
+            label="Reply by email"
+            hint={`Each email has its own reply address, like infra-112.…@${view.replyDomain}. A reply posts from ${store.me?.email ?? "your address"} only, for ${REPLY_DAYS} days after the email.`}
+          >
             <Toggle checked={p.email.reply} onChange={(reply) => set("email", { reply })}>
               A reply posts as your comment
             </Toggle>
@@ -155,7 +201,11 @@ export const AccountEmail = observer(function AccountEmail() {
       </SettingsSection>
 
       <SettingsSection id="stop" title="Stop">
-        <SettingRow label="Everything" hint="Turns every email rule, the digest and the summary off. Sign-in codes and security emails still arrive." top>
+        <SettingRow
+          label="Everything"
+          hint="Turns every email rule, the digest and the summary off. Sign-in codes and security emails still arrive."
+          top
+        >
           {stopping ? (
             <ConfirmBar
               action="Unsubscribe"
@@ -165,7 +215,8 @@ export const AccountEmail = observer(function AccountEmail() {
                 save(unsubscribed(p));
               }}
             >
-              <span className="font-semibold text-ink">Stop every notification email?</span> You can turn them back on here.
+              <span className="font-semibold text-ink">Stop every notification email?</span> You can turn them back on
+              here.
             </ConfirmBar>
           ) : (
             <Button variant="outline" onClick={() => setStopping(true)}>

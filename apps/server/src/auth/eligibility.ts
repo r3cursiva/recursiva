@@ -21,7 +21,8 @@ export const usableInvite = () =>
   )!;
 
 /** A usable invite to this address (lower-cased SQL text) in any workspace. */
-const liveInviteFor = (email: SQL) => dsql`exists (select 1 from ${invite} where ${invite.email} = ${email} and ${usableInvite()})`;
+const liveInviteFor = (email: SQL) =>
+  dsql`exists (select 1 from ${invite} where ${invite.email} = ${email} and ${usableInvite()})`;
 
 /**
  * A waitlist entry for this address (lower-cased SQL text) that was let in and not yet used to create a workspace (ADR
@@ -39,10 +40,19 @@ export const wayInFor = (email: SQL) => or(liveInviteFor(email), admittedFor(ema
  * session lookup (sessions.ts): whoever loses the last reason loses their sessions too (owner's decision 2026-10-29).
  */
 export const mayHaveSession = () =>
-  and(eq(user.kind, "human"), or(dsql`exists (select 1 from ${member} where ${member.userId} = ${user.id})`, wayInFor(dsql`lower(${user.email})`)));
+  and(
+    eq(user.kind, "human"),
+    or(
+      dsql`exists (select 1 from ${member} where ${member.userId} = ${user.id})`,
+      wayInFor(dsql`lower(${user.email})`),
+    ),
+  );
 
 export async function maySignIn(userId: string): Promise<boolean> {
-  const [u] = await db.select({ id: user.id }).from(user).where(and(eq(user.id, userId), mayHaveSession()));
+  const [u] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.id, userId), mayHaveSession()));
   return !!u;
 }
 

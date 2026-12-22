@@ -16,7 +16,22 @@
 //
 // The time zone, the first day of the week, the color theme and the interface choice are in `account_settings`, which no snapshot carries:
 // nobody else needs them, and the server will (quiet hours and digests are in the person's time).
-import { ACCOUNT_DEFAULTS, DARK_THEMES, DENSITIES, isThemeChoice, LIGHT_THEMES, PANE_STYLES, PROJECT_PAGES, QUIET_CHOICES, START_PAGES, THEME_MODES, uiFrom, WEEK_STARTS, type AccountSettings, type WeekStart } from "@rsva/protocol";
+import {
+  ACCOUNT_DEFAULTS,
+  DARK_THEMES,
+  DENSITIES,
+  isThemeChoice,
+  LIGHT_THEMES,
+  PANE_STYLES,
+  PROJECT_PAGES,
+  QUIET_CHOICES,
+  START_PAGES,
+  THEME_MODES,
+  uiFrom,
+  WEEK_STARTS,
+  type AccountSettings,
+  type WeekStart,
+} from "@rsva/protocol";
 import { CREATURE } from "@rsva/schema/models";
 import { GROUPS, myWorkFolds, type GroupId } from "@rsva/protocol/my-work";
 import { eq, sql as dsql } from "drizzle-orm";
@@ -44,10 +59,20 @@ export const accountPatch = z
     timeZone: z
       .string()
       .max(64)
-      .transform((tz, ctx) => canonicalZone(tz) ?? (ctx.addIssue({ code: "custom", message: "not a time zone" }), z.NEVER)),
+      .transform(
+        (tz, ctx) => canonicalZone(tz) ?? (ctx.addIssue({ code: "custom", message: "not a time zone" }), z.NEVER),
+      ),
     weekStart: z.union(WEEK_STARTS.map((d) => z.literal(d)) as [z.ZodLiteral<WeekStart>, ...z.ZodLiteral<WeekStart>[]]),
     theme: z.object({ mode: z.enum(THEME_MODES), light: z.enum(LIGHT_THEMES), dark: z.enum(DARK_THEMES) }).strict(),
-    ui: z.object({ panes: z.enum(PANE_STYLES), density: z.enum(DENSITIES), start: z.enum(START_PAGES), project: z.enum(PROJECT_PAGES), quiet: z.union(QUIET_CHOICES.map((d) => z.literal(d))).optional() }).strict(),
+    ui: z
+      .object({
+        panes: z.enum(PANE_STYLES),
+        density: z.enum(DENSITIES),
+        start: z.enum(START_PAGES),
+        project: z.enum(PROJECT_PAGES),
+        quiet: z.union(QUIET_CHOICES.map((d) => z.literal(d))).optional(),
+      })
+      .strict(),
     // The folded groups, whole: an id that is no group is refused, so the client learns of it.
     myWork: z
       .array(z.enum(GROUPS.map((g) => g.id) as [GroupId, ...GroupId[]]))
@@ -60,12 +85,24 @@ export const accountPatch = z
 
 export async function readSettings(userId: string): Promise<AccountSettings> {
   const [row] = await db
-    .select({ timeZone: accountSettings.timeZone, weekStart: accountSettings.weekStart, theme: accountSettings.theme, ui: accountSettings.ui, myWork: accountSettings.myWork })
+    .select({
+      timeZone: accountSettings.timeZone,
+      weekStart: accountSettings.weekStart,
+      theme: accountSettings.theme,
+      ui: accountSettings.ui,
+      myWork: accountSettings.myWork,
+    })
     .from(accountSettings)
     .where(eq(accountSettings.userId, userId));
   // A theme or a choice this server no longer has (one taken out) reads as none: the device keeps its own.
   return row
-    ? { timeZone: row.timeZone, weekStart: row.weekStart as WeekStart, theme: isThemeChoice(row.theme) ? row.theme : null, ui: uiFrom(row.ui), myWork: row.myWork ? myWorkFolds(row.myWork) : null }
+    ? {
+        timeZone: row.timeZone,
+        weekStart: row.weekStart as WeekStart,
+        theme: isThemeChoice(row.theme) ? row.theme : null,
+        ui: uiFrom(row.ui),
+        myWork: row.myWork ? myWorkFolds(row.myWork) : null,
+      }
     : ACCOUNT_DEFAULTS;
 }
 
@@ -105,9 +142,15 @@ function tooMany(userId: string): RateLimited {
  * A change counts against the person's limit (`limited: false` leaves it out); past it, RateLimited and the
  * transaction rolls back. A spent limit is refused before the transaction starts.
  */
-export async function changeOwnRow(userId: string, change: (tx: Tx) => Promise<RowChange | null>, { limited = true } = {}): Promise<void> {
+export async function changeOwnRow(
+  userId: string,
+  change: (tx: Tx) => Promise<RowChange | null>,
+  { limited = true } = {},
+): Promise<void> {
   if (limited && ownRowChanges.exhausted(userId)) throw tooMany(userId);
-  const workspaces = (await db.select({ id: member.workspaceId }).from(member).where(eq(member.userId, userId))).map((r) => r.id);
+  const workspaces = (await db.select({ id: member.workspaceId }).from(member).where(eq(member.userId, userId))).map(
+    (r) => r.id,
+  );
   let counted = false;
   await applyServerChangeIn(workspaces, userId, async (tx) => {
     const c = await change(tx);
@@ -126,7 +169,11 @@ export async function changeOwnRow(userId: string, change: (tx: Tx) => Promise<R
 async function setOwn(userId: string, to: Partial<Pick<typeof user.$inferSelect, "name" | "avatar">>): Promise<void> {
   await changeOwnRow(userId, async (tx) => {
     // NO KEY UPDATE leaves alone the inserts that only reference the person (comments, sessions) in every workspace.
-    const [was] = await tx.select({ name: user.name, avatar: user.avatar }).from(user).where(eq(user.id, userId)).for("no key update");
+    const [was] = await tx
+      .select({ name: user.name, avatar: user.avatar })
+      .from(user)
+      .where(eq(user.id, userId))
+      .for("no key update");
     const fields = (Object.keys(to) as (keyof typeof to)[]).filter((f) => was![f] !== to[f]);
     if (!fields.length) return null;
     const d = Object.fromEntries(fields.map((f) => [f, to[f]]));

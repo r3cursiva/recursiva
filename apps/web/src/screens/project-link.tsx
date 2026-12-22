@@ -33,7 +33,11 @@ export const ParentCrumb = observer(function ParentCrumb({ issue }: { issue: Iss
       <BreadcrumbSeparator className="text-rule-strong max-md:hidden" />
       <BreadcrumbItem className="shrink-0 max-md:hidden">
         <Hint label={parent.title}>
-          <BreadcrumbLink href={href} onClick={(e) => navigateOnClick(e, href)} className="link-plate font-mono text-caption text-ink-3">
+          <BreadcrumbLink
+            href={href}
+            onClick={(e) => navigateOnClick(e, href)}
+            className="link-plate font-mono text-caption text-ink-3"
+          >
             {store.issueKey(parent)}
           </BreadcrumbLink>
         </Hint>

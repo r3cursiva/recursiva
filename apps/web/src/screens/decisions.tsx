@@ -17,7 +17,14 @@ import {
   StackIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { HANDOFF_OPTION, isOpenIssue, type Decision, type DecisionAnswer, type DecisionKind, type Issue } from "@rsva/schema/models";
+import {
+  HANDOFF_OPTION,
+  isOpenIssue,
+  type Decision,
+  type DecisionAnswer,
+  type DecisionKind,
+  type Issue,
+} from "@rsva/schema/models";
 import { Checkbox } from "@rsva/ui/components/checkbox";
 import { errorText, plural } from "@rsva/schema/util";
 import { Button } from "@rsva/ui/components/button";
@@ -33,7 +40,22 @@ import { compactAge } from "@rsva/display/time";
 import { reaction, when } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { answerText, buildQueue, canRule, commandOf, evidenceOf, relationsOf, ruleLine, Sitting, UNDO_MS, unblockCounts, type Answer, type Card, type Entry, type Order } from "../lib/decisions.ts";
+import {
+  answerText,
+  buildQueue,
+  canRule,
+  commandOf,
+  evidenceOf,
+  relationsOf,
+  ruleLine,
+  Sitting,
+  UNDO_MS,
+  unblockCounts,
+  type Answer,
+  type Card,
+  type Entry,
+  type Order,
+} from "../lib/decisions.ts";
 import { normKey } from "../lib/step-keys.ts";
 import { typedInto } from "../lib/typing.ts";
 import { currentWs, store } from "../store.ts";
@@ -47,7 +69,9 @@ import { IssueStateGlyph } from "./state-glyph.tsx";
 /** The op an entry's answer is, for one of its questions. */
 const answerOf = (e: Entry): DecisionAnswer => {
   const rule = e.rule && canRule(e.card) ? { rule: true } : {};
-  return "text" in e.answer ? { status: "answered", option: null, text: e.answer.text, ...rule } : { status: "answered", option: e.answer.option, ...rule };
+  return "text" in e.answer
+    ? { status: "answered", option: null, text: e.answer.text, ...rule }
+    : { status: "answered", option: e.answer.option, ...rule };
 };
 
 let leaving = false;
@@ -77,9 +101,19 @@ addEventListener("pagehide", () => {
 });
 
 const KIND: Record<DecisionKind, { icon: typeof SealQuestionIcon; one: string; many: string; own: string }> = {
-  question: { icon: SealQuestionIcon, one: "Question from", many: "similar questions from", own: "Answer in your own words" },
+  question: {
+    icon: SealQuestionIcon,
+    one: "Question from",
+    many: "similar questions from",
+    own: "Answer in your own words",
+  },
   close: { icon: ArchiveIcon, one: "Close proposal from", many: "close proposals from", own: "Keep it, and say why" },
-  handoff: { icon: RobotIcon, one: "Hand-off plan from", many: "hand-off plans from", own: "Change Done when in the issue, then hand it over" },
+  handoff: {
+    icon: RobotIcon,
+    one: "Hand-off plan from",
+    many: "hand-off plans from",
+    own: "Change Done when in the issue, then hand it over",
+  },
 };
 const ORDERS = [
   { value: "unblocks", label: "Unblocks most" },
@@ -140,7 +174,8 @@ export const Decisions = observer(function Decisions({ ws }: { ws: string }) {
     const lead = members.length > 1 ? plural(members.length, "issue") : keyOf(members[0]!);
     notice.show(`${answerText(a)}${e.rule ? " · rule saved" : ""}`, undo, { ms: UNDO_MS, kbd: "Z", lead });
   };
-  const toggle = (id: string) => setLeft((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
+  const toggle = (id: string) =>
+    setLeft((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -187,17 +222,31 @@ export const Decisions = observer(function Decisions({ ws }: { ws: string }) {
       <header className="flex h-(--topbar) shrink-0 items-center gap-2.5 border-b pr-4 pl-6">
         <SignpostIcon className="size-4 shrink-0 text-ink-2" />
         <h1 className="text-[15px] font-semibold tracking-[-0.01em]">Decisions</h1>
-        <span className="font-mono text-meta text-ink-3">{store.status === "loading" ? "" : total ? `${total} waiting` : "all answered"}</span>
+        <span className="font-mono text-meta text-ink-3">
+          {store.status === "loading" ? "" : total ? `${total} waiting` : "all answered"}
+        </span>
         <span className="flex-1" />
         <Segmented variant="quiet" label="Order" options={ORDERS} value={order} onChange={setOrder} />
         <RulesButton ws={ws} />
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside aria-label="Queue" className={cn("flex w-[344px] shrink-0 flex-col border-r border-rule-soft bg-sidebar max-md:hidden", read && "hidden")}>
+        <aside
+          aria-label="Queue"
+          className={cn(
+            "flex w-[344px] shrink-0 flex-col border-r border-rule-soft bg-sidebar max-md:hidden",
+            read && "hidden",
+          )}
+        >
           {(card || sitting.entries.length > 0) && <Progress done={sitting.summary.decisions} left={total} />}
           <div className="min-h-0 flex-1 overflow-auto px-1.5 pb-3">
             {queue.map((c) => (
-              <QueueRow key={c.id} card={c} on={c === card} skipped={skipped.includes(c.id)} onClick={() => show(c.id)} />
+              <QueueRow
+                key={c.id}
+                card={c}
+                on={c === card}
+                skipped={skipped.includes(c.id)}
+                onClick={() => show(c.id)}
+              />
             ))}
             <Answered onUndo={() => (notice.undoFor ? notice.runUndo() : undo())} />
           </div>
@@ -230,8 +279,18 @@ export const Decisions = observer(function Decisions({ ws }: { ws: string }) {
           {card && <KeyLine max={card.options.length} />}
         </section>
         {read && readProject && (
-          <aside aria-label="Issue" className="flex w-[min(48%,640px)] shrink-0 flex-col border-l border-rule-soft max-md:hidden">
-            <IssueDetail key={read.id} ws={ws} project={readProject} issue={read} inList onClose={() => setReading(false)} />
+          <aside
+            aria-label="Issue"
+            className="flex w-[min(48%,640px)] shrink-0 flex-col border-l border-rule-soft max-md:hidden"
+          >
+            <IssueDetail
+              key={read.id}
+              ws={ws}
+              project={readProject}
+              issue={read}
+              inList
+              onClose={() => setReading(false)}
+            />
           </aside>
         )}
       </div>
@@ -255,16 +314,34 @@ function Progress({ done, left }: { done: number; left: number }) {
         {done} answered · {left} left
       </span>
       <span className="h-1 flex-1 overflow-hidden rounded-xs bg-rail">
-        <i className="block h-full rounded-xs bg-ink-2 transition-[width] duration-400" style={{ width: `${done + left ? (done / (done + left)) * 100 : 0}%` }} />
+        <i
+          className="block h-full rounded-xs bg-ink-2 transition-[width] duration-400"
+          style={{ width: `${done + left ? (done / (done + left)) * 100 : 0}%` }}
+        />
       </span>
     </div>
   );
 }
 
-const QueueRow = observer(function QueueRow({ card, on, skipped, onClick }: { card: Card; on: boolean; skipped: boolean; onClick: () => void }) {
+const QueueRow = observer(function QueueRow({
+  card,
+  on,
+  skipped,
+  onClick,
+}: {
+  card: Card;
+  on: boolean;
+  skipped: boolean;
+  onClick: () => void;
+}) {
   const Icon = card.members.length > 1 ? StackIcon : KIND[card.kind].icon;
   const m = card.members[0]!;
-  const what = card.kind === "close" ? `close${card.members.length > 1 ? ` ${card.members.length}` : ""}?` : card.kind === "handoff" ? "hand off?" : `unblocks ${card.unblocks}`;
+  const what =
+    card.kind === "close"
+      ? `close${card.members.length > 1 ? ` ${card.members.length}` : ""}?`
+      : card.kind === "handoff"
+        ? "hand off?"
+        : `unblocks ${card.unblocks}`;
   return (
     <button
       type="button"
@@ -277,8 +354,12 @@ const QueueRow = observer(function QueueRow({ card, on, skipped, onClick }: { ca
     >
       <Icon className={cn("mt-0.5 size-3.5", on ? "text-ink" : "text-ink-3")} />
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="font-mono text-[11px] text-ink-3">{card.members.length > 1 ? `${card.members.length} alike` : keyOf(m)}</span>
-        <span className={cn("line-clamp-2 text-[13px] leading-[1.35]", skipped ? "text-ink-3" : "text-ink")}>{card.question}</span>
+        <span className="font-mono text-[11px] text-ink-3">
+          {card.members.length > 1 ? `${card.members.length} alike` : keyOf(m)}
+        </span>
+        <span className={cn("line-clamp-2 text-[13px] leading-[1.35]", skipped ? "text-ink-3" : "text-ink")}>
+          {card.question}
+        </span>
         <span className="flex gap-2.5 font-mono text-[11px] whitespace-nowrap text-ink-3">
           <span className={card.unblocks ? "text-ink-2" : undefined}>{what}</span>
           <span className="truncate">
@@ -310,8 +391,12 @@ const Answered = observer(function Answered({ onUndo }: { onUndo: () => void }) 
         .reverse()
         .map((e, i) => (
           <div key={i} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 px-2.5 py-[5px] text-[12.5px] text-ink-3">
-            <span className="font-mono text-[11px] leading-[1.5]">{e.members.length > 1 ? `×${e.members.length}` : keyOf(e.members[0]!)}</span>
-            <span className="truncate text-ink-2">{e.card.group ? `${e.card.group}: ${answerText(e.answer)}` : answerText(e.answer)}</span>
+            <span className="font-mono text-[11px] leading-[1.5]">
+              {e.members.length > 1 ? `×${e.members.length}` : keyOf(e.members[0]!)}
+            </span>
+            <span className="truncate text-ink-2">
+              {e.card.group ? `${e.card.group}: ${answerText(e.answer)}` : answerText(e.answer)}
+            </span>
             {e.rule && <span className="col-start-2 text-[11.5px]">saved as a rule</span>}
           </div>
         ))}
@@ -337,20 +422,40 @@ interface CardProps {
   onRead: () => void;
 }
 
-const CardView = observer(function CardView({ card, pos, left, focus, onToggle, onAnswer, own, ownRef, onOwn, rule, onRule, narrow, onRead }: CardProps) {
+const CardView = observer(function CardView({
+  card,
+  pos,
+  left,
+  focus,
+  onToggle,
+  onAnswer,
+  own,
+  ownRef,
+  onOwn,
+  rule,
+  onRule,
+  narrow,
+  onRead,
+}: CardProps) {
   const group = card.members.length > 1;
   const m = card.members[0]!;
   const kind = KIND[card.kind];
   const Icon = group ? StackIcon : kind.icon;
   const issue = store.issues.get(m.issueId);
-  const blocked = group ? [] : [...store.issues.values()].filter((i) => i.blockedByIds.includes(m.issueId) && isOpenIssue(i, store.states.get(i.stateId)?.group));
+  const blocked = group
+    ? []
+    : [...store.issues.values()].filter(
+        (i) => i.blockedByIds.includes(m.issueId) && isOpenIssue(i, store.states.get(i.stateId)?.group),
+      );
   const relations = group || !issue ? [] : relationsOf(issue, store.issues.values());
   const ruleOn = canRule(card);
   return (
-    <article className="max-w-[980px] animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
+    <article className="max-w-[980px] animate-in duration-300 fade-in-0 slide-in-from-bottom-2">
       <div className="flex items-center gap-[7px] text-[12.5px] text-ink-2">
         <Icon className="size-3.5" />
-        <span>{group ? `${card.members.length} ${kind.many} ${nameOf(m.askedById)}` : `${kind.one} ${nameOf(m.askedById)}`}</span>
+        <span>
+          {group ? `${card.members.length} ${kind.many} ${nameOf(m.askedById)}` : `${kind.one} ${nameOf(m.askedById)}`}
+        </span>
         <span className="text-faint">·</span>
         <span>asked {ago(card.at)}</span>
         <span className="flex-1" />
@@ -373,7 +478,9 @@ const CardView = observer(function CardView({ card, pos, left, focus, onToggle, 
         {blocked.length ? (
           blocked.map((b) => <IssueRef key={b.id} issue={b} />)
         ) : (
-          <span className="text-ink-3">{group ? (card.unblocks ? plural(card.unblocks, "issue") : "nothing waits on them") : "nothing waits on it"}</span>
+          <span className="text-ink-3">
+            {group ? (card.unblocks ? plural(card.unblocks, "issue") : "nothing waits on them") : "nothing waits on it"}
+          </span>
         )}
       </p>
       {relations.length > 0 && (
@@ -384,7 +491,12 @@ const CardView = observer(function CardView({ card, pos, left, focus, onToggle, 
           ))}
         </p>
       )}
-      <div className={cn("mt-5 grid items-start gap-8", group ? "grid-cols-[minmax(0,640px)]" : narrow ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_290px]")}>
+      <div
+        className={cn(
+          "mt-5 grid items-start gap-8",
+          group ? "grid-cols-[minmax(0,640px)]" : narrow ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_290px]",
+        )}
+      >
         <div>
           {group && <Members card={card} left={left} focus={focus} onToggle={onToggle} />}
           {card.kind === "handoff" && !group && m.criteria.length > 0 && <DoneWhen items={m.criteria} />}
@@ -403,7 +515,9 @@ const CardView = observer(function CardView({ card, pos, left, focus, onToggle, 
                 <span className="flex min-w-0 flex-col gap-[3px]">
                   <span className="text-[14px] leading-[1.3] font-semibold">{o.label}</span>
                   {o.detail && <span className="text-[12.5px] text-ink-3">{o.detail}</span>}
-                  {i === card.recommended && card.why && <span className="mt-[3px] text-[12.5px] leading-[1.45] text-ink-2">{card.why}</span>}
+                  {i === card.recommended && card.why && (
+                    <span className="mt-[3px] text-[12.5px] leading-[1.45] text-ink-2">{card.why}</span>
+                  )}
                 </span>
                 {i === card.recommended && (
                   <span className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-[11px] font-medium whitespace-nowrap text-ink-2">
@@ -413,7 +527,11 @@ const CardView = observer(function CardView({ card, pos, left, focus, onToggle, 
               </button>
             ))}
             {own === null ? (
-              <button type="button" onClick={() => (card.kind === "handoff" && !group ? onRead() : onOwn(""))} className="grid w-full cursor-pointer grid-cols-[22px_minmax(0,1fr)] items-start gap-3 rounded-[10px] py-2 pr-3.5 pl-3 text-left hover:bg-row-hover">
+              <button
+                type="button"
+                onClick={() => (card.kind === "handoff" && !group ? onRead() : onOwn(""))}
+                className="grid w-full cursor-pointer grid-cols-[22px_minmax(0,1fr)] items-start gap-3 rounded-[10px] py-2 pr-3.5 pl-3 text-left hover:bg-row-hover"
+              >
                 <Kbd className="mt-px justify-self-center">R</Kbd>
                 <span className="text-[13px] text-ink-2">{group ? "Answer them in your own words" : kind.own}</span>
               </button>
@@ -422,14 +540,20 @@ const CardView = observer(function CardView({ card, pos, left, focus, onToggle, 
             )}
           </div>
           {ruleOn && (
-            <label className={cn("mt-4 flex cursor-pointer items-start gap-3 rounded-[10px] bg-sidebar px-3.5 py-3", rule && "shadow-[inset_0_0_0_1px_var(--color-rule-strong)]")}>
+            <label
+              className={cn(
+                "mt-4 flex cursor-pointer items-start gap-3 rounded-[10px] bg-sidebar px-3.5 py-3",
+                rule && "shadow-[inset_0_0_0_1px_var(--color-rule-strong)]",
+              )}
+            >
               <Switch checked={rule} onCheckedChange={onRule} className="mt-0.5" />
               <span className="flex flex-col gap-0.5">
                 <span className="text-[13px] font-medium">
                   Answer the same way next time <Kbd className="ml-1">A</Kbd>
                 </span>
                 <span className="text-[12px] leading-[1.45] text-ink-3">
-                  In {projectOf(m)}, questions on “{m.topic}” get the answer you choose here from now on, when it is one of their options, without asking you. Saved with the answer; listed in Rules.
+                  In {projectOf(m)}, questions on “{m.topic}” get the answer you choose here from now on, when it is one
+                  of their options, without asking you. Saved with the answer; listed in Rules.
                 </span>
               </span>
             </label>
@@ -441,7 +565,19 @@ const CardView = observer(function CardView({ card, pos, left, focus, onToggle, 
   );
 });
 
-function OwnWords({ card, text, ownRef, onChange, onSend }: { card: Card; text: string; ownRef: CardProps["ownRef"]; onChange: (t: string | null) => void; onSend: (t: string) => void }) {
+function OwnWords({
+  card,
+  text,
+  ownRef,
+  onChange,
+  onSend,
+}: {
+  card: Card;
+  text: string;
+  ownRef: CardProps["ownRef"];
+  onChange: (t: string | null) => void;
+  onSend: (t: string) => void;
+}) {
   const send = () => text.trim() && onSend(text.trim());
   return (
     <div className="flex flex-col gap-2 rounded-[10px] bg-panel p-2.5 shadow-[inset_0_0_0_1px_var(--color-rule-strong)]">
@@ -450,7 +586,11 @@ function OwnWords({ card, text, ownRef, onChange, onSend }: { card: Card; text: 
         autoFocus
         value={text}
         aria-label="Your answer"
-        placeholder={card.kind === "close" ? "Why it should stay open" : `Your answer; posted as a comment on ${card.members.length > 1 ? "each issue" : keyOf(card.members[0]!)}`}
+        placeholder={
+          card.kind === "close"
+            ? "Why it should stay open"
+            : `Your answer; posted as a comment on ${card.members.length > 1 ? "each issue" : keyOf(card.members[0]!)}`
+        }
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -477,7 +617,17 @@ function OwnWords({ card, text, ownRef, onChange, onSend }: { card: Card; text: 
   );
 }
 
-function Members({ card, left, focus, onToggle }: { card: Card; left: ReadonlySet<string>; focus: number; onToggle: (id: string) => void }) {
+function Members({
+  card,
+  left,
+  focus,
+  onToggle,
+}: {
+  card: Card;
+  left: ReadonlySet<string>;
+  focus: number;
+  onToggle: (id: string) => void;
+}) {
   const checked = card.members.filter((m) => !left.has(m.id)).length;
   return (
     <div className="mb-3.5 flex flex-col gap-px">
@@ -485,7 +635,13 @@ function Members({ card, left, focus, onToggle }: { card: Card; left: ReadonlySe
         const on = !left.has(m.id);
         const issue = store.issues.get(m.issueId);
         return (
-          <label key={m.id} className={cn("grid h-9 cursor-pointer grid-cols-[16px_auto_minmax(0,1fr)] items-center gap-2.5 rounded-lg px-2.5 text-[13px] hover:bg-row-hover", i === focus && "bg-row-selected")}>
+          <label
+            key={m.id}
+            className={cn(
+              "grid h-9 cursor-pointer grid-cols-[16px_auto_minmax(0,1fr)] items-center gap-2.5 rounded-lg px-2.5 text-[13px] hover:bg-row-hover",
+              i === focus && "bg-row-selected",
+            )}
+          >
             <Checkbox checked={on} onCheckedChange={() => onToggle(m.id)} aria-label={`Answer ${keyOf(m)} too`} />
             <span className="font-mono text-id text-ink-2">{keyOf(m)}</span>
             <span className={cn("truncate", !on && "text-ink-3")}>{issue?.title ?? m.question}</span>
@@ -509,7 +665,9 @@ function DoneWhen({ items }: { items: string[] }) {
     <div className="mb-3.5 rounded-[10px] bg-panel px-3.5 pt-3 pb-2 shadow-[inset_0_0_0_1px_var(--color-rule-soft)]">
       <div className="mb-1.5 flex items-baseline gap-2.5">
         <span className="eyebrow">Done when</span>
-        <span className="text-[12px] text-ink-3">proposed; option {HANDOFF_OPTION + 1} writes it into the issue if it has none</span>
+        <span className="text-[12px] text-ink-3">
+          proposed; option {HANDOFF_OPTION + 1} writes it into the issue if it has none
+        </span>
       </div>
       {items.map((t, i) => (
         <div key={i} className="grid grid-cols-[18px_minmax(0,1fr)] gap-1.5 py-[5px] text-[13px] leading-[1.45]">
@@ -536,7 +694,7 @@ const IssueRef = observer(function IssueRef({ issue, rel }: { issue: Issue; rel?
 const Evidence = observer(function Evidence({ lines }: { lines: string[] }) {
   return (
     <aside className="flex flex-col gap-2 pt-0.5">
-      <div className="eyebrow mb-0.5">Evidence · {lines.length}</div>
+      <div className="mb-0.5 eyebrow">Evidence · {lines.length}</div>
       {lines.length === 0 && <p className="text-[12.5px] text-ink-3">The agent gave none.</p>}
       {lines.map((line, i) => {
         const e = evidenceOf(line);
@@ -545,12 +703,27 @@ const Evidence = observer(function Evidence({ lines }: { lines: string[] }) {
           e.t === "code"
             ? [<CodeIcon key="i" className="size-[13px]" />, e.text, ""]
             : e.t === "pr"
-              ? [<GitPullRequestIcon key="i" className="size-[13px]" />, e.text.split(" ")[0]!, e.text.split(" ").slice(1).join(" ")]
+              ? [
+                  <GitPullRequestIcon key="i" className="size-[13px]" />,
+                  e.text.split(" ")[0]!,
+                  e.text.split(" ").slice(1).join(" "),
+                ]
               : e.t === "issue"
-                ? [issue ? <IssueStateGlyph key="i" issue={issue} /> : <SealQuestionIcon key="i" className="size-[13px]" />, e.key, issue?.title ?? ""]
+                ? [
+                    issue ? (
+                      <IssueStateGlyph key="i" issue={issue} />
+                    ) : (
+                      <SealQuestionIcon key="i" className="size-[13px]" />
+                    ),
+                    e.key,
+                    issue?.title ?? "",
+                  ]
                 : [<DatabaseIcon key="i" className="size-[13px]" />, "", e.text];
         return (
-          <div key={i} className="grid grid-cols-[14px_auto_minmax(0,1fr)] items-baseline gap-x-[7px] rounded-[9px] bg-panel px-3 py-2.5 text-[12.5px] shadow-[inset_0_0_0_1px_var(--color-rule-soft)]">
+          <div
+            key={i}
+            className="grid grid-cols-[14px_auto_minmax(0,1fr)] items-baseline gap-x-[7px] rounded-[9px] bg-panel px-3 py-2.5 text-[12.5px] shadow-[inset_0_0_0_1px_var(--color-rule-soft)]"
+          >
             <span className="self-center text-ink-3">{icon}</span>
             <span className="font-mono text-[11.5px] font-medium text-ink">{head}</span>
             <span className="min-w-0 leading-[1.35] text-ink-2">{body}</span>
@@ -596,11 +769,18 @@ const Empty = observer(function Empty() {
   return (
     <div className="mx-auto mt-[70px] max-w-160">
       <h2 className="text-[22px] font-semibold tracking-[-0.01em]">Nothing waits for you</h2>
-      <p className="mt-2 text-[14px] text-ink-2">{s.decisions ? `You went through ${plural(s.decisions, "decision")}. Each answer is a comment the agent reads.` : "No agent has a question for you now."}</p>
+      <p className="mt-2 text-[14px] text-ink-2">
+        {s.decisions
+          ? `You went through ${plural(s.decisions, "decision")}. Each answer is a comment the agent reads.`
+          : "No agent has a question for you now."}
+      </p>
       {s.decisions > 0 && (
         <div className="mt-[26px] grid grid-cols-4 gap-2">
           {figures.map(([n, label]) => (
-            <div key={label} className="flex flex-col gap-1.5 rounded-[10px] bg-panel p-3.5 shadow-[inset_0_0_0_1px_var(--color-rule-soft)]">
+            <div
+              key={label}
+              className="flex flex-col gap-1.5 rounded-[10px] bg-panel p-3.5 shadow-[inset_0_0_0_1px_var(--color-rule-soft)]"
+            >
               <b className="font-mono text-[22px] leading-none font-medium">{n}</b>
               <span className="text-[12px] text-ink-3">{label}</span>
             </div>
@@ -633,7 +813,8 @@ const RulesButton = observer(function RulesButton({ ws }: { ws: string }) {
       <PopoverTrigger
         render={
           <Button variant="ghost" size="sm">
-            <SlidersHorizontalIcon /> Rules <span className="font-mono text-[11px] text-ink-3">{list?.length ?? ""}</span>
+            <SlidersHorizontalIcon /> Rules{" "}
+            <span className="font-mono text-[11px] text-ink-3">{list?.length ?? ""}</span>
           </Button>
         }
       />
@@ -644,7 +825,10 @@ const RulesButton = observer(function RulesButton({ ws }: { ws: string }) {
         ) : list === null ? (
           <p className="text-caption text-ink-3">Loading…</p>
         ) : list.length === 0 ? (
-          <p className="text-caption text-ink-3">None yet. “Answer the same way next time” on a question with a topic saves one; agents read them, and a question on the same topic in the project is answered by it.</p>
+          <p className="text-caption text-ink-3">
+            None yet. “Answer the same way next time” on a question with a topic saves one; agents read them, and a
+            question on the same topic in the project is answered by it.
+          </p>
         ) : (
           <ul className="flex max-h-80 flex-col gap-1 overflow-auto">
             {list.map((r) => (
@@ -653,7 +837,13 @@ const RulesButton = observer(function RulesButton({ ws }: { ws: string }) {
                   In {r.project}, {ruleLine(r.topic, r.answer)}
                 </span>
                 {r.mine && (
-                  <Button variant="ghost" size="icon-sm" aria-label="Remove the rule" title="Remove" onClick={() => rules.remove(ws, r.id).catch((e: unknown) => notice.show(errorText(e)))}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Remove the rule"
+                    title="Remove"
+                    onClick={() => rules.remove(ws, r.id).catch((e: unknown) => notice.show(errorText(e)))}
+                  >
                     <XIcon />
                   </Button>
                 )}

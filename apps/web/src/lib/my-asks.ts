@@ -9,4 +9,6 @@ import { currentWs, store } from "../store.ts";
 export const myAsks = computed<WorkItem[]>(() => collect(currentWs(), store, Date.now()).filter(asksViewer));
 
 /** What Triage lists in the open workspace: proposals and the reviews of what agents made. */
-export const myTriage = computed<WorkItem[]>(() => collect(currentWs(), store, Date.now(), { others: true }).filter((x) => forTriage(x, store.me?.id)));
+export const myTriage = computed<WorkItem[]>(() =>
+  collect(currentWs(), store, Date.now(), { others: true }).filter((x) => forTriage(x, store.me?.id)),
+);

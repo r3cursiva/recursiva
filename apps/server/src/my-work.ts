@@ -31,4 +31,5 @@ function source(userId: string, w: WorkIn, issues: readonly Issue[]): WorkSource
 }
 
 /** The person's My work in the workspace, unsorted; `issues` are its live ones. */
-export const workIn = (userId: string, w: WorkIn, issues: readonly Issue[], now: number): WorkItem[] => collect(w.slug, source(userId, w, issues), now, { others: true });
+export const workIn = (userId: string, w: WorkIn, issues: readonly Issue[], now: number): WorkItem[] =>
+  collect(w.slug, source(userId, w, issues), now, { others: true });

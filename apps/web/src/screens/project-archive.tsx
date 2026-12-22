@@ -39,7 +39,9 @@ export const ProjectArchive = observer(function ProjectArchive({ ws, project }: 
         </p>
       </div>
       {issues.length === 0 ? (
-        <div className="px-6 py-4 text-ink-3 max-md:px-4">{shelf === "archived" ? "Nothing archived." : "The trash is empty."}</div>
+        <div className="px-6 py-4 text-ink-3 max-md:px-4">
+          {shelf === "archived" ? "Nothing archived." : "The trash is empty."}
+        </div>
       ) : (
         <ul className="m-0 list-none border-t p-0">
           {issues.map((i) => (
@@ -62,7 +64,10 @@ const ShelvedRow = observer(function ShelvedRow({ issue, at }: { issue: Issue; a
     <li data-issue={issue.id} onContextMenu={onRowMenu} className="border-b border-rule-soft">
       <div className="group/row flex h-9 items-center gap-2.5 px-6 hover:bg-row-hover max-md:h-auto max-md:min-h-14 max-md:py-2 max-md:pr-2 max-md:pl-4 max-md:select-none">
         {state && <StateGlyph state={state} />}
-        <Link href={href} className="flex min-w-0 flex-1 items-center gap-2.5 outline-none focus-visible:underline max-md:flex-col max-md:items-start max-md:gap-0.5">
+        <Link
+          href={href}
+          className="flex min-w-0 flex-1 items-center gap-2.5 outline-none focus-visible:underline max-md:flex-col max-md:items-start max-md:gap-0.5"
+        >
           <span className="shrink-0 font-mono text-caption text-ink-3 max-md:order-1 max-md:text-id">{key}</span>
           <span className="truncate max-md:w-full max-md:text-[15px]">{issue.title}</span>
         </Link>
@@ -75,7 +80,9 @@ const ShelvedRow = observer(function ShelvedRow({ issue, at }: { issue: Issue; a
             Restore
           </Button>
         )}
-        {purgeable && <DeleteButton name={key} hint="Delete permanently" open={purging} onToggle={() => setPurging(!purging)} />}
+        {purgeable && (
+          <DeleteButton name={key} hint="Delete permanently" open={purging} onToggle={() => setPurging(!purging)} />
+        )}
         <RowMenuButton />
       </div>
       {purging && (

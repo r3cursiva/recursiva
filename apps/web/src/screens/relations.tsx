@@ -2,7 +2,12 @@
 // list as on the IssuePage artboard: each row says its kind in a column of its own. "+" picks the kind, then any issue of the workspace; picking one that is already related changes the kind (a
 // pair has one relation). The store writes each kind on the end that stores it (sync/src/client.ts, addRelation).
 import type { Issue, RelationType } from "@rsva/schema/models";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@rsva/ui/components/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@rsva/ui/components/dropdown-menu";
 import { observer } from "mobx-react-lite";
 import { useRef, useState, type ReactElement, type RefObject } from "react";
 import { store } from "../store.ts";
@@ -22,7 +27,17 @@ export const KINDS: readonly RelationKind[] = [
 ];
 
 /** Picks the other issue of a relation of `kind`. */
-export function RelationPicker({ issue, kind, anchor, onClose }: { issue: Issue; kind: RelationKind; anchor: RefObject<HTMLElement | null>; onClose: () => void }) {
+export function RelationPicker({
+  issue,
+  kind,
+  anchor,
+  onClose,
+}: {
+  issue: Issue;
+  kind: RelationKind;
+  anchor: RefObject<HTMLElement | null>;
+  onClose: () => void;
+}) {
   return (
     <IssuePicker
       open
@@ -41,7 +56,15 @@ export function RelationPicker({ issue, kind, anchor, onClose }: { issue: Issue;
 }
 
 /** The kinds under `trigger`, wherever that stands; the picker opens at it. */
-export function AddRelation({ issue, trigger, align }: { issue: Issue; trigger: ReactElement; align: "start" | "end" }) {
+export function AddRelation({
+  issue,
+  trigger,
+  align,
+}: {
+  issue: Issue;
+  trigger: ReactElement;
+  align: "start" | "end";
+}) {
   const [kind, setKind] = useState<RelationKind | null>(null);
   const anchor = useRef<HTMLButtonElement>(null);
   return (
@@ -63,9 +86,19 @@ export function AddRelation({ issue, trigger, align }: { issue: Issue; trigger: 
 
 export const Relations = observer(function Relations({ issue }: { issue: Issue }) {
   const r = store.relationsOf(issue.id);
-  const rows = KINDS.flatMap((k) => (k.type === "duplicateOf" ? (r.duplicateOf ? [r.duplicateOf] : []) : r[k.type]).map((other) => ({ kind: k, other })));
+  const rows = KINDS.flatMap((k) =>
+    (k.type === "duplicateOf" ? (r.duplicateOf ? [r.duplicateOf] : []) : r[k.type]).map((other) => ({
+      kind: k,
+      other,
+    })),
+  );
   return (
-    <PanelSection label="Relations" noPhoneHeader empty={rows.length === 0} action={<AddRelation issue={issue} align="end" trigger={<PanelPlus label="Add relation" />} />}>
+    <PanelSection
+      label="Relations"
+      noPhoneHeader
+      empty={rows.length === 0}
+      action={<AddRelation issue={issue} align="end" trigger={<PanelPlus label="Add relation" />} />}
+    >
       {rows.length > 0 && (
         <PanelList>
           {rows.map(({ kind, other }) => (
@@ -76,7 +109,9 @@ export const Relations = observer(function Relations({ issue }: { issue: Issue }
               removeLabel={(key) => `Remove the relation with ${key}`}
               onRemove={() => {
                 store.removeRelation(issue.id, other.id);
-                notice.show(`Relation with ${store.issueKey(other)} removed`, () => store.addRelation(issue.id, kind.type, other.id));
+                notice.show(`Relation with ${store.issueKey(other)} removed`, () =>
+                  store.addRelation(issue.id, kind.type, other.id),
+                );
               }}
             />
           ))}

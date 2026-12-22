@@ -12,7 +12,16 @@ import { XIcon } from "@phosphor-icons/react";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState } from "react";
 import { account } from "../account.ts";
-import { closedYear, YEAR_WEEKS, YEAR_WHO, yearBegan, yearDays, yearStep, type YearCell, type YearWho } from "../lib/closed-year.ts";
+import {
+  closedYear,
+  YEAR_WEEKS,
+  YEAR_WHO,
+  yearBegan,
+  yearDays,
+  yearStep,
+  type YearCell,
+  type YearWho,
+} from "../lib/closed-year.ts";
 import { openAsList, runWidget } from "../lib/home.ts";
 import { closed } from "../lib/my-work-home.ts";
 import { useNow } from "../lib/time.ts";
@@ -47,7 +56,8 @@ const COLUMNS = { gridTemplateColumns: `26px repeat(${YEAR_WEEKS}, minmax(0, 1fr
 const DAY_ROWS = 6;
 
 /** The cell an event came from, by its place in the year. */
-const cellOf = (target: EventTarget, fallback: number): number => Number((target as HTMLElement).dataset["cell"] ?? fallback);
+const cellOf = (target: EventTarget, fallback: number): number =>
+  Number((target as HTMLElement).dataset["cell"] ?? fallback);
 
 const dayQuery = (day: string, who: YearWho) => `group:completed closed:${day}${WHO_QUERY[who]}`;
 
@@ -60,7 +70,10 @@ export const YearBody = observer(function YearBody({ ws, project }: { ws: string
   const [day, setDay] = useState<string | null>(null);
   const weekStart = account.settings.weekStart;
   const source = { issues: { values: () => store.issuesOf(project.id) }, states: store.states };
-  const began = yearBegan(project.createdAt, store.issuesOf(project.id).map((i) => i.completedAt));
+  const began = yearBegan(
+    project.createdAt,
+    store.issuesOf(project.id).map((i) => i.completedAt),
+  );
   const days = closed([[ws, source]], () => true, now, null, yearDays(localToday(), weekStart)).days;
   // The switch means something only when both kinds of closer are there; otherwise "All" is the only view worth showing.
   const mixed = days.some((d) => d.people > 0) && days.some((d) => d.agents > 0);
@@ -80,13 +93,29 @@ export const YearBody = observer(function YearBody({ ws, project }: { ws: string
   return (
     <div className="px-2 pb-1">
       <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <span className={cn(meta, "whitespace-nowrap")}>{who === "all" ? `${year.total} closed${year.agents ? ` · ${share}% by agents` : ""}` : `${year.total} closed by ${who}`}</span>
+        <span className={cn(meta, "whitespace-nowrap")}>
+          {who === "all"
+            ? `${year.total} closed${year.agents ? ` · ${share}% by agents` : ""}`
+            : `${year.total} closed by ${who}`}
+        </span>
         <span className="flex-1" />
-        {mixed && <Segmented label="Closed by" variant="quiet" value={who} onChange={setWho} options={YEAR_WHO.map((v) => ({ value: v, label: WHO_NAMES[v] }))} />}
+        {mixed && (
+          <Segmented
+            label="Closed by"
+            variant="quiet"
+            value={who}
+            onChange={setWho}
+            options={YEAR_WHO.map((v) => ({ value: v, label: WHO_NAMES[v] }))}
+          />
+        )}
       </div>
       <div ref={scroll} className="overflow-x-auto pb-1">
         <div className="flex min-w-[560px] flex-col gap-1.5 p-[3px] max-md:min-w-[760px]">
-          <div aria-hidden className="grid h-3 gap-x-[2.5px] font-mono text-[10.5px] leading-none whitespace-nowrap text-ink-3" style={COLUMNS}>
+          <div
+            aria-hidden
+            className="grid h-3 gap-x-[2.5px] font-mono text-[10.5px] leading-none whitespace-nowrap text-ink-3"
+            style={COLUMNS}
+          >
             {year.months.map((m) => (
               <span key={m.day} style={{ gridColumn: m.week + 2 }}>
                 {MONTH.format(utc(m.day))}
@@ -110,14 +139,21 @@ export const YearBody = observer(function YearBody({ ws, project }: { ws: string
             {WEEKDAYS.map((_, row) => {
               const weekday = (weekStart + row) % 7;
               return (
-                <span key={row} aria-hidden className="flex items-center font-mono text-[9.5px] leading-none text-ink-3">
+                <span
+                  key={row}
+                  aria-hidden
+                  className="flex items-center font-mono text-[9.5px] leading-none text-ink-3"
+                >
                   {weekday % 2 === 1 && WEEKDAYS[weekday]}
                 </span>
               );
             })}
             {year.cells.map((c, k) => {
               // No day of the project's: a place kept in the grid, with nothing to read or to open.
-              if (c.before) return <i key={c.day} aria-hidden className={cn(CELL, "shadow-[inset_0_0_0_1px_var(--color-rule-soft)]")} />;
+              if (c.before)
+                return (
+                  <i key={c.day} aria-hidden className={cn(CELL, "shadow-[inset_0_0_0_1px_var(--color-rule-soft)]")} />
+                );
               const label = `${DAY.format(utc(c.day))} · ${c.n} closed`;
               return (
                 <button
@@ -145,9 +181,11 @@ export const YearBody = observer(function YearBody({ ws, project }: { ws: string
           {!year.total && "Nothing closed in these twelve months."}
           {year.since && `Since ${SHORT.format(utc(year.since))}`}
           {year.since && (year.pause || year.busiest) && " · "}
-          {year.pause && `Longest pause ${plural(year.pause.days, "day")}, ${SHORT.format(utc(year.pause.from))} – ${SHORT.format(utc(year.pause.to))}`}
+          {year.pause &&
+            `Longest pause ${plural(year.pause.days, "day")}, ${SHORT.format(utc(year.pause.from))} – ${SHORT.format(utc(year.pause.to))}`}
           {year.pause && year.busiest && " · "}
-          {year.busiest && `${year.pause || year.since ? "busiest" : "Busiest"} week ${SHORT.format(utc(year.busiest.from))}, ${year.busiest.n} closed`}
+          {year.busiest &&
+            `${year.pause || year.since ? "busiest" : "Busiest"} week ${SHORT.format(utc(year.busiest.from))}, ${year.busiest.n} closed`}
         </span>
         <span aria-hidden className="ml-auto inline-flex items-center gap-[3px] text-[11.5px] whitespace-nowrap">
           <span className="mr-[5px]">Less</span>
@@ -163,9 +201,23 @@ export const YearBody = observer(function YearBody({ ws, project }: { ws: string
 });
 
 /** The issues closed on a day, in the order they were closed, and the query that opens them as the project's list. */
-const DayIssues = observer(function DayIssues({ ws, project, day, who, onClose }: { ws: string; project: Project; day: string; who: YearWho; onClose: () => void }) {
+const DayIssues = observer(function DayIssues({
+  ws,
+  project,
+  day,
+  who,
+  onClose,
+}: {
+  ws: string;
+  project: Project;
+  day: string;
+  who: YearWho;
+  onClose: () => void;
+}) {
   const query = dayQuery(day, who);
-  const rows = runWidget(project.id, query).rows.toSorted((a, b) => (a.completedAt ?? "").localeCompare(b.completedAt ?? ""));
+  const rows = runWidget(project.id, query).rows.toSorted((a, b) =>
+    (a.completedAt ?? "").localeCompare(b.completedAt ?? ""),
+  );
   const list = shown(rows, DAY_ROWS);
   const open = () => openAsList(ws, project, query);
   return (
@@ -176,7 +228,14 @@ const DayIssues = observer(function DayIssues({ ws, project, day, who, onClose }
         <span className="flex-1" />
         <code className="font-mono text-[11.5px] text-ink-2 max-md:hidden">{query}</code>
         {/* On a phone the button takes a line of its own, under the day and the cross. */}
-        <Button type="button" variant="outline" size="sm" disabled={!rows.length} onClick={open} className="max-md:order-last max-md:mt-1">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!rows.length}
+          onClick={open}
+          className="max-md:order-last max-md:mt-1"
+        >
           Open as a list
         </Button>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Close the day" onClick={onClose}>

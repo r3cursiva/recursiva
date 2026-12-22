@@ -23,7 +23,12 @@ import { pinRef } from "@rsva/protocol";
 import { TITLE_MAX, cleanName, isLiveIssue, type Issue, type Project } from "@rsva/schema/models";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator } from "@rsva/ui/components/breadcrumb";
 import { Button } from "@rsva/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@rsva/ui/components/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@rsva/ui/components/dropdown-menu";
 import { Kbd, KeyHint } from "@rsva/ui/components/kbd";
 import { Skeleton } from "@rsva/ui/components/skeleton";
 import { Textarea } from "@rsva/ui/components/textarea";
@@ -40,10 +45,29 @@ import { CopyKeyButton } from "./copy-key-button.tsx";
 import { FavoriteButton } from "./favorite-button.tsx";
 import { GithubPanel } from "./github-panel.tsx";
 import { FeedFailed, IssueActivity, IssueReactions, type FeedFocus } from "./issue-activity.tsx";
-import { canRestore, copyBranchHint, copyIssueBranch, copyIssueLink, issueBranch, issuePath, liveParent, restoreIssue } from "./issue-actions.ts";
+import {
+  canRestore,
+  copyBranchHint,
+  copyIssueBranch,
+  copyIssueLink,
+  issueBranch,
+  issuePath,
+  liveParent,
+  restoreIssue,
+} from "./issue-actions.ts";
 import { stepSelection, walkOrder } from "./issue-list.tsx";
 import { IssueMenuItems } from "./issue-menu.tsx";
-import { AssigneesProperty, CycleProperty, DateProperty, DelegateChip, LabelsProperty, ParentProperty, PriorityProperty, PropertyChips, StateProperty } from "./issue-properties.tsx";
+import {
+  AssigneesProperty,
+  CycleProperty,
+  DateProperty,
+  DelegateChip,
+  LabelsProperty,
+  ParentProperty,
+  PriorityProperty,
+  PropertyChips,
+  StateProperty,
+} from "./issue-properties.tsx";
 import { ignoredKey, listView } from "./list-view.ts";
 import { normKey } from "../lib/step-keys.ts";
 import { paneKeys, useWindowKeys } from "./list-keys.ts";
@@ -58,7 +82,15 @@ import { useWalkAhead } from "./walk.ts";
 import { Link } from "../link.tsx";
 
 /** The issue's own page: the pane on the whole width, Esc back to where it was opened from. */
-export const IssuePage = observer(function IssuePage({ ws, project, issue }: { ws: string; project: Project; issue: Issue }) {
+export const IssuePage = observer(function IssuePage({
+  ws,
+  project,
+  issue,
+}: {
+  ws: string;
+  project: Project;
+  issue: Issue;
+}) {
   const go = (next: Issue) => router.replace(paths.browse(ws, store.issueKey(next)));
   // Opened with ⤢ from the project's list: J/K walk that list, page to page, without filling the history.
   const listed = router.from === project.key;
@@ -101,7 +133,9 @@ export const IssuePage = observer(function IssuePage({ ws, project, issue }: { w
         issue={issue}
         onStep={step}
         onClose={close}
-        position={reviews && <PositionText at={at} of={reviews.length} title="Position among the reviews waiting on you" />}
+        position={
+          reviews && <PositionText at={at} of={reviews.length} title="Position among the reviews waiting on you" />
+        }
         onReviewed={decided}
       />
     </div>
@@ -126,7 +160,8 @@ function useNarrowPane(watch: boolean) {
   useLayoutEffect(() => {
     const pane = ref.current;
     if (!watch || !pane) return;
-    const measure = () => setNarrow(pane.clientWidth < COLUMN_FITS + (parseFloat(getComputedStyle(pane).columnGap) || 0));
+    const measure = () =>
+      setNarrow(pane.clientWidth < COLUMN_FITS + (parseFloat(getComputedStyle(pane).columnGap) || 0));
     measure();
     const resized = new ResizeObserver(measure);
     resized.observe(pane);
@@ -142,7 +177,9 @@ function useDocked(bar: HTMLElement | null) {
     if (!bar) return;
     const root = document.documentElement;
     const tabbar = document.querySelector<HTMLElement>("[data-tabbar]");
-    const resized = new ResizeObserver(() => root.style.setProperty("--docked", `${bar.offsetHeight + (tabbar?.offsetHeight ?? 0)}px`));
+    const resized = new ResizeObserver(() =>
+      root.style.setProperty("--docked", `${bar.offsetHeight + (tabbar?.offsetHeight ?? 0)}px`),
+    );
     resized.observe(bar);
     if (tabbar) resized.observe(tabbar);
     return () => {
@@ -222,9 +259,20 @@ export const IssueDetail = observer(function IssueDetail({
     >
       <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", pane && "pane")}>
         {/* One Tab stop, ← → through the crumbs and buttons. */}
-        <header role="toolbar" aria-label="Issue" data-roving="row" className="flex h-(--topbar) shrink-0 items-center gap-2 border-b pr-3 pl-2 max-md:h-13 max-md:gap-0 max-md:pr-1 max-md:pl-1 md:pl-5">
+        <header
+          role="toolbar"
+          aria-label="Issue"
+          data-roving="row"
+          className="flex h-(--topbar) shrink-0 items-center gap-2 border-b pr-3 pl-2 md:pl-5 max-md:h-13 max-md:gap-0 max-md:pr-1 max-md:pl-1"
+        >
           {/* A phone's back button names where it leads, as in the IssuePhone artboard. */}
-          <Button variant="ghost" size="icon" aria-label={`Back to ${back}`} className="max-w-[38%] justify-start gap-0.5 px-1.5 text-[15px] font-normal max-md:w-auto md:hidden" onClick={onClose}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Back to ${back}`}
+            className="max-w-[38%] justify-start gap-0.5 px-1.5 text-[15px] font-normal md:hidden max-md:w-auto"
+            onClick={onClose}
+          >
             <CaretLeftIcon />
             <span className="truncate">{back}</span>
           </Button>
@@ -234,7 +282,10 @@ export const IssueDetail = observer(function IssueDetail({
               <ParentCrumb issue={issue} />
               <BreadcrumbSeparator className="text-rule-strong max-md:hidden" />
               <BreadcrumbItem className="shrink-0 max-md:flex-1 max-md:justify-center">
-                <CopyKeyButton issue={issue} className="text-ink max-md:mx-0 max-md:text-[12.5px] max-md:font-normal max-md:text-ink-3" />
+                <CopyKeyButton
+                  issue={issue}
+                  className="text-ink max-md:mx-0 max-md:text-[12.5px] max-md:font-normal max-md:text-ink-3"
+                />
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
@@ -342,7 +393,7 @@ export const IssueDetail = observer(function IssueDetail({
                 <Title issue={issue} />
                 {chips && <PropertyChips issue={issue} />}
               </div>
-              <div className="rich-description max-md:order-3 max-md:px-4 max-md:pt-3 md:contents">
+              <div className="rich-description md:contents max-md:order-3 max-md:px-4 max-md:pt-3">
                 <Description issue={issue} />
                 <IssueReactions issueId={issue.id} />
               </div>
@@ -360,7 +411,13 @@ export const IssueDetail = observer(function IssueDetail({
             )}
             <div className="mx-auto flex w-full max-w-[824px] flex-col gap-7 px-8 pt-[18px] pb-10 max-md:order-4 max-md:min-w-0 max-md:gap-6 max-md:px-4 max-md:pt-6 max-md:pb-5">
               <IssueBlocks issue={issue} />
-              <IssueActivity issue={issue} composer={!deleted} bar={commentBar} focus={notification?.focus} highlight={notification?.highlight} />
+              <IssueActivity
+                issue={issue}
+                composer={!deleted}
+                bar={commentBar}
+                focus={notification?.focus}
+                highlight={notification?.highlight}
+              />
             </div>
           </div>
         </div>
@@ -371,7 +428,13 @@ export const IssueDetail = observer(function IssueDetail({
           <header className="flex h-(--topbar) shrink-0 items-center border-b pr-3 pl-4">
             <span className="eyebrow">Properties</span>
             <Hint label="Hide properties">
-              <Button variant="ghost" size="icon" aria-label="Hide properties" className="ml-auto" onClick={() => hide(true)}>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Hide properties"
+                className="ml-auto"
+                onClick={() => hide(true)}
+              >
                 <SidebarSimpleIcon className="-scale-x-100" />
               </Button>
             </Hint>
@@ -391,7 +454,11 @@ export const IssueDetail = observer(function IssueDetail({
  */
 const IssueProperties = observer(function IssueProperties({ issue }: { issue: Issue }) {
   return (
-    <dl data-roving="column" data-region-entry className="m-0 grid grid-cols-[92px_minmax(0,1fr)] max-md:no-scrollbar max-md:flex max-md:gap-1.5 max-md:overflow-x-auto max-md:px-4 max-md:pt-3 max-md:pb-0.5">
+    <dl
+      data-roving="column"
+      data-region-entry
+      className="m-0 grid grid-cols-[92px_minmax(0,1fr)] max-md:no-scrollbar max-md:flex max-md:gap-1.5 max-md:overflow-x-auto max-md:px-4 max-md:pt-3 max-md:pb-0.5"
+    >
       <Property label="State" shortcut="S" order="max-md:order-1">
         <StateProperty issue={issue} />
       </Property>
@@ -433,11 +500,24 @@ const CopyBranchButton = observer(function CopyBranchButton({ issue }: { issue: 
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger
-          render={<Button variant="ghost" size="icon" aria-label={`Copy branch name (${copyBranchHint})`} disabled={issue.number === 0} className="max-md:size-11" onClick={() => copyIssueBranch(issue)} />}
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Copy branch name (${copyBranchHint})`}
+              disabled={issue.number === 0}
+              className="max-md:size-11"
+              onClick={() => copyIssueBranch(issue)}
+            />
+          }
         >
           <GitBranchIcon />
         </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={8} className="flex-col items-stretch gap-[3px] px-2.5 pt-[7px] pb-2 pointer-coarse:hidden has-data-[slot=kbd]:pr-2.5">
+        <TooltipContent
+          side="bottom"
+          sideOffset={8}
+          className="flex-col items-stretch gap-[3px] px-2.5 pt-[7px] pb-2 has-data-[slot=kbd]:pr-2.5 pointer-coarse:hidden"
+        >
           <span className="flex items-center gap-2.5 text-[12.5px] font-semibold">
             Copy branch name
             <Kbd inverse className="ml-auto">
@@ -456,7 +536,10 @@ const Shelved = observer(function Shelved({ issue }: { issue: Issue }) {
   if (!issue.archivedAt && !issue.deletedAt) return null;
   const deleted = !!issue.deletedAt;
   return (
-    <div role="status" className="mx-8 mt-5 flex items-center gap-2 rounded-md border border-rule bg-row-hover px-3 py-2 text-caption max-md:mx-5">
+    <div
+      role="status"
+      className="mx-8 mt-5 flex items-center gap-2 rounded-md border border-rule bg-row-hover px-3 py-2 text-caption max-md:mx-5"
+    >
       {deleted ? <TrashIcon className="size-4 text-ink-3" /> : <ArchiveIcon className="size-4 text-ink-3" />}
       {deleted ? "This issue is in the trash." : "This issue is archived."}
       {canRestore(issue) && (
@@ -470,14 +553,21 @@ const Shelved = observer(function Shelved({ issue }: { issue: Issue }) {
 
 /** The system's share sheet where there is one (phones), else the link is copied. */
 function shareIssue(issue: Issue, path: string): void {
-  if (isTouch() && navigator.share) void navigator.share({ title: issue.title, url: new URL(path, location.origin).href }).catch(() => {});
+  if (isTouch() && navigator.share)
+    void navigator.share({ title: issue.title, url: new URL(path, location.origin).href }).catch(() => {});
   else copyIssueLink(issue);
 }
 
 /** "3 / 49": where the issue is in the list's order; a dash when the filter hides it. */
 const Position = observer(function Position({ project, issue }: { project: Project; issue: Issue }) {
   const rows = walkOrder(project, issue.id);
-  return <PositionText at={rows.indexOf(issue)} of={rows.length} title={`Position in the ${shownList(project.id).layout === "board" ? "column" : "list"}`} />;
+  return (
+    <PositionText
+      at={rows.indexOf(issue)}
+      of={rows.length}
+      title={`Position in the ${shownList(project.id).layout === "board" ? "column" : "list"}`}
+    />
+  );
 });
 
 /** "3 / 49"; a dash for an issue that is not among them. */
@@ -488,14 +578,34 @@ const PositionText = ({ at, of, title }: { at: number; of: number; title: string
 );
 
 /** A ledger property line: the label in ink-3, the value as a quiet button, a soft rule under both. `order`: its place among a phone's chips. */
-function Property({ label, shortcut, order, children }: { label: string; shortcut?: string; order?: string; children: ReactNode }) {
+function Property({
+  label,
+  shortcut,
+  order,
+  children,
+}: {
+  label: string;
+  shortcut?: string;
+  order?: string;
+  children: ReactNode;
+}) {
   return (
     <>
-      <dt className="border-b border-rule-soft py-1 text-caption text-ink-3 max-md:sr-only" title={shortcut && `${label} (${shortcut})`}>
+      <dt
+        className="border-b border-rule-soft py-1 text-caption text-ink-3 max-md:sr-only"
+        title={shortcut && `${label} (${shortcut})`}
+      >
         {/* As high as a value's first line: a row of wrapped labels keeps its caption at the top. */}
         <span className="flex h-6 items-center">{label}</span>
       </dt>
-      <dd className={cn("m-0 flex min-w-0 items-center border-b border-rule-soft py-1 max-md:shrink-0 max-md:border-0 max-md:p-0", order)}>{children}</dd>
+      <dd
+        className={cn(
+          "m-0 flex min-w-0 items-center border-b border-rule-soft py-1 max-md:shrink-0 max-md:border-0 max-md:p-0",
+          order,
+        )}
+      >
+        {children}
+      </dd>
     </>
   );
 }
@@ -506,7 +616,10 @@ const ParentLine = observer(function ParentLine({ issue }: { issue: Issue }) {
   if (!parent) return null;
   const href = issuePath(parent);
   return (
-    <Link href={href} className="-mt-[7px] mb-[5px] flex w-fit items-center gap-1.5 py-[7px] text-[12.5px] text-ink-3 md:hidden">
+    <Link
+      href={href}
+      className="-mt-[7px] mb-[5px] flex w-fit items-center gap-1.5 py-[7px] text-[12.5px] text-ink-3 md:hidden"
+    >
       <TreeStructureIcon className="size-[13px]" />
       Sub-issue of <span className="font-mono text-[11.5px]">{store.issueKey(parent)}</span>
     </Link>
@@ -539,7 +652,7 @@ const Title = observer(function Title({ issue }: { issue: Issue }) {
           e.currentTarget.blur();
         }
       }}
-      className="-mx-2 min-h-0 border-transparent bg-transparent px-2 py-1 transition-none text-[22px] leading-[1.25] font-semibold tracking-[-0.02em] hover:bg-row-hover focus-visible:border-transparent focus-visible:bg-row-hover focus-visible:ring-0 max-md:px-2 md:text-[22px] dark:bg-transparent"
+      className="-mx-2 min-h-0 border-transparent bg-transparent px-2 py-1 text-[22px] leading-[1.25] font-semibold tracking-[-0.02em] transition-none hover:bg-row-hover focus-visible:border-transparent focus-visible:bg-row-hover focus-visible:ring-0 md:text-[22px] dark:bg-transparent max-md:px-2"
     />
   );
 });

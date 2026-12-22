@@ -6,23 +6,25 @@
 //
 // Soft-deleted rows are read on purpose (map.ts filters them): the tests exercise exactly that filtering, and a deleted
 // top comment is needed as the tombstone of its live replies.
-import postgres from "postgres";
+import { SQL } from "bun";
 import type { PlaneRows } from "./map.ts";
 
-export function connect(url: string): postgres.Sql {
-  return postgres(url, {
+export function connect(url: string): SQL {
+  return new SQL({
+    url,
     max: 1,
-    onnotice: () => {},
     connection: { default_transaction_read_only: true, application_name: "rsva-plane-db-export", TimeZone: "UTC" },
   });
 }
 
 /** Dates as YYYY-MM-DD and timestamps as ISO strings, whatever the driver returns. */
 function plain<T>(rows: readonly Record<string, unknown>[]): T[] {
-  return rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v])) as T);
+  return rows.map(
+    (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v])) as T,
+  );
 }
 
-export async function readWorkspace(sql: postgres.Sql, slug: string): Promise<PlaneRows> {
+export async function readWorkspace(sql: SQL, slug: string): Promise<PlaneRows> {
   return sql.begin("isolation level repeatable read read only", async (tx) => {
     const [ws] = await tx`
       select id, slug, name, owner_id as "ownerId" from workspaces where slug = ${slug} and deleted_at is null`;
@@ -93,7 +95,10 @@ export async function readWorkspace(sql: postgres.Sql, slug: string): Promise<Pl
         coalesce(deleted_at, case when is_deleted then updated_at end) as "deletedAt"
       from file_assets where workspace_id = ${w} and is_uploaded`);
     // The fork's GitHub tables (Plane CE has none): pull requests and direct commits that name an issue.
-    const [{ fork }] = (await tx`select to_regclass('lsrd_github_pull_request_issues') is not null as fork`) as unknown as [{ fork: boolean }];
+    const [{ fork }] =
+      (await tx`select to_regclass('lsrd_github_pull_request_issues') is not null as fork`) as unknown as [
+        { fork: boolean },
+      ];
     const githubLinks = fork
       ? await q<PlaneRows["links"][number]>(tx`
           select l.id, l.issue_id as "issueId", pr.url, nullif(pr.title, '') as title, null::uuid as "createdById", l.created_at as "createdAt",
@@ -121,9 +126,27 @@ export async function readWorkspace(sql: postgres.Sql, slug: string): Promise<Pl
       from users where id = any(${[...ids]}::uuid[]) order by date_joined`);
 
     return {
-      workspace: { id: w, slug: ws.slug as string, name: ws.name as string, ownerId: (ws.ownerId as string | null) ?? null },
-      users, members, projects, states, labels, issues, assignees, issueLabels, comments, reactions, archiveEvents,
-      relations, links: [...issueLinks, ...githubLinks], subscriptions, assets,
+      workspace: {
+        id: w,
+        slug: ws.slug as string,
+        name: ws.name as string,
+        ownerId: (ws.ownerId as string | null) ?? null,
+      },
+      users,
+      members,
+      projects,
+      states,
+      labels,
+      issues,
+      assignees,
+      issueLabels,
+      comments,
+      reactions,
+      archiveEvents,
+      relations,
+      links: [...issueLinks, ...githubLinks],
+      subscriptions,
+      assets,
     };
   });
 }
@@ -132,8 +155,10 @@ export async function readWorkspace(sql: postgres.Sql, slug: string): Promise<Pl
  * What the bundle format has no place for yet, counted (live rows of live issues only). The connector reports it; the
  * research note proposes the models.
  */
-export async function notMigrated(sql: postgres.Sql, slug: string): Promise<Record<string, number | string>> {
-  const [r] = await sql.begin("isolation level repeatable read read only", (tx) => tx`
+export async function notMigrated(sql: SQL, slug: string): Promise<Record<string, number | string>> {
+  const [r] = await sql.begin(
+    "isolation level repeatable read read only",
+    (tx) => tx`
     with ws as (select id from workspaces where slug = ${slug} and deleted_at is null),
     li as (select id from issues where workspace_id = (select id from ws) and deleted_at is null and not coalesce(is_draft, false))
     select
@@ -163,6 +188,7 @@ export async function notMigrated(sql: postgres.Sql, slug: string): Promise<Reco
       (select count(*) from project_members m join projects p on p.id = m.project_id
          where m.workspace_id = (select id from ws) and m.deleted_at is null and m.is_active and p.deleted_at is null)::int as "projectMembers",
       (select count(*) from issue_votes v where v.issue_id in (select id from li) and v.deleted_at is null)::int as votes
-  `);
+  `,
+  );
   return r as Record<string, number | string>;
 }

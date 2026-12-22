@@ -25,11 +25,26 @@ const CHIP =
   "h-6 min-w-0 rounded-full border border-control-border bg-panel px-2 text-[12px]/[1.4] font-normal whitespace-normal text-ink-2 max-md:h-9 max-md:px-3.5 max-md:text-[13px] transition-colors duration-120 hover:border-rule-strong hover:bg-panel hover:text-ink focus-visible:border-control-border focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-inverse aria-pressed:bg-inverse aria-pressed:text-inverse-ink";
 
 /** A single choice: rows with a check, like Plane's display menu. */
-export function Choice<T extends string | null>({ label, options, value, onChange }: { label: string; options: readonly { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+export function Choice<T extends string | null>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
   return (
     <ToggleGroup aria-label={label} value={[String(value)]} className="grid w-auto gap-0.5">
       {options.map((o) => (
-        <ToggleGroupItem key={String(o.value)} value={String(o.value)} onClick={() => onChange(o.value)} className={ROW}>
+        <ToggleGroupItem
+          key={String(o.value)}
+          value={String(o.value)}
+          onClick={() => onChange(o.value)}
+          className={ROW}
+        >
           <CheckIcon className={cn("size-3 shrink-0", o.value !== value && "invisible")} />
           <span className="truncate">{o.label}</span>
         </ToggleGroupItem>
@@ -39,7 +54,13 @@ export function Choice<T extends string | null>({ label, options, value, onChang
 }
 
 /** Several things on or off at once, as chips. */
-export function ToggleChips({ label, options }: { label: string; options: readonly { label: string; on: boolean; toggle: () => void }[] }) {
+export function ToggleChips({
+  label,
+  options,
+}: {
+  label: string;
+  options: readonly { label: string; on: boolean; toggle: () => void }[];
+}) {
   return (
     <ToggleGroup multiple aria-label={label} value={options.filter((o) => o.on).map((o) => o.label)} className={CHIPS}>
       {options.map((o) => (

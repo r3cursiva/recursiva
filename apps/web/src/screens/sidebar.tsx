@@ -38,28 +38,37 @@ import { WorkspaceSwitcher } from "./workspace-switcher.tsx";
 import { Link } from "../link.tsx";
 import { capCount, shortCount } from "@rsva/schema/util";
 
-
 /** Every screen but the workspace's settings: the workspace, Inbox, My work and Views, the pins, the projects, then the foot. */
 export const Sidebar = observer(function Sidebar({ ws, activeKey }: { ws: string; activeKey: string | null }) {
   return (
     <aside
       data-region
       data-strip={sidebar.strip || undefined}
-      className="relative z-30 flex w-(--sidebar-width) shrink-0 flex-col gap-3 pane md:overflow-visible transition-[width] duration-120 ease-out motion-reduce:transition-none bg-sidebar px-2 pt-2 text-sidebar-foreground max-md:hidden strip:w-(--sidebar-strip) strip:items-center strip:gap-1.5 strip:px-0"
+      className="pane relative z-30 flex w-(--sidebar-width) shrink-0 flex-col gap-3 bg-sidebar px-2 pt-2 text-sidebar-foreground transition-[width] duration-120 ease-out motion-reduce:transition-none md:overflow-visible max-md:hidden strip:w-(--sidebar-strip) strip:items-center strip:gap-1.5 strip:px-0"
     >
       <div className="flex shrink-0 items-center gap-0.5 self-stretch strip:flex-col strip:gap-1.5 strip:self-center">
         <WorkspaceSwitcher ws={ws} />
         <CollapseButton />
       </div>
       {/* One Tab stop, ↑ ↓ through its items (PLNR-304); a project's ⋯ is on right click and in ⌘K. */}
-      <nav aria-label="Sidebar" data-roving="column" className="-mx-2 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-2 strip:mx-0 strip:items-center strip:gap-0.5 strip:self-stretch strip:px-0 strip:pb-1 strip:[scrollbar-width:none]">
+      <nav
+        aria-label="Sidebar"
+        data-roving="column"
+        className="-mx-2 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-2 strip:mx-0 strip:[scrollbar-width:none] strip:items-center strip:gap-0.5 strip:self-stretch strip:px-0 strip:pb-1"
+      >
         <Divider />
         <InboxItem ws={ws} />
         <MyWorkItem ws={ws} />
         {canTriage(store) && <TriageItem ws={ws} />}
         <DecisionsItem ws={ws} />
         <ViewsItem ws={ws} />
-        <button type="button" data-roving-item aria-label="Search" onClick={() => palette.show()} className={cn(navItem, "text-left")}>
+        <button
+          type="button"
+          data-roving-item
+          aria-label="Search"
+          onClick={() => palette.show()}
+          className={cn(navItem, "text-left")}
+        >
           <MagnifyingGlassIcon className="size-4 shrink-0 strip:size-[18px]" />
           <span className={itemLabel}>Search</span>
           <span className="font-mono text-meta text-ink-3 strip:hidden">{keys("mod", "K")}</span>
@@ -98,7 +107,10 @@ const CollapseButton = observer(function CollapseButton() {
 function NavCount({ n }: { n: number }) {
   if (n <= 0) return null;
   return (
-    <span title={n >= 1000 ? n.toLocaleString("en-US") : undefined} className="font-mono text-meta text-signal-text strip:absolute strip:top-[3px] strip:right-[3px] strip:grid strip:h-3.5 strip:min-w-3.5 strip:place-items-center strip:rounded-full strip:border-[1.5px] strip:border-sidebar strip:bg-signal strip:px-[3px] strip:text-[9px] strip:leading-none strip:font-medium strip:text-signal-ink">
+    <span
+      title={n >= 1000 ? n.toLocaleString("en-US") : undefined}
+      className="font-mono text-meta text-signal-text strip:absolute strip:top-[3px] strip:right-[3px] strip:grid strip:h-3.5 strip:min-w-3.5 strip:place-items-center strip:rounded-full strip:border-[1.5px] strip:border-sidebar strip:bg-signal strip:px-[3px] strip:text-[9px] strip:leading-none strip:font-medium strip:text-signal-ink"
+    >
       {/* The badge on the strip's icon has room for "99+"; the full sidebar compares, so it says "1.2k". */}
       <span className="strip:hidden">{shortCount(n)}</span>
       <span className="hidden strip:inline">{capCount(n)}</span>
@@ -190,14 +202,19 @@ const DecisionsItem = observer(function DecisionsItem({ ws }: { ws: string }) {
 export const ViewsItem = observer(function ViewsItem({ ws }: { ws: string }) {
   const href = paths.views(ws);
   return (
-    <Link href={href} aria-current={router.route.name === "views" ? "page" : undefined} aria-label="Views" data-roving-item className={navItem}>
+    <Link
+      href={href}
+      aria-current={router.route.name === "views" ? "page" : undefined}
+      aria-label="Views"
+      data-roving-item
+      className={navItem}
+    >
       <StackIcon className="size-4 shrink-0 strip:size-[17px]" />
       <span className={itemLabel}>Views</span>
       <Tip kbd="G V">Views</Tip>
     </Link>
   );
 });
-
 
 /**
  * What the viewer keeps at hand (PLNR-292): views, issues and cycles, in their own order, on all their devices. Each
@@ -210,7 +227,14 @@ export const PinnedSection = observer(function PinnedSection({ ws }: { ws: strin
   const open = routePin();
   return (
     <>
-      <span className={cn(heading, "cursor-default hover:bg-transparent hover:text-ink-3 max-md:mt-4 max-md:block max-md:py-2")}>Favorites</span>
+      <span
+        className={cn(
+          heading,
+          "cursor-default hover:bg-transparent hover:text-ink-3 max-md:mt-4 max-md:block max-md:py-2",
+        )}
+      >
+        Favorites
+      </span>
       <Divider />
       <DragList group="pins" attach={attachPins}>
         {pins.map((p) => (
@@ -275,12 +299,19 @@ const PinLink = observer(function PinLink({ ws, pin, current }: { ws: string; pi
   const meta = pinMeta(pin);
   const where = pinWhere(pin);
   return (
-    <div data-card={pin.ref} className="group/pin relative select-none data-dragging:opacity-40 strip:flex strip:flex-col strip:items-center">
+    <div
+      data-card={pin.ref}
+      className="group/pin relative select-none data-dragging:opacity-40 strip:flex strip:flex-col strip:items-center"
+    >
       <Link
         href={pin.href}
         draggable={false}
         aria-current={current ? "page" : undefined}
-        title={sidebar.strip ? undefined : `${pin.label} · ${where}${meta?.exact && meta.exact !== meta.text ? ` · ${meta.exact}` : ""}`}
+        title={
+          sidebar.strip
+            ? undefined
+            : `${pin.label} · ${where}${meta?.exact && meta.exact !== meta.text ? ` · ${meta.exact}` : ""}`
+        }
         data-roving-item
         className={cn(navItem, "pr-8 strip:pr-0")}
       >
@@ -295,7 +326,7 @@ const PinLink = observer(function PinLink({ ws, pin, current }: { ws: string; pi
         <span
           aria-hidden
           className={cn(
-            "pointer-events-none absolute top-0 right-2 flex h-7 items-center font-mono text-meta tabular-nums transition-opacity duration-120 group-hover/pin:opacity-0 group-focus-within/pin:opacity-0 max-md:h-12 pointer-coarse:group-hover/pin:opacity-100 strip:hidden",
+            "pointer-events-none absolute top-0 right-2 flex h-7 items-center font-mono text-meta tabular-nums transition-opacity duration-120 group-focus-within/pin:opacity-0 group-hover/pin:opacity-0 pointer-coarse:group-hover/pin:opacity-100 max-md:h-12 strip:hidden",
             meta.signal ? "text-signal-text" : "text-ink-3",
           )}
         >
@@ -309,7 +340,10 @@ const PinLink = observer(function PinLink({ ws, pin, current }: { ws: string; pi
         aria-label={`Remove ${pin.label} from favorites`}
         title="Remove from favorites"
         onClick={() => store.views.pin(pin.ref, false)}
-        className={cn(rowButton, "text-ink-3 opacity-0 group-hover/pin:opacity-100 group-focus-within/pin:opacity-100 hover:text-ink pointer-coarse:hidden")}
+        className={cn(
+          rowButton,
+          "text-ink-3 opacity-0 group-focus-within/pin:opacity-100 group-hover/pin:opacity-100 hover:text-ink pointer-coarse:hidden",
+        )}
       >
         <XIcon className="size-3.5" />
       </Button>

@@ -38,10 +38,19 @@ interface Signed {
   mayCreateWorkspaces: boolean;
 }
 
-type Step = { name: "email" } | { name: "demo" } | { name: "code"; email: string; sentAt: number } | { name: "link"; secret: string; email: string } | { name: "offer" };
+type Step =
+  | { name: "email" }
+  | { name: "demo" }
+  | { name: "code"; email: string; sentAt: number }
+  | { name: "link"; secret: string; email: string }
+  | { name: "offer" };
 
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
   if (r.status === 204) return undefined as T;
   const data = (await r.json().catch(() => ({}))) as T & { message?: string };
   if (!r.ok) throw new Error(data.message ?? `HTTP ${r.status}`);
@@ -84,7 +93,12 @@ export function SignIn({
   intro,
   confirm,
   onSignedIn = enter,
-}: { email?: string; intro?: ReactNode; confirm?: { title: string; text: string; offer: boolean }; onSignedIn?: (added?: string) => Promise<void> } = {}) {
+}: {
+  email?: string;
+  intro?: ReactNode;
+  confirm?: { title: string; text: string; offer: boolean };
+  onSignedIn?: (added?: string) => Promise<void>;
+} = {}) {
   const [step, setStep] = useState<Step>(() => {
     return openedLink && !confirm ? { name: "link", ...openedLink } : { name: "email" };
   });
@@ -118,7 +132,10 @@ export function SignIn({
     if (confirm || email || step.name !== "email") return;
     void fetch("/auth/demo")
       .then(isDemo)
-      .then((demo) => demo && setStep((s) => (s.name === "email" ? { name: "demo" } : s)), () => undefined);
+      .then(
+        (demo) => demo && setStep((s) => (s.name === "email" ? { name: "demo" } : s)),
+        () => undefined,
+      );
   }, []);
 
   // Passkeys in the email field's autofill, while the email step is on screen.
@@ -145,7 +162,9 @@ export function SignIn({
           fixed={email}
           heading={confirm}
           busy={busy}
-          onSubmit={(email) => run(async () => (await post("/auth/code", { email }), setStep({ name: "code", email, sentAt: Date.now() })))}
+          onSubmit={(email) =>
+            run(async () => (await post("/auth/code", { email }), setStep({ name: "code", email, sentAt: Date.now() })))
+          }
           onPasskey={
             confirm
               ? undefined
@@ -159,7 +178,10 @@ export function SignIn({
         />
       )}
       {step.name === "demo" && (
-        <Heading title="Try recursiva" text="A demo workspace, shared with the other visitors in it now. It starts over every night. No sign-up and no email.">
+        <Heading
+          title="Try recursiva"
+          text="A demo workspace, shared with the other visitors in it now. It starts over every night. No sign-up and no email."
+        >
           <Button
             size="lg"
             disabled={busy}
@@ -181,7 +203,8 @@ export function SignIn({
           title="Sign in with the link"
           text={
             <>
-              This link signs you in as <span className="text-ink">{step.email}</span>. Continue only if you asked for it
+              This link signs you in as <span className="text-ink">{step.email}</span>. Continue only if you asked for
+              it
               {signedIn() ? "; you will be signed out of the account open here." : "."}
             </>
           }
@@ -203,7 +226,12 @@ export function SignIn({
             >
               Continue
             </Button>
-            <Button size="lg" variant="ghost" disabled={busy} onClick={() => (setError(null), setStep({ name: "email" }))}>
+            <Button
+              size="lg"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => (setError(null), setStep({ name: "email" }))}
+            >
               Use another address
             </Button>
           </div>
@@ -215,7 +243,15 @@ export function SignIn({
           busy={busy}
           onCode={(code) => run(async () => done(await post<Signed>("/auth/verify", { email: step.email, code })))}
           sentAt={step.sentAt}
-          onResend={() => run(async () => (await post("/auth/code", { email: step.email }), setStep({ ...step, sentAt: Date.now() }), setNotice("A new code is on its way.")))}
+          onResend={() =>
+            run(
+              async () => (
+                await post("/auth/code", { email: step.email }),
+                setStep({ ...step, sentAt: Date.now() }),
+                setNotice("A new code is on its way.")
+              ),
+            )
+          }
           {...(email ? {} : { onBack: () => (setError(null), setStep({ name: "email" })) })}
         />
       )}
@@ -225,7 +261,11 @@ export function SignIn({
           text="Add a passkey: Touch ID, Face ID or your phone signs you in, no code needed."
         >
           <div className="flex gap-2">
-            <Button size="lg" disabled={busy} onClick={() => run(async () => onSignedIn(await (await passkeys()).addPasskey()))}>
+            <Button
+              size="lg"
+              disabled={busy}
+              onClick={() => run(async () => onSignedIn(await (await passkeys()).addPasskey()))}
+            >
               Add a passkey
             </Button>
             <Button size="lg" variant="ghost" disabled={busy} onClick={() => run(() => onSignedIn())}>
@@ -282,7 +322,8 @@ function enterSubmits(e: KeyboardEvent<HTMLInputElement>): void {
 }
 
 /** The field's value on the page: a script can fill it without React hearing of it. */
-const fieldValue = (e: FormEvent<HTMLFormElement>, name: string): string => String(new FormData(e.currentTarget).get(name) ?? "").trim();
+const fieldValue = (e: FormEvent<HTMLFormElement>, name: string): string =>
+  String(new FormData(e.currentTarget).get(name) ?? "").trim();
 
 function EmailStep({
   fixed,
@@ -305,7 +346,9 @@ function EmailStep({
   return (
     <Heading
       title={heading?.title ?? (fixed ? "Sign in to join" : "Sign in to recursiva")}
-      text={heading?.text ?? (fixed ? "The invite is for this address. We'll email you a code." : "We'll email you a code.")}
+      text={
+        heading?.text ?? (fixed ? "The invite is for this address. We'll email you a code." : "We'll email you a code.")
+      }
     >
       <form onSubmit={submit} className="flex flex-col gap-2">
         <Input
@@ -339,7 +382,14 @@ function EmailStep({
  * `onBack` is left out when the address is fixed (an invite's). A new code can be asked for a minute after the last
  * request: within it the server keeps the code it sent and mails nothing (CODE_RESEND_MS).
  */
-function CodeStep(p: { email: string; sentAt: number; busy: boolean; onCode: (code: string) => void; onResend: () => void; onBack?: () => void }) {
+function CodeStep(p: {
+  email: string;
+  sentAt: number;
+  busy: boolean;
+  onCode: (code: string) => void;
+  onResend: () => void;
+  onBack?: () => void;
+}) {
   const [code, setCode] = useState("");
   const [canResend, setCanResend] = useState(false);
   useEffect(() => {
@@ -359,7 +409,8 @@ function CodeStep(p: { email: string; sentAt: number; busy: boolean; onCode: (co
       title="Check your email"
       text={
         <>
-          We sent a 6-digit code to <span className="font-medium text-ink">{p.email}</span>. It works for 10 minutes. If you connected Telegram and signed in from this browser before, it is there too.
+          We sent a 6-digit code to <span className="font-medium text-ink">{p.email}</span>. It works for 10 minutes. If
+          you connected Telegram and signed in from this browser before, it is there too.
         </>
       }
     >

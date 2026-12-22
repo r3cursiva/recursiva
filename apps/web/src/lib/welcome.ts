@@ -6,4 +6,5 @@
 export type WelcomeLead = "create" | "invites";
 
 /** `invites`: how many the person has, null while they load. */
-export const welcomeLead = (mayCreate: boolean, invites: number | null): WelcomeLead => (mayCreate && !invites ? "create" : "invites");
+export const welcomeLead = (mayCreate: boolean, invites: number | null): WelcomeLead =>
+  mayCreate && !invites ? "create" : "invites";

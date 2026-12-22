@@ -14,18 +14,42 @@ import { Mark } from "./mark.tsx";
 export function BotMark({ user, className = "" }: { user: Pick<User, "name" | "email">; className?: string }) {
   if (user.email !== APP_BOT.email) return <GithubMark title={user.name} className={className} />;
   return (
-    <span title={user.name} className={cn("grid size-5 shrink-0 place-items-center rounded-full border border-rule-strong bg-panel", className)}>
+    <span
+      title={user.name}
+      className={cn(
+        "grid size-5 shrink-0 place-items-center rounded-full border border-rule-strong bg-panel",
+        className,
+      )}
+    >
       <Mark size={10} />
     </span>
   );
 }
 
 /** A person's avatar, or a bot's mark. */
-export function PersonFace({ user, className }: { user: Pick<User, "kind" | "name" | "email" | "picture" | "avatar">; className: string }) {
-  return user.kind === "bot" ? <BotMark user={user} className={className} /> : <UserAvatar {...face(user)} className={className} />;
+export function PersonFace({
+  user,
+  className,
+}: {
+  user: Pick<User, "kind" | "name" | "email" | "picture" | "avatar">;
+  className: string;
+}) {
+  return user.kind === "bot" ? (
+    <BotMark user={user} className={className} />
+  ) : (
+    <UserAvatar {...face(user)} className={className} />
+  );
 }
 
-export function Actor({ engine, id, boxed = false }: { engine: Pick<SyncStore, "users">; id: string; boxed?: boolean }) {
+export function Actor({
+  engine,
+  id,
+  boxed = false,
+}: {
+  engine: Pick<SyncStore, "users">;
+  id: string;
+  boxed?: boolean;
+}) {
   const u = engine.users.get(id);
   if (!u) return null;
   return u.kind === "agent" ? (

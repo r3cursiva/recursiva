@@ -17,11 +17,13 @@ interface Reverted {
 
 /** "1 passkey and 2 API tokens": what the link took away, or null for nothing. */
 function removedText({ passkeys, tokens, telegram }: Reverted["removed"]): string | null {
-  const parts = ([
-    [passkeys, "passkey"],
-    [tokens, "API token"],
-    [telegram, "Telegram link"],
-  ] as const).flatMap(([n, what]) => (n ? [plural(n, what)] : []));
+  const parts = (
+    [
+      [passkeys, "passkey"],
+      [tokens, "API token"],
+      [telegram, "Telegram link"],
+    ] as const
+  ).flatMap(([n, what]) => (n ? [plural(n, what)] : []));
   return parts.length ? parts.join(", ").replace(/, ([^,]*)$/, " and $1") : null;
 }
 
@@ -53,8 +55,10 @@ export function EmailRevert({ secret }: { secret: string }) {
           title="Your email is changed back"
           text={
             <>
-              The account signs in with <span className="font-medium text-ink">{restored.email}</span> again. Every device was signed out.
-              {removedText(restored.removed) && ` Removed what was added since the change: ${removedText(restored.removed)}.`}
+              The account signs in with <span className="font-medium text-ink">{restored.email}</span> again. Every
+              device was signed out.
+              {removedText(restored.removed) &&
+                ` Removed what was added since the change: ${removedText(restored.removed)}.`}
             </>
           }
         >

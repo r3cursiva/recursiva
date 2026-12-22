@@ -1,14 +1,13 @@
 # The recursiva server image built from source, for whoever runs it themselves (SELF_HOSTING.md): needs only Docker. The
-# stage `build` does what `pnpm build` does on a developer's machine; the final stage is the same as deploy/stand/Dockerfile
+# stage `build` does what `bun run build` does on a developer's machine; the final stage is the same as deploy/stand/Dockerfile
 # (the bundled server and CLIs, the web build and the migrations, no node_modules), so both images behave alike.
 #   docker build -f deploy/self-host/Dockerfile -t recursiva .
-FROM node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS build
+FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS build
 WORKDIR /src
-RUN corepack enable
 COPY . .
-RUN pnpm install --frozen-lockfile && pnpm --filter @rsva/server --filter @rsva/web build
+RUN bun install --frozen-lockfile && bun run --filter @rsva/server --filter @rsva/web build
 
-FROM node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c
+FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
 WORKDIR /app
 COPY --from=build /src/apps/server/dist/main.js /src/apps/server/dist/*-cli.js apps/server/dist/
 COPY --from=build /src/apps/web/dist apps/web/dist/
@@ -19,4 +18,4 @@ RUN mkdir -p /data/files && chown 3820:3820 /data/files
 USER 3820:3820
 ENV NODE_ENV=production PORT=3800 HOST=0.0.0.0 RSVA_FILES_DIR=/data/files
 EXPOSE 3800
-CMD ["node", "--max-semi-space-size=16", "apps/server/dist/main.js"]
+CMD ["bun", "apps/server/dist/main.js"]

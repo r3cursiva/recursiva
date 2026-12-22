@@ -3,13 +3,29 @@
 // float over the screen they were opened from, which goes faint. dispatch.ts does the work; this only draws it.
 import { widthOf } from "@rsva/terminal/width";
 import type { Grid, Pen } from "./grid.ts";
-import { box, centre, fieldText, GAP, hints, labels, panel, segs, stateLine, wrapText, type LabelMark, type Priority, type Seg, type StateMark } from "./widgets.ts";
+import {
+  box,
+  centre,
+  fieldText,
+  GAP,
+  hints,
+  labels,
+  panel,
+  segs,
+  stateLine,
+  wrapText,
+  type LabelMark,
+  type Priority,
+  type Seg,
+  type StateMark,
+} from "./widgets.ts";
 
 const P = "panel" as const;
 const LABEL: Pen = { fg: "ink-3", bg: P };
 
 /** Key hints in a row inside a panel, three cells apart. */
-const row = (g: Grid, x: number, y: number, keys: [string, string][], end: number) => hints(g, x, y, keys, { gap: GAP.row, bg: P, end });
+const row = (g: Grid, x: number, y: number, keys: [string, string][], end: number) =>
+  hints(g, x, y, keys, { gap: GAP.row, bg: P, end });
 
 export interface ContextView {
   key: string;
@@ -44,8 +60,22 @@ export function paintContext(g: Grid, c: ContextView): void {
   const fy = y + 6;
   const rows = 6;
   g.fill(fx, fy, fw, rows + 2, "ground");
-  box(g, fx, fy, fw, rows + 2, { pen: { fg: "accent", bg: "ground" }, note: { text: ` ${c.text.length} / ${c.max} `, pen: { fg: "ink-3", bg: "ground" }, end: fx + fw - 2 } });
-  fieldText(g, fx + 2, fy + 1, fw - 5, rows, c.text, c.cursor, "Anything the issue doesn't say: approach, files to look at, constraints, acceptance criteria…", "ground", fx + fw - 2);
+  box(g, fx, fy, fw, rows + 2, {
+    pen: { fg: "accent", bg: "ground" },
+    note: { text: ` ${c.text.length} / ${c.max} `, pen: { fg: "ink-3", bg: "ground" }, end: fx + fw - 2 },
+  });
+  fieldText(
+    g,
+    fx + 2,
+    fy + 1,
+    fw - 5,
+    rows,
+    c.text,
+    c.cursor,
+    "Anything the issue doesn't say: approach, files to look at, constraints, acceptance criteria…",
+    "ground",
+    fx + fw - 2,
+  );
   row(
     g,
     ix,
@@ -83,9 +113,21 @@ export interface DispatchPanelView {
 }
 
 /** A row of options, the chosen one in inverse: ` opus `; one that cannot be chosen faint. Returns where it ends. */
-function options(g: Grid, x: number, y: number, list: { name: string; on: boolean; off?: boolean }[], end: number): number {
+function options(
+  g: Grid,
+  x: number,
+  y: number,
+  list: { name: string; on: boolean; off?: boolean }[],
+  end: number,
+): number {
   for (const o of list) {
-    x = g.text(x, y, ` ${o.name} `, o.on ? { fg: "inverse-ink", bg: "inverse", at: "B" } : o.off ? { fg: "faint", bg: P } : { fg: "ink-2", bg: P }, end);
+    x = g.text(
+      x,
+      y,
+      ` ${o.name} `,
+      o.on ? { fg: "inverse-ink", bg: "inverse", at: "B" } : o.off ? { fg: "faint", bg: P } : { fg: "ink-2", bg: P },
+      end,
+    );
     x += 1;
   }
   return x;
@@ -133,13 +175,43 @@ export function paintDispatchPanel(g: Grid, d: DispatchPanelView): void {
   if (executor) g.text(ex + 1, y + 8, `effort ${d.executorEffort} · Claude reviews its diff`, LABEL, end);
   g.run(ix, y + 9, "─", end - ix, { fg: "rule-soft", bg: P });
   field(y + 10, "Workspace", false);
-  segs(g, vx, y + 10, [["own clone", { fg: "ink", bg: P }], [" · isolated, parallel-safe", LABEL]], end);
+  segs(
+    g,
+    vx,
+    y + 10,
+    [
+      ["own clone", { fg: "ink", bg: P }],
+      [" · isolated, parallel-safe", LABEL],
+    ],
+    end,
+  );
   field(y + 11, "Repository", false);
   g.text(vx, y + 11, d.repo, { fg: "ink", bg: P }, end);
   field(y + 12, "Branch", false);
-  segs(g, vx, y + 12, [[`${d.branch} `, { fg: "ink", bg: P }], [` from ${d.base}`, LABEL]], end);
+  segs(
+    g,
+    vx,
+    y + 12,
+    [
+      [`${d.branch} `, { fg: "ink", bg: P }],
+      [` from ${d.base}`, LABEL],
+    ],
+    end,
+  );
   field(y + 13, "Then", false);
-  segs(g, vx, y + 13, [["draft PR ", { fg: "ink", bg: P }], ["→", LABEL], [" ", { fg: "ink", bg: P }], ["◐", { fg: "status-review", bg: P }], [" In Review", { fg: "ink", bg: P }]], end);
+  segs(
+    g,
+    vx,
+    y + 13,
+    [
+      ["draft PR ", { fg: "ink", bg: P }],
+      ["→", LABEL],
+      [" ", { fg: "ink", bg: P }],
+      ["◐", { fg: "status-review", bg: P }],
+      [" In Review", { fg: "ink", bg: P }],
+    ],
+    end,
+  );
   g.run(ix, y + 14, "─", end - ix, { fg: "rule-soft", bg: P });
   field(y + 15, "Context", false);
   const lines = d.context ? wrapText(d.context, end - vx).slice(0, Math.max(1, Math.min(3, h - 21))) : [];
@@ -148,7 +220,9 @@ export function paintDispatchPanel(g: Grid, d: DispatchPanelView): void {
   const ey = y + 15 + Math.max(1, lines.length);
   row(g, vx, ey, [["e", "edit"]], end);
   g.run(x + 1, y + h - 4, "─", w - 2, { fg: "rule", bg: P });
-  const what = executor ? `Starts Claude with a ${executor.name} executor in a Rex session` : "Starts Claude in a new Rex session";
+  const what = executor
+    ? `Starts Claude with a ${executor.name} executor in a Rex session`
+    : "Starts Claude in a new Rex session";
   g.text(ix, y + h - 3, `${what}; the issue moves to In Progress, delegated to Claude.`, LABEL, end);
   const bx = g.text(ix, y + h - 2, " ↵ Launch ", { fg: "inverse-ink", bg: "inverse", at: "B" });
   row(

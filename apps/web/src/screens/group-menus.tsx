@@ -1,6 +1,13 @@
 // The sidebar's groups of projects in the lazy edit chunk (RSVA-566): the + beside Projects, a group's ⋯ menu, and the
 // projects to pick for a group right after it is made (the SidebarGroupsAdd artboard).
-import { FolderSimplePlusIcon, MagnifyingGlassIcon, PencilSimpleIcon, PlusIcon, SquaresFourIcon, XIcon } from "@phosphor-icons/react";
+import {
+  FolderSimplePlusIcon,
+  MagnifyingGlassIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  SquaresFourIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { QUIET_CHOICES, type ProjectGroup, type QuietDays } from "@rsva/protocol";
 import { Button } from "@rsva/ui/components/button";
 import { CollapsibleCaret } from "@rsva/ui/components/collapsible-caret";
@@ -55,13 +62,16 @@ export function ProjectsAddMenu({ open, onOpenChange, trigger }: MenuProps) {
 const QuietChoices = observer(function QuietChoices() {
   return (
     // The label is a part of the group in Base UI: outside one it throws.
-    <DropdownMenuRadioGroup value={String(uiChoice().quiet)} onValueChange={(v: string) => void setUi({ quiet: Number(v) as QuietDays })}>
+    <DropdownMenuRadioGroup
+      value={String(uiChoice().quiet)}
+      onValueChange={(v: string) => void setUi({ quiet: Number(v) as QuietDays })}
+    >
       <DropdownMenuLabel>Fold into Quiet after</DropdownMenuLabel>
-        {QUIET_CHOICES.map((d) => (
-          <DropdownMenuRadioItem key={d} value={String(d)}>
-            {d ? `${d} days still` : "Never: only when marked"}
-          </DropdownMenuRadioItem>
-        ))}
+      {QUIET_CHOICES.map((d) => (
+        <DropdownMenuRadioItem key={d} value={String(d)}>
+          {d ? `${d} days still` : "Never: only when marked"}
+        </DropdownMenuRadioItem>
+      ))}
     </DropdownMenuRadioGroup>
   );
 });
@@ -109,7 +119,11 @@ export function GroupMenu({ open, onOpenChange, trigger, anchor, group }: MenuOr
 export const GroupPicker = observer(function GroupPicker() {
   const group = store.views.groups.groups.find((g) => g.id === sidebar.picking);
   // The group's name in the full sidebar, its caption in the strip: whichever shows (a hidden one has no box to hold to).
-  const anchor = group && [...document.querySelectorAll<HTMLElement>(`[data-group-anchor="${group.id}"]`)].find((el) => el.offsetParent !== null);
+  const anchor =
+    group &&
+    [...document.querySelectorAll<HTMLElement>(`[data-group-anchor="${group.id}"]`)].find(
+      (el) => el.offsetParent !== null,
+    );
   if (!group || !anchor) return null;
   return <Picker key={group.id} group={group} anchor={anchor} />;
 });
@@ -120,7 +134,14 @@ function Picker({ group, anchor }: { group: ProjectGroup; anchor: Element }) {
   const grouped = new Set(store.views.groups.groups.flatMap((g) => g.ids));
   const hidden = new Set(store.views.hiddenProjects);
   const want = filter.trim().toLowerCase();
-  const free = store.projectList().filter((p) => !grouped.has(p.id) && !hidden.has(p.id) && (!want || p.name.toLowerCase().includes(want) || p.key.toLowerCase().includes(want)));
+  const free = store
+    .projectList()
+    .filter(
+      (p) =>
+        !grouped.has(p.id) &&
+        !hidden.has(p.id) &&
+        (!want || p.name.toLowerCase().includes(want) || p.key.toLowerCase().includes(want)),
+    );
   const close = () => sidebar.pick(null);
   const add = () => {
     addToGroup(group, picked);
@@ -146,13 +167,23 @@ function Picker({ group, anchor }: { group: ProjectGroup; anchor: Element }) {
         </label>
         <div className="flex max-h-72 flex-col overflow-y-auto">
           {free.map((p) => (
-            <label key={p.id} className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-menu text-ink hover:bg-row-hover max-md:h-11">
-              <NativeCheckbox checked={picked.includes(p.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, p.id] : picked.filter((id) => id !== p.id))} />
+            <label
+              key={p.id}
+              className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-menu text-ink hover:bg-row-hover max-md:h-11"
+            >
+              <NativeCheckbox
+                checked={picked.includes(p.id)}
+                onChange={(e) => setPicked(e.target.checked ? [...picked, p.id] : picked.filter((id) => id !== p.id))}
+              />
               <ProjectIcon project={p}>{p.key[0]}</ProjectIcon>
               <span className="min-w-0 truncate">{p.name}</span>
             </label>
           ))}
-          {!free.length && <span className="px-2 py-1.5 text-[12px] text-ink-3">{want ? "No project matches" : "Every project is in a group"}</span>}
+          {!free.length && (
+            <span className="px-2 py-1.5 text-[12px] text-ink-3">
+              {want ? "No project matches" : "Every project is in a group"}
+            </span>
+          )}
         </div>
         <div className="flex items-center justify-between gap-2 px-2 pt-2 pb-1 text-[11px] text-ink-3">
           <span>Or drag projects onto the group later</span>
@@ -212,7 +243,11 @@ export function GroupNameField({ group }: { group?: ProjectGroup }) {
 export const StripMenu = observer(function StripMenu() {
   const at = sidebar.menuAt;
   if (!at) return null;
-  const shell = { open: true, onOpenChange: (open: boolean) => !open && sidebar.closeMenu(), anchor: pointAnchor(at.x, at.y) };
+  const shell = {
+    open: true,
+    onOpenChange: (open: boolean) => !open && sidebar.closeMenu(),
+    anchor: pointAnchor(at.x, at.y),
+  };
   if (at.kind === "group") {
     const group = store.views.groups.groups.find((g) => g.id === at.id);
     return group ? <GroupMenu key={`${at.x},${at.y}`} {...shell} group={group} /> : null;

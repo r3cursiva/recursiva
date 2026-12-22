@@ -1,9 +1,8 @@
 // The home screen against the design canvas's artboard TuiHome (120×36), cell by cell: the same content painted by
 // paintHome must give the artboard's characters, foregrounds, backgrounds and attributes. The artboard's grid is
 // test/mockups/home.json, made by test/mockups/grid.py from the canvas (https://claude.ai/artifact/PrQL4FuVkNgd5xEeJqsu9b).
-import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { expect, test } from "bun:test";
 import { assertLinear } from "@rsva/test-kit";
 import { layoutDescription, READING_LOOK } from "./description.ts";
 import { cardAnchor, paintHome, type HomeView } from "./home.ts";
@@ -49,7 +48,10 @@ function mockup(name: string): Run[][] {
 const textOf = (g: Grid, y: number) => Array.from({ length: g.w }, (_, x) => g.at(x, y).ch).join("");
 
 /** The artboard as cells: a run's text is one cell per character; U+E000 is the second cell of a wide one. */
-const cellsOf = (rows: Run[][]) => rows.map((runs) => runs.flatMap(([text, fg, bg, at]) => [...text].map((ch) => ({ ch: ch === "\ue000" ? "" : ch, fg, bg, at }))));
+const cellsOf = (rows: Run[][]) =>
+  rows.map((runs) =>
+    runs.flatMap(([text, fg, bg, at]) => [...text].map((ch) => ({ ch: ch === "\ue000" ? "" : ch, fg, bg, at }))),
+  );
 
 /**
  * Where the painted grid differs from the artboard. A space's colour is invisible: only its background and underline
@@ -68,18 +70,34 @@ function diff(g: Grid, rows: Run[][], skip: number[] = [], card = false): string
   const out: string[] = [];
   for (let y = 0; y < g.h; y++)
     if (!skip.includes(y))
-    for (let x = 0; x < g.w; x++) {
-      const a = g.at(x, y);
-      const b = want[y]?.[x] ?? { ch: "?", fg: "?", bg: "?", at: "" };
-      if (card && x >= CARD_TEXT.x && x < g.w - 2 && y >= CARD_TEXT.from && y <= CARD_TEXT.to && a.bg !== "panel" && b.bg !== "panel") continue;
-      const blank = a.ch === " " && b.ch === " ";
-      const same = a.ch === b.ch && a.bg === b.bg && (blank ? a.at.includes("U") === b.at.includes("U") : a.fg === b.fg && a.at === b.at);
-      if (!same) out.push(`${y}:${x} got ${JSON.stringify([a.ch, a.fg, a.bg, a.at])} want ${JSON.stringify([b.ch, b.fg, b.bg, b.at])}`);
-    }
+      for (let x = 0; x < g.w; x++) {
+        const a = g.at(x, y);
+        const b = want[y]?.[x] ?? { ch: "?", fg: "?", bg: "?", at: "" };
+        if (
+          card &&
+          x >= CARD_TEXT.x &&
+          x < g.w - 2 &&
+          y >= CARD_TEXT.from &&
+          y <= CARD_TEXT.to &&
+          a.bg !== "panel" &&
+          b.bg !== "panel"
+        )
+          continue;
+        const blank = a.ch === " " && b.ch === " ";
+        const same =
+          a.ch === b.ch &&
+          a.bg === b.bg &&
+          (blank ? a.at.includes("U") === b.at.includes("U") : a.fg === b.fg && a.at === b.at);
+        if (!same)
+          out.push(
+            `${y}:${x} got ${JSON.stringify([a.ch, a.fg, a.bg, a.at])} want ${JSON.stringify([b.ch, b.fg, b.bg, b.at])}`,
+          );
+      }
   return out;
 }
 
-const L = (name: string, swatch: string) => ({ name, swatch }) as HomeView["groups"][number]["rows"][number]["labels"][number];
+const L = (name: string, swatch: string) =>
+  ({ name, swatch }) as HomeView["groups"][number]["rows"][number]["labels"][number];
 
 /** The artboard's content: the owner's issues on 2026-11-05 and a card for PLNR-305. */
 const VIEW: HomeView = {
@@ -87,25 +105,78 @@ const VIEW: HomeView = {
   groups: [
     {
       state: { name: "In Progress", glyph: "◐", tone: "status-progress" },
-      rows: [{ key: "PLNR-306", priority: 2, cycle: "C7", title: "TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it", labels: [L("feature", "lb-indigo"), L("tooling", "lb-olive")], agent: { state: "running", text: "opus 4m", short: "4m" } }],
+      rows: [
+        {
+          key: "PLNR-306",
+          priority: 2,
+          cycle: "C7",
+          title: "TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it",
+          labels: [L("feature", "lb-indigo"), L("tooling", "lb-olive")],
+          agent: { state: "running", text: "opus 4m", short: "4m" },
+        },
+      ],
     },
     {
       state: { name: "In Review", glyph: "◐", tone: "status-review" },
       rows: [
-        { key: "PLNR-305", priority: 3, cycle: "C7", title: "View panel docks beside the list on wide screens", labels: [L("improvement", "lb-teal"), L("views", "lb-slate")], agent: null },
-        { key: "PLNR-304", priority: 3, cycle: "C7", title: "Keyboard navigation: Tab between areas and a shortcut sheet", labels: [L("feature", "lb-indigo"), L("ui-kit", "lb-plum")], agent: { state: "waits", text: "waits for you", short: "waits" } },
+        {
+          key: "PLNR-305",
+          priority: 3,
+          cycle: "C7",
+          title: "View panel docks beside the list on wide screens",
+          labels: [L("improvement", "lb-teal"), L("views", "lb-slate")],
+          agent: null,
+        },
+        {
+          key: "PLNR-304",
+          priority: 3,
+          cycle: "C7",
+          title: "Keyboard navigation: Tab between areas and a shortcut sheet",
+          labels: [L("feature", "lb-indigo"), L("ui-kit", "lb-plum")],
+          agent: { state: "waits", text: "waits for you", short: "waits" },
+        },
       ],
     },
     {
       state: { name: "Todo", glyph: "○", tone: "status-todo" },
-      rows: [{ key: "INFRA-247", priority: 1, cycle: "C7", title: "Session tokens outlive a password reset on other devices.", labels: [L("security", "lb-clay")], agent: { state: "failed", text: "failed 3m", short: "failed" } }],
+      rows: [
+        {
+          key: "INFRA-247",
+          priority: 1,
+          cycle: "C7",
+          title: "Session tokens outlive a password reset on other devices.",
+          labels: [L("security", "lb-clay")],
+          agent: { state: "failed", text: "failed 3m", short: "failed" },
+        },
+      ],
     },
     {
       state: { name: "Backlog", glyph: "◌", tone: "status-backlog" },
       rows: [
-        { key: "LAS-8", priority: 0, cycle: null, title: "Fix the open redirect in /app/checkout", labels: [L("claude", "lb-umber")], agent: null },
-        { key: "PLNR-289", priority: 4, cycle: null, title: "Test: reply to a Telegram notification", labels: [L("chore", "lb-steel"), L("notifications", "lb-moss")], agent: null },
-        { key: "PLNR-298", priority: 4, cycle: "C8", title: "Ответ на уведомление 通知への返信 не доходит 📵, если ответить из шторки", labels: [L("notifications", "lb-moss")], agent: null },
+        {
+          key: "LAS-8",
+          priority: 0,
+          cycle: null,
+          title: "Fix the open redirect in /app/checkout",
+          labels: [L("claude", "lb-umber")],
+          agent: null,
+        },
+        {
+          key: "PLNR-289",
+          priority: 4,
+          cycle: null,
+          title: "Test: reply to a Telegram notification",
+          labels: [L("chore", "lb-steel"), L("notifications", "lb-moss")],
+          agent: null,
+        },
+        {
+          key: "PLNR-298",
+          priority: 4,
+          cycle: "C8",
+          title: "Ответ на уведомление 通知への返信 не доходит 📵, если ответить из шторки",
+          labels: [L("notifications", "lb-moss")],
+          agent: null,
+        },
       ],
     },
   ],
@@ -132,21 +203,88 @@ const VIEW: HomeView = {
     cycle: { name: "C7", dates: "Nov 3 – 16" },
     updated: "updated 12m ago by bot@acme.dev",
     fields: [
-      { label: "labels", lines: [[["▪", { fg: "lb-teal" }], [" improvement  ", { fg: "ink-2" }], ["▪", { fg: "lb-slate" }], [" views", { fg: "ink-2" }]]] },
+      {
+        label: "labels",
+        lines: [
+          [
+            ["▪", { fg: "lb-teal" }],
+            [" improvement  ", { fg: "ink-2" }],
+            ["▪", { fg: "lb-slate" }],
+            [" views", { fg: "ink-2" }],
+          ],
+        ],
+      },
       { label: "assignees", lines: [[["a@acme.io", { fg: "ink" }]]] },
-      { label: "delegate", lines: [[["—", { fg: "faint" }], ["   d dispatches to an agent", { fg: "ink-3" }]]] },
-      { label: "parent", lines: [[["PLNR-290", { fg: "ink-3" }], ["  Views: saved, shared and docked", { fg: "ink" }]]] },
-      { label: "relations", lines: [[["blocks ", { fg: "ink-3" }], ["PLNR-307", { fg: "ink-2" }], ["  related ", { fg: "ink-3" }], ["PLNR-304", { fg: "ink-2" }]]] },
-      { label: "links", lines: [[["Figma", { fg: "ink", at: "U" }], ["  View panel, wide screens", { fg: "ink-3" }]]] },
+      {
+        label: "delegate",
+        lines: [
+          [
+            ["—", { fg: "faint" }],
+            ["   d dispatches to an agent", { fg: "ink-3" }],
+          ],
+        ],
+      },
+      {
+        label: "parent",
+        lines: [
+          [
+            ["PLNR-290", { fg: "ink-3" }],
+            ["  Views: saved, shared and docked", { fg: "ink" }],
+          ],
+        ],
+      },
+      {
+        label: "relations",
+        lines: [
+          [
+            ["blocks ", { fg: "ink-3" }],
+            ["PLNR-307", { fg: "ink-2" }],
+            ["  related ", { fg: "ink-3" }],
+            ["PLNR-304", { fg: "ink-2" }],
+          ],
+        ],
+      },
+      {
+        label: "links",
+        lines: [
+          [
+            ["Figma", { fg: "ink", at: "U" }],
+            ["  View panel, wide screens", { fg: "ink-3" }],
+          ],
+        ],
+      },
       {
         label: "pull requests",
         lines: [
-          [["#412", { fg: "ink-2" }], [" Dock the view panel", { fg: "ink" }], ["  draft", { fg: "ink-3" }]],
-          [["✓", { fg: "success" }], [" checks 14/14  +214 −38", { fg: "ink-3" }]],
+          [
+            ["#412", { fg: "ink-2" }],
+            [" Dock the view panel", { fg: "ink" }],
+            ["  draft", { fg: "ink-3" }],
+          ],
+          [
+            ["✓", { fg: "success" }],
+            [" checks 14/14  +214 −38", { fg: "ink-3" }],
+          ],
         ],
       },
-      { label: "project", lines: [[["PLNR", { fg: "ink-2" }], ["  recursiva", { fg: "ink-3" }]]] },
-      { label: "created", lines: [[["Oct 28", { fg: "ink-2" }], ["  by a@acme.io", { fg: "ink-3" }]]] },
+      {
+        label: "project",
+        lines: [
+          [
+            ["PLNR", { fg: "ink-2" }],
+            ["  recursiva", { fg: "ink-3" }],
+          ],
+        ],
+      },
+      {
+        label: "created",
+        lines: [
+          [
+            ["Oct 28", { fg: "ink-2" }],
+            ["  by a@acme.io", { fg: "ink-3" }],
+          ],
+        ],
+      },
     ],
     description: [
       "## Why",
@@ -164,9 +302,25 @@ const VIEW: HomeView = {
       "See [the docked layout in Figma](https://figma.com/x) and PLNR-304.",
       ...Array.from({ length: 9 }, (_, i) => `- line ${i + 1}`),
     ].join("\n"),
-    brief: { labels: [L("improvement", "lb-teal"), L("views", "lb-slate")], assignee: "a@acme.io", pr: { number: 412, state: "draft", checks: "pass" }, parent: "PLNR-290", relations: 2 },
+    brief: {
+      labels: [L("improvement", "lb-teal"), L("views", "lb-slate")],
+      assignee: "a@acme.io",
+      pr: { number: 412, state: "draft", checks: "pass" },
+      parent: "PLNR-290",
+      relations: 2,
+    },
   },
-  status: { connection: "online", message: [["PLNR-304", { fg: "ink-3" }], [" → In Review by bot@acme.dev", { fg: "ink-2" }], ["  2m ago", { fg: "ink-3" }]], brief: "PLNR-304 → In Review", session: "plnr", time: "14:32" },
+  status: {
+    connection: "online",
+    message: [
+      ["PLNR-304", { fg: "ink-3" }],
+      [" → In Review by bot@acme.dev", { fg: "ink-2" }],
+      ["  2m ago", { fg: "ink-3" }],
+    ],
+    brief: "PLNR-304 → In Review",
+    session: "plnr",
+    time: "14:32",
+  },
   keys: [
     ["j/k", "move"],
     ["/", "filter"],
@@ -190,13 +344,16 @@ const VIEW: HomeView = {
 test("the home screen is the artboard TuiHome, cell by cell", () => {
   const { grid } = paintHome(VIEW, { columns: 120, rows: 36 });
   const wrong = diff(grid, mockup("home"), [], true);
-  assert.deepEqual(wrong.slice(0, 60), [], `${wrong.length} cells differ`);
+  expect(wrong.slice(0, 60), `${wrong.length} cells differ`).toStrictEqual([]);
 });
 
 test("the home card: the description on the left, whole, to the issue screen's measure; the issue screen's properties on the right (PLNR-397, PLNR-398)", () => {
   const { grid } = paintHome(VIEW, { columns: 120, rows: 36 });
-  const text = (y: number) => Array.from({ length: 116 }, (_, i) => grid.at(2 + i, y).ch).join("").trimEnd();
-  assert.deepEqual(Array.from({ length: 16 }, (_, i) => text(18 + i)), [
+  const text = (y: number) =>
+    Array.from({ length: 116 }, (_, i) => grid.at(2 + i, y).ch)
+      .join("")
+      .trimEnd();
+  expect(Array.from({ length: 16 }, (_, i) => text(18 + i))).toStrictEqual([
     " View panel docks beside the list on wide screens                               │ PROPERTIES",
     " ◐ In Review  ·  ▂▄▆ Medium  ·  C7 Nov 3 – 16  ·  updated 12m ago by bot@acme…  │",
     "                                                                                │ State      ◐ In Review",
@@ -220,11 +377,14 @@ test("wider than 120 columns the title takes the room, the labels and the agent 
   const { grid } = paintHome(VIEW, { columns: 200, rows: 36 });
   const y = [...Array(grid.h).keys()].find((r) => textOf(grid, r).includes("PLNR-306"))!;
   const row = textOf(grid, y);
-  assert.ok(row.includes("TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it"), "not cut at 50");
-  assert.equal(row.indexOf("feature") - 2, 74 + 80, "the labels moved by the 80 extra columns");
-  assert.ok(row.indexOf("opus 4m") >= 102 + 80);
+  expect(
+    row.includes("TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it"),
+    "not cut at 50",
+  ).toBeTruthy();
+  expect(row.indexOf("feature") - 2, "the labels moved by the 80 extra columns").toBe(74 + 80);
+  expect(row.indexOf("opus 4m") >= 102 + 80).toBeTruthy();
   const header = [...Array(grid.h).keys()].find((r) => textOf(grid, r).includes("In Progress"))!;
-  assert.equal(textOf(grid, header).trimEnd().length, 118 + 80);
+  expect(textOf(grid, header).trimEnd().length).toBe(118 + 80);
 });
 
 test("at 80×24 the screen is the artboard TuiHome80: fewer columns, the card folded", () => {
@@ -232,8 +392,8 @@ test("at 80×24 the screen is the artboard TuiHome80: fewer columns, the card fo
   // Row 16, the card's top border: the artboard's "↵ unfold" is "↵ open", Enter opens the issue screen (owner's decision
   // 2026-11-06).
   const wrong = diff(grid, mockup("home80"), [16]);
-  assert.match(textOf(grid, 16), /─ ↵ open ─╮ $/);
-  assert.deepEqual(wrong.slice(0, 60), [], `${wrong.length} cells differ`);
+  expect(textOf(grid, 16)).toMatch(/─ ↵ open ─╮ $/);
+  expect(wrong.slice(0, 60), `${wrong.length} cells differ`).toStrictEqual([]);
 });
 
 test("between 80 and 120 columns the title takes the room before the agent, which stays 10 cells from the edge", () => {
@@ -243,9 +403,9 @@ test("between 80 and 120 columns the title takes the room before the agent, whic
     return textOf(grid, y);
   };
   const title = "TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it";
-  assert.ok(!at(80).includes(title.slice(0, 60)), "at 80 it is still cut at 51");
-  assert.ok(at(109).includes(title.slice(0, 75)), "at 109 it runs to the agent");
-  assert.equal(at(109).lastIndexOf("4m") - 2, 109 - 10, "the agent moved with the right edge");
+  expect(!at(80).includes(title.slice(0, 60)), "at 80 it is still cut at 51").toBeTruthy();
+  expect(at(109).includes(title.slice(0, 75)), "at 109 it runs to the agent").toBeTruthy();
+  expect(at(109).lastIndexOf("4m") - 2, "the agent moved with the right edge").toBe(109 - 10);
 });
 
 const STATES = [
@@ -274,7 +434,7 @@ test("the state picker is the artboard TuiStatePicker: over the card, the screen
   dimBehind(grid);
   paintStatePicker(grid, { states: [...STATES], current: "r", filter: "", at: 3 }, "PLNR-305", cardAnchor(size));
   const wrong = diff(grid, mockup("state-picker"), [], true);
-  assert.deepEqual(wrong.slice(0, 60), [], `${wrong.length} cells differ`);
+  expect(wrong.slice(0, 60), `${wrong.length} cells differ`).toStrictEqual([]);
 });
 
 test("typing a query is the artboard TuiQuery: the query line, its completions, the list narrowed behind", () => {
@@ -283,7 +443,15 @@ test("typing a query is the artboard TuiQuery: the query line, its completions, 
     ...VIEW,
     groups: VIEW.groups.slice(0, 2),
     listFocus: false,
-    status: { ...VIEW.status, message: [["narrowing as you type · ", { fg: "ink-3" }], ['state:"In Progress"', { fg: "ink-2" }], [" or ", { fg: "ink-3" }], ['state:"In Review"', { fg: "ink-2" }]] },
+    status: {
+      ...VIEW.status,
+      message: [
+        ["narrowing as you type · ", { fg: "ink-3" }],
+        ['state:"In Progress"', { fg: "ink-2" }],
+        [" or ", { fg: "ink-3" }],
+        ['state:"In Review"', { fg: "ink-2" }],
+      ],
+    },
     keys: [
       ["Tab", "complete"],
       ["↑/↓", "suggestion"],
@@ -315,11 +483,16 @@ test("typing a query is the artboard TuiQuery: the query line, its completions, 
     ],
   });
   const wrong = diff(grid, mockup("query"), [], true);
-  assert.deepEqual(wrong.slice(0, 60), [], `${wrong.length} cells differ`);
+  expect(wrong.slice(0, 60), `${wrong.length} cells differ`).toStrictEqual([]);
 });
 
 test("on a short screen the completions stop above the status line: the keys to try go first, then the values scroll (RSVA-458)", () => {
-  const values = ["updated", "created", "priority", "due", "start", "manual"].map((label) => ({ label, text: label, mark: null, count: null }));
+  const values = ["updated", "created", "priority", "due", "start", "manual"].map((label) => ({
+    label,
+    text: label,
+    mark: null,
+    count: null,
+  }));
   const also: [string, string[]][] = [
     ["label", ["bug"]],
     ["cycle", ["C7"]],
@@ -331,8 +504,8 @@ test("on a short screen the completions stop above the status line: the keys to 
   };
   // Tall enough: six values, a blank, "also" and its two keys.
   const tall = paint(24, 0);
-  assert.equal(tall.findIndex((r) => r.includes("╰")), 1 + 6 + 2 + 2 + 3 - 1);
-  assert.ok(tall.some((r) => r.includes("also")));
+  expect(tall.findIndex((r) => r.includes("╰"))).toBe(1 + 6 + 2 + 2 + 3 - 1);
+  expect(tall.some((r) => r.includes("also"))).toBeTruthy();
   for (const [rows, at, first, last] of [
     [10, 0, "updated", "due"],
     [10, 5, "priority", "manual"],
@@ -340,16 +513,25 @@ test("on a short screen the completions stop above the status line: the keys to 
   ] as const) {
     const lines = paint(rows, at);
     const bottom = lines.findIndex((r) => r.includes("╰"));
-    assert.ok(bottom > 0 && bottom <= rows - 3, `${rows} rows: the panel ends at ${bottom}`);
-    assert.ok(!lines.some((r) => r.includes("also")), `${rows} rows: no room for the keys to try`);
+    expect(bottom > 0 && bottom <= rows - 3, `${rows} rows: the panel ends at ${bottom}`).toBeTruthy();
+    expect(!lines.some((r) => r.includes("also")), `${rows} rows: no room for the keys to try`).toBeTruthy();
     const shown = lines.slice(2, bottom).flatMap((r) => /[a-z]+/.exec(r) ?? []);
-    assert.deepEqual([shown[0], shown.at(-1)], [first, last], `${rows} rows, the cursor on ${values[at]!.label}`);
+    expect([shown[0], shown.at(-1)], `${rows} rows, the cursor on ${values[at]!.label}`).toStrictEqual([first, last]);
   }
 });
 
 const QUEUE: QueueView = {
   source: "Backlog and proposed",
-  marks: ["dispatched", "skipped", "skipped", "dispatched", "skipped", "skipped", "now", ...Array.from({ length: 10 }, () => "next" as const)],
+  marks: [
+    "dispatched",
+    "skipped",
+    "skipped",
+    "dispatched",
+    "skipped",
+    "skipped",
+    "now",
+    ...Array.from({ length: 10 }, () => "next" as const),
+  ],
   next: ["PLNR-289", "PLNR-298", "INFRA-252", "OSYS-20"],
   card: {
     key: "LAS-8",
@@ -374,11 +556,26 @@ const QUEUE: QueueView = {
       "- [ ] Test with an absolute URL, `//example.org` and `/%2F%2Fexample.org`",
     ].join("\n"),
     fields: [
-      { label: "relations", lines: [[["related ", { fg: "ink-3" }], ["LAS-3  Sign-in keeps the ?to parameter", { fg: "ink-2" }]]] },
+      {
+        label: "relations",
+        lines: [
+          [
+            ["related ", { fg: "ink-3" }],
+            ["LAS-3  Sign-in keeps the ?to parameter", { fg: "ink-2" }],
+          ],
+        ],
+      },
       { label: "found in", lines: [[["security sweep · session plnr-280-audit-redirects", { fg: "ink-2" }]]] },
     ],
   },
-  status: { ...VIEW.status, message: [["✓", { fg: "success" }], [" PLNR-302 dispatched to Claude · opus", { fg: "ink-2" }], ["  1m ago", { fg: "ink-3" }]] },
+  status: {
+    ...VIEW.status,
+    message: [
+      ["✓", { fg: "success" }],
+      [" PLNR-302 dispatched to Claude · opus", { fg: "ink-2" }],
+      ["  1m ago", { fg: "ink-3" }],
+    ],
+  },
   // The artboard's keys: "↵ read" (the issue screen, owner's decision 2026-11-06) came after it.
   keys: QUEUE_HINTS.filter(([k]) => k !== "↵"),
 };
@@ -389,23 +586,38 @@ test("the queue is the artboard TuiQueue: one card at a time, the way out on eac
   // Row 9, the proposal's line: the artboard says such an issue "stays out of every view until you approve it",
   // which no view does; the queue says it waits for the owner.
   const wrong = diff(grid, mockup("queue"), [9]);
-  assert.deepEqual(wrong.slice(0, 60), [], `${wrong.length} cells differ`);
+  expect(wrong.slice(0, 60), `${wrong.length} cells differ`).toStrictEqual([]);
 });
 
 test("the queue's similar field (PLNR-295) joins the card's fields at the bottom: the rows above and under it stay the artboard's", () => {
-  const similar = { label: "similar", lines: [[["LAS-3", { fg: "ink-2" }], ["  Sign-in keeps the ?to parameter", { fg: "ink-3" }]] as Seg[], [["LAS-5", { fg: "ink-2" }], ["  Open redirect on the checkout page", { fg: "ink-3" }]] as Seg[]] };
+  const similar = {
+    label: "similar",
+    lines: [
+      [
+        ["LAS-3", { fg: "ink-2" }],
+        ["  Sign-in keeps the ?to parameter", { fg: "ink-3" }],
+      ] as Seg[],
+      [
+        ["LAS-5", { fg: "ink-2" }],
+        ["  Open redirect on the checkout page", { fg: "ink-3" }],
+      ] as Seg[],
+    ],
+  };
   const grid = new Grid(120, 36);
   paintQueue(grid, { ...QUEUE, card: { ...QUEUE.card!, fields: [...QUEUE.card!.fields, similar] } });
   // The fields grow upwards from the actions: two more lines move the soft rule up three rows (the label's line and its
   // second line, then the rule itself) and the description ends sooner; everything from the actions down is where it was.
   const changed = new Set(diff(grid, mockup("queue"), [9]).map((d) => Number(d.split(":")[0])));
-  assert.deepEqual([...changed].filter((y) => y < 20 || y > 29), [], "the card above its description's tail and the actions below are the artboard's");
+  expect(
+    [...changed].filter((y) => y < 20 || y > 29),
+    "the card above its description's tail and the actions below are the artboard's",
+  ).toStrictEqual([]);
   const rows = Array.from({ length: 36 }, (_, y) => textOf(grid, y));
   const at = rows.findIndex((r) => r.includes("similar") && r.includes("LAS-3"));
-  assert.ok(at > 20 && at < 30, `the field is at the bottom of the card, row ${at}`);
-  assert.match(rows[at]!, /similar +LAS-3  Sign-in keeps the \?to parameter/);
-  assert.match(rows[at + 1]!, /LAS-5  Open redirect on the checkout page/);
-  assert.match(rows.join("\n"), /found in +security sweep/, "the artboard's own fields are still there");
+  expect(at > 20 && at < 30, `the field is at the bottom of the card, row ${at}`).toBeTruthy();
+  expect(rows[at]!).toMatch(/similar +LAS-3  Sign-in keeps the \?to parameter/);
+  expect(rows[at + 1]!).toMatch(/LAS-5  Open redirect on the checkout page/);
+  expect(rows.join("\n"), "the artboard's own fields are still there").toMatch(/found in +security sweep/);
 });
 
 test("the context step is the artboard TuiContext: a field over the queue gone faint", () => {
@@ -425,7 +637,7 @@ test("the context step is the artboard TuiContext: a field over the queue gone f
   // Row 23, the keys in the panel: Enter goes on and Shift+Enter is a new line, as in the web (owner's decision
   // 2026-11-05); the artboard has ⌃↵ and ↵. Row 9 is the queue's proposal line behind it (see the queue's test).
   const wrong = diff(grid, mockup("context"), [9, 23]);
-  assert.deepEqual(wrong.slice(0, 60), [], `${wrong.length} cells differ`);
+  expect(wrong.slice(0, 60), `${wrong.length} cells differ`).toStrictEqual([]);
 });
 
 test("the dispatch step is the artboard TuiDispatch: model, effort, executor, where the work goes, Launch", () => {
@@ -459,19 +671,28 @@ test("the dispatch step is the artboard TuiDispatch: model, effort, executor, wh
     repo: "~/code/project",
     branch: "plnr-305-view-panel-docks-beside-the-list",
     base: "origin/main",
-    context: "Dock only at 1600 px and wider; below that keep the floating panel as it is. Start from src/views/ViewPanel.tsx and layout.css. Don't touch the board layout.",
+    context:
+      "Dock only at 1600 px and wider; below that keep the floating panel as it is. Start from src/views/ViewPanel.tsx and layout.css. Don't touch the board layout.",
   });
   // Rows 11-13, Model, Effort and Executor: the artboard has Agent (Claude or site-dev), Model and Effort; dispatch starts
   // Claude only (PLNR-394) and may give it a cheaper executor (PLNR-388), so the choices move up a row.
   // Row 15, Workspace: each agent gets its own clone, not a git worktree (security review of PR #203: a worktree's agent
   // writes the repository's shared .git).
   const wrong = diff(grid, mockup("dispatch"), [11, 12, 13, 15], true);
-  assert.deepEqual(wrong.slice(0, 60), [], `${wrong.length} cells differ`);
+  expect(wrong.slice(0, 60), `${wrong.length} cells differ`).toStrictEqual([]);
 });
 
 const BRANCH = "plnr-305-view-panel-docks-beside-the-list";
-const STEP_TEXTS = ["fetch origin", `create worktree .claude/worktrees/${BRANCH}`, "install dependencies", `Rex session ${BRANCH}`, "Claude started · opus · high · auto mode", "PLNR-305 → In Progress, delegated to Claude"];
-const steps = (states: LaunchStep["state"][], ms: (number | undefined)[]): LaunchStep[] => STEP_TEXTS.map((text, i) => ({ text, state: states[i]!, ...(ms[i] !== undefined ? { ms: ms[i] } : {}) }));
+const STEP_TEXTS = [
+  "fetch origin",
+  `create worktree .claude/worktrees/${BRANCH}`,
+  "install dependencies",
+  `Rex session ${BRANCH}`,
+  "Claude started · opus · high · auto mode",
+  "PLNR-305 → In Progress, delegated to Claude",
+];
+const steps = (states: LaunchStep["state"][], ms: (number | undefined)[]): LaunchStep[] =>
+  STEP_TEXTS.map((text, i) => ({ text, state: states[i]!, ...(ms[i] !== undefined ? { ms: ms[i] } : {}) }));
 const LAUNCH: Omit<LaunchView, "steps"> = {
   key: "PLNR-305",
   title: "View panel docks beside the list on wide screens",
@@ -500,9 +721,12 @@ test("the launch log, running, is the artboard TuiLaunch", () => {
       ["l", "full log"],
     ],
   );
-  paintLaunch(grid, { ...LAUNCH, steps: steps(["done", "done", "done", "running", "pending", "pending"], [800, 300, 11600, 100]) });
+  paintLaunch(grid, {
+    ...LAUNCH,
+    steps: steps(["done", "done", "done", "running", "pending", "pending"], [800, 300, 11600, 100]),
+  });
   const wrong = diff(grid, mockup("launch"), [], true);
-  assert.deepEqual(wrong.slice(0, 60), [], `${wrong.length} cells differ`);
+  expect(wrong.slice(0, 60), `${wrong.length} cells differ`).toStrictEqual([]);
 });
 
 test("the launch log, failed and rolled back, is the artboard TuiLaunchFailed", () => {
@@ -518,7 +742,11 @@ test("the launch log, failed and rolled back, is the artboard TuiLaunchFailed", 
   paintLaunch(grid, {
     ...LAUNCH,
     steps: steps(["done", "done", "failed", "skipped", "skipped", "skipped"], [800, 300, 24100]),
-    error: { title: "pnpm install exited with 1", detail: "ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/@rsva%2fui-kit: Not Found - 404", why: "The lockfile names @rsva/ui-kit 0.9.2, which is not published yet." },
+    error: {
+      title: "pnpm install exited with 1",
+      detail: "ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/@rsva%2fui-kit: Not Found - 404",
+      why: "The lockfile names @rsva/ui-kit 0.9.2, which is not published yet.",
+    },
     undone: [
       { text: `worktree removed  .claude/worktrees/${BRANCH}`, ms: 200 },
       { text: `branch ${BRANCH} deleted`, ms: 0 },
@@ -526,7 +754,7 @@ test("the launch log, failed and rolled back, is the artboard TuiLaunchFailed", 
     ],
   });
   const wrong = diff(grid, mockup("launch-failed"), [], true);
-  assert.deepEqual(wrong.slice(0, 60), [], `${wrong.length} cells differ`);
+  expect(wrong.slice(0, 60), `${wrong.length} cells differ`).toStrictEqual([]);
 });
 
 test("the palette is the artboard TuiPalette: commands, issues, views and places in one list", () => {
@@ -547,30 +775,54 @@ test("the palette is the artboard TuiPalette: commands, issues, views and places
       { section: "COMMANDS", label: "Dispatch queue: Backlog and proposed", shortcut: "g q", match: [0, 4] },
       { section: "COMMANDS", label: "Show agents and their sessions", shortcut: "g a" },
       { section: "COMMANDS", label: "Stop an agent… ", detail: "PLNR-306 opus 4m", shortcut: "x" },
-      { section: "ISSUES", label: "TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it", issue: { key: "PLNR-306", mark: STATES[2] }, shortcut: "↵", match: [15, 19] },
-      { section: "ISSUES", label: "Dispatch log: keep the last 50 launches", issue: { key: "PLNR-308", mark: STATES[1] }, shortcut: "↵" },
-      { section: "ISSUES", label: "Mail dispatcher retries with backoff", issue: { key: "INFRA-231", mark: STATES[5] }, shortcut: "↵", match: [5, 9] },
+      {
+        section: "ISSUES",
+        label: "TUI with agent dispatch: pick an issue and an agent, a new Rex session works on it",
+        issue: { key: "PLNR-306", mark: STATES[2] },
+        shortcut: "↵",
+        match: [15, 19],
+      },
+      {
+        section: "ISSUES",
+        label: "Dispatch log: keep the last 50 launches",
+        issue: { key: "PLNR-308", mark: STATES[1] },
+        shortcut: "↵",
+      },
+      {
+        section: "ISSUES",
+        label: "Mail dispatcher retries with backoff",
+        issue: { key: "INFRA-231", mark: STATES[5] },
+        shortcut: "↵",
+        match: [5, 9],
+      },
       { section: "VIEWS", label: "Delegated to agents", detail: "delegate:any state:open", shortcut: "g v" },
       { section: "GO TO", label: "Rex session ", detail: "plnr-306-tui-with-agent-dispatch" },
       { section: "GO TO", label: "Settings › Agents and keys", shortcut: "g ," },
     ],
   });
   const wrong = diff(grid, mockup("palette"), [], true);
-  assert.deepEqual(wrong.slice(0, 60), [], `${wrong.length} cells differ`);
+  expect(wrong.slice(0, 60), `${wrong.length} cells differ`).toStrictEqual([]);
 });
 
 test("the palette's search: a label that starts with the query first, then a word that does, then the rest (PLNR-401)", () => {
   const e = (label: string) => ({ section: "COMMANDS" as const, label });
-  const found = search([e("Dispatch queue: project:PLNR order:due"), e("Reorder projects"), e("Order issues by…"), e("Quit")], "order");
-  assert.deepEqual(found.map((x) => x.label), ["Order issues by…", "Dispatch queue: project:PLNR order:due", "Reorder projects"]);
-  assert.deepEqual(found[1]!.match, [29, 34], "where it matched, as before");
+  const found = search(
+    [e("Dispatch queue: project:PLNR order:due"), e("Reorder projects"), e("Order issues by…"), e("Quit")],
+    "order",
+  );
+  expect(found.map((x) => x.label)).toStrictEqual([
+    "Order issues by…",
+    "Dispatch queue: project:PLNR order:due",
+    "Reorder projects",
+  ]);
+  expect(found[1]!.match, "where it matched, as before").toStrictEqual([29, 34]);
 });
 
 test("the palette's search: every word of the query, in any order, as the web's (RSVA-430)", () => {
   const e = (label: string) => ({ section: "COMMANDS" as const, label });
   const found = search([e("Order issues by…"), e("Backup the postgres base"), e("Postgres only")], "postgres backup");
-  assert.deepEqual(found.map((x) => x.label), ["Backup the postgres base"]);
-  assert.deepEqual(found[0]!.match, [11, 19], "the first word the label has is underlined");
+  expect(found.map((x) => x.label)).toStrictEqual(["Backup the postgres base"]);
+  expect(found[0]!.match, "the first word the label has is underlined").toStrictEqual([11, 19]);
 });
 
 test("the palette's search: a typed key in TOP HIT, out of its section, as in the web (PLNR-437)", () => {
@@ -583,11 +835,19 @@ test("the palette's search: a typed key in TOP HIT, out of its section, as in th
     { section: "GO TO" as const, label: "Project PLNR · recursiva", project: "PLNR" },
   ];
   const at = (q: string) => ordered(search(entries, q)).map((e) => `${e.section}: ${e.label}`);
-  assert.deepEqual(at("plnr"), ["TOP HIT: Project PLNR · recursiva", "COMMANDS: PLNR cycles", "ISSUES: Toast on a phone", "ISSUES: Palette keys"]);
-  assert.deepEqual(at("pl").slice(0, 2), ["TOP HIT: Project PLANE · Plane fork", "TOP HIT: Project PLNR · recursiva"]);
-  assert.deepEqual(at("p")[0], "COMMANDS: PLNR cycles", "one letter: no top hit");
-  assert.deepEqual(at("plnr-435"), ["TOP HIT: Toast on a phone"]);
-  assert.deepEqual(search(entries, "plnr")[0]!.match, [8, 12], "the key is still underlined");
+  expect(at("plnr")).toStrictEqual([
+    "TOP HIT: Project PLNR · recursiva",
+    "COMMANDS: PLNR cycles",
+    "ISSUES: Toast on a phone",
+    "ISSUES: Palette keys",
+  ]);
+  expect(at("pl").slice(0, 2)).toStrictEqual([
+    "TOP HIT: Project PLANE · Plane fork",
+    "TOP HIT: Project PLNR · recursiva",
+  ]);
+  expect(at("p")[0], "one letter: no top hit").toStrictEqual("COMMANDS: PLNR cycles");
+  expect(at("plnr-435")).toStrictEqual(["TOP HIT: Toast on a phone"]);
+  expect(search(entries, "plnr")[0]!.match, "the key is still underlined").toStrictEqual([8, 12]);
 });
 
 test("a page of the palette (PLNR-380): the chip says whose and what, the value in use checked, a priority's bars, Esc back", () => {
@@ -605,29 +865,43 @@ test("a page of the palette (PLNR-380): the chip says whose and what, the value 
   });
   const rows = Array.from({ length: 36 }, (_, y) => textOf(grid, y));
   const field = rows.find((r) => r.includes("›"))!;
-  assert.match(field, /›  PLNR-305 Priority {4}Select priority…/);
+  expect(field).toMatch(/›  PLNR-305 Priority {4}Select priority…/);
   const chip = field.indexOf("PLNR-305");
-  assert.equal(grid.at(chip, rows.indexOf(field)).bg, "row-selected");
-  assert.equal(grid.at(chip + 9, rows.indexOf(field)).at, "B");
-  assert.ok(rows.some((r) => r.includes("PRIORITIES")));
+  expect(grid.at(chip, rows.indexOf(field)).bg).toBe("row-selected");
+  expect(grid.at(chip + 9, rows.indexOf(field)).at).toBe("B");
+  expect(rows.some((r) => r.includes("PRIORITIES"))).toBeTruthy();
   const high = rows.findIndex((r) => r.includes("▂▄▆ High"));
-  assert.ok(high > 0, "High after its bars");
-  assert.match(rows[high]!, /High +✓ │/);
-  assert.equal(grid.at(rows[high]!.indexOf("✓"), high).fg, "accent");
-  assert.ok(rows.some((r) => r.includes(" !  Urgent")));
-  assert.ok(rows.some((r) => r.includes("···  No priority") || r.includes("··· No priority")));
-  assert.ok(rows.some((r) => r.includes("↵ pick") && r.includes("Esc all commands") && r.includes("3 results")));
+  expect(high > 0, "High after its bars").toBeTruthy();
+  expect(rows[high]!).toMatch(/High +✓ │/);
+  expect(grid.at(rows[high]!.indexOf("✓"), high).fg).toBe("accent");
+  expect(rows.some((r) => r.includes(" !  Urgent"))).toBeTruthy();
+  expect(rows.some((r) => r.includes("···  No priority") || r.includes("··· No priority"))).toBeTruthy();
+  expect(
+    rows.some((r) => r.includes("↵ pick") && r.includes("Esc all commands") && r.includes("3 results")),
+  ).toBeTruthy();
 });
 
 test("the description: headings, a paragraph whole (PLNR-397: no longer two lines at most), tasks and code", () => {
-  const lines = layoutDescription("## Why\nOne two three four five six seven eight nine ten.\n\n- [x] Done\n```\ncode\n```", 20).map((l) => l.segs.map(([t]) => t).join(""));
-  assert.deepEqual(lines, ["## Why", "One two three four", "five six seven eight", "nine ten.", "", "[✓] Done", " code"]);
+  const lines = layoutDescription(
+    "## Why\nOne two three four five six seven eight nine ten.\n\n- [x] Done\n```\ncode\n```",
+    20,
+  ).map((l) => l.segs.map(([t]) => t).join(""));
+  expect(lines).toStrictEqual([
+    "## Why",
+    "One two three four",
+    "five six seven eight",
+    "nine ten.",
+    "",
+    "[✓] Done",
+    " code",
+  ]);
 });
 
 test("the description: a table as columns, the header over a rule, the widest column narrowed to fit", () => {
-  const md = "| # | What | Risk |\n| --- | :--- | ---: |\n| 1 | Repo and app skeleton | 0 |\n| 2 | Voter list \\| import | 0 (code) |\n\nafter";
+  const md =
+    "| # | What | Risk |\n| --- | :--- | ---: |\n| 1 | Repo and app skeleton | 0 |\n| 2 | Voter list \\| import | 0 (code) |\n\nafter";
   const lines = (room: number) => layoutDescription(md, room).map((l) => l.segs.map(([t]) => t).join(""));
-  assert.deepEqual(lines(60), [
+  expect(lines(60)).toStrictEqual([
     "# │ What                  │ Risk",
     "──┼───────────────────────┼─────────",
     "1 │ Repo and app skeleton │ 0",
@@ -635,15 +909,22 @@ test("the description: a table as columns, the header over a rule, the widest co
     "",
     "after",
   ]);
-  assert.deepEqual(lines(30).slice(2, 4), ["1 │ Repo and app s… │ 0", "2 │ Voter list | i… │ 0 (code)"]);
+  expect(lines(30).slice(2, 4)).toStrictEqual(["1 │ Repo and app s… │ 0", "2 │ Voter list | i… │ 0 (code)"]);
 });
 
 test("the description: a | line without a delimiter row is text, a table at most 64 columns, laid out in linear time", () => {
-  assert.deepEqual(layoutDescription("| not a table |\nmore", 40).map((l) => l.segs.map(([t]) => t).join("")), ["| not a table | more"]);
+  expect(layoutDescription("| not a table |\nmore", 40).map((l) => l.segs.map(([t]) => t).join(""))).toStrictEqual([
+    "| not a table | more",
+  ]);
   const wide = layoutDescription(`|${"a|".repeat(500)}\n|${"-|".repeat(500)}`, 80);
-  assert.equal(wide[0]!.segs.filter(([t]) => t === " │ ").length, 63);
+  expect(wide[0]!.segs.filter(([t]) => t === " │ ").length).toBe(63);
   // Linear against itself (PLNR-190): the narrowing was a step per cell over every column.
-  assertLinear("table rows", (n) => `|${"a|".repeat(64)}\n|${"-|".repeat(64)}\n` + `|${"x".repeat(200)}|\n`.repeat(n / 200), (md: string) => layoutDescription(md, 80), 200_000);
+  assertLinear(
+    "table rows",
+    (n) => `|${"a|".repeat(64)}\n|${"-|".repeat(64)}\n` + `|${"x".repeat(200)}|\n`.repeat(n / 200),
+    (md: string) => layoutDescription(md, 80),
+    200_000,
+  );
 });
 
 test("a comment's text is laid out in linear time (RSVA-621): a failed link or autolink is not retried from every opener in it", () => {
@@ -669,30 +950,48 @@ test("a click is the keys of what it lands on (PLNR-383): a row, a key hint, the
     return { x: textOf(grid, y).indexOf(text), y };
   };
   const row = find("PLNR-304");
-  assert.deepEqual(grid.keysAt(row.x, row.y), ["row:2"], "the third row, wherever on it");
-  assert.deepEqual(grid.keysAt(110, row.y), ["row:2"]);
-  assert.deepEqual(grid.keysAt(2, find("In Review").y), [], "a group's header is not a row");
+  expect(grid.keysAt(row.x, row.y), "the third row, wherever on it").toStrictEqual(["row:2"]);
+  expect(grid.keysAt(110, row.y)).toStrictEqual(["row:2"]);
+  expect(grid.keysAt(2, find("In Review").y), "a group's header is not a row").toStrictEqual([]);
   const keys = grid.h - 1;
   const at = (text: string) => grid.keysAt(textOf(grid, keys).indexOf(text), keys);
-  assert.deepEqual([at("filter"), at("state"), at("move"), at("all")], [["/"], ["s"], [], ["?"]], "j/k says how to move: nothing to press");
+  expect([at("filter"), at("state"), at("move"), at("all")], "j/k says how to move: nothing to press").toStrictEqual([
+    ["/"],
+    ["s"],
+    [],
+    ["?"],
+  ]);
   const queue = textOf(grid, keys).indexOf("g q");
-  assert.deepEqual(grid.keysAt(queue + 4, keys), ["g", "q"], "a chord: both keys, its words too");
+  expect(grid.keysAt(queue + 4, keys), "a chord: both keys, its words too").toStrictEqual(["g", "q"]);
   const edit = find("e edit");
-  assert.deepEqual(grid.keysAt(edit.x + 2, edit.y), ["e"]);
+  expect(grid.keysAt(edit.x + 2, edit.y)).toStrictEqual(["e"]);
 
   // The state picker over the screen: its rows pick, the dimmed list behind it takes nothing, the keys line stays.
   dimBehind(grid);
-  paintStatePicker(grid, { states: [...STATES], current: "r", filter: "", at: 3 }, "PLNR-305", cardAnchor({ columns: 120, rows: 36 }));
+  paintStatePicker(
+    grid,
+    { states: [...STATES], current: "r", filter: "", at: 3 },
+    "PLNR-305",
+    cardAnchor({ columns: 120, rows: 36 }),
+  );
   const done = find("● Done");
-  assert.deepEqual(grid.keysAt(done.x, done.y), ["at:5", "enter"]);
-  assert.deepEqual(grid.keysAt(row.x, row.y), [], "behind the panel");
+  expect(grid.keysAt(done.x, done.y)).toStrictEqual(["at:5", "enter"]);
+  expect(grid.keysAt(row.x, row.y), "behind the panel").toStrictEqual([]);
   const esc = find("Esc back");
-  assert.deepEqual(grid.keysAt(esc.x, esc.y), ["esc"], "the panel's own hints");
-  assert.deepEqual(grid.keysAt(textOf(grid, keys).indexOf("state"), keys), ["s"]);
+  expect(grid.keysAt(esc.x, esc.y), "the panel's own hints").toStrictEqual(["esc"]);
+  expect(grid.keysAt(textOf(grid, keys).indexOf("state"), keys)).toStrictEqual(["s"]);
 });
 
 test("a new issue is a panel over the screen it was opened on, faint behind it: the line, the rule, the card (RSVA-463)", () => {
-  const made = { card: { ...VIEW.card!, key: "New PLNR issue", title: "Fix the sign-in page", actions: [["↵", "create"]] as [string, string][] }, details: VIEW.details! };
+  const made = {
+    card: {
+      ...VIEW.card!,
+      key: "New PLNR issue",
+      title: "Fix the sign-in page",
+      actions: [["↵", "create"]] as [string, string][],
+    },
+    details: VIEW.details!,
+  };
   const line = { draft: "Fix the sign-in page !high", right: "new in PLNR", sign: "+", typing: null, also: [] };
   for (const size of [
     { columns: 120, rows: 36 },
@@ -702,15 +1001,19 @@ test("a new issue is a panel over the screen it was opened on, faint behind it: 
     const row = [...Array(grid.h).keys()].find((r) => textOf(grid, r).includes("PLNR-304"))!;
     paintCreate(grid, line, made);
     const at = `${size.columns}×${size.rows}`;
-    assert.match(textOf(grid, 2), /^ ╭─ New PLNR issue ─+ ↵ create ─╮ $/, at);
-    assert.match(textOf(grid, 3), /^ │ \+ Fix the sign-in page !high .* new in PLNR │ $/, at);
-    assert.match(textOf(grid, 4), /^ ├─+┤ $/, at);
-    assert.match(textOf(grid, 5), /^ │ Fix the sign-in page /, at);
-    assert.equal(grid.at(3, 3).bg, "panel", at);
-    assert.ok([2, 3, 4, 5].every((y) => grid.at(0, y).ch === " "), `${at}: nothing behind at its edge`);
+    expect(textOf(grid, 2), at).toMatch(/^ ╭─ New PLNR issue ─+ ↵ create ─╮ $/);
+    expect(textOf(grid, 3), at).toMatch(/^ │ \+ Fix the sign-in page !high .* new in PLNR │ $/);
+    expect(textOf(grid, 4), at).toMatch(/^ ├─+┤ $/);
+    expect(textOf(grid, 5), at).toMatch(/^ │ Fix the sign-in page /);
+    expect(grid.at(3, 3).bg, at).toBe("panel");
+    expect(
+      [2, 3, 4, 5].every((y) => grid.at(0, y).ch === " "),
+      `${at}: nothing behind at its edge`,
+    ).toBeTruthy();
     // The list behind: faint, and a click on it does nothing.
-    if (textOf(grid, row).includes("PLNR-304")) assert.equal(grid.at(textOf(grid, row).indexOf("PLNR-304"), row).fg, "faint", at);
-    assert.deepEqual(grid.keysAt(5, row), [], at);
+    if (textOf(grid, row).includes("PLNR-304"))
+      expect(grid.at(textOf(grid, row).indexOf("PLNR-304"), row).fg, at).toBe("faint");
+    expect(grid.keysAt(5, row), at).toStrictEqual([]);
   }
 });
 
@@ -726,22 +1029,31 @@ test("a click on the palette runs the entry under it; a hint at its foot presses
     ],
   });
   const y = [...Array(grid.h).keys()].find((r) => textOf(grid, r).includes("Quit"))!;
-  assert.deepEqual(grid.keysAt(textOf(grid, y).indexOf("Quit"), y), ["at:1", "enter"]);
+  expect(grid.keysAt(textOf(grid, y).indexOf("Quit"), y)).toStrictEqual(["at:1", "enter"]);
   const foot = [...Array(grid.h).keys()].find((r) => textOf(grid, r).includes("↵ run"))!;
-  assert.deepEqual(grid.keysAt(textOf(grid, foot).indexOf("↵ run") + 2, foot), ["enter"]);
-  assert.deepEqual(grid.keysAt(textOf(grid, foot).indexOf("↑↓"), foot), []);
+  expect(grid.keysAt(textOf(grid, foot).indexOf("↵ run") + 2, foot)).toStrictEqual(["enter"]);
+  expect(grid.keysAt(textOf(grid, foot).indexOf("↑↓"), foot)).toStrictEqual([]);
 });
 
 test("a card's line of state (stateLine): the state, then the priority's bars and name; none only where it is asked for", () => {
   const todo = { name: "Todo", glyph: "○", tone: "status-todo" } as const;
   const dot: Seg = [" · ", { fg: "faint" }];
   const text = (line: Seg[]) => line.map(([t]) => t).join("");
-  assert.equal(text(stateLine(todo, 3, dot)), "○ Todo · ▂▄▆ Medium");
-  assert.deepEqual(stateLine(todo, 3, dot).slice(3, 5), [["▂▄", { fg: "ink-2", bg: undefined }], ["▆", { fg: "faint", bg: undefined }]]);
-  assert.equal(text(stateLine(todo, 0, dot)), "○ Todo");
-  assert.equal(text(stateLine(todo, 0, dot, "row-selected", true)), "○ Todo · ··· No priority");
+  expect(text(stateLine(todo, 3, dot))).toBe("○ Todo · ▂▄▆ Medium");
+  expect(stateLine(todo, 3, dot).slice(3, 5)).toStrictEqual([
+    ["▂▄", { fg: "ink-2", bg: undefined }],
+    ["▆", { fg: "faint", bg: undefined }],
+  ]);
+  expect(text(stateLine(todo, 0, dot))).toBe("○ Todo");
+  expect(text(stateLine(todo, 0, dot, "row-selected", true))).toBe("○ Todo · ··· No priority");
   const urgent = stateLine(todo, 1, dot, "row-selected");
-  assert.equal(text(urgent), "○ Todo ·  !  Urgent");
-  assert.deepEqual(urgent[3], [" ! ", { fg: "accent-ink", bg: "accent", at: "B" }], "urgent is the signal tile, as in the list");
-  assert.ok(urgent.filter((x) => x !== urgent[3] && x !== dot).every(([, pen]) => pen.bg === "row-selected"), "the rest on the ground it is given");
+  expect(text(urgent)).toBe("○ Todo ·  !  Urgent");
+  expect(urgent[3], "urgent is the signal tile, as in the list").toStrictEqual([
+    " ! ",
+    { fg: "accent-ink", bg: "accent", at: "B" },
+  ]);
+  expect(
+    urgent.filter((x) => x !== urgent[3] && x !== dot).every(([, pen]) => pen.bg === "row-selected"),
+    "the rest on the ground it is given",
+  ).toBeTruthy();
 });

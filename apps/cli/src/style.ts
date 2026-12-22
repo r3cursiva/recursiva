@@ -51,7 +51,10 @@ export const PLAIN: Style = {
   width: (s) => s.length,
 };
 
-const paint = (format: Parameters<typeof styleText>[0]): Paint => (s) => (s ? styleText(format, s, { validateStream: false }) : s);
+const paint =
+  (format: Parameters<typeof styleText>[0]): Paint =>
+  (s) =>
+    s ? styleText(format, s, { validateStream: false }) : s;
 
 /** The text in at most `max` cells, an ellipsis where it was cut. */
 export function cut(s: string, max: number): string {
@@ -103,8 +106,18 @@ export interface Terminal {
  * pseudo-terminal, which looks like a person's), FORCE_COLOR, then whether the output is a terminal at all. TERM is no
  * sign: an agent's shell has xterm-256color too.
  */
-export function styleFor(env: Record<string, string | undefined>, terminal: Terminal | undefined, flags: { plain?: boolean; color?: boolean } = {}): Style {
+export function styleFor(
+  env: Record<string, string | undefined>,
+  terminal: Terminal | undefined,
+  flags: { plain?: boolean; color?: boolean } = {},
+): Style {
   const set = (v: string | undefined) => v !== undefined && v !== "" && v !== "0";
-  const person = flags.plain ? false : flags.color ? true : set(env.NO_COLOR) || set(env.CLAUDECODE) || env.TERM === "dumb" ? false : set(env.FORCE_COLOR) || terminal !== undefined;
+  const person = flags.plain
+    ? false
+    : flags.color
+      ? true
+      : set(env.NO_COLOR) || set(env.CLAUDECODE) || env.TERM === "dumb"
+        ? false
+        : set(env.FORCE_COLOR) || terminal !== undefined;
   return person ? { ...PERSON, columns: terminal?.columns || undefined } : PLAIN;
 }

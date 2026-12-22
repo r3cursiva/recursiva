@@ -40,10 +40,14 @@ const homeLists = (projectId: string): HomeLists<SavedView> => ({
 });
 
 /** The saved home at one place: the project's own or the workspace's default. */
-export const savedHome = (projectId: string, scope: HomeScope): SavedView | undefined => homeAt(homeLists(projectId), scope);
+export const savedHome = (projectId: string, scope: HomeScope): SavedView | undefined =>
+  homeAt(homeLists(projectId), scope);
 
 /** What a project shows: the widgets, and the saved home they are from. No `at`: the built-in template. */
-export function shownHome(projectId: string): { widgets: HomeWidget[]; at: { view: SavedView; scope: HomeScope } | undefined } {
+export function shownHome(projectId: string): {
+  widgets: HomeWidget[];
+  at: { view: SavedView; scope: HomeScope } | undefined;
+} {
   const at = pickHome(homeLists(projectId));
   return { widgets: at ? homeWidgets(at.view.display) : templateWidgets(DEFAULT_TEMPLATE), at };
 }
@@ -79,7 +83,8 @@ export function runWidget(projectId: string, query: string): QueryResult {
 }
 
 /** What is wrong with a query in the project: the widget settings' query line shows it as you type. */
-export const queryErrors = (projectId: string, query: string): QueryError[] => parseQuery(query, queryContext(projectId)).errors;
+export const queryErrors = (projectId: string, query: string): QueryError[] =>
+  parseQuery(query, queryContext(projectId)).errors;
 
 /**
  * The projects a query does not read in, of all that are live: a label or a state by name is each project's own,
@@ -151,7 +156,16 @@ class HomeEditor {
     if (existing) store.views.save(existing.id, { display });
     else {
       const query = scope === "all" ? "" : `project:${project.key}`;
-      store.views.save(uuidv7(), { name: "Home", icon: "stack", query, display, layout: "home", shared: true, tab: false, position: 0 });
+      store.views.save(uuidv7(), {
+        name: "Home",
+        icon: "stack",
+        query,
+        display,
+        layout: "home",
+        shared: true,
+        tab: false,
+        position: 0,
+      });
     }
     const own = scope === "all" ? savedHome(project.id, "project") : undefined;
     if (own && mayEditHome(project.id, "project")) store.views.remove(own.id);
@@ -164,7 +178,11 @@ class HomeEditor {
 
   /** A widget of `kind`; one with a query is added to have it set, so its settings open. */
   add(kind: HomeKind): void {
-    const w = newWidget(shortId(), kind, isQueryKind(kind) ? { query: kind === "chart" ? "-group:cancelled" : "-group:completed -group:cancelled" } : {});
+    const w = newWidget(
+      shortId(),
+      kind,
+      isQueryKind(kind) ? { query: kind === "chart" ? "-group:cancelled" : "-group:completed -group:cancelled" } : {},
+    );
     if (this.put(w) && isQueryKind(kind)) this.selected = w.id;
   }
 
@@ -214,4 +232,5 @@ class HomeEditor {
 export const homeEditor = new HomeEditor();
 
 /** The widgets on screen: the draft while Customize is open on this project, else the home the viewer sees. */
-export const homeWidgetsShown = (projectId: string): HomeWidget[] => (homeEditor.editing(projectId) ? homeEditor.widgets : shownHome(projectId).widgets);
+export const homeWidgetsShown = (projectId: string): HomeWidget[] =>
+  homeEditor.editing(projectId) ? homeEditor.widgets : shownHome(projectId).widgets;

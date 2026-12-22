@@ -5,8 +5,25 @@ import { cn } from "@rsva/ui/lib/utils";
 import { useCallback, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { DocNode } from "../doc.ts";
 import { toMarkdown } from "../markdown.ts";
-import { createEditor, type Cmd, type EditorHandle, type FileHandler, type IssueHref, type OpenIssue, type Trigger } from "../view/editor.ts";
-import { blockMenu, CaretMenus, issueMenu, mentionMenu, type CaretMenu, type IssueSource, type MentionCandidate, type MentionSource } from "./caret-menu.tsx";
+import {
+  createEditor,
+  type Cmd,
+  type EditorHandle,
+  type FileHandler,
+  type IssueHref,
+  type OpenIssue,
+  type Trigger,
+} from "../view/editor.ts";
+import {
+  blockMenu,
+  CaretMenus,
+  issueMenu,
+  mentionMenu,
+  type CaretMenu,
+  type IssueSource,
+  type MentionCandidate,
+  type MentionSource,
+} from "./caret-menu.tsx";
 import { SelectionToolbar, type SelectionActions } from "./toolbar.tsx";
 
 export type { Cmd, EditorHandle, FileHandler, IssueSource, MentionCandidate, MentionSource, SelectionActions };
@@ -106,8 +123,12 @@ export function RichEditor(props: RichEditorProps) {
   return (
     <>
       <div ref={mount} className={cn("rich-text-host", props.className)} />
-      {handle && editable && <SelectionToolbar handle={handle} subscribe={subscribe} linkRequests={links} actions={props.actions} />}
-      {handle && editable && Object.keys(menus).length > 0 && <CaretMenus handle={handle} subscribe={subscribe} menus={menus} chipsIn={props.menuChips} />}
+      {handle && editable && (
+        <SelectionToolbar handle={handle} subscribe={subscribe} linkRequests={links} actions={props.actions} />
+      )}
+      {handle && editable && Object.keys(menus).length > 0 && (
+        <CaretMenus handle={handle} subscribe={subscribe} menus={menus} chipsIn={props.menuChips} />
+      )}
     </>
   );
 }

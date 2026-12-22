@@ -87,7 +87,14 @@ export const Files = observer(function Files({ issue, busy }: { issue: Issue; bu
       label="Attachments"
       noPhoneHeader
       empty={files.length === 0 && busy === 0}
-      count={files.length > 0 || busy > 0 ? { text: busy ? `${files.length} +${busy}` : String(files.length), title: busy ? `${busy} uploading` : plural(files.length, "file") } : null}
+      count={
+        files.length > 0 || busy > 0
+          ? {
+              text: busy ? `${files.length} +${busy}` : String(files.length),
+              title: busy ? `${busy} uploading` : plural(files.length, "file"),
+            }
+          : null
+      }
     >
       {files.length > 0 && (
         <PanelList className="border-t border-rule-soft max-md:mt-2 max-md:gap-1.5 max-md:border-t-0">
@@ -104,7 +111,10 @@ export const Files = observer(function Files({ issue, busy }: { issue: Issue; bu
 function removeFile(file: Attachment): void {
   const { issueId, sha256, size, mime, title } = file;
   store.removeLink(file.id);
-  notice.show(`${title} removed`, sha256 ? () => store.addFile(issueId, { sha256, size: size ?? 0, mime: mime ?? "" }, title) : undefined);
+  notice.show(
+    `${title} removed`,
+    sha256 ? () => store.addFile(issueId, { sha256, size: size ?? 0, mime: mime ?? "" }, title) : undefined,
+  );
 }
 
 const FileRow = observer(function FileRow({ file }: { file: Attachment }) {
@@ -115,18 +125,31 @@ const FileRow = observer(function FileRow({ file }: { file: Attachment }) {
   return (
     <li>
       <div className="group/sub relative flex h-8 items-center gap-2 border-b border-rule-soft md:row-plate max-md:h-11 max-md:rounded-md max-md:border max-md:border-rule max-md:bg-panel max-md:pr-2.5 max-md:pl-2 max-md:transition-colors max-md:hover:border-rule-strong max-md:hover:bg-row-hover">
-      {image && <img src={file.url} alt="" loading="lazy" decoding="async" className="ml-1 size-5 shrink-0 rounded-xs object-cover max-md:hidden" />}
-      <Icon weight="bold" className={cn("ml-1.5 size-4 shrink-0 text-ink-3 max-md:ml-0 max-md:size-[15px]", image && "md:hidden")} />
-      <a
-        href={fileHref(file)}
-        {...(image ? { target: "_blank", rel: "noopener" } : { download: file.title })}
-        title={[file.title, author && `Added by ${author}`].filter(Boolean).join("\n")}
-        className="flex min-w-0 flex-1 items-baseline gap-2 outline-none max-md:after:absolute max-md:after:inset-0"
-      >
-        <span className="truncate text-[13px] max-md:text-[12.5px]">{file.title}</span>
-        <span className="shrink-0 text-caption text-ink-3 max-md:font-mono max-md:text-[10.5px]">{formatSize(file.size)}</span>
-      </a>
-      <RemoveButton label="Remove file" onClick={() => removeFile(file)} className="relative z-1" />
+        {image && (
+          <img
+            src={file.url}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="ml-1 size-5 shrink-0 rounded-xs object-cover max-md:hidden"
+          />
+        )}
+        <Icon
+          weight="bold"
+          className={cn("ml-1.5 size-4 shrink-0 text-ink-3 max-md:ml-0 max-md:size-[15px]", image && "md:hidden")}
+        />
+        <a
+          href={fileHref(file)}
+          {...(image ? { target: "_blank", rel: "noopener" } : { download: file.title })}
+          title={[file.title, author && `Added by ${author}`].filter(Boolean).join("\n")}
+          className="flex min-w-0 flex-1 items-baseline gap-2 outline-none max-md:after:absolute max-md:after:inset-0"
+        >
+          <span className="truncate text-[13px] max-md:text-[12.5px]">{file.title}</span>
+          <span className="shrink-0 text-caption text-ink-3 max-md:font-mono max-md:text-[10.5px]">
+            {formatSize(file.size)}
+          </span>
+        </a>
+        <RemoveButton label="Remove file" onClick={() => removeFile(file)} className="relative z-1" />
       </div>
     </li>
   );

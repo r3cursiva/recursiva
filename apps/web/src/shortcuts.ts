@@ -59,7 +59,15 @@ function stepProject(by: number): void {
   // From an archived project (not in the list): the first or the last one.
   const next = list[at < 0 ? (by > 0 ? 0 : list.length - 1) : (at + by + list.length) % list.length]!;
   const ws = currentWs();
-  router.push(r.name === "settings" || r.name === "archive" || r.name === "history" || r.name === "cycles" || r.name === "projectHome" ? paths[r.name](ws, next.key) : paths.issues(ws, next.key));
+  router.push(
+    r.name === "settings" ||
+      r.name === "archive" ||
+      r.name === "history" ||
+      r.name === "cycles" ||
+      r.name === "projectHome"
+      ? paths[r.name](ws, next.key)
+      : paths.issues(ws, next.key),
+  );
 }
 
 function onKey(e: KeyboardEvent): void {
@@ -87,7 +95,12 @@ function onKey(e: KeyboardEvent): void {
     // Linear's Move to team (PLNR-448): the marked issues, else the open or selected one. By the key's place, as ⌘\.
     if (typing(e.target)) return;
     const issue = currentIssue();
-    const issues = listView.marked.size > 0 ? [...listView.marked].flatMap((id) => store.issues.get(id) ?? []) : issue ? [issue] : [];
+    const issues =
+      listView.marked.size > 0
+        ? [...listView.marked].flatMap((id) => store.issues.get(id) ?? [])
+        : issue
+          ? [issue]
+          : [];
     if (!issues.length) return;
     void loadEditChunk().then((m) => m.showMove(issues));
   } else if (mod && e.key === "Backspace" && !e.shiftKey && !e.altKey) {

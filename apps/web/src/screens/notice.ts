@@ -21,7 +21,12 @@ class Notice {
   n = 0;
 
   constructor() {
-    makeAutoObservable<Notice, "put">(this, { undo: observableRef, failed: observableRef, undoFor: observableRef, put: false });
+    makeAutoObservable<Notice, "put">(this, {
+      undo: observableRef,
+      failed: observableRef,
+      undoFor: observableRef,
+      put: false,
+    });
   }
 
   show(text: string, undo?: () => void, undoFor?: Notice["undoFor"]): void {

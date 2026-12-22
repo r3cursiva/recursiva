@@ -21,23 +21,48 @@ import {
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
-import type { CloseAs, DecisionKind, DecisionOption, DecisionStatus, RunOutcome, RunStage, TileColor } from "./models.ts";
+import type {
+  CloseAs,
+  DecisionKind,
+  DecisionOption,
+  DecisionStatus,
+  RunOutcome,
+  RunStage,
+  TileColor,
+} from "./models.ts";
 
-const id = () => uuid().primaryKey().default(sql`uuidv7()`);
+const id = () =>
+  uuid()
+    .primaryKey()
+    .default(sql`uuidv7()`);
 const ts = () => timestamp({ withTimezone: true, mode: "string" });
 // Where an object was imported from: a repeated import finds it instead of creating a duplicate.
 const external = { externalSource: text(), externalId: text() };
 
 /** The workspace a row belongs to. */
-const workspaceRef = () => uuid().notNull().references(() => workspace.id);
+const workspaceRef = () =>
+  uuid()
+    .notNull()
+    .references(() => workspace.id);
 /** What a row of a workspace's starts with: its id and its workspace. */
 const inWorkspace = () => ({ id: id(), workspaceId: workspaceRef() });
 /** What a row of a project's starts with: its id, its workspace and its project (issues and cycles). */
-const inProject = () => ({ ...inWorkspace(), projectId: uuid().notNull().references(() => project.id) });
+const inProject = () => ({
+  ...inWorkspace(),
+  projectId: uuid()
+    .notNull()
+    .references(() => project.id),
+});
 /** What a row on an issue starts with: its id, its workspace and its issue (comments, reactions, attachments, GitHub links). */
-const onIssue = () => ({ ...inWorkspace(), issueId: uuid().notNull().references(() => issue.id) });
+const onIssue = () => ({
+  ...inWorkspace(),
+  issueId: uuid()
+    .notNull()
+    .references(() => issue.id),
+});
 /** The index that finds an imported object again: one per source and id within `scope`, its workspace or its project. */
-const externalIndex = (t: { externalSource: AnyPgColumn; externalId: AnyPgColumn }, scope: AnyPgColumn) => uniqueIndex().on(scope, t.externalSource, t.externalId);
+const externalIndex = (t: { externalSource: AnyPgColumn; externalId: AnyPgColumn }, scope: AnyPgColumn) =>
+  uniqueIndex().on(scope, t.externalSource, t.externalId);
 
 export const workspace = pgTable("workspace", {
   id: id(),
@@ -50,38 +75,57 @@ export const workspace = pgTable("workspace", {
    * projects. Agents are members, so this is also what agents may change (ADR 0037). A new workspace opens labels:
    * everyday work; states and projects are how the work runs.
    */
-  memberRights: text().array().notNull().default(sql`'{labels.write}'`),
+  memberRights: text()
+    .array()
+    .notNull()
+    .default(sql`'{labels.write}'`),
   /**
    * Who triages (the owner, 2026-11-11): the members whose Triage lists the proposals and the agents' reviews, as Linear's
    * triage responsibility. Empty: every owner and admin, as before the setting.
    */
-  triagers: uuid().array().notNull().default(sql`'{}'`),
+  triagers: uuid()
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
   /** Number of the last log action; incremented in the same transaction as the change. */
   lastSyncId: bigint({ mode: "number" }).notNull().default(0),
 });
 
-export const user = pgTable("user", {
-  id: id(),
-  email: text().notNull().unique(),
-  name: text().notNull(),
-  /** human, agent, or bot: the integration or the app itself acting on its own (BOTS), a member of no workspace. */
-  kind: text().notNull().default("human"),
-  /** The profile picture (PLNR-244): the SHA-256 of its bytes, which `user_picture` holds; null draws initials. */
-  picture: char({ length: 64 }),
-  /** The creature drawn without a picture (PLNR-366), as CREATURE in models.ts spells it; null draws the name's own. */
-  avatar: text(),
-  ...external,
-});
+export const user = pgTable(
+  "user",
+  {
+    id: id(),
+    email: text().notNull().unique(),
+    name: text().notNull(),
+    /** human, agent, or bot: the integration or the app itself acting on its own (BOTS), a member of no workspace. */
+    kind: text().notNull().default("human"),
+    /** The profile picture (PLNR-244): the SHA-256 of its bytes, which `user_picture` holds; null draws initials. */
+    picture: char({ length: 64 }),
+    /** The creature drawn without a picture (PLNR-366), as CREATURE in models.ts spells it; null draws the name's own. */
+    avatar: text(),
+    ...external,
+  },
+  (t) => [
+    // Sign-in, email change, invites and Telegram find a person by lower(email); the unique index is on email as stored.
+    index("user_email_lower_idx").on(sql`lower(${t.email})`),
+  ],
+);
 
 export const member = pgTable(
   "member",
   {
     workspaceId: workspaceRef(),
-    userId: uuid().notNull().references(() => user.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
     /** owner, admin, member, guest. */
     role: text().notNull(),
   },
-  (t) => [primaryKey({ columns: [t.workspaceId, t.userId] })],
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.userId] }),
+    // A person's workspaces, and whether they are in any (every session lookup, sign-in, account deletion).
+    index().on(t.userId),
+  ],
 );
 
 export const project = pgTable(
@@ -96,7 +140,10 @@ export const project = pgTable(
      * Keys the project had before a rename: issue keys and links with them keep working (as in Linear), and no other
      * project of the workspace may take them.
      */
-    formerKeys: text().array().notNull().default(sql`'{}'`),
+    formerKeys: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     /** Last issued issue number. */
     issueCounter: integer().notNull().default(0),
     createdAt: ts().notNull().defaultNow(),
@@ -112,7 +159,9 @@ export const workflowState = pgTable(
   "workflow_state",
   {
     id: id(),
-    projectId: uuid().notNull().references(() => project.id),
+    projectId: uuid()
+      .notNull()
+      .references(() => project.id),
     name: text().notNull(),
     /** backlog, unstarted, started, completed, cancelled: Plane's state groups. */
     group: text().notNull(),
@@ -140,7 +189,7 @@ export const label = pgTable(
     onlyPeople: boolean().notNull().default(false),
     ...external,
   },
-  (t) => [index().on(t.workspaceId), externalIndex(t, t.workspaceId)],
+  (t) => [index().on(t.workspaceId), index().on(t.projectId), externalIndex(t, t.workspaceId)],
 );
 
 /**
@@ -190,21 +239,35 @@ export const issue = pgTable(
     ...inProject(),
     number: integer().notNull(),
     title: text().notNull(),
-    stateId: uuid().notNull().references(() => workflowState.id),
+    stateId: uuid()
+      .notNull()
+      .references(() => workflowState.id),
     /** 0 none, 1 urgent, 2 high, 3 medium, 4 low (as in Linear). */
     priority: smallint().notNull().default(0),
-    assigneeIds: uuid().array().notNull().default(sql`'{}'`),
+    assigneeIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     /** The agent working on the issue; the assignee owns the outcome. */
     delegateId: uuid(),
-    labelIds: uuid().array().notNull().default(sql`'{}'`),
+    labelIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     parentId: uuid(),
     /**
      * Relations live on the issue, as the parent does (docs/research/relations-links-2026-10-29.md): issues this one waits
      * for, issues related to it, the issue it duplicates. The other side ("blocks", "duplicates", related from there) is
      * read through the pool's reverse index. A pair is stored once: related on whichever side added it.
      */
-    blockedByIds: uuid().array().notNull().default(sql`'{}'`),
-    relatedIds: uuid().array().notNull().default(sql`'{}'`),
+    blockedByIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    relatedIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     duplicateOfId: uuid(),
     startDate: date({ mode: "string" }),
     dueDate: date({ mode: "string" }),
@@ -227,7 +290,10 @@ export const issue = pgTable(
      * Keys the issue had in projects it was moved out of, oldest first ("RSVA-3", PLNR-448): links, branches and typed keys
      * with them still find it, after the keys of projects. Dropped when another project takes that key (sync/settings.ts).
      */
-    formerKeys: text().array().notNull().default(sql`'{}'`),
+    formerKeys: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     ...external,
   },
   (t) => [
@@ -235,7 +301,19 @@ export const issue = pgTable(
     externalIndex(t, t.workspaceId),
     index().on(t.workspaceId),
     // The few moved issues of a workspace, for a lookup by a former key: a scan of them, not of every issue.
-    index("issue_moved_idx").on(t.workspaceId).where(sql`${t.formerKeys} <> '{}'`),
+    index("issue_moved_idx")
+      .on(t.workspaceId)
+      .where(sql`${t.formerKeys} <> '{}'`),
+    // A cycle's issues (its page, completion, rollover, deleting it): only issues in a cycle are in it.
+    index("issue_cycle_idx")
+      .on(t.cycleId)
+      .where(sql`${t.cycleId} is not null`),
+    // A person's newest issues (Telegram's new issue picks their last project). Both columns never change.
+    index().on(t.createdById, t.createdAt),
+    // The trash sweep's oldest first; only deleted issues are in it.
+    index("issue_trash_idx")
+      .on(t.deletedAt, t.id)
+      .where(sql`${t.deletedAt} is not null`),
   ],
 );
 
@@ -317,7 +395,9 @@ export const reaction = pgTable(
   {
     ...onIssue(),
     commentId: uuid().references(() => comment.id),
-    userId: uuid().notNull().references(() => user.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
     emoji: text().notNull(),
     createdAt: ts().notNull().defaultNow(),
     ...external,
@@ -365,7 +445,9 @@ export const run = pgTable(
   {
     ...onIssue(),
     /** The token's person: an agent, or a person claiming by hand. */
-    agentId: uuid().notNull().references(() => user.id),
+    agentId: uuid()
+      .notNull()
+      .references(() => user.id),
     stage: text().$type<RunStage>().notNull(),
     /** 1-based: the runs of this issue and stage since the last done or reset one, this one included. */
     attempt: integer().notNull(),
@@ -388,10 +470,14 @@ export const run = pgTable(
     endedAt: ts(),
   },
   (t) => [
-    uniqueIndex("run_live_index").on(t.issueId).where(sql`${t.outcome} is null`),
+    uniqueIndex("run_live_index")
+      .on(t.issueId)
+      .where(sql`${t.outcome} is null`),
     index().on(t.issueId, t.stage, t.createdAt),
     // The live runs of a workspace, for `is:ready`.
-    index("run_workspace_live_index").on(t.workspaceId).where(sql`${t.outcome} is null`),
+    index("run_workspace_live_index")
+      .on(t.workspaceId)
+      .where(sql`${t.outcome} is null`),
   ],
 );
 
@@ -423,7 +509,9 @@ export const decision = pgTable(
     criteria: jsonb().$type<string[]>().notNull().default([]),
     /** What the question is about, the same words each time it comes back: a rule answers a topic of a project. */
     topic: text(),
-    askedById: uuid().notNull().references(() => user.id),
+    askedById: uuid()
+      .notNull()
+      .references(() => user.id),
     status: text().$type<DecisionStatus>().notNull().default("open"),
     /** The answer's words: the option's label, or the person's own. */
     answer: text(),
@@ -445,7 +533,13 @@ export const decision = pgTable(
   },
   // One open decision of each kind per issue: a second one waits for the first to be answered (the refusal names it),
   // and a close proposal or a hand-off never stands in the way of the working agent's question.
-  (t) => [index().on(t.issueId), index().on(t.workspaceId), uniqueIndex("decision_open_index").on(t.issueId, t.kind).where(sql`${t.status} = 'open'`)],
+  (t) => [
+    index().on(t.issueId),
+    index().on(t.workspaceId),
+    uniqueIndex("decision_open_index")
+      .on(t.issueId, t.kind)
+      .where(sql`${t.status} = 'open'`),
+  ],
 );
 
 /**
@@ -462,7 +556,9 @@ export const decisionRule = pgTable(
     topic: text().notNull(),
     answer: text().notNull(),
     /** Who saved it, and the decision it was saved from. */
-    userId: uuid().notNull().references(() => user.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
     decisionId: uuid().references(() => decision.id),
     createdAt: ts().notNull().defaultNow(),
   },
@@ -523,7 +619,10 @@ export const githubRepo = pgTable(
      * Projects its references may reach, by id: a rename or a key another project takes over leaves the binding with its
      * project (PLNR-454). Empty: any project of the workspace.
      */
-    projectIds: uuid().array().notNull().default(sql`'{}'`),
+    projectIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     lastDeliveryAt: ts(),
     lastError: text(),
     lastErrorAt: ts(),
@@ -539,7 +638,9 @@ export const githubPull = pgTable(
   "github_pull",
   {
     id: id(),
-    repoId: bigint({ mode: "number" }).notNull().references(() => githubRepo.id),
+    repoId: bigint({ mode: "number" })
+      .notNull()
+      .references(() => githubRepo.id),
     number: integer().notNull(),
     title: text().notNull(),
     /** open, draft, merged, closed (models.ts, PullState). */
@@ -572,7 +673,9 @@ export const githubLink = pgTable(
   "github_link",
   {
     ...onIssue(),
-    repoId: bigint({ mode: "number" }).notNull().references(() => githubRepo.id),
+    repoId: bigint({ mode: "number" })
+      .notNull()
+      .references(() => githubRepo.id),
     pullId: uuid().references(() => githubPull.id),
     closing: boolean().notNull(),
     sha: text(),
@@ -582,7 +685,12 @@ export const githubLink = pgTable(
     at: ts(),
     createdAt: ts().notNull().defaultNow(),
   },
-  (t) => [index().on(t.issueId), index().on(t.pullId), uniqueIndex().on(t.issueId, t.pullId), uniqueIndex().on(t.issueId, t.repoId, t.sha)],
+  (t) => [
+    index().on(t.issueId),
+    index().on(t.pullId),
+    uniqueIndex().on(t.issueId, t.pullId),
+    uniqueIndex().on(t.issueId, t.repoId, t.sha),
+  ],
 );
 
 /**
@@ -633,7 +741,18 @@ export const syncAction = pgTable(
     primaryKey({ columns: [t.workspaceId, t.id] }),
     index().on(t.modelId, t.id),
     // Issues moved out of a project, for its Timeline (PLNR-448): moves are rare, so the index is small.
-    index("sync_action_moved_out_idx").on(t.workspaceId, sql`(${t.prev} ->> 'projectId')`).where(sql`${t.model} = 'Issue' and ${t.prev} ? 'projectId'`),
+    index("sync_action_moved_out_idx")
+      .on(t.workspaceId, sql`(${t.prev} ->> 'projectId')`)
+      .where(sql`${t.model} = 'Issue' and ${t.prev} ? 'projectId'`),
+    // A project's states and labels made or deleted, for its Timeline (project-history.ts, settingsOf): few rows.
+    index("sync_action_settings_project_idx")
+      .on(t.workspaceId, sql`(${t.data} ->> 'projectId')`)
+      .where(sql`${t.model} in ('Label', 'WorkflowState') and ${t.action} in ('I', 'D')`),
+    // An issue's links, files and questions by their I action, removed rows included, for Delete permanently (purge.ts):
+    // without it every purge read the workspace's whole log, 105 of 145 ms at a million actions.
+    index("sync_action_issue_rows_idx")
+      .on(t.workspaceId, sql`(${t.data} ->> 'issueId')`)
+      .where(sql`${t.model} in ('Attachment', 'GithubLink', 'Decision') and ${t.action} = 'I'`),
   ],
 );
 
@@ -646,8 +765,12 @@ export const syncAction = pgTable(
 export const inboxMark = pgTable(
   "inbox_mark",
   {
-    userId: uuid().notNull().references(() => user.id),
-    issueId: uuid().notNull().references(() => issue.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
+    issueId: uuid()
+      .notNull()
+      .references(() => issue.id),
     workspaceId: workspaceRef(),
     readId: bigint({ mode: "number" }).notNull().default(0),
     archivedId: bigint({ mode: "number" }).notNull().default(0),
@@ -659,7 +782,12 @@ export const inboxMark = pgTable(
     /** When the row last changed: a client asks for marks changed after the last it has. */
     updatedAt: ts().notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.issueId] }), index().on(t.userId, t.workspaceId, t.updatedAt)],
+  (t) => [
+    primaryKey({ columns: [t.userId, t.issueId] }),
+    index().on(t.userId, t.workspaceId, t.updatedAt),
+    // Everyone's marks on some issues: who follows them on each notifying write, and purging an issue.
+    index().on(t.issueId),
+  ],
 );
 
 /**
@@ -674,7 +802,9 @@ export const savedView = pgTable(
   "saved_view",
   {
     ...inWorkspace(),
-    ownerId: uuid().notNull().references(() => user.id),
+    ownerId: uuid()
+      .notNull()
+      .references(() => user.id),
     name: text().notNull(),
     /** A Phosphor icon's name from the client's short list (VIEW_ICONS). */
     icon: text().notNull(),
@@ -702,8 +832,12 @@ export const savedView = pgTable(
 export const viewPin = pgTable(
   "view_pin",
   {
-    userId: uuid().notNull().references(() => user.id),
-    viewId: uuid().notNull().references(() => savedView.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
+    viewId: uuid()
+      .notNull()
+      .references(() => savedView.id),
     workspaceId: workspaceRef(),
     pinned: boolean().notNull(),
     updatedAt: ts().notNull().defaultNow(),
@@ -722,11 +856,19 @@ export const viewPin = pgTable(
 export const projectOrder = pgTable(
   "project_order",
   {
-    userId: uuid().notNull().references(() => user.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
     workspaceId: workspaceRef(),
     ids: uuid().array().notNull(),
-    pins: text().array().notNull().default(sql`'{}'`),
-    hidden: uuid().array().notNull().default(sql`'{}'`),
+    pins: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    hidden: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     groups: jsonb().notNull().default({}),
     updatedAt: ts().notNull().defaultNow(),
   },
@@ -743,7 +885,9 @@ const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
 export const userPicture = pgTable(
   "user_picture",
   {
-    userId: uuid().primaryKey().references(() => user.id),
+    userId: uuid()
+      .primaryKey()
+      .references(() => user.id),
     sha256: char({ length: 64 }).notNull(),
     bytes: bytea().notNull(),
     createdAt: ts().notNull().defaultNow(),
@@ -757,7 +901,9 @@ export const userPicture = pgTable(
  * the defaults.
  */
 export const accountSettings = pgTable("account_settings", {
-  userId: uuid().primaryKey().references(() => user.id),
+  userId: uuid()
+    .primaryKey()
+    .references(() => user.id),
   /** IANA zone (`Europe/Sofia`); null until a browser of theirs reports its own. */
   timeZone: text(),
   /** First day of the week as `Date.getDay()` counts: 1 Monday, 0 Sunday, 6 Saturday. */
@@ -780,7 +926,9 @@ export const accountSettings = pgTable("account_settings", {
  * in the same transaction that writes their outbox rows, so a restart neither skips nor repeats them.
  */
 export const notifyCursor = pgTable("notify_cursor", {
-  workspaceId: uuid().primaryKey().references(() => workspace.id),
+  workspaceId: uuid()
+    .primaryKey()
+    .references(() => workspace.id),
   lastId: bigint({ mode: "number" }).notNull(),
 });
 
@@ -788,7 +936,9 @@ export const notifyCursor = pgTable("notify_cursor", {
 export const notifyDigest = pgTable(
   "notify_digest",
   {
-    userId: uuid().notNull().references(() => user.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
     /** daily, weekly; morning: the day's notices, due today and cycles (PLNR-206). */
     kind: text().notNull(),
     sentOn: date({ mode: "string" }).notNull(),
@@ -805,7 +955,9 @@ export const notifyOutbox = pgTable(
   "notify_outbox",
   {
     id: id(),
-    userId: uuid().notNull().references(() => user.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
     workspaceId: workspaceRef(),
     channel: text().notNull(),
     /** The log action and why it concerns the person: an InboxKind and the NotifyEvent row it falls under. */
@@ -827,6 +979,8 @@ export const notifyOutbox = pgTable(
      */
     chatId: bigint({ mode: "number" }),
     messageId: bigint({ mode: "number" }),
+    /** The comment's pictures sent after that message, by their ids in the chat (RSVA-652): a reply to one is a reply to it. */
+    mediaIds: bigint({ mode: "number" }).array(),
     /** The group chat a "group" row goes to (PLNR-204); null for the person's own channels. */
     groupId: uuid().references(() => telegramGroup.id, { onDelete: "cascade" }),
     /** An email sent instead of a Telegram message, because the person's chat stopped taking them (PLNR-204). */
@@ -842,9 +996,15 @@ export const notifyOutbox = pgTable(
   (t) => [
     // NULLS NOT DISTINCT: the person's own rows, with no group, stay one per action and channel.
     unique().on(t.userId, t.workspaceId, t.actionId, t.channel, t.groupId).nullsNotDistinct(),
-    index().on(t.dueAt).where(sql`${t.status} = 'pending'`),
-    index().on(t.chatId, t.messageId).where(sql`${t.messageId} is not null`),
-    uniqueIndex().on(t.replyHash).where(sql`${t.replyHash} is not null`),
+    index()
+      .on(t.dueAt)
+      .where(sql`${t.status} = 'pending'`),
+    index()
+      .on(t.chatId, t.messageId)
+      .where(sql`${t.messageId} is not null`),
+    uniqueIndex()
+      .on(t.replyHash)
+      .where(sql`${t.replyHash} is not null`),
   ],
 );
 
@@ -852,25 +1012,65 @@ export const notifyOutbox = pgTable(
  * A person's Telegram chat with the bot (PLNR-202): where their Telegram column goes. Made when they press Start on a
  * link from Settings › Notifications › Telegram; deleted on Disconnect. The bot writes to no other chat.
  */
-export const telegramChat = pgTable("telegram_chat", {
-  userId: uuid().primaryKey().references(() => user.id),
-  chatId: bigint({ mode: "number" }).notNull(),
-  /** As Telegram reported them when the chat was linked: @username (may be absent) and the name. */
-  username: text(),
-  name: text().notNull(),
-  linkedAt: ts().notNull().defaultNow(),
-  /** The last refusal from Telegram (the bot blocked, the chat gone): delivery stops until the person connects again. */
-  error: text(),
-  errorAt: ts(),
-  /** `/mute 2h` in the chat (PLNR-205): until then only urgent issues are sent here; the rest stays in the inbox. */
-  mutedUntil: ts(),
-  /**
-   * Whether the chat may act for the person (RSVA-496): buttons that change things, commands, replies as comments, issues
-   * from forwards. Off, it only gets notifications, so whoever gets into the Telegram account reads and changes nothing.
-   * A newly linked chat starts off; turning it on needs a fresh sign-in.
-   */
-  actions: boolean().notNull().default(false),
-});
+export const telegramChat = pgTable(
+  "telegram_chat",
+  {
+    userId: uuid()
+      .primaryKey()
+      .references(() => user.id),
+    chatId: bigint({ mode: "number" }).notNull(),
+    /** As Telegram reported them when the chat was linked: @username (may be absent) and the name. */
+    username: text(),
+    name: text().notNull(),
+    linkedAt: ts().notNull().defaultNow(),
+    /** The last refusal from Telegram (the bot blocked, the chat gone): delivery stops until the person connects again. */
+    error: text(),
+    errorAt: ts(),
+    /** `/mute 2h` in the chat (PLNR-205): until then only urgent issues are sent here; the rest stays in the inbox. */
+    mutedUntil: ts(),
+    /**
+     * Whether the chat may act for the person (RSVA-496): buttons that change things, commands, replies as comments, issues
+     * from forwards. Off, it only gets notifications, so whoever gets into the Telegram account reads and changes nothing.
+     * A newly linked chat starts off; turning it on needs a fresh sign-in.
+     */
+    actions: boolean().notNull().default(false),
+  },
+  (t) => [
+    // Every Telegram update finds its person by the chat; a stranger's chat matches no row.
+    index().on(t.chatId),
+  ],
+);
+
+/**
+ * A device that takes push notifications (RSVA-647): a browser's subscription with its push service, made when the person
+ * turns push on in Settings › Notifications on that device. The push column of their rules goes to every one of theirs.
+ * It lives as long as the sign-in it was made in: signing out, or ending that session from Security (a lost phone),
+ * stops the pushes too. Removed by the person, or by the notifier once the push service says the subscription is gone
+ * (404, 410). The endpoint is the push service's address for this one subscription, and unique: a browser subscribed
+ * again after another sign-in moves to it.
+ */
+export const pushDevice = pgTable(
+  "push_device",
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
+    sessionId: text()
+      .notNull()
+      .references(() => session.id, { onDelete: "cascade" }),
+    endpoint: text().notNull().unique(),
+    /** The browser's P-256 public key and its auth secret (RFC 8291), base64url: what a message is encrypted for. */
+    p256dh: text().notNull(),
+    auth: text().notNull(),
+    /** The browser and system that subscribed, from its User-Agent (auth/device.ts): "Safari on iOS". */
+    name: text().notNull(),
+    createdAt: ts().notNull().defaultNow(),
+    /** The last push its service took. */
+    sentAt: ts(),
+  },
+  (t) => [index().on(t.userId)],
+);
 
 /**
  * A Telegram group chat linked to a workspace (PLNR-204): everyone in it sees what it was given, the events of its
@@ -886,11 +1086,19 @@ export const telegramGroup = pgTable(
     /** As Telegram reported them: the group's title, and how many were in it when the page last asked. */
     title: text().notNull(),
     members: integer(),
-    linkedBy: uuid().notNull().references(() => user.id),
+    linkedBy: uuid()
+      .notNull()
+      .references(() => user.id),
     linkedAt: ts().notNull().defaultNow(),
     /** What it gets: these projects, these events (GROUP_EVENTS). Nothing until both are picked. */
-    projectIds: uuid().array().notNull().default(sql`'{}'`),
-    events: text().array().notNull().default(sql`'{}'`),
+    projectIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    events: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     /** The linker's date of the last cycles of the day it was sent (PLNR-253), one a day at most; a day with none counts. */
     cyclesSentOn: date({ mode: "string" }),
     /** Why it stopped (the bot removed): nothing goes until the group is linked again. */
@@ -903,7 +1111,10 @@ export const telegramGroup = pgTable(
 /** A group chat's link code (`/link@<bot> <code>`): keyed by its SHA-256 and good for ten minutes, one per person. */
 export const telegramGroupCode = pgTable("telegram_group_code", {
   id: text().primaryKey(),
-  userId: uuid().notNull().unique().references(() => user.id),
+  userId: uuid()
+    .notNull()
+    .unique()
+    .references(() => user.id),
   workspaceId: workspaceRef(),
   expiresAt: ts().notNull(),
 });
@@ -914,7 +1125,10 @@ export const telegramGroupCode = pgTable("telegram_group_code", {
  */
 export const telegramCode = pgTable("telegram_code", {
   id: text().primaryKey(),
-  userId: uuid().notNull().unique().references(() => user.id),
+  userId: uuid()
+    .notNull()
+    .unique()
+    .references(() => user.id),
   expiresAt: ts().notNull(),
 });
 
@@ -929,7 +1143,9 @@ export const session = pgTable(
   {
     /** base64url SHA-256 of the cookie's token. */
     id: text().primaryKey(),
-    userId: uuid().notNull().references(() => user.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
     /** code, passkey or cli. */
     method: text().notNull(),
     userAgent: text(),
@@ -947,7 +1163,9 @@ export const session = pgTable(
 export const signInDevice = pgTable(
   "sign_in_device",
   {
-    userId: uuid().notNull().references(() => user.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
     /** base64url SHA-256 of the cookie's token. */
     id: text().notNull(),
     createdAt: ts().notNull().defaultNow(),
@@ -1014,7 +1232,9 @@ export const waitlist = pgTable(
  * person: asking again replaces it. The code is stored as a hash with its wrong guesses, as a sign-in code is.
  */
 export const emailChange = pgTable("email_change", {
-  userId: uuid().primaryKey().references(() => user.id),
+  userId: uuid()
+    .primaryKey()
+    .references(() => user.id),
   /** The new address, lower-cased. */
   email: text().notNull(),
   ...sentCode(),
@@ -1029,7 +1249,9 @@ export const emailRevert = pgTable(
   {
     /** base64url SHA-256 of the link's secret. */
     hash: text().primaryKey(),
-    userId: uuid().notNull().references(() => user.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
     /** The address the link restores, lower-cased. */
     oldEmail: text().notNull(),
     /** The address it was changed to: what the page names. */
@@ -1046,13 +1268,18 @@ export const passkey = pgTable(
   {
     /** The credential id, base64url. */
     id: text().primaryKey(),
-    userId: uuid().notNull().references(() => user.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
     /** SubjectPublicKeyInfo DER, base64url: node:crypto reads it as is. */
     publicKey: text().notNull(),
     /** COSE algorithm: -7 ES256, -8 EdDSA, -257 RS256. */
     algorithm: integer().notNull(),
     signCount: bigint({ mode: "number" }).notNull().default(0),
-    transports: text().array().notNull().default(sql`'{}'`),
+    transports: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     name: text().notNull(),
     createdAt: ts().notNull().defaultNow(),
     lastUsedAt: ts(),
@@ -1072,12 +1299,17 @@ export const apiToken = pgTable(
     /** base64url SHA-256 of the secret. */
     hash: text().notNull().unique(),
     workspaceId: workspaceRef(),
-    userId: uuid().notNull().references(() => user.id),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
     name: text().notNull(),
     /** read, write or custom (packages/policy, SCOPES). */
     scope: text().notNull(),
     /** A custom token's grants (packages/policy, GRANTS); empty for read and write. */
-    grants: text().array().notNull().default(sql`'{}'`),
+    grants: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     /** Who last set the token's access, and when: an email change undone revokes the tokens they changed since (revokeTokensSince). */
     grantedById: uuid().references(() => user.id),
     grantedAt: ts(),
@@ -1114,7 +1346,9 @@ export const invite = pgTable(
     revokedAt: ts(),
   },
   (t) => [
-    uniqueIndex("invite_live_index").on(t.workspaceId, t.email).where(sql`${t.acceptedAt} is null and ${t.revokedAt} is null`),
+    uniqueIndex("invite_live_index")
+      .on(t.workspaceId, t.email)
+      .where(sql`${t.acceptedAt} is null and ${t.revokedAt} is null`),
     index().on(t.email),
   ],
 );

@@ -1,12 +1,7 @@
 // The marks My work's Home and a project's home share (RSVA-568, RSVA-570): a square per live issue in its kind's colour,
 // a bar of the parked ones, and the figures that total them. One set, so a colour means the same on both pages.
 import { cn } from "@rsva/ui/lib/utils";
-import {
-  PARKED,
-  parkedTotal,
-  STILL_DAYS,
-  type Parked,
-} from "../lib/my-work-projects.ts";
+import { PARKED, parkedTotal, STILL_DAYS, type Parked } from "../lib/my-work-projects.ts";
 
 /** What a live issue is doing, each with its colour. A page shows the kinds it has, in its order. */
 export type Live = "wait" | "overdue" | "doing" | "agents" | "review" | "blocked";
@@ -50,11 +45,7 @@ export function Units({ n, max, tone }: { n: number; max: number; tone: string }
       {Array.from({ length: shown }, (_, i) => (
         <i key={i} className={cn("block size-2 shrink-0 rounded-[2px]", tone)} />
       ))}
-      {n > shown && (
-        <span className="ml-px font-mono text-[11px] leading-none text-ink-3">
-          +{n - shown}
-        </span>
-      )}
+      {n > shown && <span className="ml-px font-mono text-[11px] leading-none text-ink-3">+{n - shown}</span>}
     </>
   );
 }
@@ -108,12 +99,21 @@ export function Figures<K extends Live>({
               className={cn(
                 "flex items-baseline gap-1.5",
                 NUMBER,
-                !n[k] ? "text-faint" : k === "wait" ? "text-signal-text" : k === "overdue" || k === "blocked" ? "text-error" : "text-ink",
+                !n[k]
+                  ? "text-faint"
+                  : k === "wait"
+                    ? "text-signal-text"
+                    : k === "overdue" || k === "blocked"
+                      ? "text-error"
+                      : "text-ink",
               )}
             >
               {n[k]}
               {!!deltas[k] && (
-                <span title="Since your last visit" className="font-mono text-[11.5px] font-medium tracking-normal text-ink-3">
+                <span
+                  title="Since your last visit"
+                  className="font-mono text-[11.5px] font-medium tracking-normal text-ink-3"
+                >
                   +{deltas[k]}
                 </span>
               )}
@@ -131,7 +131,10 @@ export function Figures<K extends Live>({
             type="button"
             title={`${LIVE_NAMES[k].tip}${goTip && `: ${goTip}`}`}
             onClick={act}
-            className={cn(cls, "outline-none transition-colors duration-120 hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring")}
+            className={cn(
+              cls,
+              "transition-colors duration-120 outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring",
+            )}
           >
             {body}
           </button>

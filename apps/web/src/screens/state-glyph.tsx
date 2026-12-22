@@ -23,7 +23,13 @@ export function IssueStateGlyph({ issue }: { issue: Issue }) {
 }
 
 /** An issue as a line of a cycle's lists: its state's glyph, key and title. */
-export const IssueLine = observer(function IssueLine({ issue, titleClassName }: { issue: Issue; titleClassName?: string }) {
+export const IssueLine = observer(function IssueLine({
+  issue,
+  titleClassName,
+}: {
+  issue: Issue;
+  titleClassName?: string;
+}) {
   return (
     <>
       <IssueStateGlyph issue={issue} />

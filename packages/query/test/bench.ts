@@ -4,7 +4,14 @@
 // Results and the comparison: docs/research/query-2026-10-27.md.
 import type { Issue } from "@rsva/schema/models";
 import { autorun, computed, configure, observable } from "mobx";
-import { DEFAULT_DISPLAY, runQuery, type DisplayOptions, type Filter, type IssueGroup, type QueryContext } from "../src/index.ts";
+import {
+  DEFAULT_DISPLAY,
+  runQuery,
+  type DisplayOptions,
+  type Filter,
+  type IssueGroup,
+  type QueryContext,
+} from "../src/index.ts";
 import { bigProject, ctx as makeCtx, L, S, U } from "./fixture.ts";
 
 configure({ enforceActions: "never" });
@@ -30,18 +37,35 @@ function naive(issues: readonly Issue[], f: Filter, disp: DisplayOptions, c: Que
   let rows = issues.filter((i) => disp.showSubIssues || !i.parentId);
   if (f.state?.length) rows = rows.filter((i) => f.state!.includes(i.stateId));
   if (f.priority?.length) rows = rows.filter((i) => f.priority!.includes(i.priority));
-  if (f.label?.length) rows = rows.filter((i) => i.labelIds.some((l) => f.label!.includes(l)) || (f.label!.includes("none") && !i.labelIds.length));
-  if (f.assignee?.length) rows = rows.filter((i) => i.assigneeIds.some((a) => f.assignee!.includes(a === c.me ? "me" : a)));
+  if (f.label?.length)
+    rows = rows.filter(
+      (i) => i.labelIds.some((l) => f.label!.includes(l)) || (f.label!.includes("none") && !i.labelIds.length),
+    );
+  if (f.assignee?.length)
+    rows = rows.filter((i) => i.assigneeIds.some((a) => f.assignee!.includes(a === c.me ? "me" : a)));
   if (f.text) {
     const words = f.text.toLowerCase().split(/\s+/);
     rows = rows.filter((i) => words.every((w) => i.title.toLowerCase().includes(w)));
   }
   const key = (i: Issue): string | number =>
-    disp.orderBy === "priority" ? (i.priority || 5) : disp.orderBy === "dueDate" ? (i.dueDate ?? "9999") : disp.orderBy === "createdAt" ? i.createdAt : i.sortOrder;
+    disp.orderBy === "priority"
+      ? i.priority || 5
+      : disp.orderBy === "dueDate"
+        ? (i.dueDate ?? "9999")
+        : disp.orderBy === "createdAt"
+          ? i.createdAt
+          : i.sortOrder;
   rows.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
   const groups = new Map<string, Issue[]>();
   for (const i of rows) {
-    const ks = disp.groupBy === "label" ? (i.labelIds.length ? i.labelIds : ["none"]) : disp.groupBy === "priority" ? [String(i.priority)] : [i.stateId];
+    const ks =
+      disp.groupBy === "label"
+        ? i.labelIds.length
+          ? i.labelIds
+          : ["none"]
+        : disp.groupBy === "priority"
+          ? [String(i.priority)]
+          : [i.stateId];
     for (const k of ks) {
       const g = groups.get(k);
       if (g) g.push(i);
@@ -103,7 +127,12 @@ function time(fn: () => unknown, runs = 60): { med: number; p95: number } {
  * Inside a live computed, as the screens run it: the filter is an observable, a keystroke replaces it and the
  * computed re-runs, re-tracking every field it reads. Alternates two equal filters so each run is a real re-run.
  */
-function inComputed(run: typeof runQuery, issues: Issue[], f: Filter, disp: DisplayOptions): { med: number; p95: number } {
+function inComputed(
+  run: typeof runQuery,
+  issues: Issue[],
+  f: Filter,
+  disp: DisplayOptions,
+): { med: number; p95: number } {
   const box = observable.box(f, { deep: false });
   const c = computed(() => run(issues, box.get(), disp, ctx));
   const dispose = autorun(() => c.get());
@@ -129,12 +158,17 @@ function snapshotOf(i: Issue): Issue {
 }
 function twoLevel(issues: readonly Issue[], f: Filter, disp: DisplayOptions, cx: QueryContext): IssueGroup[] {
   const snaps = issues.map(snapshotOf);
-  return runQuery(snaps, f, disp, cx).map((g) => ({ ...g, issues: g.issues.map((s) => (s as Issue & { live: Issue }).live) }));
+  return runQuery(snaps, f, disp, cx).map((g) => ({
+    ...g,
+    issues: g.issues.map((s) => (s as Issue & { live: Issue }).live),
+  }));
 }
 
 const fmt = (t: { med: number; p95: number }) => `${t.med.toFixed(2)} / ${t.p95.toFixed(2)}`;
 console.log(`${N} issues; median / p95 ms\n`);
-console.log("| case | runQuery plain | runQuery MobX computed | usual way (A) plain | (A) MobX computed | two-level (D) MobX |");
+console.log(
+  "| case | runQuery plain | runQuery MobX computed | usual way (A) plain | (A) MobX computed | two-level (D) MobX |",
+);
 console.log("|---|---|---|---|---|---|");
 for (const [name, f, disp] of CASES) {
   const a = time(() => runQuery(plain, f, disp, ctx));
@@ -146,7 +180,10 @@ for (const [name, f, disp] of CASES) {
 }
 
 // An edit to one issue while a query is live: what the list pays per change.
-for (const [label, run] of [["single computed", runQuery], ["two-level (D)", twoLevel]] as const) {
+for (const [label, run] of [
+  ["single computed", runQuery],
+  ["two-level (D)", twoLevel],
+] as const) {
   const box = observable.box<Filter>({ text: "dep" }, { deep: false });
   const c = computed(() => run(mobx, box.get(), d({}), ctx));
   const dispose = autorun(() => c.get());
@@ -164,7 +201,9 @@ const idxBuild = time(() => buildIndex(plain), 20);
 const idx = buildIndex(plain);
 const f = { state: [S.todo.id, S.progress.id], priority: [1, 2] };
 console.log(`\nBitset indexes (C): build ${fmt(idxBuild)} plain, ${fmt(time(() => buildIndex(mobx), 20))} MobX;`);
-console.log(`  state+priority filter only: bitset ${fmt(time(() => bitsetQuery(plain, idx, f)))}, compiled scan ${fmt(time(() => runQuery(plain, f, d({ groupBy: "none" }), ctx)))}`);
+console.log(
+  `  state+priority filter only: bitset ${fmt(time(() => bitsetQuery(plain, idx, f)))}, compiled scan ${fmt(time(() => runQuery(plain, f, d({ groupBy: "none" }), ctx)))}`,
+);
 
 // Cold first run (a project opened for the first time) and the memory the per-issue copies of D hold.
 // Run with --expose-gc for the heap numbers.
@@ -186,7 +225,10 @@ console.log(`  state+priority filter only: bitset ${fmt(time(() => bitsetQuery(p
   gc?.();
   const after = process.memoryUsage().heapUsed;
   console.log(`\ncold first run: single computed ${single.toFixed(1)} ms, two-level ${two.toFixed(1)} ms`);
-  if (gc) console.log(`heap held: single computed ${((mid - before) / 1e6).toFixed(1)} MB, two-level ${((after - mid) / 1e6).toFixed(1)} MB more`);
+  if (gc)
+    console.log(
+      `heap held: single computed ${((mid - before) / 1e6).toFixed(1)} MB, two-level ${((after - mid) / 1e6).toFixed(1)} MB more`,
+    );
   d1();
   d2();
 }

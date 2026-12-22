@@ -9,10 +9,22 @@ import { cn } from "@rsva/ui/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
 
 /** `className` gives the dialog its width. */
-export function CreateDialog({ onClose, className, children }: { onClose: () => void; className: string; children: ReactNode }) {
+export function CreateDialog({
+  onClose,
+  className,
+  children,
+}: {
+  onClose: () => void;
+  className: string;
+  children: ReactNode;
+}) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showCloseButton={false} className={cn("top-[10vh] max-w-[calc(100%-2rem)] translate-y-0 gap-0 p-0 text-sm", className)} aria-describedby={undefined}>
+      <DialogContent
+        showCloseButton={false}
+        className={cn("top-[10vh] max-w-[calc(100%-2rem)] translate-y-0 gap-0 p-0 text-sm", className)}
+        aria-describedby={undefined}
+      >
         {children}
       </DialogContent>
     </Dialog>
@@ -46,7 +58,17 @@ export function CreateName({ className, ...props }: ComponentProps<"input">) {
 }
 
 /** The note on what happens next, Cancel and the submit button with its ⌘↵. */
-export function CreateFooter({ note, onCancel, disabled, children }: { note: ReactNode; onCancel: () => void; disabled: boolean; children: ReactNode }) {
+export function CreateFooter({
+  note,
+  onCancel,
+  disabled,
+  children,
+}: {
+  note: ReactNode;
+  onCancel: () => void;
+  disabled: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="mt-4 flex items-center gap-2 border-t px-5 py-3 max-md:sticky max-md:-bottom-[calc(10px+var(--safe-bottom))] max-md:z-10 max-md:-mb-[calc(10px+var(--safe-bottom))] max-md:bg-panel max-md:pb-[calc(12px+var(--safe-bottom))]">
       <span className="flex-1 text-caption text-ink-3">{note}</span>

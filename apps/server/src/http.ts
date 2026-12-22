@@ -9,7 +9,10 @@ export const email = z.string().trim().max(254).pipe(z.email());
 
 /** One line of text cleaned as cleanName stores it: nothing visible left is empty. */
 const line = (what: string, max: number) =>
-  z.string().transform(cleanName).pipe(z.string().min(1, `the ${what} is empty`).max(max, `a ${what} is at most ${max} characters`));
+  z
+    .string()
+    .transform(cleanName)
+    .pipe(z.string().min(1, `the ${what} is empty`).max(max, `a ${what} is at most ${max} characters`));
 
 /** A workspace, project, state or label name. */
 export const name = line("name", NAME_MAX);
@@ -63,7 +66,10 @@ export function clientKey(ip: string): string {
   const [head, tail] = bare.split("::") as [string, string?];
   const [h, t] = [groups(head), groups(tail ?? "")];
   const all = tail === undefined ? h : [...h, ...Array<string>(8 - h.length - t.length).fill("0"), ...t];
-  return `${all.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":")}::/64`;
+  return `${all
+    .slice(0, 4)
+    .map((g) => parseInt(g, 16).toString(16))
+    .join(":")}::/64`;
 }
 
 /**

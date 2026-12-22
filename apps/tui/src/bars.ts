@@ -19,7 +19,8 @@ export interface Status {
 function connection(g: Grid, y: number, s: Status): number {
   const bg: Token = "sidebar";
   g.fill(0, y, g.w, 1, bg);
-  const [mark, tone]: [string, Token] = s.connection === "online" ? ["●", "success"] : s.connection === "connecting" ? ["◐", "warning"] : ["○", "warning"];
+  const [mark, tone]: [string, Token] =
+    s.connection === "online" ? ["●", "success"] : s.connection === "connecting" ? ["◐", "warning"] : ["○", "warning"];
   const x = g.text(1, y, mark, { fg: tone, bg });
   return g.text(x + 1, y, s.connection === "connecting" ? "connecting …" : s.connection, { fg: "ink-2", bg });
 }

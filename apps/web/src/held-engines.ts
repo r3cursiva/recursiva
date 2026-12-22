@@ -24,5 +24,7 @@ export function useWorkspaceList(ws: string): Workspace[] {
   useEffect(() => {
     if (!workspaces.list?.some((w) => w.slug === ws)) void workspaces.load();
   }, [ws]);
-  return workspaces.list?.length ? workspaces.list : [{ slug: ws, name: store.workspace?.name ?? ws, color: store.workspace?.color ?? null }];
+  return workspaces.list?.length
+    ? workspaces.list
+    : [{ slug: ws, name: store.workspace?.name ?? ws, color: store.workspace?.color ?? null }];
 }

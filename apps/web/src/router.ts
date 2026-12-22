@@ -54,10 +54,19 @@ export type Route =
   | { name: "home"; ws: string | null };
 
 /** The routes of the person's own settings pages. */
-const ACCOUNT_PAGES = ["accountProfile", "accountPreferences", "accountAppearance", "accountNotifications", "accountEmail", "accountTelegram", "accountSecurity"] as const;
+const ACCOUNT_PAGES = [
+  "accountProfile",
+  "accountPreferences",
+  "accountAppearance",
+  "accountNotifications",
+  "accountEmail",
+  "accountTelegram",
+  "accountSecurity",
+] as const;
 export type AccountPage = (typeof ACCOUNT_PAGES)[number];
 
-export const isAccountRoute = (r: Route): r is Extract<Route, { name: AccountPage }> => (ACCOUNT_PAGES as readonly string[]).includes(r.name);
+export const isAccountRoute = (r: Route): r is Extract<Route, { name: AccountPage }> =>
+  (ACCOUNT_PAGES as readonly string[]).includes(r.name);
 
 export const paths = {
   projectHome: (ws: string, projectKey: string) => `/${ws}/projects/${projectKey}`,
@@ -176,9 +185,21 @@ export const routeIssue = (r: Route): string | null => ("issueKey" in r ? r.issu
 /** The account page named by the segments after "settings", if any. */
 function accountPage(page: string | undefined, sub: string | undefined, rest: string | undefined): AccountPage | null {
   if (rest) return null;
-  if (page === "notifications") return !sub ? "accountNotifications" : sub === "email" ? "accountEmail" : sub === "telegram" ? "accountTelegram" : null;
+  if (page === "notifications")
+    return !sub
+      ? "accountNotifications"
+      : sub === "email"
+        ? "accountEmail"
+        : sub === "telegram"
+          ? "accountTelegram"
+          : null;
   if (sub) return null;
-  const pages: Record<string, AccountPage> = { profile: "accountProfile", preferences: "accountPreferences", appearance: "accountAppearance", security: "accountSecurity" };
+  const pages: Record<string, AccountPage> = {
+    profile: "accountProfile",
+    preferences: "accountPreferences",
+    appearance: "accountAppearance",
+    security: "accountSecurity",
+  };
   return (page && Object.hasOwn(pages, page) && pages[page]) || null;
 }
 
@@ -188,11 +209,20 @@ export function parseRoute(path: string): Route {
   if (ws === "join" && section && !a) return { name: "join", ws: null, secret: section };
   if (ws === "new" && !section) return { name: "newWorkspace", ws: null };
   const listed = section === "projects" && b === "issues" && c ? parseIssueKey(c) : null;
-  if (ws && a && listed) return { name: "listIssue", ws, projectKey: a.toUpperCase(), issueKey: issueKey(listed.projectKey, listed.number) };
-  if (ws && section === "projects" && a && (b === "issues" || b === "settings" || b === "archive" || b === "cycles") && !c)
+  if (ws && a && listed)
+    return { name: "listIssue", ws, projectKey: a.toUpperCase(), issueKey: issueKey(listed.projectKey, listed.number) };
+  if (
+    ws &&
+    section === "projects" &&
+    a &&
+    (b === "issues" || b === "settings" || b === "archive" || b === "cycles") &&
+    !c
+  )
     return { name: b, ws, projectKey: a.toUpperCase() };
-  if (ws && section === "projects" && a && b === "history" && !c) return { name: "history", ws, projectKey: a.toUpperCase() };
-  if (ws && section === "projects" && a && b === "cycles" && c && /^[1-9]\d{0,8}$/.test(c)) return { name: "cycle", ws, projectKey: a.toUpperCase(), cycle: Number(c) };
+  if (ws && section === "projects" && a && b === "history" && !c)
+    return { name: "history", ws, projectKey: a.toUpperCase() };
+  if (ws && section === "projects" && a && b === "cycles" && c && /^[1-9]\d{0,8}$/.test(c))
+    return { name: "cycle", ws, projectKey: a.toUpperCase(), cycle: Number(c) };
   // "archived" alone is the archived projects, not a project: a key is upper case.
   if (ws && section === "projects" && (!a || (a === "archived" && !b))) return { name: "projects", ws, archived: !!a };
   if (ws && section === "projects" && a && !b) return { name: "projectHome", ws, projectKey: a.toUpperCase() };
@@ -200,7 +230,12 @@ export function parseRoute(path: string): Route {
   if (ws && section === "settings" && a === "members" && !b) return { name: "workspaceMembers", ws };
   if (ws && section === "settings" && a === "github" && !b) return { name: "workspaceGithub", ws };
   if (ws && section === "settings" && a === "tokens" && !b) return { name: "workspaceTokens", ws };
-  const account = ws === "settings" ? accountPage(section ?? "profile", a, b) : ws && section === "settings" ? accountPage(a, b, c) : null;
+  const account =
+    ws === "settings"
+      ? accountPage(section ?? "profile", a, b)
+      : ws && section === "settings"
+        ? accountPage(a, b, c)
+        : null;
   if (account) return { name: account, ws: ws === "settings" ? null : ws! };
   if (ws && section === "inbox" && !a) return { name: "inbox", ws };
   if (ws && section === "my-work" && !a) return { name: "myWork", ws };
@@ -208,7 +243,8 @@ export function parseRoute(path: string): Route {
   if (ws && section === "decisions" && !a) return { name: "decisions", ws };
   if (ws && section === "views" && !b) return a ? { name: "view", ws, viewId: a } : { name: "views", ws };
   const key = section === "browse" && a ? parseIssueKey(a) : null;
-  if (ws && key) return { name: "browse", ws, projectKey: key.projectKey, issueKey: issueKey(key.projectKey, key.number) };
+  if (ws && key)
+    return { name: "browse", ws, projectKey: key.projectKey, issueKey: issueKey(key.projectKey, key.number) };
   return { name: "home", ws: ws ?? null };
 }
 
@@ -304,7 +340,10 @@ export const router = new Router();
  */
 export function navigateOnClick(
   e: Pick<MouseEvent<HTMLAnchorElement>, "button" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "preventDefault">,
-  path: string, before?: () => void, from: string | null = null): void {
+  path: string,
+  before?: () => void,
+  from: string | null = null,
+): void {
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   before?.();

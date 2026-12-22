@@ -10,7 +10,6 @@
 // `{ Icon: CheckIcon, weight: "fill" }` — gets exactly those weights; any other icon the file imports gets every weight
 // literal in the file plus regular. An icon asked for a weight it was built without draws one it has instead of nothing.
 import { readdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { Plugin } from "vite";
 
@@ -37,11 +36,15 @@ export function usedIcons(sources: Iterable<string>): Map<string, Set<string>> {
     }
     for (const m of imports)
       for (const spec of m[1]!.split(",")) {
-        const [name, alias] = spec.trim().replace(/^type\s+/, "").split(/\s+as\s+/) as [string, string | undefined];
+        const [name, alias] = spec
+          .trim()
+          .replace(/^type\s+/, "")
+          .split(/\s+as\s+/) as [string, string | undefined];
         if (!/^[A-Z]\w*Icon$/.test(name)) continue;
         let set = used.get(name);
         if (!set) used.set(name, (set = new Set()));
-        for (const w of paired.get(alias ?? name) ?? weights) if ((WEIGHTS as readonly string[]).includes(w)) set.add(w);
+        for (const w of paired.get(alias ?? name) ?? weights)
+          if ((WEIGHTS as readonly string[]).includes(w)) set.add(w);
       }
   }
   return used;
@@ -68,7 +71,13 @@ export function weightElements(defs: string): Map<string, string> {
         depth--;
       }
     }
-    out.set(m[1]!, defs.slice(start, i).trim().replace(new RegExp(`\\b${ns}\\.`, "g"), "R."));
+    out.set(
+      m[1]!,
+      defs
+        .slice(start, i)
+        .trim()
+        .replace(new RegExp(`\\b${ns}\\.`, "g"), "R."),
+    );
   }
   if (!out.has("regular")) throw new Error("phosphor: a definition file without the regular weight");
   return out;
@@ -84,7 +93,10 @@ export function iconModules(dist: string, used: Map<string, Set<string>>): Map<s
   const names = [...used.keys()].sort();
   out.set(
     INDEX,
-    [`export * from ${JSON.stringify(join(dist, "index.es.js"))};`, ...names.map((n) => `export { ${n} } from ${JSON.stringify(ICON + n)};`)].join("\n") + "\n",
+    [
+      `export * from ${JSON.stringify(join(dist, "index.es.js"))};`,
+      ...names.map((n) => `export { ${n} } from ${JSON.stringify(ICON + n)};`),
+    ].join("\n") + "\n",
   );
   out.set(
     BASE,
@@ -105,7 +117,11 @@ export function iconModules(dist: string, used: Map<string, Set<string>>): Map<s
     const entries = [...used.get(name)!].filter((w) => els.has(w)).map((w) => `[${JSON.stringify(w)}, ${els.get(w)}]`);
     out.set(
       ICON + name,
-      [`import * as R from "react";`, `import { icon } from ${JSON.stringify(BASE)};`, `export const ${name} = /* @__PURE__ */ icon(${JSON.stringify(name)}, [${entries.join(", ")}]);`].join("\n") + "\n",
+      [
+        `import * as R from "react";`,
+        `import { icon } from ${JSON.stringify(BASE)};`,
+        `export const ${name} = /* @__PURE__ */ icon(${JSON.stringify(name)}, [${entries.join(", ")}]);`,
+      ].join("\n") + "\n",
     );
   }
   return out;
@@ -122,7 +138,7 @@ function* sourceFiles(dir: string): Generator<string> {
 
 /** `roots`: the source folders the app bundles (its own and the workspace packages it imports). */
 export function phosphorWeights(roots: string[]): Plugin {
-  const dist = dirname(createRequire(import.meta.url).resolve(PKG));
+  const dist = dirname(Bun.resolveSync(PKG, import.meta.dir));
   let modules: Map<string, string> | undefined;
   return {
     name: "rsva-phosphor-weights",
@@ -134,7 +150,10 @@ export function phosphorWeights(roots: string[]): Plugin {
     },
     load(id) {
       if (!id.startsWith("\0rsva-phosphor")) return null;
-      modules ??= iconModules(dist, usedIcons(roots.flatMap((r) => [...sourceFiles(r)].map((f) => readFileSync(f, "utf8")))));
+      modules ??= iconModules(
+        dist,
+        usedIcons(roots.flatMap((r) => [...sourceFiles(r)].map((f) => readFileSync(f, "utf8")))),
+      );
       const code = modules.get(id);
       // Virtual modules have no package.json saying sideEffects: false; without this every icon module stays in the
       // chunk of the index, used or not.

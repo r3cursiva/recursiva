@@ -6,7 +6,10 @@ import { clipped, headline } from "../notify/words.ts";
 import { mailText } from "../auth/mail.ts";
 import { html, type Part } from "../mail/template.ts";
 
-export type TelegramNotice = Pick<IssueNotice, "kind" | "byAgent" | "actor" | "issueKey" | "issueTitle" | "stateName" | "comment" | "link"> & { urgent: boolean };
+export type TelegramNotice = Pick<
+  IssueNotice,
+  "kind" | "byAgent" | "actor" | "issueKey" | "issueTitle" | "stateName" | "comment" | "link"
+> & { urgent: boolean };
 
 export function telegramMessage(n: TelegramNotice, length: "short" | "full"): string {
   const { overline, title } = headline(n);
@@ -15,7 +18,12 @@ export function telegramMessage(n: TelegramNotice, length: "short" | "full"): st
   return layout(n, `${overline}${n.urgent ? " · urgent" : ""}`, title, length === "full" ? clip.comment : undefined);
 }
 
-function layout(n: Pick<TelegramNotice, "issueKey" | "link" | "issueTitle">, overline: string, title: string, comment: string | undefined): string {
+function layout(
+  n: Pick<TelegramNotice, "issueKey" | "link" | "issueTitle">,
+  overline: string,
+  title: string,
+  comment: string | undefined,
+): string {
   const lines: Part[] = [
     html`<code>${n.issueKey}</code> · ${overline}`,
     html`<b>${title}</b>`,
@@ -27,7 +35,10 @@ function layout(n: Pick<TelegramNotice, "issueKey" | "link" | "issueTitle">, ove
 
 /** What happened in a group chat's project (PLNR-204): the event the group was given, as everyone there reads it. */
 export type GroupKind = "urgent_created" | "urgent_raised" | "plan";
-export function groupMessage(n: Pick<TelegramNotice, "actor" | "issueKey" | "issueTitle" | "link">, kind: GroupKind): string {
+export function groupMessage(
+  n: Pick<TelegramNotice, "actor" | "issueKey" | "issueTitle" | "link">,
+  kind: GroupKind,
+): string {
   const actor = mailText(n.actor);
   const what: Record<GroupKind, [overline: string, title: string]> = {
     urgent_created: ["New urgent issue", `${actor} created ${n.issueKey} as urgent`],
@@ -47,7 +58,12 @@ export function morningMessage(m: { due: DigestItem[]; cycles: DigestItem[] }): 
     items.length
       ? [
           html`<b>${name}</b>`,
-          ...items.slice(0, MORNING_LINES).map((i) => html`<code>${i.key}</code> <a href="${i.link}">${clipped({ issueTitle: i.title }).title}</a>${i.line ? ` · ${i.line}` : ""}`),
+          ...items
+            .slice(0, MORNING_LINES)
+            .map(
+              (i) =>
+                html`<code>${i.key}</code> <a href="${i.link}">${clipped({ issueTitle: i.title }).title}</a>${i.line ? ` · ${i.line}` : ""}`,
+            ),
           ...(items.length > MORNING_LINES ? [html`and ${items.length - MORNING_LINES} more`] : []),
         ]
       : [];
@@ -63,6 +79,9 @@ export function maskEmail(email: string): string {
 
 /** The message a new chat gets at once, and "Send a test" sends again: whose chat it now is, by name and masked address (PLNR-256). */
 export function testMessage(name: string, maskedEmail: string, settings: string, actions: boolean): string {
-  const act = actions ? "Reply to a notification and your reply posts as a comment on its issue." : "Notifications only: buttons, commands and replies are off until you turn on Actions in Settings › Notifications › Telegram.";
-  return html`<b>recursiva is connected</b>\nThis chat gets what you set to Instantly for Telegram, as ${name} (${maskedEmail}). Change it in <a href="${settings}">Settings › Notifications</a>.\n${act}`.value;
+  const act = actions
+    ? "Reply to a notification and your reply posts as a comment on its issue."
+    : "Notifications only: buttons, commands and replies are off until you turn on Actions in Settings › Notifications › Telegram.";
+  return html`<b>recursiva is connected</b>\nThis chat gets what you set to Instantly for Telegram, as ${name} (${maskedEmail}). Change it in <a href="${settings}">Settings › Notifications</a>.\n${act}`
+    .value;
 }

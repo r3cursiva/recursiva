@@ -22,7 +22,17 @@ export type ChainLink = { kind: "created" } | { kind: "state"; stateId: string }
 
 export type Row =
   /** An issue's day: how its state went, by whom, its pull requests, from the first step to the last. */
-  | { kind: "story"; key: string; issueId: string; from: string; to: string; by: string[]; chain: ChainLink[]; pulls: Pull[]; steps: Step[] }
+  | {
+      kind: "story";
+      key: string;
+      issueId: string;
+      from: string;
+      to: string;
+      by: string[];
+      chain: ChainLink[];
+      pulls: Pull[];
+      steps: Step[];
+    }
   | { kind: "step"; key: string; step: Step }
   /** A change of the project's own: a state or a label. */
   | { kind: "setting"; key: string; entry: ProjectSettingEntry };
@@ -74,7 +84,8 @@ export function stateKindIn(s: FoldSource, stateId: string): StateKind {
 }
 
 /** Whether a person is an agent. */
-export const isAgentIn = (s: Pick<FoldSource, "users">, id: string | null): boolean => !!id && s.users.get(id)?.kind === "agent";
+export const isAgentIn = (s: Pick<FoldSource, "users">, id: string | null): boolean =>
+  !!id && s.users.get(id)?.kind === "agent";
 
 export interface FoldContext {
   level: HistoryLevel;
@@ -114,7 +125,16 @@ export function stepsOf(
   return out.sort((a, b) => time(a.at) - time(b.at));
 }
 
-const emptyTally = (): Tally => ({ created: 0, review: 0, approved: 0, done: 0, canceled: 0, merged: 0, opened: 0, comments: 0 });
+const emptyTally = (): Tally => ({
+  created: 0,
+  review: 0,
+  approved: 0,
+  done: 0,
+  canceled: 0,
+  merged: 0,
+  opened: 0,
+  comments: 0,
+});
 
 function count(t: Tally, s: Step, ctx: FoldContext): void {
   if (s.kind === "created") t.created++;
@@ -141,7 +161,8 @@ export function pullsOf(steps: readonly Step[]): Pull[] {
   return [...pulls].map(([number, merged]) => ({ number, merged }));
 }
 
-const stepKey = (s: Step) => (s.kind === "created" ? `c:${s.issueId}` : s.kind === "entry" ? `e:${s.entry.id}` : `m:${s.comment.id}`);
+const stepKey = (s: Step) =>
+  s.kind === "created" ? `c:${s.issueId}` : s.kind === "entry" ? `e:${s.entry.id}` : `m:${s.comment.id}`;
 
 const stepRow = (step: Step): Row => ({ kind: "step", key: stepKey(step), step });
 
@@ -152,16 +173,31 @@ function story(issueId: string, day: string, steps: Step[]): Row {
     if (s.kind === "created") chain.push({ kind: "created" });
     else if (s.kind === "entry" && typeof s.entry.d.stateId === "string" && !("projectId" in s.entry.d)) {
       // The state it started the day in, when the day did not begin with its creation.
-      if (!chain.length && typeof s.entry.p.stateId === "string") chain.push({ kind: "state", stateId: s.entry.p.stateId });
+      if (!chain.length && typeof s.entry.p.stateId === "string")
+        chain.push({ kind: "state", stateId: s.entry.p.stateId });
       chain.push({ kind: "state", stateId: s.entry.d.stateId });
     }
   }
   const by = [...new Set(steps.map((s) => s.by).filter((x): x is string => !!x))];
-  return { kind: "story", key: `${day}:${issueId}`, issueId, from: steps[0]!.at, to: steps.at(-1)!.at, by, chain, pulls: pullsOf(steps), steps };
+  return {
+    kind: "story",
+    key: `${day}:${issueId}`,
+    issueId,
+    from: steps[0]!.at,
+    to: steps.at(-1)!.at,
+    by,
+    chain,
+    pulls: pullsOf(steps),
+    steps,
+  };
 }
 
 /** The loaded history as days, newest first; within a day, the latest story or step first. `settings` count at "everything". */
-export function foldHistory(steps: readonly Step[], ctx: FoldContext, settings: readonly ProjectSettingEntry[] = []): Day[] {
+export function foldHistory(
+  steps: readonly Step[],
+  ctx: FoldContext,
+  settings: readonly ProjectSettingEntry[] = [],
+): Day[] {
   const days = groupBy(steps, (s) => dayKey(s.at));
   const shown = (s: { by: string | null }) => ctx.who === "all" || (ctx.who === "agents") === ctx.isAgent(s.by);
   const changes = new Map<string, Row[]>();
@@ -194,7 +230,6 @@ export function foldHistory(steps: readonly Step[], ctx: FoldContext, settings: 
 
 const lastAt = (r: Row) => (r.kind === "story" ? r.to : r.kind === "setting" ? r.entry.at : r.step.at);
 
-
 /** One figure of a day's header: its words with the total, and how agents and people split it. */
 export interface Total {
   kind: keyof Tally;
@@ -219,8 +254,15 @@ const TOTALS: readonly (readonly [keyof Tally, string, string?])[] = [
  * Comments are the work, not its result: they count only on a day with nothing else.
  */
 export function dayTotals(agents: Tally, people: Tally): Total[] {
-  const total = (kind: keyof Tally, word: (n: number) => string): Total => ({ kind, text: word(agents[kind] + people[kind]), agents: agents[kind], people: people[kind] });
-  const out = TOTALS.filter(([k]) => agents[k] + people[k] > 0).map(([k, word, noun]) => total(k, (n) => `${noun ? plural(n, noun) : n} ${word}`));
+  const total = (kind: keyof Tally, word: (n: number) => string): Total => ({
+    kind,
+    text: word(agents[kind] + people[kind]),
+    agents: agents[kind],
+    people: people[kind],
+  });
+  const out = TOTALS.filter(([k]) => agents[k] + people[k] > 0).map(([k, word, noun]) =>
+    total(k, (n) => `${noun ? plural(n, noun) : n} ${word}`),
+  );
   if (out.length || agents.comments + people.comments === 0) return out;
   return [total("comments", (n) => plural(n, "comment"))];
 }
@@ -243,7 +285,10 @@ export function oneLine(md: string, name: (userId: string) => string | undefined
   return md
     .replace(/\\\n/g, " ")
     .replace(/\\([\\`*_{}\[\]()#+\-.!>~|])/g, "$1")
-    .replace(/@\[([0-9a-f-]{36})\]/g, (_, id: string) => { const n = name(id); return n ? `@${n}` : ""; })
+    .replace(/@\[([0-9a-f-]{36})\]/g, (_, id: string) => {
+      const n = name(id);
+      return n ? `@${n}` : "";
+    })
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gm, "")

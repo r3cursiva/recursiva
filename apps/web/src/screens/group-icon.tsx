@@ -29,7 +29,8 @@ export function GroupIcon({ group }: { group: IssueGroup }) {
   if (ref && "project" in ref) return <ProjectIcon project={ref.project} />;
   if (ref && "parent" in ref) return <IssueStateGlyph issue={ref.parent} />;
   if (group.groupBy === "delegate") return <RobotIcon className="size-4 text-ink-3" />;
-  if (group.groupBy === "assignee" || group.groupBy === "createdBy") return <UserCircleDashedIcon className="size-4 text-ink-3" />;
+  if (group.groupBy === "assignee" || group.groupBy === "createdBy")
+    return <UserCircleDashedIcon className="size-4 text-ink-3" />;
   if (group.groupBy === "label") return <ColorDot color="var(--color-rule-strong)" className="mx-0.5" />;
   return null;
 }
@@ -43,7 +44,7 @@ export function GroupLabel({ group, caret }: { group: IssueGroup; caret?: ReactN
     <>
       {caret ? (
         <span className="grid place-items-center [&>*]:[grid-area:1/1]">
-          <span className="flex transition-opacity duration-150 pointer-fine:group-hover/head:opacity-0 group-has-focus-visible/head:opacity-0">
+          <span className="flex transition-opacity duration-150 group-has-focus-visible/head:opacity-0 pointer-fine:group-hover/head:opacity-0">
             <GroupIcon group={group} />
           </span>
           {caret}
@@ -58,7 +59,15 @@ export function GroupLabel({ group, caret }: { group: IssueGroup; caret?: ReactN
 }
 
 /** Opens the create form preset to the group (its state, priority, assignee or label), and to the list's `base` groups (its cycle). */
-export function GroupAddButton({ group, projectId, base = [] }: { group: IssueGroup; projectId: string; base?: readonly GroupTarget[] | undefined }) {
+export function GroupAddButton({
+  group,
+  projectId,
+  base = [],
+}: {
+  group: IssueGroup;
+  projectId: string;
+  base?: readonly GroupTarget[] | undefined;
+}) {
   return (
     <Button
       type="button"

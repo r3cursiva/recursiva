@@ -1,4 +1,4 @@
-// What `pnpm plane:sync` decides, apart from what it runs (plane-sync.ts).
+// What `bun run plane:sync` decides, apart from what it runs (plane-sync.ts).
 import { WORKSPACE_SLUG } from "@rsva/schema/models";
 
 /** Moved here for good (2026-10-31): Plane holds an archive of them, and importing it would undo the work done since. */

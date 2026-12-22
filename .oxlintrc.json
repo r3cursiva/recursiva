@@ -1,0 +1,9 @@
+// Only the rules of hooks (bun run check:hooks): a hook called conditionally, in a loop or outside a component breaks
+// React at run time, and nothing else in `bun run check` sees it. Other oxlint rules are off on purpose: on this code
+// their findings were false positives or intended (RSVA-665), and typecheck, knip and jscpd cover the rest.
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react"],
+  "categories": { "correctness": "off" },
+  "rules": { "react-hooks/rules-of-hooks": "error" }
+}

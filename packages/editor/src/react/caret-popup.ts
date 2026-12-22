@@ -17,18 +17,30 @@ import type { EditorView } from "prosemirror-view";
 export const CARET_POPUP_STYLE: CSSProperties = { position: "fixed", left: 0, top: 0, visibility: "hidden" };
 
 /** Keeps `ref` placed by `rect` while `open`; runs after every render, as the rect follows the editor's state. */
-export function useCaretPopup(ref: RefObject<HTMLElement | null>, view: EditorView, open: boolean, rect: () => DOMRect, placement: Placement, gap: number): void {
+export function useCaretPopup(
+  ref: RefObject<HTMLElement | null>,
+  view: EditorView,
+  open: boolean,
+  rect: () => DOMRect,
+  placement: Placement,
+  gap: number,
+): void {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!open || !el) return;
     const reference = { contextElement: view.dom, getBoundingClientRect: rect };
     const place = () =>
-      void computePosition(reference, el, { strategy: "fixed", placement, middleware: [offset(gap), flip(), shift({ padding: 8 }), hide()] }).then(({ x, y, middlewareData }) => {
+      void computePosition(reference, el, {
+        strategy: "fixed",
+        placement,
+        middleware: [offset(gap), flip(), shift({ padding: 8 }), hide()],
+      }).then(({ x, y, middlewareData }) => {
         el.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
         // Hidden only when the spot is past an edge: hide()'s own referenceHidden counts a caret at the start of a line, zero
         // wide on the scroll's left edge, as gone. A bottom sheet overrides the place (translate: none): its spot does not matter.
         const offsets = middlewareData.hide?.referenceHiddenOffsets;
-        const gone = !!offsets && Object.values(offsets).some((d) => d > 0) && getComputedStyle(el).translate !== "none";
+        const gone =
+          !!offsets && Object.values(offsets).some((d) => d > 0) && getComputedStyle(el).translate !== "none";
         el.style.visibility = gone ? "hidden" : "visible";
       });
     return autoUpdate(reference, el, place, { animationFrame: false, elementResize: false });
@@ -36,7 +48,8 @@ export function useCaretPopup(ref: RefObject<HTMLElement | null>, view: EditorVi
 }
 
 /** Where a popup of this editor is rendered. */
-export const popupRoot = (view: EditorView): HTMLElement => view.dom.closest<HTMLElement>("[role=dialog]") ?? document.body;
+export const popupRoot = (view: EditorView): HTMLElement =>
+  view.dom.closest<HTMLElement>("[role=dialog]") ?? document.body;
 
 /** A rectangle from coordsAtPos-style coordinates. */
 export function rectOf(left: number, top: number, right: number, bottom: number): DOMRect {

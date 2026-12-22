@@ -28,8 +28,18 @@ const PROBE_MS = 2_000;
  */
 async function credential(): Promise<{ api: Client; workspaces?: WorkspaceListItem[] }> {
   const env = process.env;
-  const explicit = env.RSVA_SESSION ? new Client(env, { session: true }) : env.RSVA_TOKEN || env.RSVA_KEYCHAIN ? new Client(env) : null;
-  const tried = explicit ? [explicit] : [new Client(env, { session: true }), new Client({ ...env, RSVA_KEYCHAIN: OWN }), new Client({ ...env, RSVA_KEYCHAIN: AGENT_SERVICE })];
+  const explicit = env.RSVA_SESSION
+    ? new Client(env, { session: true })
+    : env.RSVA_TOKEN || env.RSVA_KEYCHAIN
+      ? new Client(env)
+      : null;
+  const tried = explicit
+    ? [explicit]
+    : [
+        new Client(env, { session: true }),
+        new Client({ ...env, RSVA_KEYCHAIN: OWN }),
+        new Client({ ...env, RSVA_KEYCHAIN: AGENT_SERVICE }),
+      ];
   for (const api of tried) {
     try {
       // The credential first: a missing one is said before the screen is taken.
@@ -65,7 +75,9 @@ async function folderOf(api: Client): Promise<string> {
 
 /** No server to say which workspace: offline, the copy opens only with RSVA_WS. */
 const offline = (e: unknown): never => {
-  throw e instanceof NetworkError ? new UsageError(`${e.message}: offline, the workspace is not known; set RSVA_WS to start from the copy`) : e;
+  throw e instanceof NetworkError
+    ? new UsageError(`${e.message}: offline, the workspace is not known; set RSVA_WS to start from the copy`)
+    : e;
 };
 
 /**
@@ -112,8 +124,19 @@ async function screen() {
   // away (removed from it) is the server's to say: the run shows it as it does any refusal.
   let since: number | undefined;
   for (;;) {
-    const end = await runTui(api, { env: process.env, disk: process.env.RSVA_TUI_NO_DISK ? null : fileDisks(folder), state: join(folder, "tui.json"), open, workspaces: () => api.workspaces(), ...(since === undefined ? {} : { since }) });
-    reports.push(end.next || reports.length ? `${api.workspace}${since === undefined ? "" : " (from the switch)"}:\n${end.report}` : end.report);
+    const end = await runTui(api, {
+      env: process.env,
+      disk: process.env.RSVA_TUI_NO_DISK ? null : fileDisks(folder),
+      state: join(folder, "tui.json"),
+      open,
+      workspaces: () => api.workspaces(),
+      ...(since === undefined ? {} : { since }),
+    });
+    reports.push(
+      end.next || reports.length
+        ? `${api.workspace}${since === undefined ? "" : " (from the switch)"}:\n${end.report}`
+        : end.report,
+    );
     if (!end.next) break;
     since = performance.now();
     api = api.in(end.next);

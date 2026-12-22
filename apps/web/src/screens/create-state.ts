@@ -35,7 +35,12 @@ class CreateIssue {
   show(defaults: IssuePatch = {}, projectId?: string, prefill: CreatePrefill | null = null): void {
     const r = router.route;
     const draft = !projectId && !prefill && Object.keys(defaults).length === 0 ? loadDraft() : null;
-    this.projectId = draft?.projectId ?? projectId ?? store.projectByKey(routeProject(r) ?? "")?.id ?? store.projectList()[0]?.id ?? null;
+    this.projectId =
+      draft?.projectId ??
+      projectId ??
+      store.projectByKey(routeProject(r) ?? "")?.id ??
+      store.projectList()[0]?.id ??
+      null;
     this.defaults = draft?.fields ?? defaults;
     this.prefill = draft ?? prefill;
     this.restored = !!draft;

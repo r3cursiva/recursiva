@@ -24,7 +24,15 @@ import { plural } from "@rsva/schema/util";
 
 type Dest = "next" | "other" | "none";
 
-export const CompleteCycleDialog = observer(function CompleteCycleDialog({ project, cycle, onClose }: { project: Project; cycle: Cycle; onClose: () => void }) {
+export const CompleteCycleDialog = observer(function CompleteCycleDialog({
+  project,
+  cycle,
+  onClose,
+}: {
+  project: Project;
+  cycle: Cycle;
+  onClose: () => void;
+}) {
   const issues = store.issuesInCycle(cycle.id);
   const counts = countIssues(issues, store.states, (p) => store.statesOf(p));
   const open = issues.filter((i) => !isClosedGroup(store.states.get(i.stateId)?.group));
@@ -50,8 +58,18 @@ export const CompleteCycleDialog = observer(function CompleteCycleDialog({ proje
     });
 
   const dests: { value: Dest; label: string; note: string; disabled: boolean }[] = [
-    { value: "next", label: "Next cycle", note: next ? `${next.name} · ${cycleRange(next)}, ${cycleWhen(next)}` : "No cycle is planned after this one", disabled: !next },
-    { value: "other", label: "Another upcoming cycle", note: "Pick one of the planned cycles", disabled: ahead.length < 2 },
+    {
+      value: "next",
+      label: "Next cycle",
+      note: next ? `${next.name} · ${cycleRange(next)}, ${cycleWhen(next)}` : "No cycle is planned after this one",
+      disabled: !next,
+    },
+    {
+      value: "other",
+      label: "Another upcoming cycle",
+      note: "Pick one of the planned cycles",
+      disabled: ahead.length < 2,
+    },
     { value: "none", label: "No cycle", note: "Back to the project, outside any cycle", disabled: false },
   ];
 
@@ -91,17 +109,26 @@ export const CompleteCycleDialog = observer(function CompleteCycleDialog({ proje
         {open.length > 0 && (
           <>
             <p className="px-5 pt-4 text-label font-semibold">Move the unfinished issues to</p>
-            <RadioGroup aria-label="Move the unfinished issues to" value={dest} onValueChange={(v) => setDest(v as Dest)} className="grid-cols-1 gap-2 px-5 pt-2 sm:grid-cols-3">
+            <RadioGroup
+              aria-label="Move the unfinished issues to"
+              value={dest}
+              onValueChange={(v) => setDest(v as Dest)}
+              className="grid-cols-1 gap-2 px-5 pt-2 sm:grid-cols-3"
+            >
               {dests.map((d) => (
                 <label
                   key={d.value}
                   className={cn(
-                    "flex flex-col gap-1 rounded-md border p-3 text-left outline-none select-none has-disabled:opacity-50 has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                    "flex flex-col gap-1 rounded-md border p-3 text-left outline-none select-none has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:opacity-50",
                     dest === d.value && "border-ink ring-1 ring-ink",
                   )}
                 >
                   {/* The card is the control: the radio stays for the keyboard and the screen reader, its label names it. */}
-                  <RadioGroupItem value={d.value} disabled={d.disabled} className="absolute size-px border-0 opacity-0" />
+                  <RadioGroupItem
+                    value={d.value}
+                    disabled={d.disabled}
+                    className="absolute size-px border-0 opacity-0"
+                  />
                   <span className="text-label font-medium">{d.label}</span>
                   <span className="text-caption text-ink-3">{d.note}</span>
                 </label>
@@ -124,12 +151,18 @@ export const CompleteCycleDialog = observer(function CompleteCycleDialog({ proje
             )}
             <div className="mx-5 mt-3 max-h-[40vh] overflow-y-auto rounded-md border">
               <label className="flex items-center gap-2.5 border-b bg-group px-3 py-2">
-                <Checkbox checked={all} indeterminate={!all && moving.length > 0} onCheckedChange={() => setOff(all ? new Set(open.map((i) => i.id)) : new Set())} />
+                <Checkbox
+                  checked={all}
+                  indeterminate={!all && moving.length > 0}
+                  onCheckedChange={() => setOff(all ? new Set(open.map((i) => i.id)) : new Set())}
+                />
                 <span className="text-label font-semibold">Unfinished</span>
                 <span className="font-mono text-meta text-ink-3">
                   {moving.length} of {open.length} selected
                 </span>
-                <span className="ml-auto text-caption text-ink-3">Unticked items stay in {cycle.name}, unfinished.</span>
+                <span className="ml-auto text-caption text-ink-3">
+                  Unticked items stay in {cycle.name}, unfinished.
+                </span>
               </label>
               {open.map((i) => {
                 const s = store.states.get(i.stateId);
@@ -137,18 +170,27 @@ export const CompleteCycleDialog = observer(function CompleteCycleDialog({ proje
                 const agent = i.delegateId ? store.users.get(i.delegateId) : undefined;
                 return (
                   <label key={i.id} className="flex items-center gap-2.5 border-b px-3 py-2 last:border-b-0">
-                    <Checkbox checked={on} onCheckedChange={() => toggle(i.id)} aria-label={`Move ${store.issueKey(i)}`} />
+                    <Checkbox
+                      checked={on}
+                      onCheckedChange={() => toggle(i.id)}
+                      aria-label={`Move ${store.issueKey(i)}`}
+                    />
                     {s && <StateGlyph state={s} />}
                     <span className="font-mono text-meta text-ink-3">{store.issueKey(i)}</span>
                     <span className="min-w-0 flex-1 truncate text-label">{i.title}</span>
                     {agent && (
-                      <span className="flex items-center gap-1 font-mono text-meta text-ink-2" title={`${agent.name} keeps working on it; a review it waits for moves with it`}>
+                      <span
+                        className="flex items-center gap-1 font-mono text-meta text-ink-2"
+                        title={`${agent.name} keeps working on it; a review it waits for moves with it`}
+                      >
                         <RobotIcon className="size-3" />
                         {agent.name}
                       </span>
                     )}
                     {i.assigneeIds.length > 0 && <UserAvatarStack people={i.assigneeIds.map((id) => faceOf(id))} />}
-                    <span className={cn("w-28 text-right font-mono text-meta", on ? "text-ink" : "text-ink-3")}>{on ? `→ ${where}` : `stays in ${cycle.name}`}</span>
+                    <span className={cn("w-28 text-right font-mono text-meta", on ? "text-ink" : "text-ink-3")}>
+                      {on ? `→ ${where}` : `stays in ${cycle.name}`}
+                    </span>
                   </label>
                 );
               })}

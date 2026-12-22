@@ -1,9 +1,9 @@
 // A software passkey authenticator for tests: makes the same registration and assertion fields a browser sends
 // (apps/web/src/passkeys.ts), signed with a real key, so the server's WebAuthn checks run end to end.
-import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from "node:crypto";
+import { generateKeyPairSync, randomBytes, sign, type KeyObject } from "node:crypto";
 
 const b64u = (b: Uint8Array | string) => Buffer.from(b).toString("base64url");
-const sha256 = (b: Buffer | string) => createHash("sha256").update(b).digest();
+const sha256 = (b: Buffer | string) => Bun.CryptoHasher.hash("sha256", b);
 
 export interface Tamper {
   origin?: string;
@@ -51,7 +51,9 @@ export class SoftAuthenticator {
     this.userHandle = options.user.id;
     return {
       id: b64u(this.id),
-      clientDataJSON: b64u(this.clientData(t.type ?? "webauthn.create", t.challenge ?? options.challenge, t.origin ?? origin)),
+      clientDataJSON: b64u(
+        this.clientData(t.type ?? "webauthn.create", t.challenge ?? options.challenge, t.origin ?? origin),
+      ),
       authenticatorData: b64u(this.authData(t.rpId ?? options.rp.id, t.flags ?? 0x45, 0, true)),
       publicKey: b64u(this.spki),
       publicKeyAlgorithm: this.alg,
@@ -66,6 +68,12 @@ export class SoftAuthenticator {
     const authData = this.authData(t.rpId ?? options.rpId, t.flags ?? 0x05, t.signCount ?? this.count, false);
     const signed = Buffer.concat([authData, sha256(clientData)]);
     const signature = this.alg === -8 ? sign(null, signed, this.key) : sign("sha256", signed, this.key);
-    return { id: b64u(this.id), clientDataJSON: b64u(clientData), authenticatorData: b64u(authData), signature: b64u(signature), userHandle: this.userHandle };
+    return {
+      id: b64u(this.id),
+      clientDataJSON: b64u(clientData),
+      authenticatorData: b64u(authData),
+      signature: b64u(signature),
+      userHandle: this.userHandle,
+    };
   }
 }

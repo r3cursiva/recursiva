@@ -21,7 +21,13 @@ const source: ListSource = { view: (id) => store.views.get(id) ?? null, context:
 
 const states = new Map<string, ProjectView>();
 
-function listState(key: string, scope: string, viewId: string | null, init?: (v: ProjectView) => void, base: ListBase | null = null): ProjectView {
+function listState(
+  key: string,
+  scope: string,
+  viewId: string | null,
+  init?: (v: ProjectView) => void,
+  base: ListBase | null = null,
+): ProjectView {
   let v = states.get(key);
   if (!v) {
     const view = (v = new ProjectView(key, scope, viewId, source, base));
@@ -48,11 +54,17 @@ export function projectView(projectId: string): ProjectView {
 export function cycleList(cycle: Cycle): ProjectView {
   const issues = () => {
     const c = store.cycles.get(cycle.id);
-    const moved = (c?.summary?.open ?? []).map((id) => store.issues.get(id)).filter((i): i is Issue => !!i && !i.deletedAt && i.cycleId !== cycle.id);
+    const moved = (c?.summary?.open ?? [])
+      .map((id) => store.issues.get(id))
+      .filter((i): i is Issue => !!i && !i.deletedAt && i.cycleId !== cycle.id);
     return moved.length ? [...store.issuesInCycle(cycle.id), ...moved] : store.issuesInCycle(cycle.id);
   };
   const closed = () => !!store.cycles.get(cycle.id)?.completedAt;
-  return listState(`c:${cycle.id}`, cycle.projectId, null, undefined, { issues, targets: [{ groupBy: "cycle", ref: { cycle } }], closed });
+  return listState(`c:${cycle.id}`, cycle.projectId, null, undefined, {
+    issues,
+    targets: [{ groupBy: "cycle", ref: { cycle } }],
+    closed,
+  });
 }
 
 /** A list of no project and no view, empty: what the Views page's New view starts from. */
@@ -127,7 +139,9 @@ function contextOf(e: SyncStore, scope: string): QueryContext {
   };
 }
 
-const everyIssue = perEngine(() => computed(() => store.projectList().flatMap((p) => store.issuesOf(p.id)), { keepAlive: true }));
+const everyIssue = perEngine(() =>
+  computed(() => store.projectList().flatMap((p) => store.issuesOf(p.id)), { keepAlive: true }),
+);
 
 /** The live issues a list runs over: one project's (a tab, All issues), or every active project's (a view's page). */
 export function listIssues(projectId: string | null): Issue[] {

@@ -16,7 +16,8 @@ type BlockName =
   | "task_list"
   | "image"
   | "table";
-export type NodeName = "doc" | BlockName | "list_item" | "task_item" | "table_row" | "table_cell" | "text" | "hard_break" | "mention";
+export type NodeName =
+  "doc" | BlockName | "list_item" | "task_item" | "table_row" | "table_cell" | "text" | "hard_break" | "mention";
 /** In schema order: the order of marks on a text node. Code is innermost. */
 const MARKS = ["link", "bold", "italic", "strike", "underline", "code"] as const;
 type MarkName = (typeof MARKS)[number];
@@ -46,7 +47,8 @@ export const MENTION_ID = new RegExp(`^${UUID_PATTERN}$`);
 const MENTION_LABEL_MAX = 80;
 
 /** A label as stored: one line, single spaces, no space at either end, at most MENTION_LABEL_MAX. Markdown keeps it exactly. */
-export const mentionLabelOf = (raw: string): string => raw.replace(/\s+/g, " ").trim().slice(0, MENTION_LABEL_MAX).trimEnd();
+export const mentionLabelOf = (raw: string): string =>
+  raw.replace(/\s+/g, " ").trim().slice(0, MENTION_LABEL_MAX).trimEnd();
 
 /** Every mention's person in reading order, repeats kept. */
 export function mentionsInOrder(doc: DocNode): string[] {
@@ -70,7 +72,13 @@ export const mentionIds = (doc: DocNode): string[] => [...new Set(mentionsInOrde
 const IMAGE_ALT_MAX = 200;
 
 /** Alt text as stored: one line, no brackets or backslashes (so Markdown keeps it exactly), at most IMAGE_ALT_MAX. */
-export const imageAltOf = (raw: string): string => raw.replace(/[[\]\\]/g, "").replace(/\s+/g, " ").trim().slice(0, IMAGE_ALT_MAX).trimEnd();
+export const imageAltOf = (raw: string): string =>
+  raw
+    .replace(/[[\]\\]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, IMAGE_ALT_MAX)
+    .trimEnd();
 
 /**
  * A table (PLNR-367) is GitHub's: rows of cells, the first row the header, each cell one line of inline content (text,
@@ -168,7 +176,11 @@ const ATTR_DEFAULTS: Partial<Record<NodeName, Record<string, string | number | b
 };
 
 /** A node in toJSON's shape: attributes complete, empty content left out. */
-export function node(type: NodeName, attrs?: Record<string, string | number | boolean> | null, content?: DocNode[]): DocNode {
+export function node(
+  type: NodeName,
+  attrs?: Record<string, string | number | boolean> | null,
+  content?: DocNode[],
+): DocNode {
   const n: DocNode = { type };
   const def = ATTR_DEFAULTS[type];
   if (def) n.attrs = { ...def, ...attrs };
@@ -180,11 +192,14 @@ const RANK = new Map<string, number>(MARKS.map((m, i) => [m, i]));
 
 /** Marks in schema order, copied: the order toJSON writes them in. */
 function sortMarks(marks: readonly DocMark[]): DocMark[] {
-  return [...marks].sort((a, b) => RANK.get(a.type)! - RANK.get(b.type)!).map((m) => (m.attrs ? { type: m.type, attrs: { ...m.attrs } } : { type: m.type }));
+  return [...marks]
+    .sort((a, b) => RANK.get(a.type)! - RANK.get(b.type)!)
+    .map((m) => (m.attrs ? { type: m.type, attrs: { ...m.attrs } } : { type: m.type }));
 }
 
 /** Marks a mention keeps: emphasis. A link or code over it (a selection formatted whole) does not apply to a person. */
-export const mentionMarks = (marks: readonly DocMark[]): DocMark[] => marks.filter((m) => m.type !== "link" && m.type !== "code");
+export const mentionMarks = (marks: readonly DocMark[]): DocMark[] =>
+  marks.filter((m) => m.type !== "link" && m.type !== "code");
 
 /** A mention node as toJSON writes it. */
 export function mentionNode(id: string, label: string, marks: readonly DocMark[] = []): DocNode {
@@ -211,7 +226,8 @@ export function pushText(out: DocNode[], text: string, marks: readonly DocMark[]
 /** The same mark: its type and, for a link, its target. */
 export const sameMark = (a: DocMark, b: DocMark): boolean => a.type === b.type && a.attrs?.href === b.attrs?.href;
 
-const sameMarks = (a: readonly DocMark[], b: readonly DocMark[]): boolean => a.length === b.length && a.every((m, i) => sameMark(m, b[i]!));
+const sameMarks = (a: readonly DocMark[], b: readonly DocMark[]): boolean =>
+  a.length === b.length && a.every((m, i) => sameMark(m, b[i]!));
 
 /**
  * The marks of HTML's inline tags, for the HTML parser (html.ts) and the tags Markdown allows inline (markdown.ts; not
@@ -246,7 +262,9 @@ const NAMED_ENTITIES = new Map([
 export function decodeEntity(e: string): string | null {
   if (e[0] === "#") {
     const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-    return Number.isFinite(n) && n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : null;
+    return Number.isFinite(n) && n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff)
+      ? String.fromCodePoint(n)
+      : null;
   }
   return NAMED_ENTITIES.get(e.toLowerCase()) ?? null;
 }
@@ -265,7 +283,8 @@ export function fitItem(blocks: DocNode[]): DocNode[] {
  */
 export function sectionBlocks(title: DocNode[], body: DocNode[]): DocNode[] {
   const bold = title.map((n): DocNode => {
-    if ((n.type !== "text" && n.type !== "mention") || n.marks?.some((m) => m.type === "code" || m.type === "bold")) return n;
+    if ((n.type !== "text" && n.type !== "mention") || n.marks?.some((m) => m.type === "code" || m.type === "bold"))
+      return n;
     return { ...n, marks: sortMarks([...(n.marks ?? []), { type: "bold" }]) };
   });
   return [node("paragraph", null, bold), ...body];
@@ -280,7 +299,12 @@ export function withoutSections(doc: DocNode): DocNode {
     for (const c of n.content) {
       if ((c.type as string) === "details") {
         const [title, ...body] = c.content ?? [];
-        content.push(...sectionBlocks(title?.content ?? [], body.map((b) => walk(b, depth + 2))));
+        content.push(
+          ...sectionBlocks(
+            title?.content ?? [],
+            body.map((b) => walk(b, depth + 2)),
+          ),
+        );
         changed = true;
       } else {
         const w = walk(c, depth + 1);

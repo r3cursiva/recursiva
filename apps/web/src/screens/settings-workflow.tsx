@@ -5,7 +5,14 @@
 // so a flat drag could put "Done" above "Todo" here and nowhere else. Dropping into another group is the group change.
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from "@phosphor-icons/react";
 import { mayManage } from "@rsva/policy";
-import { NAME_MAX, STATE_GROUPS, cleanName, type Project, type StateGroup, type WorkflowState } from "@rsva/schema/models";
+import {
+  NAME_MAX,
+  STATE_GROUPS,
+  cleanName,
+  type Project,
+  type StateGroup,
+  type WorkflowState,
+} from "@rsva/schema/models";
 import { positionAt } from "@rsva/schema/settings";
 import { Badge } from "@rsva/ui/components/badge";
 import { Button } from "@rsva/ui/components/button";
@@ -32,11 +39,20 @@ function countByState(projectId: string): Map<string, number> {
 /** Moves a state to `index` among its group's states (without it), into `group`. */
 function place(state: WorkflowState, group: StateGroup, index: number): void {
   const others = store.statesOf(state.projectId).filter((s) => s.group === group && s.id !== state.id);
-  const position = positionAt(others.map((s) => s.position), index);
+  const position = positionAt(
+    others.map((s) => s.position),
+    index,
+  );
   store.updateState(state.id, group === state.group ? { position } : { group, position });
 }
 
-export const WorkflowSection = observer(function WorkflowSection({ project, scroller }: { project: Project; scroller: () => HTMLElement | null }) {
+export const WorkflowSection = observer(function WorkflowSection({
+  project,
+  scroller,
+}: {
+  project: Project;
+  scroller: () => HTMLElement | null;
+}) {
   const states = store.statesOf(project.id);
   const counts = countByState(project.id);
   const root = useRef<HTMLDivElement>(null);
@@ -56,12 +72,19 @@ export const WorkflowSection = observer(function WorkflowSection({ project, scro
   }, [scroller]);
 
   return (
-    <SettingsSection id="workflow" title="Workflow" description={
+    <SettingsSection
+      id="workflow"
+      title="Workflow"
+      description={
         <>
-          States an issue moves through. <span className="pointer-coarse:hidden">Drag to reorder, or into another group.</span>
-          <span className="hidden pointer-coarse:inline">The arrows reorder them, past the ends into the next group.</span>
+          States an issue moves through.{" "}
+          <span className="pointer-coarse:hidden">Drag to reorder, or into another group.</span>
+          <span className="hidden pointer-coarse:inline">
+            The arrows reorder them, past the ends into the next group.
+          </span>
         </>
-      }>
+      }
+    >
       <div ref={root} className="mt-2.5 flex flex-col gap-4">
         {STATE_GROUPS.map((g) => {
           const inGroup = states.filter((s) => s.group === g);
@@ -71,7 +94,13 @@ export const WorkflowSection = observer(function WorkflowSection({ project, scro
                 <StateIcon group={g} />
                 <h3 className="m-0 eyebrow">{STATE_GROUP_LABELS[g]}</h3>
                 <Hint label="Add a state">
-                  <Button variant="ghost" size="icon-sm" className="ml-auto text-ink-3" aria-label={`Add a ${STATE_GROUP_LABELS[g]} state`} onClick={() => setAdding(g)}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="ml-auto text-ink-3"
+                    aria-label={`Add a ${STATE_GROUP_LABELS[g]} state`}
+                    onClick={() => setAdding(g)}
+                  >
                     <PlusIcon />
                   </Button>
                 </Hint>
@@ -81,7 +110,9 @@ export const WorkflowSection = observer(function WorkflowSection({ project, scro
                   <StateRow key={s.id} state={s} count={counts.get(s.id) ?? 0} only={states.length === 1} />
                 ))}
                 {inGroup.length === 0 && adding !== g && (
-                  <div className="flex h-11 items-center rounded-[7px] border border-dashed border-control-border px-3 text-label text-ink-3">No states</div>
+                  <div className="flex h-11 items-center rounded-[7px] border border-dashed border-control-border px-3 text-label text-ink-3">
+                    No states
+                  </div>
                 )}
                 {adding === g && <NewState project={project} group={g} onDone={() => setAdding(null)} />}
               </div>
@@ -93,11 +124,21 @@ export const WorkflowSection = observer(function WorkflowSection({ project, scro
   );
 });
 
-const StateRow = observer(function StateRow({ state, count, only }: { state: WorkflowState; count: number; only: boolean }) {
+const StateRow = observer(function StateRow({
+  state,
+  count,
+  only,
+}: {
+  state: WorkflowState;
+  count: number;
+  only: boolean;
+}) {
   const [deleting, setDeleting] = useState(false);
   const others = store.statesOf(state.projectId).filter((s) => s.id !== state.id);
   // Where the issues go: the same group first, then the default, as a person would pick.
-  const [moveTo, setMoveTo] = useState(() => (others.find((s) => s.group === state.group) ?? others.find((s) => s.isDefault) ?? others[0])?.id ?? "");
+  const [moveTo, setMoveTo] = useState(
+    () => (others.find((s) => s.group === state.group) ?? others.find((s) => s.isDefault) ?? others[0])?.id ?? "",
+  );
   const pending = store.isPending(state.id);
 
   /** Alt+↑↓ on the handle: one place up or down in the group, past its edge into the next group. */
@@ -113,7 +154,7 @@ const StateRow = observer(function StateRow({ state, count, only }: { state: Wor
   return (
     <div
       data-card={state.id}
-      className="group/row flex cursor-grab flex-col gap-2.5 rounded-[7px] border bg-panel px-3 py-1.5 select-none transition-[opacity,border-color] duration-200 data-dragging:opacity-40"
+      className="group/row flex cursor-grab flex-col gap-2.5 rounded-[7px] border bg-panel px-3 py-1.5 transition-[opacity,border-color] duration-200 select-none data-dragging:opacity-40"
     >
       {/* A phone has no drag or Alt+↑↓: arrows move the state, and the row's second line holds them with Make default. */}
       <div className="grid min-h-8 grid-cols-[18px_16px_minmax(0,1fr)_auto_auto_104px_auto] items-center gap-x-3 max-md:grid-cols-[16px_minmax(0,1fr)_auto_auto_auto] max-md:gap-x-1.5">
@@ -127,7 +168,9 @@ const StateRow = observer(function StateRow({ state, count, only }: { state: Wor
             e.preventDefault();
             nudge(e.key === "ArrowUp" ? -1 : 1);
             // The row moved, into another group it is a new element: keep the keyboard on its handle.
-            requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-card="${state.id}"] [role=button]`)?.focus());
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLElement>(`[data-card="${state.id}"] [role=button]`)?.focus(),
+            );
           }}
           className="grid grid-cols-[3px_3px] gap-0.5 justify-self-center rounded-xs p-0.5 text-ink-3 outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:hidden"
         >
@@ -136,10 +179,17 @@ const StateRow = observer(function StateRow({ state, count, only }: { state: Wor
           ))}
         </span>
         <StateGlyph state={state} />
-        <CommitInput inline value={state.name} aria-label={`Name of ${state.name}`} onCommit={(name) => store.updateState(state.id, { name })} />
+        <CommitInput
+          inline
+          value={state.name}
+          aria-label={`Name of ${state.name}`}
+          onCommit={(name) => store.updateState(state.id, { name })}
+        />
         <span className="font-mono text-meta text-ink-3 tabular-nums" title={`${count} issues`}>
           {count}
-          {pending && <span className="ml-1.5 inline-block size-1.5 rounded-full bg-signal align-middle" title="Saving" />}
+          {pending && (
+            <span className="ml-1.5 inline-block size-1.5 rounded-full bg-signal align-middle" title="Saving" />
+          )}
         </span>
         {/* On a phone the switches take the row's second line: the first keeps room for the name. */}
         <span className="contents max-md:order-last max-md:col-span-full max-md:flex max-md:items-center max-md:gap-1.5">
@@ -151,14 +201,17 @@ const StateRow = observer(function StateRow({ state, count, only }: { state: Wor
             onChange={(onlyPeople) => store.updateState(state.id, { onlyPeople })}
           />
           {state.isDefault ? (
-            <Badge className="justify-self-end rounded-sm border-control-border px-1.5 font-mono text-[11px] leading-[1.4] text-ink-2 max-md:text-[11.5px]" title="New issues start here">
+            <Badge
+              className="justify-self-end rounded-sm border-control-border px-1.5 font-mono text-[11px] leading-[1.4] text-ink-2 max-md:text-[11.5px]"
+              title="New issues start here"
+            >
               Default
             </Badge>
           ) : (
             <Button
               variant="ghost"
               size="sm"
-              className="justify-self-end text-ink-3 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 max-md:px-1 pointer-coarse:opacity-100"
+              className="justify-self-end text-ink-3 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100 max-md:px-1"
               onClick={() => store.updateState(state.id, { isDefault: true })}
             >
               Make default
@@ -166,14 +219,32 @@ const StateRow = observer(function StateRow({ state, count, only }: { state: Wor
           )}
         </span>
         <span className="flex md:hidden">
-          <Button variant="ghost" size="icon-xs" aria-label={`Move ${state.name} up`} className="text-ink-3" onClick={() => nudge(-1)}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`Move ${state.name} up`}
+            className="text-ink-3"
+            onClick={() => nudge(-1)}
+          >
             <ArrowUpIcon />
           </Button>
-          <Button variant="ghost" size="icon-xs" aria-label={`Move ${state.name} down`} className="text-ink-3" onClick={() => nudge(1)}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`Move ${state.name} down`}
+            className="text-ink-3"
+            onClick={() => nudge(1)}
+          >
             <ArrowDownIcon />
           </Button>
         </span>
-        <DeleteButton name={state.name} open={deleting} onToggle={() => setDeleting(!deleting)} disabled={only} hint={only ? "A project needs a state" : "Delete"} />
+        <DeleteButton
+          name={state.name}
+          open={deleting}
+          onToggle={() => setDeleting(!deleting)}
+          disabled={only}
+          hint={only ? "A project needs a state" : "Delete"}
+        />
       </div>
       {deleting && (
         <ConfirmBar
@@ -187,7 +258,12 @@ const StateRow = observer(function StateRow({ state, count, only }: { state: Wor
           {count > 0 || state.isDefault ? (
             <Label className="inline-flex flex-wrap text-[length:inherit] leading-[inherit] font-normal">
               {count > 0 ? `Move its ${count} ${count === 1 ? "issue" : "issues"} to` : "New issues will start in"}
-              <Select size="sm" options={others.map((s) => ({ value: s.id, label: s.name }))} value={moveTo} onChange={setMoveTo} />
+              <Select
+                size="sm"
+                options={others.map((s) => ({ value: s.id, label: s.name }))}
+                value={moveTo}
+                onChange={setMoveTo}
+              />
               {state.isDefault && count > 0 && <span className="text-ink-3">· it becomes the default</span>}
             </Label>
           ) : (

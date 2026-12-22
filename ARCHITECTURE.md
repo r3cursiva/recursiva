@@ -1,14 +1,14 @@
 # Architecture
 
-recursiva is a pnpm monorepo of TypeScript (Node 24, run directly from source with type stripping; the web app is built
-with Vite). One Postgres database, one Node server, one browser app, plus terminal clients.
+recursiva is a Bun workspace of TypeScript (Bun runs it directly from source; the web app is built with Vite). One
+Postgres database, one server on Bun, one browser app, plus terminal clients.
 
 ## Map
 
 `apps/`
 
 - `apps/web`: the browser app (React, MobX, ProseMirror editor). Talks to the server over HTTP and one WebSocket.
-- `apps/server`: the Node server. Sign-in (`src/auth`), the write pipeline and the log (`src/sync`), the REST API
+- `apps/server`: the server, on Bun. Sign-in (`src/auth`), the write pipeline and the log (`src/sync`), the REST API
   (`src/api*.ts`), notifications (`src/notify`, `src/mail`, `src/telegram`), the GitHub App (`src/github`), command-line
   tools (`src/cli`: import, tokens, waitlist). It also serves the built web app (`src/static.ts`).
 - `apps/cli`: the `rsva` command for people and agents, over the REST API.
@@ -54,8 +54,11 @@ the same bytes to every subscriber of the workspace (`sync/hub.ts`); a client th
 **Merging.** Lists (labels, assignees, relations) merge instead of replacing each other; a description edited from an older
 text is refused rather than overwritten. There is no live co-editing of a description.
 
-**Today's limits.** The fan-out lives in one server process; several processes are not supported yet. Several tabs each
-open their own connection.
+**Tabs.** The tabs of one browser share one connection per workspace (`packages/sync/src/tabs.ts`). Web Locks pick a leader
+that holds the WebSocket; the others reach the server through it over a BroadcastChannel, and another tab takes over when
+the leader closes or stops answering. An edit in one tab shows in the others at once.
+
+**Today's limits.** The fan-out lives in one server process; several processes are not supported yet.
 
 ## Where to start reading
 
@@ -64,4 +67,4 @@ open their own connection.
 3. `apps/server/src/sync/write.ts`, `log.ts`, `hub.ts`, `socket.ts`: the write path and the log.
 4. `packages/policy/src`: the rules.
 5. `apps/web/src`: the screens; start from `App.tsx`.
-6. `tools/sync-lab`: how the engine is tested against a bad network (`pnpm sync:lab`).
+6. `tools/sync-lab`: how the engine is tested against a bad network (`bun run sync:lab`).

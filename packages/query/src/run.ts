@@ -5,7 +5,21 @@
 //     browser are MobX proxies and a comparator that reads fields would do it n·log n times;
 //   - the ordered rows are dealt into groups, so every group comes out ordered without a sort of its own.
 // docs/research/query-2026-10-27.md compares this with a per-key closure filter and with bitset indexes.
-import { PRIORITIES, STATE_GROUPS, cycleStatus, isOpenIssue, priorityName, startedStage, type Cycle, type Issue, type Label, type Project, type StateGroup, type User, type WorkflowState } from "@rsva/schema/models";
+import {
+  PRIORITIES,
+  STATE_GROUPS,
+  cycleStatus,
+  isOpenIssue,
+  priorityName,
+  startedStage,
+  type Cycle,
+  type Issue,
+  type Label,
+  type Project,
+  type StateGroup,
+  type User,
+  type WorkflowState,
+} from "@rsva/schema/models";
 import { addDays, dayStart } from "@rsva/schema/days";
 import { currentRange, todayOf } from "./dates.ts";
 import type { DateRange, DisplayOptions, Filter, GroupBy, IssueGroup, OrderBy, QueryContext } from "./index.ts";
@@ -49,9 +63,21 @@ function midnightUtc(day: string, timeZone?: string): string {
 function dayCheck(field: "startDate" | "dueDate", r: DateRange): Check | null {
   if (r.none) return (i) => i[field] === null;
   const { from, to } = r;
-  if (from && to) return (i) => { const v = i[field]; return v !== null && v >= from && v <= to; };
-  if (from) return (i) => { const v = i[field]; return v !== null && v >= from; };
-  if (to) return (i) => { const v = i[field]; return v !== null && v <= to; };
+  if (from && to)
+    return (i) => {
+      const v = i[field];
+      return v !== null && v >= from && v <= to;
+    };
+  if (from)
+    return (i) => {
+      const v = i[field];
+      return v !== null && v >= from;
+    };
+  if (to)
+    return (i) => {
+      const v = i[field];
+      return v !== null && v <= to;
+    };
   return null;
 }
 
@@ -61,7 +87,13 @@ type TsField = "createdAt" | "updatedAt" | "completedAt";
 function tsCheck(field: TsField, r: DateRange, timeZone?: string): Check | null {
   if (r.none) return (i) => i[field] === null;
   const within = tsRange(r, timeZone);
-  return within && ((i) => { const v = i[field]; return v !== null && within(v); });
+  return (
+    within &&
+    ((i) => {
+      const v = i[field];
+      return v !== null && within(v);
+    })
+  );
 }
 
 function tsRange(r: DateRange, timeZone?: string): ((v: string) => boolean) | null {
@@ -92,7 +124,10 @@ function anyOf(field: "assigneeIds" | "labelIds", ids: Set<string>, none: boolea
 /** "Is any of" over an optional reference: `none` is no value, `any` every value, the rest ids. */
 function refCheck(field: "delegateId" | "parentId", values: readonly string[], me: string | null): Check {
   const any = values.includes("any");
-  const { set, none } = resolveMe(values.filter((v) => v !== "any"), me);
+  const { set, none } = resolveMe(
+    values.filter((v) => v !== "any"),
+    me,
+  );
   return (i) => {
     const v = i[field];
     return v === null ? none : any || set.has(v);
@@ -115,7 +150,7 @@ function resolveMe(ids: readonly string[], me: string | null): { set: Set<string
 export function textTerms(text: string): string[] {
   const out: string[] = [];
   const re = /"([^"]*)"?|(\S+)/g;
-  for (let m; (m = re.exec(text)); ) {
+  for (let m; (m = re.exec(text));) {
     const t = (m[1] ?? m[2] ?? "").trim().toLowerCase();
     if (t) out.push(t);
   }
@@ -206,9 +241,28 @@ export function compileFilter(f: Filter, ctx: QueryContext, today: string): Chec
     // next (RSVA-636). A stopped loop leaves its issue in review, so it is not ready until a person moves it.
     const live = f.is.includes("ready") ? index?.hasLiveRun?.bind(index) : undefined;
     const sorted = live ? [...ctx.states.values()].sort((a, b) => a.position - b.position) : [];
-    const review = new Set(sorted.filter((s) => startedStage(sorted.filter((o) => o.projectId === s.projectId), s.id) === "review").map((s) => s.id));
-    const ready = (i: Issue) => !!live && isOpenIssue(i, ctx.states.get(i.stateId)?.group) && !review.has(i.stateId) && !index!.isBlocked(i) && !live(i);
-    checks.push((i) => (duplicate && i.duplicateOfId !== null) || (!!index && ((blocked && index.isBlocked(i)) || (blocking && index.isBlocking(i)) || ready(i))));
+    const review = new Set(
+      sorted
+        .filter(
+          (s) =>
+            startedStage(
+              sorted.filter((o) => o.projectId === s.projectId),
+              s.id,
+            ) === "review",
+        )
+        .map((s) => s.id),
+    );
+    const ready = (i: Issue) =>
+      !!live &&
+      isOpenIssue(i, ctx.states.get(i.stateId)?.group) &&
+      !review.has(i.stateId) &&
+      !index!.isBlocked(i) &&
+      !live(i);
+    checks.push(
+      (i) =>
+        (duplicate && i.duplicateOfId !== null) ||
+        (!!index && ((blocked && index.isBlocked(i)) || (blocking && index.isBlocking(i)) || ready(i))),
+    );
   }
   if (f.has && f.has.length) {
     const index = ctx.issues;
@@ -320,7 +374,8 @@ interface GroupDef {
 }
 
 const byName = (a: User, b: User) => a.name.localeCompare(b.name) || cmpStr(a.id, b.id);
-const byPosition = (a: { position: number; id: string }, b: { position: number; id: string }) => a.position - b.position || cmpStr(a.id, b.id);
+const byPosition = (a: { position: number; id: string }, b: { position: number; id: string }) =>
+  a.position - b.position || cmpStr(a.id, b.id);
 const stateRank = (s: WorkflowState) => {
   const r = STATE_GROUP_ORDER.indexOf(s.group as StateGroup);
   return r < 0 ? STATE_GROUP_ORDER.length : r;
@@ -337,7 +392,12 @@ export function sortedStates(states: Iterable<WorkflowState>): WorkflowState[] {
 export function sortedCycles(cycles: Iterable<Cycle>, all = false): Cycle[] {
   return [...cycles]
     .filter((c) => all || !c.completedAt)
-    .sort((a, b) => (a.startDate && b.startDate ? cmpStr(a.startDate, b.startDate) : a.startDate ? -1 : b.startDate ? 1 : 0) || a.number - b.number || cmpStr(a.id, b.id));
+    .sort(
+      (a, b) =>
+        (a.startDate && b.startDate ? cmpStr(a.startDate, b.startDate) : a.startDate ? -1 : b.startDate ? 1 : 0) ||
+        a.number - b.number ||
+        cmpStr(a.id, b.id),
+    );
 }
 
 /** The cycles a cycle's open issues can move on to on `today`: not completed, not over, in time order. The first with dates is the next one. */
@@ -382,7 +442,12 @@ function grouping(by: GroupBy, ctx: QueryContext): Grouping {
     case "stateGroup":
       return {
         assign: (i, add) => add(ctx.states.get(i.stateId)?.group ?? NONE),
-        all: () => STATE_GROUP_ORDER.map((g) => ({ key: `stateGroup:${g}`, name: STATE_GROUP_NAMES[g], ref: { stateGroup: g } })),
+        all: () =>
+          STATE_GROUP_ORDER.map((g) => ({
+            key: `stateGroup:${g}`,
+            name: STATE_GROUP_NAMES[g],
+            ref: { stateGroup: g },
+          })),
         unknown: (v) => ({ key: `stateGroup:${v}`, name: "Unknown state", ref: null }),
       };
     case "priority":
@@ -411,8 +476,12 @@ function grouping(by: GroupBy, ctx: QueryContext): Grouping {
         },
         all: () => [
           ...(by === "assignee"
-            ? [...ctx.users.values()].sort(byName).map((user) => ({ key: `assignee:${user.id}`, name: user.name, ref: { user } }))
-            : [...ctx.labels.values()].sort(byPosition).map((label: Label) => ({ key: `label:${label.id}`, name: label.name, ref: { label } }))),
+            ? [...ctx.users.values()]
+                .sort(byName)
+                .map((user) => ({ key: `assignee:${user.id}`, name: user.name, ref: { user } }))
+            : [...ctx.labels.values()]
+                .sort(byPosition)
+                .map((label: Label) => ({ key: `label:${label.id}`, name: label.name, ref: { label } }))),
           { key: `${by}:${NONE}`, name: noneName, ref: null },
         ],
         unknown: (v) => ({ key: `${by}:${v}`, name: v === NONE ? noneName : "Unknown", ref: null }),
@@ -421,7 +490,10 @@ function grouping(by: GroupBy, ctx: QueryContext): Grouping {
     case "createdBy":
       return {
         assign: (i, add) => add(i.createdById ?? NONE),
-        all: () => [...ctx.users.values()].sort(byName).map((user) => ({ key: `createdBy:${user.id}`, name: user.name, ref: { user } })),
+        all: () =>
+          [...ctx.users.values()]
+            .sort(byName)
+            .map((user) => ({ key: `createdBy:${user.id}`, name: user.name, ref: { user } })),
         unknown: (v) => ({ key: `createdBy:${v}`, name: v === NONE ? "No author" : "Unknown author", ref: null }),
       };
     case "delegate":
@@ -429,7 +501,10 @@ function grouping(by: GroupBy, ctx: QueryContext): Grouping {
         assign: (i, add) => add(i.delegateId ?? NONE),
         // The workspace's agents, then issues without one; a person delegated to by hand gets a group of their own.
         all: () => [
-          ...[...ctx.users.values()].filter((u) => u.kind === "agent").sort(byName).map((user) => ({ key: `delegate:${user.id}`, name: user.name, ref: { user } })),
+          ...[...ctx.users.values()]
+            .filter((u) => u.kind === "agent")
+            .sort(byName)
+            .map((user) => ({ key: `delegate:${user.id}`, name: user.name, ref: { user } })),
           { key: `delegate:${NONE}`, name: "No agent", ref: null },
         ],
         unknown: (v) => {
@@ -454,7 +529,11 @@ function grouping(by: GroupBy, ctx: QueryContext): Grouping {
         assign: (i, add) => add(i.cycleId ?? NONE),
         // Completed cycles take no new issues: they get a group only when an issue still sits in one.
         all: () => [
-          ...sortedCycles(ctx.cycles?.values() ?? []).map((cycle) => ({ key: `cycle:${cycle.id}`, name: name(cycle), ref: { cycle } })),
+          ...sortedCycles(ctx.cycles?.values() ?? []).map((cycle) => ({
+            key: `cycle:${cycle.id}`,
+            name: name(cycle),
+            ref: { cycle },
+          })),
           { key: `cycle:${NONE}`, name: "No cycle", ref: null },
         ],
         unknown: (v) => {
@@ -474,7 +553,11 @@ function grouping(by: GroupBy, ctx: QueryContext): Grouping {
           ...[...present]
             .flatMap((id) => parent(id) ?? [])
             .sort((a, b) => cmpStr(a.sortOrder, b.sortOrder) || cmpStr(a.id, b.id))
-            .map((issue) => ({ key: `parent:${issue.id}`, name: `${ctx.issueKey(issue)} ${issue.title}`, ref: { parent: issue } })),
+            .map((issue) => ({
+              key: `parent:${issue.id}`,
+              name: `${ctx.issueKey(issue)} ${issue.title}`,
+              ref: { parent: issue },
+            })),
           none,
         ],
         unknown: () => none,
@@ -510,7 +593,8 @@ export function groupIssues(rows: readonly Issue[], by: GroupBy, showEmpty: bool
     const value = by === "none" ? "all" : def.key.slice(prefix.length);
     seen.add(value);
     const issues = buckets.get(value);
-    if (issues || showEmpty) out.push({ key: def.key, groupBy: by, name: def.name, ref: def.ref, issues: issues ?? [] });
+    if (issues || showEmpty)
+      out.push({ key: def.key, groupBy: by, name: def.name, ref: def.ref, issues: issues ?? [] });
   }
   for (const [value, issues] of buckets) {
     if (seen.has(value)) continue;
@@ -526,11 +610,17 @@ export function groupIssues(rows: readonly Issue[], by: GroupBy, showEmpty: bool
 // ── Run ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Filters, orders and groups. The filtered, ordered rows are also returned for flat consumers (counts, ↑/↓). */
-export function runQueryRows(issues: readonly Issue[], filter: Filter, display: DisplayOptions, ctx: QueryContext): Issue[] {
+export function runQueryRows(
+  issues: readonly Issue[],
+  filter: Filter,
+  display: DisplayOptions,
+  ctx: QueryContext,
+): Issue[] {
   const today = todayOf(ctx);
   const check = compileFilter(filter, ctx, today);
   // A list by parent is about sub-issues, whatever the switch says.
-  const skipSubs = !display.showSubIssues && display.groupBy !== "parent" && display.subGroupBy !== "parent" && !filter.parent?.length;
+  const skipSubs =
+    !display.showSubIssues && display.groupBy !== "parent" && display.subGroupBy !== "parent" && !filter.parent?.length;
   const rows: Issue[] = [];
   for (let k = 0; k < issues.length; k++) {
     const i = issues[k]!;
@@ -542,7 +632,12 @@ export function runQueryRows(issues: readonly Issue[], filter: Filter, display: 
   return rows;
 }
 
-export function runQueryImpl(issues: readonly Issue[], filter: Filter, display: DisplayOptions, ctx: QueryContext): IssueGroup[] {
+export function runQueryImpl(
+  issues: readonly Issue[],
+  filter: Filter,
+  display: DisplayOptions,
+  ctx: QueryContext,
+): IssueGroup[] {
   const rows = runQueryRows(issues, filter, display, ctx);
   const groups = groupIssues(rows, display.groupBy, display.showEmptyGroups, ctx);
   const sub = display.subGroupBy;

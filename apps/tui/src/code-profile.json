@@ -1,6 +1,9 @@
 {
   "permissions": {
     "deny": [
+      "Bash(bun run release*)",
+      "Bash(bun release*)",
+      "Bash(bun tools/release/*)",
       "Bash(pnpm release *)",
       "Bash(security *)"
     ]

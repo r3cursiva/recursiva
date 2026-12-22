@@ -3,7 +3,16 @@
 //
 // parseDOM rules serve the browser (paste, and the view reading DOM changes); the server never parses HTML through
 // them (html.ts is DOM-free). toDOM is the editor's rendering; render.ts draws the same tags without ProseMirror.
-import { DOMParser, Fragment, Schema, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, type TagParseRule } from "prosemirror-model";
+import {
+  DOMParser,
+  Fragment,
+  Schema,
+  type DOMOutputSpec,
+  type MarkSpec,
+  type Node,
+  type NodeSpec,
+  type TagParseRule,
+} from "prosemirror-model";
 import { readFilePath } from "@rsva/schema/models";
 import { CELL_ALIGNS, imageAltOf, MENTION_ID, mentionLabelOf, safeHref } from "./doc.ts";
 
@@ -63,9 +72,20 @@ const nodes: Record<string, NodeSpec> = {
     parseDOM: [1, 2, 3, 4, 5, 6].map((l) => ({ tag: `h${l}`, attrs: { level: Math.min(l, 3) } })),
     toDOM: (n) => [`h${n.attrs.level}`, 0],
   },
-  blockquote: { content: "block+", group: "block", defining: true, parseDOM: [{ tag: "blockquote" }], toDOM: () => block("blockquote") },
+  blockquote: {
+    content: "block+",
+    group: "block",
+    defining: true,
+    parseDOM: [{ tag: "blockquote" }],
+    toDOM: () => block("blockquote"),
+  },
   code_block: {
-    attrs: { language: { default: "", validate: must((v) => typeof v === "string" && /^[\w+#.-]{0,32}$/.test(v), "code language") } },
+    attrs: {
+      language: {
+        default: "",
+        validate: must((v) => typeof v === "string" && /^[\w+#.-]{0,32}$/.test(v), "code language"),
+      },
+    },
     content: "text*",
     marks: "",
     group: "block",
@@ -75,7 +95,10 @@ const nodes: Record<string, NodeSpec> = {
       {
         tag: "pre",
         preserveWhitespace: "full",
-        getAttrs: (d) => ({ language: /language-([\w+#.-]{1,32})/.exec((d as unknown as El).querySelector("code")?.className ?? "")?.[1] ?? "" }),
+        getAttrs: (d) => ({
+          language:
+            /language-([\w+#.-]{1,32})/.exec((d as unknown as El).querySelector("code")?.className ?? "")?.[1] ?? "",
+        }),
       },
     ],
     toDOM: (n) => ["pre", ["code", n.attrs.language ? { class: `language-${n.attrs.language}` } : {}, 0]],
@@ -87,10 +110,22 @@ const nodes: Record<string, NodeSpec> = {
   },
   bullet_list: { content: "list_item+", group: "block", parseDOM: [{ tag: "ul" }], toDOM: () => block("ul") },
   ordered_list: {
-    attrs: { order: { default: 1, validate: must((v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e9, "list start") } },
+    attrs: {
+      order: {
+        default: 1,
+        validate: must((v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e9, "list start"),
+      },
+    },
     content: "list_item+",
     group: "block",
-    parseDOM: [{ tag: "ol", getAttrs: (d) => ({ order: Math.max(0, Math.min(1e9 - 1, parseInt((d as unknown as El).getAttribute("start") ?? "1", 10) || 1)) }) }],
+    parseDOM: [
+      {
+        tag: "ol",
+        getAttrs: (d) => ({
+          order: Math.max(0, Math.min(1e9 - 1, parseInt((d as unknown as El).getAttribute("start") ?? "1", 10) || 1)),
+        }),
+      },
+    ],
     toDOM: (n) => ["ol", n.attrs.order === 1 ? {} : { start: n.attrs.order }, 0],
   },
   list_item: { content: "paragraph block*", defining: true, parseDOM: [{ tag: "li" }], toDOM: () => block("li") },
@@ -109,7 +144,9 @@ const nodes: Record<string, NodeSpec> = {
         tag: "li[data-checked]",
         priority: 60,
         // Plane and our own view put the text in a <div> after the checkbox.
-        contentElement: ((d: El) => d.querySelector(":scope > div") ?? d) as unknown as NonNullable<TagParseRule["contentElement"]>,
+        contentElement: ((d: El) => d.querySelector(":scope > div") ?? d) as unknown as NonNullable<
+          TagParseRule["contentElement"]
+        >,
         getAttrs: (d) => ({ checked: (d as unknown as El).getAttribute("data-checked") === "true" }),
       },
     ],
@@ -149,11 +186,17 @@ const nodes: Record<string, NodeSpec> = {
   },
   table_row: { content: "table_cell+", tableRole: "row", parseDOM: [{ tag: "tr" }], toDOM: () => block("tr") },
   table_cell: {
-    attrs: { align: { default: "", validate: must((v) => (CELL_ALIGNS as readonly unknown[]).includes(v), "cell alignment") } },
+    attrs: {
+      align: { default: "", validate: must((v) => (CELL_ALIGNS as readonly unknown[]).includes(v), "cell alignment") },
+    },
     content: "(text | mention)*",
     isolating: true,
     tableRole: "cell",
-    parseDOM: ["td", "th"].map((tag) => ({ tag, getAttrs: (d: unknown) => ({ align: alignOf(d as El) }), getContent: cellContent })),
+    parseDOM: ["td", "th"].map((tag) => ({
+      tag,
+      getAttrs: (d: unknown) => ({ align: alignOf(d as El) }),
+      getContent: cellContent,
+    })),
     toDOM: (n) => ["td", n.attrs.align ? { "data-align": n.attrs.align } : {}, 0],
   },
   text: { group: "inline" },
@@ -211,7 +254,12 @@ const marks: Record<string, MarkSpec> = {
   },
   italic: { parseDOM: [{ tag: "i" }, { tag: "em" }, { style: "font-style=italic" }], toDOM: () => ["em", 0] },
   strike: {
-    parseDOM: [{ tag: "s" }, { tag: "del" }, { tag: "strike" }, { style: "text-decoration", getAttrs: (v) => (v as string).includes("line-through") && null }],
+    parseDOM: [
+      { tag: "s" },
+      { tag: "del" },
+      { tag: "strike" },
+      { style: "text-decoration", getAttrs: (v) => (v as string).includes("line-through") && null },
+    ],
     toDOM: () => ["s", 0],
   },
   // Only <u>: pasted links carry text-decoration:underline as styling, which is not an underline mark.

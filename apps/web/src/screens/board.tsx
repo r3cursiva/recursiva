@@ -52,26 +52,45 @@ const toggle = (k: string) => (collapsed.has(k) ? collapsed.delete(k) : collapse
 const COLUMN = "w-[296px] max-md:w-[84vw] max-md:snap-start";
 const BOARD_SCROLL = "relative min-h-0 flex-1 overflow-auto bg-ground max-md:snap-x max-md:snap-mandatory";
 const BOARD_ROW = "flex min-h-full w-max items-stretch framed:gap-2 framed:px-2 framed:pb-2.5";
-const COLUMN_HEAD = "sticky top-0 z-20 flex h-[calc(40px+var(--air))] items-center gap-[9px] border-b bg-ground pr-3 pl-4 framed:border-b-transparent";
-const COLUMN_PLATE = "flex flex-col p-3 framed:min-h-[120px] framed:rounded-(--float-radius) framed:border framed:border-rule-soft framed:bg-sidebar framed:p-2";
+const COLUMN_HEAD =
+  "sticky top-0 z-20 flex h-[calc(40px+var(--air))] items-center gap-[9px] border-b bg-ground pr-3 pl-4 framed:border-b-transparent";
+const COLUMN_PLATE =
+  "flex flex-col p-3 framed:min-h-[120px] framed:rounded-(--float-radius) framed:border framed:border-rule-soft framed:bg-sidebar framed:p-2";
 const FOLDED_COLUMN =
   "flex w-10 shrink-0 flex-col items-center gap-2 self-stretch border-r py-3 framed:border-r-transparent outline-none transition-colors duration-120 hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-drop-over:bg-row-selected";
 /** Swimlanes: the row of column heads, a lane, its header, its row of cells, a cell (empty: an outline at the lane's top). */
 const SWIM = "w-max min-w-full framed:px-2 framed:pb-2";
 const SWIM_HEADS = "sticky top-0 z-30 flex bg-ground framed:gap-2 framed:px-[9px] framed:*:border-r-transparent";
-const SWIM_LANE = "border-b framed:mt-2 framed:overflow-clip framed:rounded-(--float-radius) framed:border framed:border-rule-soft framed:bg-sidebar";
-const SWIM_TRIGGER = "sticky left-0 flex h-(--row-head) items-center gap-2.5 px-4 outline-none transition-colors duration-120 hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring";
+const SWIM_LANE =
+  "border-b framed:mt-2 framed:overflow-clip framed:rounded-(--float-radius) framed:border framed:border-rule-soft framed:bg-sidebar";
+const SWIM_TRIGGER =
+  "sticky left-0 flex h-(--row-head) items-center gap-2.5 px-4 outline-none transition-colors duration-120 hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring";
 const SWIM_ROW = "flex items-stretch framed:gap-2 framed:px-2 framed:pb-2";
 // Framed, an empty cell is a 44px outline at the top of the lane, as the artboard's: not stretched to the lane's tallest cell.
 const swimCell = (filled: boolean): string =>
-  cn("flex shrink-0 flex-col border-r p-3 pt-1 framed:p-0", filled ? "framed:border-r-transparent" : cn("framed:min-h-11 framed:self-start framed:rounded-(--card-radius) framed:p-1", EMPTY_OUTLINE), COLUMN);
-const CARD = "relative flex flex-col gap-2 rounded-(--card-radius) border bg-panel px-3 py-[calc(10px+var(--air))] max-md:rounded-lg max-md:px-3.5 max-md:py-3";
+  cn(
+    "flex shrink-0 flex-col border-r p-3 pt-1 framed:p-0",
+    filled
+      ? "framed:border-r-transparent"
+      : cn("framed:min-h-11 framed:self-start framed:rounded-(--card-radius) framed:p-1", EMPTY_OUTLINE),
+    COLUMN,
+  );
+const CARD =
+  "relative flex flex-col gap-2 rounded-(--card-radius) border bg-panel px-3 py-[calc(10px+var(--air))] max-md:rounded-lg max-md:px-3.5 max-md:py-3";
 
 /** On a view's own page (a view of one project, PLNR-74) a card opens on the issue's page: no list to open it beside. */
 const OnViewPage = createContext(false);
 
 /** `list`: a view's own page shows that view's board; a project shows its current tab's. */
-export const Board = observer(function Board({ project, ws, list }: { project: Project; ws: string; list?: ProjectView }) {
+export const Board = observer(function Board({
+  project,
+  ws,
+  list,
+}: {
+  project: Project;
+  ws: string;
+  list?: ProjectView;
+}) {
   const view = list ?? shownList(project.id);
   const groups = list ? listGroups(list, project) : projectGroups(project);
   const scroller = useRef<HTMLDivElement>(null);
@@ -86,7 +105,10 @@ export const Board = observer(function Board({ project, ws, list }: { project: P
   latest.current = groups;
   useEffect(() => {
     const el = scroller.current!;
-    return attachDragDrop(el, { scroller: el, onDrop: (id, from, to) => drop(project, view, latest.current, id, from, to) });
+    return attachDragDrop(el, {
+      scroller: el,
+      onDrop: (id, from, to) => drop(project, view, latest.current, id, from, to),
+    });
   }, [project, view]);
 
   useLayoutEffect(() => {
@@ -132,18 +154,24 @@ const NO_BASE: Base = [];
 /** A list that takes no new cards (a completed cycle's board): no adding anywhere. */
 const CLOSED: Base = null;
 
-const Column = observer(function Column({ project, ws, group, shown, base }: { project: Project; ws: string; group: IssueGroup; shown: ReadonlySet<DisplayProperty>; base: Base }) {
+const Column = observer(function Column({
+  project,
+  ws,
+  group,
+  shown,
+  base,
+}: {
+  project: Project;
+  ws: string;
+  group: IssueGroup;
+  shown: ReadonlySet<DisplayProperty>;
+  base: Base;
+}) {
   const k = collapseKey(project, group.key);
   if (collapsed.has(k))
     return (
       <Hint label={`Expand ${group.name}`}>
-        <button
-          type="button"
-          data-cell
-          data-group={group.key}
-          onClick={() => toggle(k)}
-          className={FOLDED_COLUMN}
-        >
+        <button type="button" data-cell data-group={group.key} onClick={() => toggle(k)} className={FOLDED_COLUMN}>
           <GroupIcon group={group} />
           <span className="text-label font-semibold [writing-mode:vertical-rl]">{group.name}</span>
           <span className="font-mono text-meta text-ink-3">{group.issues.length}</span>
@@ -151,34 +179,66 @@ const Column = observer(function Column({ project, ws, group, shown, base }: { p
       </Hint>
     );
   return (
-    <section aria-label={group.name} className={cn("flex shrink-0 flex-col border-r framed:border-r-transparent", COLUMN)}>
-      <ColumnHeader project={project} group={group} base={base} onCollapse={() => toggle(k)} className="framed:pr-1.5 framed:pl-2.5" />
-      <div
-        className={cn(
-          COLUMN_PLATE,
-          !group.issues.length && cn("framed:min-h-[300px]", EMPTY_OUTLINE),
-        )}
-      >
+    <section
+      aria-label={group.name}
+      className={cn("flex shrink-0 flex-col border-r framed:border-r-transparent", COLUMN)}
+    >
+      <ColumnHeader
+        project={project}
+        group={group}
+        base={base}
+        onCollapse={() => toggle(k)}
+        className="framed:pr-1.5 framed:pl-2.5"
+      />
+      <div className={cn(COLUMN_PLATE, !group.issues.length && cn("framed:min-h-[300px]", EMPTY_OUTLINE))}>
         <Cell
           group={group}
           ws={ws}
           issues={group.issues}
           shown={shown}
-          add={base && <QuickAdd projectId={project.id} targets={[...base, group]} last={group.issues.at(-1)} variant="card" centered={!group.issues.length} />}
+          add={
+            base && (
+              <QuickAdd
+                projectId={project.id}
+                targets={[...base, group]}
+                last={group.issues.at(-1)}
+                variant="card"
+                centered={!group.issues.length}
+              />
+            )
+          }
         />
       </div>
     </section>
   );
 });
 
-function ColumnHeader({ project, group, base, onCollapse, className }: { project: Project; group: IssueGroup; base: Base; onCollapse?: () => void; className?: string }) {
+function ColumnHeader({
+  project,
+  group,
+  base,
+  onCollapse,
+  className,
+}: {
+  project: Project;
+  group: IssueGroup;
+  base: Base;
+  onCollapse?: () => void;
+  className?: string;
+}) {
   return (
     <header className={cn(COLUMN_HEAD, className)}>
       <GroupLabel group={group} />
       <span className="ml-auto flex items-center">
         {onCollapse && (
           <Hint label="Collapse">
-            <Button variant="ghost" size="icon-sm" aria-label={`Collapse ${group.name}`} onClick={onCollapse} className={cn(groupButton, "border-0 active:scale-100!")}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Collapse ${group.name}`}
+              onClick={onCollapse}
+              className={cn(groupButton, "border-0 active:scale-100!")}
+            >
               <ArrowsInLineHorizontalIcon className="size-3 max-md:size-4" />
             </Button>
           </Hint>
@@ -238,7 +298,17 @@ const Cell = observer(function Cell({
  */
 const EMPTY_OUTLINE = "framed:border-[1.5px] framed:border-dashed framed:border-rule framed:bg-transparent";
 
-const Card = observer(function Card({ issue, ws, column, shown }: { issue: Issue; ws: string; column: string; shown: ReadonlySet<DisplayProperty> }) {
+const Card = observer(function Card({
+  issue,
+  ws,
+  column,
+  shown,
+}: {
+  issue: Issue;
+  ws: string;
+  column: string;
+  shown: ReadonlySet<DisplayProperty>;
+}) {
   const { selected, marked, key, href } = useIssueRow(issue, ws);
   const onViewPage = use(OnViewPage);
   return (
@@ -249,7 +319,7 @@ const Card = observer(function Card({ issue, ws, column, shown }: { issue: Issue
       onContextMenu={onRowMenu}
       className={cn(
         CARD,
-        "group/row cursor-grab in-data-[split]:cursor-pointer select-none [contain-intrinsic-size:auto_96px] [content-visibility:auto] max-md:[-webkit-touch-callout:none] max-md:active:bg-row-hover",
+        "group/row cursor-grab select-none [contain-intrinsic-size:auto_96px] [content-visibility:auto] in-data-[split]:cursor-pointer max-md:[-webkit-touch-callout:none] max-md:active:bg-row-hover",
         // Hover softly tints the background only: no lift, border unchanged (owner's call, 2026-10-28).
         "transition-[background-color,opacity] duration-200 hover:bg-row-hover data-dragging:opacity-35",
         selected && "border-ink-3",
@@ -306,7 +376,15 @@ const Card = observer(function Card({ issue, ws, column, shown }: { issue: Issue
  * lane when sub-grouped, ‹ › and ←/→ to the neighbouring columns. No drag and drop here: the state is the S key or the
  * pane's property, and the column follows the card when it changes.
  */
-export const BoardColumn = observer(function BoardColumn({ project, ws, openId }: { project: Project; ws: string; openId: string }) {
+export const BoardColumn = observer(function BoardColumn({
+  project,
+  ws,
+  openId,
+}: {
+  project: Project;
+  ws: string;
+  openId: string;
+}) {
   const view = shownList(project.id);
   const groups = projectGroups(project);
   const properties = view.display.properties;
@@ -330,7 +408,8 @@ export const BoardColumn = observer(function BoardColumn({ project, ws, openId }
   const column = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const had = document.activeElement;
-    if (!had || had === document.body || had.closest("[data-slot=board]")) column.current?.querySelector<HTMLElement>(`[data-issue="${openId}"] a`)?.focus({ preventScroll: true });
+    if (!had || had === document.body || had.closest("[data-slot=board]"))
+      column.current?.querySelector<HTMLElement>(`[data-issue="${openId}"] a`)?.focus({ preventScroll: true });
   }, []);
   useWindowKeys((e) => {
     if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || ignoredKey(e)) return;
@@ -353,12 +432,24 @@ export const BoardColumn = observer(function BoardColumn({ project, ws, openId }
         <span className="font-mono text-meta text-ink-3">{columnIssues(group, lanes).length}</span>
         <span className="ml-auto flex items-center">
           <Hint label={<KeyHint label="Previous column" keys="←" />}>
-            <Button variant="ghost" size="icon" aria-label="Previous column" disabled={at <= 0} onClick={() => step(-1)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Previous column"
+              disabled={at <= 0}
+              onClick={() => step(-1)}
+            >
               <CaretLeftIcon />
             </Button>
           </Hint>
           <Hint label={<KeyHint label="Next column" keys="→" />}>
-            <Button variant="ghost" size="icon" aria-label="Next column" disabled={at < 0 || at >= cols.length - 1} onClick={() => step(1)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Next column"
+              disabled={at < 0 || at >= cols.length - 1}
+              onClick={() => step(1)}
+            >
               <CaretRightIcon />
             </Button>
           </Hint>
@@ -413,7 +504,12 @@ const Swimlanes = observer(function Swimlanes({
         const k = collapseKey(project, `lane:${lane.key}`);
         const shut = collapsed.has(k);
         return (
-          <Collapsible key={lane.key} open={!shut} onOpenChange={() => toggle(k)} render={<section aria-label={lane.name} className={SWIM_LANE} />}>
+          <Collapsible
+            key={lane.key}
+            open={!shut}
+            onOpenChange={() => toggle(k)}
+            render={<section aria-label={lane.name} className={SWIM_LANE} />}
+          >
             <CollapsibleTrigger className={SWIM_TRIGGER}>
               <CollapsibleCaret open={!shut} />
               <GroupIcon group={lane} />
@@ -432,7 +528,17 @@ const Swimlanes = observer(function Swimlanes({
                       ws={ws}
                       issues={issues}
                       shown={shown}
-                      add={base && <QuickAdd projectId={project.id} targets={[...base, g, lane]} last={issues.at(-1)} variant="card" centered={!issues.length} />}
+                      add={
+                        base && (
+                          <QuickAdd
+                            projectId={project.id}
+                            targets={[...base, g, lane]}
+                            last={issues.at(-1)}
+                            variant="card"
+                            centered={!issues.length}
+                          />
+                        )
+                      }
                     />
                   </div>
                 );
@@ -448,7 +554,14 @@ const Swimlanes = observer(function Swimlanes({
 // ── Drop and keyboard ────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Applies a drop: the grouped fields (and the swimlane's) change, and in manual order the position, in one transaction. */
-function drop(project: Project, view: ProjectView, groups: IssueGroup[], id: string, from: DropPlace, to: DropPlace): void {
+function drop(
+  project: Project,
+  view: ProjectView,
+  groups: IssueGroup[],
+  id: string,
+  from: DropPlace,
+  to: DropPlace,
+): void {
   if (listView.marked.size > 1 && listView.marked.has(id)) return dropMarked(project, view, groups, id, from, to);
   const issue = store.issues.get(id);
   const fromGroup = groups.find((g) => g.key === from.groupKey);
@@ -481,7 +594,11 @@ function drop(project: Project, view: ProjectView, groups: IssueGroup[], id: str
 }
 
 /** The group (and swimlane) an issue's card is in: the dragged card's own when it is there too (an issue may be in several). */
-function placeOfIssue(groups: IssueGroup[], id: string, from: DropPlace): { group: IssueGroup; sub: IssueGroup | undefined } | undefined {
+function placeOfIssue(
+  groups: IssueGroup[],
+  id: string,
+  from: DropPlace,
+): { group: IssueGroup; sub: IssueGroup | undefined } | undefined {
   const has = (g: IssueGroup) => g.issues.some((i) => i.id === id);
   const group = groups.find((g) => g.key === from.groupKey && has(g)) ?? groups.find(has);
   if (!group) return undefined;
@@ -493,24 +610,41 @@ function placeOfIssue(groups: IssueGroup[], id: string, from: DropPlace): { grou
  * A marked card dragged with others marked (RSVA-303): every marked card on the board moves to the drop place, each from
  * its own column, in one write and one Undo; in manual order they stand there as one block, in board order.
  */
-function dropMarked(project: Project, view: ProjectView, groups: IssueGroup[], id: string, from: DropPlace, to: DropPlace): void {
+function dropMarked(
+  project: Project,
+  view: ProjectView,
+  groups: IssueGroup[],
+  id: string,
+  from: DropPlace,
+  to: DropPlace,
+): void {
   const toGroup = groups.find((g) => g.key === to.groupKey);
   if (!toGroup) return;
   const toSub = to.subKey ? toGroup.subGroups?.find((s) => s.key === to.subKey) : undefined;
   const states = store.statesOf(project.id);
   const seen = new Set<string>();
   const issues: Issue[] = [];
-  for (const g of groups) for (const i of g.issues) if (listView.marked.has(i.id) && !seen.has(i.id)) issues.push((seen.add(i.id), i));
+  for (const g of groups)
+    for (const i of g.issues) if (listView.marked.has(i.id) && !seen.has(i.id)) issues.push((seen.add(i.id), i));
   const changes: IssueChange[] = [];
   for (const issue of issues) {
     const at = placeOfIssue(groups, issue.id, from);
     const main = at && movePatch(issue, at.group, toGroup, states);
     const lane = at?.sub && toSub ? movePatch(issue, at.sub, toSub, states) : {};
-    if (!main || !lane) return notice.show(`Cannot move issues between ${canMoveBetween(toGroup.groupBy) ? "these swimlanes" : "authors"}`);
+    if (!main || !lane)
+      return notice.show(
+        `Cannot move issues between ${canMoveBetween(toGroup.groupBy) ? "these swimlanes" : "authors"}`,
+      );
     changes.push({ id: issue.id, patch: { ...main, ...lane } });
   }
   if (view.display.orderBy === "manual") {
-    const keys = keysForMove(store.issuesOf(project.id), toSub ? toSub.issues : toGroup.issues, id, issues.map((i) => i.id), to.index);
+    const keys = keysForMove(
+      store.issuesOf(project.id),
+      toSub ? toSub.issues : toGroup.issues,
+      id,
+      issues.map((i) => i.id),
+      to.index,
+    );
     changes.forEach((c, n) => Object.assign(c.patch, { sortOrder: keys[n] }));
   } else if (changes.every((c) => !Object.keys(c.patch).length)) {
     return notice.show("Sorted by a field: switch to manual order to rearrange cards");
@@ -526,7 +660,14 @@ function dropMarked(project: Project, view: ProjectView, groups: IssueGroup[], i
 /** ←/→ move the selection to the neighbouring column at the same height; ↑/↓ and Enter are the list's handler's. */
 function useBoardKeys(groups: IssueGroup[]): void {
   useWindowKeys((e) => {
-    if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.metaKey || e.ctrlKey || e.altKey || typing(e.target, true)) return;
+    if (
+      (e.key !== "ArrowLeft" && e.key !== "ArrowRight") ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.altKey ||
+      typing(e.target, true)
+    )
+      return;
     const cols = groups.filter((g) => g.issues.length);
     const at = cols.findIndex((g) => g.issues.some((i) => i.id === listView.selectedId));
     const next = stepIn(cols, at, e.key === "ArrowRight" ? 1 : -1);

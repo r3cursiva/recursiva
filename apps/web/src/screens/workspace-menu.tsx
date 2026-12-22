@@ -16,7 +16,14 @@ import {
   DropdownMenuTrigger,
 } from "@rsva/ui/components/dropdown-menu";
 import { Button } from "@rsva/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@rsva/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@rsva/ui/components/dialog";
 import { observer } from "mobx-react-lite";
 import { useState } from "react";
 import { ROLE_LABEL, viewerCan } from "../lib/roles.ts";
@@ -29,7 +36,6 @@ import { peopleApi } from "./people-api.ts";
 import { WorkspaceIcon } from "./workspace-switcher.tsx";
 import { ErrorLine, useAction } from "./action.tsx";
 import type { MenuProps } from "./lazy-menu.tsx";
-
 
 /** "Owner · 2 members" */
 export function workspaceDetails(w: WorkspaceListItem): string {
@@ -69,7 +75,11 @@ export function refreshed(open: boolean): boolean {
 }
 
 /** Every workspace, the open one checked: the menu's list, and the settings' workspace picker (workspace-settings.tsx). */
-export const WorkspaceRadioItems = observer(function WorkspaceRadioItems({ onPick }: { onPick: (slug: string) => void }) {
+export const WorkspaceRadioItems = observer(function WorkspaceRadioItems({
+  onPick,
+}: {
+  onPick: (slug: string) => void;
+}) {
   const ws = currentWs();
   return (
     <DropdownMenuRadioGroup value={ws} onValueChange={(slug: string) => onPick(slug)}>
@@ -87,12 +97,20 @@ export const WorkspaceRadioItems = observer(function WorkspaceRadioItems({ onPic
 });
 
 /** The menu's items, also part of the phone's More menu (more-menu.tsx). */
-export const WorkspaceMenuItems = observer(function WorkspaceMenuItems({ onLeave, withEmail = true }: { onLeave: () => void; withEmail?: boolean }) {
+export const WorkspaceMenuItems = observer(function WorkspaceMenuItems({
+  onLeave,
+  withEmail = true,
+}: {
+  onLeave: () => void;
+  withEmail?: boolean;
+}) {
   const ws = currentWs();
   return (
     <>
       {/* Not a DropdownMenuLabel: Base UI allows that only as a group's label, and the email labels no group. */}
-      {withEmail && store.me && <div className="truncate px-2 py-1.5 text-xs text-muted-foreground">{store.me.email}</div>}
+      {withEmail && store.me && (
+        <div className="truncate px-2 py-1.5 text-xs text-muted-foreground">{store.me.email}</div>
+      )}
       <WorkspaceRadioItems onPick={openWorkspace} />
       <DropdownMenuSeparator />
       <DropdownMenuItem onClick={() => router.push(paths.workspaceSettings(ws))}>
@@ -143,7 +161,15 @@ export const WorkspaceMenuItems = observer(function WorkspaceMenuItems({ onLeave
  * refusal that follows). Then the next workspace opens, or the "no workspace yet" screen while an invite is left;
  * without one the session ends too, and the list's 401 brings the sign-in screen (workspaces.ts). The owner cannot leave.
  */
-export const LeaveDialog = observer(function LeaveDialog({ ws, open, onClose }: { ws: string; open: boolean; onClose: () => void }) {
+export const LeaveDialog = observer(function LeaveDialog({
+  ws,
+  open,
+  onClose,
+}: {
+  ws: string;
+  open: boolean;
+  onClose: () => void;
+}) {
   const { busy, error, run } = useAction();
   const name = store.workspace?.name ?? ws;
   const owner = store.role === "owner";

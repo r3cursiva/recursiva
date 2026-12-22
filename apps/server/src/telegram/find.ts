@@ -20,7 +20,7 @@ const HOWTO =
   "<code>/find #INFRA @me</code> — mine in a project\n" +
   "<code>/find !urgent +bug</code> — urgent bugs\n" +
   "<code>/find WEB-362</code> — by key\n" +
-  "<code>/find state:\"In Review\" updated:last-7-days</code>\n" +
+  '<code>/find state:"In Review" updated:last-7-days</code>\n' +
   "<code>/find login page</code> — words in the title";
 
 /** The query a /find message was drawn for, from its text; null when it is not one. */
@@ -40,7 +40,13 @@ export async function findPage(userId: string, query: string | null, offset: num
   const found = await Promise.all(
     list.map(async (w) => {
       const n = await loadNames(w.id);
-      const ctx = queryContext(n, userId, undefined, needsIssueIndex(q) ? await loadIssueIndex(n, w.id) : undefined, calendar);
+      const ctx = queryContext(
+        n,
+        userId,
+        undefined,
+        needsIssueIndex(q) ? await loadIssueIndex(n, w.id) : undefined,
+        calendar,
+      );
       const parsed = parseQuery(q, ctx);
       return { w, n, ctx, parsed };
     }),
@@ -48,10 +54,17 @@ export async function findPage(userId: string, query: string | null, offset: num
   // A name that one workspace lacks may exist in another: workspaces that read the query cleanly answer it. When none
   // does, the valid part of the query applies everywhere and the errors are shown.
   const clean = found.filter((f) => !f.parsed.errors.length);
-  const errors = clean.length ? [] : [...new Map(found.flatMap((f) => f.parsed.errors).map((e) => [e.message, e])).values()];
+  const errors = clean.length
+    ? []
+    : [...new Map(found.flatMap((f) => f.parsed.errors).map((e) => [e.message, e])).values()];
   const rows: { issue: Issue; key: string; slug: string }[] = [];
   for (const f of clean.length ? clean : found) {
-    const hits = runQueryRows(await loadIssues(f.w.id), f.parsed.filter, { ...DEFAULT_DISPLAY, orderBy: "updatedAt" }, f.ctx);
+    const hits = runQueryRows(
+      await loadIssues(f.w.id),
+      f.parsed.filter,
+      { ...DEFAULT_DISPLAY, orderBy: "updatedAt" },
+      f.ctx,
+    );
     for (const issue of hits) rows.push({ issue, key: keyOf(f.n, issue), slug: f.w.slug });
   }
   rows.sort((a, b) => Date.parse(b.issue.updatedAt) - Date.parse(a.issue.updatedAt));
@@ -61,7 +74,11 @@ export async function findPage(userId: string, query: string | null, offset: num
   for (const e of errors) lines.push(html`${errorSentence(q, e)}`);
   if (!rows.length) lines.push("Nothing found.");
   const names = new Map(found.map((f) => [f.w.slug, f.n]));
-  for (const { issue, key, slug } of shown) lines.push(html`<code>${key}</code> · ${names.get(slug)!.states.get(issue.stateId)?.name ?? ""}`, title(key, slug, issue.title));
+  for (const { issue, key, slug } of shown)
+    lines.push(
+      html`<code>${key}</code> · ${names.get(slug)!.states.get(issue.stateId)?.name ?? ""}`,
+      title(key, slug, issue.title),
+    );
   const buttons = turns(at, rows.length, (o) => `f:${o}`);
   return { text: joined(lines), buttons: buttons.length ? [buttons] : [] };
 }

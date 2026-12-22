@@ -9,8 +9,15 @@ const UNSAFE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028
 export const plain = (s: string) => s.replace(UNSAFE, "");
 
 /** The same characters in JSON: JSON.stringify leaves all but C0 as they are, but inside strings \\uXXXX means them. */
-export const escaped = (json: string) => json.replace(UNSAFE, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+export const escaped = (json: string) =>
+  json.replace(UNSAFE, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 /** Every text in an answer through `plain`: what colour is drawn around is already safe. */
 export const clean = <T>(v: T): T =>
-  (typeof v === "string" ? plain(v) : Array.isArray(v) ? v.map(clean) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v) as T;
+  (typeof v === "string"
+    ? plain(v)
+    : Array.isArray(v)
+      ? v.map(clean)
+      : v && typeof v === "object"
+        ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)]))
+        : v) as T;

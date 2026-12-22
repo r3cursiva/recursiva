@@ -6,9 +6,13 @@ import type { Face } from "@rsva/ui/components/user-avatar";
 import { store } from "../store.ts";
 
 /** `fallback` names someone the workspace does not know. */
-export function face(u: Pick<User, "name" | "picture" | "avatar"> | null | undefined, fallback = "?"): Face & { src: string | null } {
+export function face(
+  u: Pick<User, "name" | "picture" | "avatar"> | null | undefined,
+  fallback = "?",
+): Face & { src: string | null } {
   return { name: u?.name ?? fallback, src: u?.picture ? picturePath(u.picture) : null, avatar: u?.avatar ?? null };
 }
 
 /** The same by id, from the open workspace's users. */
-export const faceOf = (id: string | null | undefined, fallback?: string): Face => face(id ? store.users.get(id) : undefined, fallback);
+export const faceOf = (id: string | null | undefined, fallback?: string): Face =>
+  face(id ? store.users.get(id) : undefined, fallback);

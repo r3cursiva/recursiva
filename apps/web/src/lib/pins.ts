@@ -77,7 +77,8 @@ reaction(
   (open) => {
     if (!open) return;
     const was = recentPins(open.ws);
-    if (was[0] !== open.ref) writeLocal(recentKey(open.ws), [open.ref, ...was.filter((r) => r !== open.ref)].slice(0, RECENT_MAX));
+    if (was[0] !== open.ref)
+      writeLocal(recentKey(open.ws), [open.ref, ...was.filter((r) => r !== open.ref)].slice(0, RECENT_MAX));
   },
   { fireImmediately: true, equals: compareStructural },
 );

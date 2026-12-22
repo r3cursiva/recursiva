@@ -11,7 +11,6 @@
 // and another of the same property used only later would meet in the wrong order (`px-3` from one sheet, `p-2` from the
 // other); compiling Tailwind again with the startup candidates loses what Vite does to the stylesheet (imports, font
 // URLs, minifying); a `prefetch` of the whole sheet in the page takes the line from the cold start at 120 KB/s.
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { transform, type CustomAtRules, type Selector, type SelectorComponent, type Visitor } from "lightningcss";
 import type { Plugin, Rolldown } from "vite";
@@ -36,7 +35,8 @@ export function startupCss(): Plugin {
         const entry = Object.values(bundle).find((f): f is OutputChunk => f.type === "chunk" && f.isEntry);
         if (!entry) throw new Error("rsva-startup-css: no entry chunk");
         const imported = [...(entry.viteMetadata?.importedCss ?? [])];
-        if (imported.length !== 1) throw new Error(`rsva-startup-css: the entry should import one stylesheet, not ${imported.length}`);
+        if (imported.length !== 1)
+          throw new Error(`rsva-startup-css: the entry should import one stylesheet, not ${imported.length}`);
         const fullName = imported[0]!;
         const css = bundle[fullName];
         const html = bundle["index.html"];
@@ -48,7 +48,7 @@ export function startupCss(): Plugin {
         const whole = String(css.source);
         const startup = startupText(bundle, entry);
         const source = keepUsed(whole, (name) => startup.includes(name));
-        const name = `assets/startup-${createHash("sha256").update(source).digest("base64url").slice(0, 8)}.css`;
+        const name = `assets/startup-${new Bun.CryptoHasher("sha256").update(source).digest("base64url").slice(0, 8)}.css`;
         this.emitFile({ type: "asset", fileName: name, source });
         // The whole sheet keeps its name: what is cut from it follows from its content alone.
         css.source = withoutFontFaces(whole);
@@ -56,7 +56,9 @@ export function startupCss(): Plugin {
         const href = `/${fullName}`;
         const page = String(html.source);
         if (!page.includes(`href="${href}"`)) throw new Error(`rsva-startup-css: index.html does not link ${href}`);
-        html.source = page.replace(`href="${href}"`, `href="/${name}"`).replace("</head>", `  <meta name="${FULL_CSS_META}" content="${href}" />\n  </head>`);
+        html.source = page
+          .replace(`href="${href}"`, `href="/${name}"`)
+          .replace("</head>", `  <meta name="${FULL_CSS_META}" content="${href}" />\n  </head>`);
 
         const m = JSON.parse(String(manifest.source)) as Record<string, { isEntry?: boolean; css?: string[] }>;
         for (const c of Object.values(m)) if (c.isEntry) c.css = [name];
@@ -74,7 +76,8 @@ function startupText(bundle: OutputBundle, entry: OutputChunk): string {
     if (seen.has(chunk.fileName)) return;
     seen.add(chunk.fileName);
     for (const id of chunk.moduleIds) {
-      if (id.includes("/node_modules/") || id.startsWith("\0") || NOT_SOURCES.test(id) || !/\.[cm]?[jt]sx?$/.test(id)) continue;
+      if (id.includes("/node_modules/") || id.startsWith("\0") || NOT_SOURCES.test(id) || !/\.[cm]?[jt]sx?$/.test(id))
+        continue;
       parts.push(readFileSync(id, "utf8"));
     }
     for (const i of chunk.imports) {

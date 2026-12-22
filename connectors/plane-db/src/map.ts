@@ -38,50 +38,139 @@ import type {
 } from "@rsva/schema/bundle";
 import { filePath } from "@rsva/schema/models";
 
-interface PlaneWorkspace { id: string; slug: string; name: string; ownerId: string | null }
+interface PlaneWorkspace {
+  id: string;
+  slug: string;
+  name: string;
+  ownerId: string | null;
+}
 /** Only what the bundle needs: never passwords, tokens or sessions. */
-interface PlaneUser { id: string; email: string; displayName: string | null; firstName: string | null; lastName: string | null; isBot: boolean }
-interface PlaneMember { userId: string; role: number; isActive: boolean; deletedAt: string | null }
-interface PlaneProject { id: string; identifier: string; name: string; createdAt: string; archivedAt: string | null; deletedAt: string | null }
+interface PlaneUser {
+  id: string;
+  email: string;
+  displayName: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  isBot: boolean;
+}
+interface PlaneMember {
+  userId: string;
+  role: number;
+  isActive: boolean;
+  deletedAt: string | null;
+}
+interface PlaneProject {
+  id: string;
+  identifier: string;
+  name: string;
+  createdAt: string;
+  archivedAt: string | null;
+  deletedAt: string | null;
+}
 interface PlaneState {
-  id: string; projectId: string; name: string; group: string; color: string; sequence: number; isDefault: boolean; isTriage: boolean;
+  id: string;
+  projectId: string;
+  name: string;
+  group: string;
+  color: string;
+  sequence: number;
+  isDefault: boolean;
+  isTriage: boolean;
   deletedAt: string | null;
 }
 interface PlaneLabel {
-  id: string; projectId: string | null; parentId: string | null; name: string; color: string; sortOrder: number; deletedAt: string | null;
+  id: string;
+  projectId: string | null;
+  parentId: string | null;
+  name: string;
+  color: string;
+  sortOrder: number;
+  deletedAt: string | null;
 }
 interface PlaneIssue {
-  id: string; projectId: string; sequenceId: number; name: string; stateId: string | null; priority: string; parentId: string | null;
-  startDate: string | null; targetDate: string | null; sortOrder: number; createdById: string | null;
-  createdAt: string; updatedAt: string; completedAt: string | null;
+  id: string;
+  projectId: string;
+  sequenceId: number;
+  name: string;
+  stateId: string | null;
+  priority: string;
+  parentId: string | null;
+  startDate: string | null;
+  targetDate: string | null;
+  sortOrder: number;
+  createdById: string | null;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
   /** A date, YYYY-MM-DD. */
   archivedAt: string | null;
-  isDraft: boolean; descriptionHtml: string | null; deletedAt: string | null;
+  isDraft: boolean;
+  descriptionHtml: string | null;
+  deletedAt: string | null;
 }
 /** A row of issue_assignees (target = assignee) or issue_labels (target = label). */
-export interface PlaneLink { issueId: string; targetId: string; createdAt: string; deletedAt: string | null }
+export interface PlaneLink {
+  issueId: string;
+  targetId: string;
+  createdAt: string;
+  deletedAt: string | null;
+}
 export interface PlaneComment {
-  id: string; issueId: string; parentId: string | null; actorId: string | null; createdById: string | null;
-  commentHtml: string | null; createdAt: string; editedAt: string | null; deletedAt: string | null;
+  id: string;
+  issueId: string;
+  parentId: string | null;
+  actorId: string | null;
+  createdById: string | null;
+  commentHtml: string | null;
+  createdAt: string;
+  editedAt: string | null;
+  deletedAt: string | null;
 }
 /** issue_reactions (commentId null) and comment_reactions (issueId resolved through the comment, may be null). */
 interface PlaneReaction {
-  id: string; issueId: string | null; commentId: string | null; actorId: string; reaction: string; createdAt: string; deletedAt: string | null;
+  id: string;
+  issueId: string | null;
+  commentId: string | null;
+  actorId: string;
+  reaction: string;
+  createdAt: string;
+  deletedAt: string | null;
 }
 /** issue_relations: `issueId` is blocked by, relates to or duplicates `relatedId` (Plane stores "blocking" swapped). */
-interface PlaneRelation { id: string; issueId: string; relatedId: string; type: string; deletedAt: string | null }
+interface PlaneRelation {
+  id: string;
+  issueId: string;
+  relatedId: string;
+  type: string;
+  deletedAt: string | null;
+}
 /** issue_subscribers: Plane adds the creator, assignees and commenters itself; Unsubscribe deletes the row. */
-interface PlaneSubscription { id: string; issueId: string; subscriberId: string; createdAt: string; deletedAt: string | null }
+interface PlaneSubscription {
+  id: string;
+  issueId: string;
+  subscriberId: string;
+  createdAt: string;
+  deletedAt: string | null;
+}
 /**
  * A link on an issue: issue_links, and the fork's GitHub pull requests and commits (lsrd_github_*), whose rows Plane also
  * mirrors into issue_links. `title` is the PR title or the commit's first line.
  */
 interface PlaneIssueLink {
-  id: string; issueId: string; url: string; title: string | null; createdById: string | null; createdAt: string; deletedAt: string | null;
+  id: string;
+  issueId: string;
+  url: string;
+  title: string | null;
+  createdById: string | null;
+  createdAt: string;
+  deletedAt: string | null;
   source: "link" | "github";
 }
 /** When an issue was archived, from its activity (field archived_at, a new value set). */
-interface PlaneArchiveEvent { issueId: string; at: string }
+interface PlaneArchiveEvent {
+  issueId: string;
+  at: string;
+}
 
 export interface PlaneRows {
   workspace: PlaneWorkspace;
@@ -134,12 +223,17 @@ const byCreated = <T extends { createdAt: string }>(a: T, b: T) => Date.parse(a.
 /** Plane's DateField archive date → a moment: the activity's time on that UTC date, else its 00:00 UTC. */
 export function archivedMoment(date: string, events: string[] = []): string {
   const day = date.slice(0, 10);
-  const same = events.filter((at) => new Date(at).toISOString().slice(0, 10) === day).sort((a, b) => Date.parse(a) - Date.parse(b));
+  const same = events
+    .filter((at) => new Date(at).toISOString().slice(0, 10) === day)
+    .sort((a, b) => Date.parse(a) - Date.parse(b));
   return same.length ? new Date(same.at(-1)!).toISOString() : `${day}T00:00:00.000Z`;
 }
 
 /** Live link rows → the current set of targets, oldest link first, each target once. */
-export function liveTargets(links: PlaneLink[], keep: (targetId: string) => boolean = () => true): Map<string, string[]> {
+export function liveTargets(
+  links: PlaneLink[],
+  keep: (targetId: string) => boolean = () => true,
+): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const l of links.filter(live).sort(byCreated)) {
     if (!keep(l.targetId)) continue;
@@ -155,12 +249,18 @@ export function liveTargets(links: PlaneLink[], keep: (targetId: string) => bool
  * thread (following parents up through replies and deleted comments). A deleted top comment with live replies is
  * returned as a tombstone; a reply whose chain ends at a comment no longer in the database becomes a top comment.
  */
-export function threadComments(comments: PlaneComment[]): { comment: PlaneComment; parentId: string | null; tombstone: boolean }[] {
+export function threadComments(
+  comments: PlaneComment[],
+): { comment: PlaneComment; parentId: string | null; tombstone: boolean }[] {
   const byId = new Map(comments.map((c) => [c.id, c]));
   const rootOf = (c: PlaneComment): PlaneComment => {
     const seen = new Set([c.id]);
     let at = c;
-    for (let p = at.parentId ? byId.get(at.parentId) : undefined; p && p.issueId === c.issueId && !seen.has(p.id); p = p.parentId ? byId.get(p.parentId) : undefined) {
+    for (
+      let p = at.parentId ? byId.get(at.parentId) : undefined;
+      p && p.issueId === c.issueId && !seen.has(p.id);
+      p = p.parentId ? byId.get(p.parentId) : undefined
+    ) {
       seen.add(p.id);
       at = p;
     }
@@ -207,14 +307,27 @@ export function toBundle(rows: PlaneRows, opts: MapOptions = {}): MapResult {
     const m = members.get(u.id);
     const role = m?.isActive ? memberRole(m.role) : null;
     count(role ? "members" : "usersNotMembers");
-    lines.push({ m: "User", ext: u.id, email: u.email, name: names.get(u.id)!, kind: userKind(u.email, u.isBot), role } satisfies BundleUser);
+    lines.push({
+      m: "User",
+      ext: u.id,
+      email: u.email,
+      name: names.get(u.id)!,
+      kind: userKind(u.email, u.isBot),
+      role,
+    } satisfies BundleUser);
   }
   const ownerId =
     (rows.workspace.ownerId && users.has(rows.workspace.ownerId) ? rows.workspace.ownerId : null) ??
     rows.members.find((m) => live(m) && m.isActive && m.role >= 20)?.userId ??
     rows.users[0]?.id;
   if (!ownerId) throw new Error(`workspace ${rows.workspace.slug} has no users`);
-  const header: BundleHeader = { m: "Bundle", version: 1, source: "plane", workspace: { slug: rows.workspace.slug, name: rows.workspace.name }, owner: { ext: ownerId } };
+  const header: BundleHeader = {
+    m: "Bundle",
+    version: 1,
+    source: "plane",
+    workspace: { slug: rows.workspace.slug, name: rows.workspace.name },
+    owner: { ext: ownerId },
+  };
   const userRef = (id: string | null) => (id && users.has(id) ? { ext: id } : null);
 
   const projects = new Set<string>();
@@ -222,7 +335,14 @@ export function toBundle(rows: PlaneRows, opts: MapOptions = {}): MapResult {
     if (!live(p)) continue;
     projects.add(p.id);
     if (p.archivedAt) count("projectsArchived");
-    lines.push({ m: "Project", ext: p.id, key: p.identifier, name: p.name, createdAt: iso(p.createdAt), archivedAt: p.archivedAt ? iso(p.archivedAt) : null } satisfies BundleProject);
+    lines.push({
+      m: "Project",
+      ext: p.id,
+      key: p.identifier,
+      name: p.name,
+      createdAt: iso(p.createdAt),
+      archivedAt: p.archivedAt ? iso(p.archivedAt) : null,
+    } satisfies BundleProject);
   }
 
   const states = new Set<string>();
@@ -234,17 +354,30 @@ export function toBundle(rows: PlaneRows, opts: MapOptions = {}): MapResult {
     }
     states.add(s.id);
     lines.push({
-      m: "State", ext: s.id, project: { ext: s.projectId }, name: s.name, group: s.group as BundleState["group"],
-      color: s.color, position: s.sequence, isDefault: s.isDefault,
+      m: "State",
+      ext: s.id,
+      project: { ext: s.projectId },
+      name: s.name,
+      group: s.group as BundleState["group"],
+      color: s.color,
+      position: s.sequence,
+      isDefault: s.isDefault,
     } satisfies BundleState);
   }
 
-  const labels = new Set(rows.labels.filter((l) => live(l) && (l.projectId === null || projects.has(l.projectId))).map((l) => l.id));
+  const labels = new Set(
+    rows.labels.filter((l) => live(l) && (l.projectId === null || projects.has(l.projectId))).map((l) => l.id),
+  );
   for (const l of rows.labels) {
     if (!labels.has(l.id)) continue;
     lines.push({
-      m: "Label", ext: l.id, project: l.projectId ? { ext: l.projectId } : null, parent: l.parentId && labels.has(l.parentId) ? { ext: l.parentId } : null,
-      name: l.name, color: l.color, position: l.sortOrder,
+      m: "Label",
+      ext: l.id,
+      project: l.projectId ? { ext: l.projectId } : null,
+      parent: l.parentId && labels.has(l.parentId) ? { ext: l.parentId } : null,
+      name: l.name,
+      color: l.color,
+      position: l.sortOrder,
     } satisfies BundleLabel);
   }
 
@@ -270,12 +403,23 @@ export function toBundle(rows: PlaneRows, opts: MapOptions = {}): MapResult {
     count("labelLinks", l.length);
     if (i.archivedAt) count(archived.get(i.id)?.length ? "issuesArchivedExactTime" : "issuesArchivedMidnight");
     lines.push({
-      m: "Issue", ext: i.id, project: { ext: i.projectId }, number: i.sequenceId, title: i.name, position: i.sortOrder,
-      state: { ext: i.stateId! }, priority: PRIORITY[i.priority] ?? 0,
-      assignees: a.map((ext) => ({ ext })), labels: l.map((ext) => ({ ext })),
+      m: "Issue",
+      ext: i.id,
+      project: { ext: i.projectId },
+      number: i.sequenceId,
+      title: i.name,
+      position: i.sortOrder,
+      state: { ext: i.stateId! },
+      priority: PRIORITY[i.priority] ?? 0,
+      assignees: a.map((ext) => ({ ext })),
+      labels: l.map((ext) => ({ ext })),
       parent: i.parentId && issues.has(i.parentId) ? { ext: i.parentId } : null,
-      startDate: i.startDate, dueDate: i.targetDate, createdBy: userRef(i.createdById),
-      createdAt: iso(i.createdAt), updatedAt: iso(i.updatedAt), completedAt: i.completedAt ? iso(i.completedAt) : null,
+      startDate: i.startDate,
+      dueDate: i.targetDate,
+      createdBy: userRef(i.createdById),
+      createdAt: iso(i.createdAt),
+      updatedAt: iso(i.updatedAt),
+      completedAt: i.completedAt ? iso(i.completedAt) : null,
       archivedAt: i.archivedAt ? archivedMoment(i.archivedAt, archived.get(i.id)) : null,
       description: planeMarkdown(i.descriptionHtml, ctx, html),
       ...relations.get(i.id),
@@ -295,10 +439,14 @@ export function toBundle(rows: PlaneRows, opts: MapOptions = {}): MapResult {
       if (parentId && parentId !== c.parentId) count("repliesReparented");
     }
     lines.push({
-      m: "Comment", ext: c.id, issue: { ext: c.issueId }, parent: parentId ? { ext: parentId } : null,
+      m: "Comment",
+      ext: c.id,
+      issue: { ext: c.issueId },
+      parent: parentId ? { ext: parentId } : null,
       author: userRef(c.actorId ?? c.createdById),
       body: tombstone ? "" : planeMarkdown(c.commentHtml, ctx, html),
-      createdAt: iso(c.createdAt), editedAt: c.editedAt ? iso(c.editedAt) : null,
+      createdAt: iso(c.createdAt),
+      editedAt: c.editedAt ? iso(c.editedAt) : null,
       deletedAt: tombstone ? iso(c.deletedAt!) : null,
     } satisfies BundleComment);
   }
@@ -309,7 +457,13 @@ export function toBundle(rows: PlaneRows, opts: MapOptions = {}): MapResult {
   for (const r of rows.reactions.filter(live).sort(byCreated)) {
     const issueId = r.commentId ? commentIssue.get(r.commentId) : r.issueId;
     const emoji = decodeReaction(r.reaction);
-    if (!issueId || !issues.has(issueId) || (r.commentId && !comments.has(r.commentId)) || !users.has(r.actorId) || !emoji) {
+    if (
+      !issueId ||
+      !issues.has(issueId) ||
+      (r.commentId && !comments.has(r.commentId)) ||
+      !users.has(r.actorId) ||
+      !emoji
+    ) {
       count("reactionsSkipped");
       continue;
     }
@@ -321,8 +475,13 @@ export function toBundle(rows: PlaneRows, opts: MapOptions = {}): MapResult {
     seen.add(key);
     count(r.commentId ? "commentReactions" : "issueReactions");
     lines.push({
-      m: "Reaction", ext: r.id, issue: { ext: issueId }, comment: r.commentId ? { ext: r.commentId } : null,
-      user: { ext: r.actorId }, emoji, createdAt: iso(r.createdAt),
+      m: "Reaction",
+      ext: r.id,
+      issue: { ext: issueId },
+      comment: r.commentId ? { ext: r.commentId } : null,
+      user: { ext: r.actorId },
+      emoji,
+      createdAt: iso(r.createdAt),
     } satisfies BundleReaction);
   }
 
@@ -338,7 +497,13 @@ export function toBundle(rows: PlaneRows, opts: MapOptions = {}): MapResult {
     linked.add(key);
     count(l.source === "github" ? "githubLinks" : "links");
     lines.push({
-      m: "Link", ext: l.id, issue: { ext: l.issueId }, url: l.url.trim(), title: l.title ?? "", createdBy: userRef(l.createdById), createdAt: iso(l.createdAt),
+      m: "Link",
+      ext: l.id,
+      issue: { ext: l.issueId },
+      url: l.url.trim(),
+      title: l.title ?? "",
+      createdBy: userRef(l.createdById),
+      createdAt: iso(l.createdAt),
     } satisfies BundleLink);
   }
 
@@ -352,7 +517,12 @@ export function toBundle(rows: PlaneRows, opts: MapOptions = {}): MapResult {
     }
     subscribed.add(key);
     count("subscriptions");
-    lines.push({ m: "Subscription", ext: s.id, issue: { ext: s.issueId }, user: { ext: s.subscriberId } } satisfies BundleSubscription);
+    lines.push({
+      m: "Subscription",
+      ext: s.id,
+      issue: { ext: s.issueId },
+      user: { ext: s.subscriberId },
+    } satisfies BundleSubscription);
   }
 
   // Files: what the text above uses, and attachments of moved issues.
@@ -366,8 +536,14 @@ export function toBundle(rows: PlaneRows, opts: MapOptions = {}): MapResult {
     }
     count(attached ? "filesAttached" : "filesInText");
     lines.push({
-      m: "File", ext: a.id, sha256, name: a.name, ...(a.type ? { mime: a.type } : {}), issue: attached ? { ext: a.issueId! } : null,
-      createdBy: userRef(a.createdById), createdAt: iso(a.createdAt),
+      m: "File",
+      ext: a.id,
+      sha256,
+      name: a.name,
+      ...(a.type ? { mime: a.type } : {}),
+      issue: attached ? { ext: a.issueId! } : null,
+      createdBy: userRef(a.createdById),
+      createdAt: iso(a.createdAt),
     } satisfies BundleFile);
   }
 
@@ -387,7 +563,11 @@ export function toBundle(rows: PlaneRows, opts: MapOptions = {}): MapResult {
  * relates_to on `issueId` too. Gantt relations (start_before, finish_before) and Plane's newer "implemented_by" have no
  * place here and are counted; a second relation of the same pair is dropped (a pair has one).
  */
-function relationsOf(rows: PlaneRelation[], issues: Set<string>, count: (k: string, n?: number) => void): Map<string, Pick<BundleIssue, "blockedBy" | "related" | "duplicateOf">> {
+function relationsOf(
+  rows: PlaneRelation[],
+  issues: Set<string>,
+  count: (k: string, n?: number) => void,
+): Map<string, Pick<BundleIssue, "blockedBy" | "related" | "duplicateOf">> {
   const out = new Map<string, Pick<BundleIssue, "blockedBy" | "related" | "duplicateOf">>();
   const pairs = new Set<string>();
   for (const r of rows.filter(live)) {

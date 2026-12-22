@@ -87,13 +87,26 @@ export interface InboxMark {
 }
 
 /** No marks yet: nothing read, archived or snoozed. */
-export const blankMark = (issueId: string): InboxMark => ({ issueId, readId: 0, archivedId: 0, snoozedId: 0, snoozedUntil: null });
+export const blankMark = (issueId: string): InboxMark => ({
+  issueId,
+  readId: 0,
+  archivedId: 0,
+  snoozedId: 0,
+  snoozedUntil: null,
+});
 
 /** Read up to the latest notification, or unread: back to just before it, so that the next one is new as well. */
-export const markRead = (m: InboxMark, latestId: number, read = true): InboxMark => ({ ...m, readId: read ? Math.max(m.readId, latestId) : Math.min(m.readId, latestId - 1) });
+export const markRead = (m: InboxMark, latestId: number, read = true): InboxMark => ({
+  ...m,
+  readId: read ? Math.max(m.readId, latestId) : Math.min(m.readId, latestId - 1),
+});
 
 /** Out of the inbox until a newer notification arrives, and read. */
-export const markArchived = (m: InboxMark, latestId: number): InboxMark => ({ ...m, readId: latestId, archivedId: latestId });
+export const markArchived = (m: InboxMark, latestId: number): InboxMark => ({
+  ...m,
+  readId: latestId,
+  archivedId: latestId,
+});
 
 /** One issue's line in the inbox. */
 export interface InboxGroup {
@@ -110,7 +123,12 @@ export interface InboxGroup {
  * The inbox's lines, newest first: events grouped by issue, those up to its archive mark left out. `keep` drops issues
  * the viewer no longer sees (deleted, archived). The browser draws these, and the agent API answers with them.
  */
-export function inboxGroups(events: readonly InboxEvent[], markOf: (issueId: string) => InboxMark | undefined, now: number, keep: (issueId: string) => boolean): InboxGroup[] {
+export function inboxGroups(
+  events: readonly InboxEvent[],
+  markOf: (issueId: string) => InboxMark | undefined,
+  now: number,
+  keep: (issueId: string) => boolean,
+): InboxGroup[] {
   const byIssue = groupBy(events, (e) => e.issueId);
   const groups: InboxGroup[] = [];
   for (const [issueId, all] of byIssue) {
@@ -119,7 +137,8 @@ export function inboxGroups(events: readonly InboxEvent[], markOf: (issueId: str
     const kept = all.filter((e) => e.id > m.archivedId);
     const latest = kept.at(-1);
     if (!latest) continue;
-    const snoozedUntil = m.snoozedUntil !== null && Date.parse(m.snoozedUntil) > now && latest.id <= m.snoozedId ? m.snoozedUntil : null;
+    const snoozedUntil =
+      m.snoozedUntil !== null && Date.parse(m.snoozedUntil) > now && latest.id <= m.snoozedId ? m.snoozedUntil : null;
     groups.push({ issueId, events: kept, latest, unread: latest.id > m.readId, snoozedUntil });
   }
   return groups.sort((a, b) => b.latest.id - a.latest.id);
@@ -138,28 +157,44 @@ export interface InboxAction {
  * buttons of a notification, no more: what "waits on you" is My work's rule (asksViewer, RSVA-572), on every screen,
  * in the bot and in the digest.
  */
-export function inboxActions(row: { kinds: ReadonlySet<InboxKind>; issue: Pick<Issue, "stateId" | "createdById" | "assigneeIds"> }, states: readonly WorkflowState[], me: string): InboxAction[] {
+export function inboxActions(
+  row: { kinds: ReadonlySet<InboxKind>; issue: Pick<Issue, "stateId" | "createdById" | "assigneeIds"> },
+  states: readonly WorkflowState[],
+  me: string,
+): InboxAction[] {
   const { issue } = row;
   const current = states.find((s) => s.id === issue.stateId);
   if (!current) return [];
   const first = (group: StateGroup) => states.find((s) => s.group === group);
   const started = states.filter((s) => s.group === "started");
   const stage = startedStage(states, issue.stateId);
-  const action = (label: string, s: WorkflowState | undefined, primary = false) => (s ? [{ label, stateId: s.id, primary }] : []);
+  const action = (label: string, s: WorkflowState | undefined, primary = false) =>
+    s ? [{ label, stateId: s.id, primary }] : [];
   if (row.kinds.has("review") && stage === "review" && issue.createdById === me) {
     return [...action("Request changes", started[0]), ...action("Approve", started[2], true)];
   }
   if (row.kinds.has("approved") && stage === "approved" && issue.assigneeIds.includes(me)) {
     return action("Mark done", first("completed"), true);
   }
-  if (row.kinds.has("assigned") && (current.group === "unstarted" || current.group === "backlog") && issue.assigneeIds.includes(me)) {
-    return [...(current.group === "backlog" ? [] : action("Move to backlog", first("backlog"))), ...action("Start working", started[0], true)];
+  if (
+    row.kinds.has("assigned") &&
+    (current.group === "unstarted" || current.group === "backlog") &&
+    issue.assigneeIds.includes(me)
+  ) {
+    return [
+      ...(current.group === "backlog" ? [] : action("Move to backlog", first("backlog"))),
+      ...action("Start working", started[0], true),
+    ];
   }
   return [];
 }
 
 /** Whether the viewer hears an issue's general traffic at log number `id`: their choice after it was made, else involvement. */
-export function follows(mark: Pick<InboxMark, "subscribed" | "subscribedId"> | undefined, id: number, involved: boolean): boolean {
+export function follows(
+  mark: Pick<InboxMark, "subscribed" | "subscribedId"> | undefined,
+  id: number,
+  involved: boolean,
+): boolean {
   return mark?.subscribed !== undefined && id > (mark.subscribedId ?? 0) ? mark.subscribed : involved;
 }
 
@@ -186,7 +221,8 @@ export interface InboxContext {
  * Who reviews an issue: who created it, or, for an agent's issue, whoever manages the workspace (agents do not approve).
  * My work puts its review on them; the inbox spares them the news of what they decided.
  */
-export const isReviewer = (me: string, manages: boolean, createdById: string | null, byAgent: boolean): boolean => createdById === me || (manages && !!createdById && byAgent);
+export const isReviewer = (me: string, manages: boolean, createdById: string | null, byAgent: boolean): boolean =>
+  createdById === me || (manages && !!createdById && byAgent);
 
 /** How long notifications are kept in the inbox, and how many at most: older ones are not read off the log. */
 export const INBOX_DAYS = 60;
@@ -201,13 +237,20 @@ export const INBOX_MAX = 500;
  * the approval was for. Out of review, the one who reviews chose it: merging the pull request they looked at told them
  * "GitHub moved it to Done". Neither makes a notification; a close that went past the review still does.
  */
-export function inboxEvent(a: Action, prevAssignees: readonly string[] | undefined, at: string, ctx: InboxContext, prevStateId?: string | null): InboxEvent | null {
+export function inboxEvent(
+  a: Action,
+  prevAssignees: readonly string[] | undefined,
+  at: string,
+  ctx: InboxContext,
+  prevStateId?: string | null,
+): InboxEvent | null {
   if (!a.by || a.by === ctx.me) return null;
   const d = a.d ?? {};
   const base = { id: a.id, by: a.by, at };
   if (a.m === "Issue" && (a.a === "I" || a.a === "U")) {
     const assignees = d.assigneeIds as string[] | undefined;
-    if (assignees?.includes(ctx.me) && !(a.a === "U" && prevAssignees?.includes(ctx.me))) return { ...base, issueId: a.mid, kind: "assigned" };
+    if (assignees?.includes(ctx.me) && !(a.a === "U" && prevAssignees?.includes(ctx.me)))
+      return { ...base, issueId: a.mid, kind: "assigned" };
     // A move to another project (PLNR-448) maps the state it had: no step of the work, no "review" or "approved" to act on.
     if (a.a !== "U" || typeof d.stateId !== "string" || "projectId" in d) return null;
     const issue = ctx.issue(a.mid);
@@ -219,7 +262,8 @@ export function inboxEvent(a: Action, prevAssignees: readonly string[] | undefin
     if (stage === "review" && creator) return { ...event, kind: "review" };
     if (stage === "approved" && assignee) return { ...event, kind: "approved" };
     const was = prevStateId ? ctx.stage(prevStateId) : undefined;
-    if (ctx.group(d.stateId) === "completed" && (was === "approved" || (was === "review" && ctx.reviews(a.mid)))) return null;
+    if (ctx.group(d.stateId) === "completed" && (was === "approved" || (was === "review" && ctx.reviews(a.mid))))
+      return null;
     if (follows(ctx.mark(a.mid), a.id, creator || assignee || ctx.commented(a.mid))) return { ...event, kind: "state" };
     return null;
   }
@@ -228,7 +272,8 @@ export function inboxEvent(a: Action, prevAssignees: readonly string[] | undefin
   // The comment's first line rides with the event: the pool holds a comment only once its issue was opened.
   const line = a.m === "Comment" && typeof d.body === "string" ? commentLine(d.body) : "";
   const text = line ? { text: line } : {};
-  if (a.m === "Comment" && (a.a === "I" || a.a === "U") && mentioned) return { ...base, issueId: d.issueId as string, commentId: a.mid, kind: "mention", ...text };
+  if (a.m === "Comment" && (a.a === "I" || a.a === "U") && mentioned)
+    return { ...base, issueId: d.issueId as string, commentId: a.mid, kind: "mention", ...text };
   if (a.m === "Comment" && a.a === "I") {
     const issueId = d.issueId as string;
     const event = { ...base, issueId, commentId: a.mid, ...text };
@@ -236,7 +281,14 @@ export function inboxEvent(a: Action, prevAssignees: readonly string[] | undefin
     if (parentId && ctx.inThread(parentId)) return { ...event, kind: "reply" };
     const issue = ctx.issue(issueId);
     if (!issue) return null;
-    if (follows(ctx.mark(issueId), a.id, issue.createdById === ctx.me || issue.assigneeIds.includes(ctx.me) || ctx.commented(issueId))) return { ...event, kind: "comment" };
+    if (
+      follows(
+        ctx.mark(issueId),
+        a.id,
+        issue.createdById === ctx.me || issue.assigneeIds.includes(ctx.me) || ctx.commented(issueId),
+      )
+    )
+      return { ...event, kind: "comment" };
   }
   return null;
 }

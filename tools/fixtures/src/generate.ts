@@ -1,7 +1,15 @@
 // Synthetic import bundles (packages/schema/src/bundle.ts) for tests, perf checks and CI. No real data: names, titles
 // and descriptions are made up, and only the shape follows our Plane workspace (measured 2026-10-27, docs/research).
 // Same preset and seed → byte-identical bundle.
-import type { BundleHeader, BundleIssue, BundleLabel, BundleLine, BundleProject, BundleState, BundleUser } from "@rsva/schema/bundle";
+import type {
+  BundleHeader,
+  BundleIssue,
+  BundleLabel,
+  BundleLine,
+  BundleProject,
+  BundleState,
+  BundleUser,
+} from "@rsva/schema/bundle";
 import { seeded } from "@rsva/schema/util";
 
 export interface Preset {
@@ -31,8 +39,19 @@ export interface GenerateOptions {
 }
 
 // Distributions from the real workspace (label count and priority per 415 issues with labels counted).
-const LABELS_PER_ISSUE: [number, number][] = [[0, 46], [1, 198], [2, 164], [3, 7]];
-const PRIORITIES: [BundleIssue["priority"], number][] = [[2, 134], [0, 133], [4, 89], [3, 53], [1, 6]];
+const LABELS_PER_ISSUE: [number, number][] = [
+  [0, 46],
+  [1, 198],
+  [2, 164],
+  [3, 7],
+];
+const PRIORITIES: [BundleIssue["priority"], number][] = [
+  [2, 134],
+  [0, 133],
+  [4, 89],
+  [3, 53],
+  [1, 6],
+];
 // Plane's state groups with our extra review states; the weights are a plausible mix, mostly done.
 const STATES: { name: string; group: BundleState["group"]; color: string; weight: number }[] = [
   { name: "Backlog", group: "backlog", color: "#a3a3a3", weight: 22 },
@@ -43,18 +62,91 @@ const STATES: { name: string; group: BundleState["group"]; color: string; weight
   { name: "Done", group: "completed", color: "#16a34a", weight: 45 },
   { name: "Cancelled", group: "cancelled", color: "#dc2626", weight: 7 },
 ];
-const LABELS: [string, string][] = [["bug", "#ef4444"], ["feature", "#3b82f6"], ["security", "#f97316"], ["chore", "#6b7280"]];
+const LABELS: [string, string][] = [
+  ["bug", "#ef4444"],
+  ["feature", "#3b82f6"],
+  ["security", "#f97316"],
+  ["chore", "#6b7280"],
+];
 const PROJECT_NAMES = [
-  "Core", "Web", "Api", "Ops", "Docs", "Mobile", "Data", "Auth", "Billing", "Search",
-  "Infra", "Design", "Growth", "Support", "Sync", "Editor", "Import", "Agents", "Reports", "Admin",
+  "Core",
+  "Web",
+  "Api",
+  "Ops",
+  "Docs",
+  "Mobile",
+  "Data",
+  "Auth",
+  "Billing",
+  "Search",
+  "Infra",
+  "Design",
+  "Growth",
+  "Support",
+  "Sync",
+  "Editor",
+  "Import",
+  "Agents",
+  "Reports",
+  "Admin",
 ];
-const VERBS = ["Fix", "Add", "Remove", "Refactor", "Speed up", "Document", "Migrate", "Validate", "Cache", "Split", "Rename", "Test", "Investigate", "Clean up", "Support"];
+const VERBS = [
+  "Fix",
+  "Add",
+  "Remove",
+  "Refactor",
+  "Speed up",
+  "Document",
+  "Migrate",
+  "Validate",
+  "Cache",
+  "Split",
+  "Rename",
+  "Test",
+  "Investigate",
+  "Clean up",
+  "Support",
+];
 const OBJECTS = [
-  "retry queue", "snapshot cache", "login form", "issue list", "label picker", "state machine", "webhook handler", "backup job",
-  "search index", "release notes", "TLS renewal", "rate limiter", "export script", "settings page", "error page", "audit log",
-  "sync socket", "deploy script", "image upload", "date picker", "keyboard shortcuts", "dark theme", "email digest", "CSV import",
+  "retry queue",
+  "snapshot cache",
+  "login form",
+  "issue list",
+  "label picker",
+  "state machine",
+  "webhook handler",
+  "backup job",
+  "search index",
+  "release notes",
+  "TLS renewal",
+  "rate limiter",
+  "export script",
+  "settings page",
+  "error page",
+  "audit log",
+  "sync socket",
+  "deploy script",
+  "image upload",
+  "date picker",
+  "keyboard shortcuts",
+  "dark theme",
+  "email digest",
+  "CSV import",
 ];
-const QUALIFIERS = ["on slow networks", "after reconnect", "for archived projects", "in Safari", "under load", "for agents", "on mobile", "when offline", "for large workspaces", "", "", ""];
+const QUALIFIERS = [
+  "on slow networks",
+  "after reconnect",
+  "for archived projects",
+  "in Safari",
+  "under load",
+  "for agents",
+  "on mobile",
+  "when offline",
+  "for large workspaces",
+  "",
+  "",
+  "",
+];
 const WORDS = (
   "the a we it this that server client queue cache issue state label project user agent sync log change snapshot request " +
   "response error timeout retry token page list view row column filter sort order number date time value field form button " +
@@ -76,25 +168,59 @@ export function generate(preset: PresetName | Preset, opts: GenerateOptions = {}
     { m: "User", ext: "u-owner", email: `owner@${slug}.test`, name: "Owner", kind: "human" },
     { m: "User", ext: "u-agent", email: `bot@${slug}.test`, name: "Agent", kind: "agent" },
   ];
-  for (let i = 1; i <= p.humans; i++) users.push({ m: "User", ext: `u-${i}`, email: `user${i}@${slug}.test`, name: `User ${i}`, kind: "human" });
+  for (let i = 1; i <= p.humans; i++)
+    users.push({ m: "User", ext: `u-${i}`, email: `user${i}@${slug}.test`, name: `User ${i}`, kind: "human" });
 
   const projects: BundleProject[] = [];
   const states: BundleState[] = [];
   const labels: BundleLabel[] = [];
   for (let n = 0; n < p.projects; n++) {
-    const name = PROJECT_NAMES[n % PROJECT_NAMES.length]! + (n >= PROJECT_NAMES.length ? ` ${Math.floor(n / PROJECT_NAMES.length) + 1}` : "");
+    const name =
+      PROJECT_NAMES[n % PROJECT_NAMES.length]! +
+      (n >= PROJECT_NAMES.length ? ` ${Math.floor(n / PROJECT_NAMES.length) + 1}` : "");
     const ext = `p-${n + 1}`;
-    projects.push({ m: "Project", ext, key: name.replace(/\W/g, "").toUpperCase().slice(0, 6), name, createdAt: iso(now - (400 - n * 10) * day) });
-    STATES.forEach((s, i) => states.push({ m: "State", ext: `${ext}-s${i + 1}`, project: { ext }, name: s.name, group: s.group, color: s.color, position: (i + 1) * 1000, isDefault: i === 0 }));
-    LABELS.forEach(([l, color], i) => labels.push({ m: "Label", ext: `${ext}-l${i + 1}`, project: { ext }, name: l, color, position: i }));
+    projects.push({
+      m: "Project",
+      ext,
+      key: name.replace(/\W/g, "").toUpperCase().slice(0, 6),
+      name,
+      createdAt: iso(now - (400 - n * 10) * day),
+    });
+    STATES.forEach((s, i) =>
+      states.push({
+        m: "State",
+        ext: `${ext}-s${i + 1}`,
+        project: { ext },
+        name: s.name,
+        group: s.group,
+        color: s.color,
+        position: (i + 1) * 1000,
+        isDefault: i === 0,
+      }),
+    );
+    LABELS.forEach(([l, color], i) =>
+      labels.push({ m: "Label", ext: `${ext}-l${i + 1}`, project: { ext }, name: l, color, position: i }),
+    );
   }
 
   // Issues per project are uneven, as in a real workspace: a few big projects and a long tail.
   const weights = projects.map((_, i) => 1 / (i + 1.5));
-  const projectOf = shuffle(rand, allocate(p.issues, weights.map((w, i) => [i, w] as [number, number])));
+  const projectOf = shuffle(
+    rand,
+    allocate(
+      p.issues,
+      weights.map((w, i) => [i, w] as [number, number]),
+    ),
+  );
   const labelCounts = shuffle(rand, allocate(p.issues, LABELS_PER_ISSUE));
   const priorities = shuffle(rand, allocate(p.issues, PRIORITIES));
-  const stateOf = shuffle(rand, allocate(p.issues, STATES.map((s, i) => [i, s.weight] as [number, number])));
+  const stateOf = shuffle(
+    rand,
+    allocate(
+      p.issues,
+      STATES.map((s, i) => [i, s.weight] as [number, number]),
+    ),
+  );
   const assignees: BundleIssue["assignees"][] = users.map((u) => [{ ext: u.ext }]);
 
   const issues: BundleIssue[] = [];
@@ -120,8 +246,16 @@ export function generate(preset: PresetName | Preset, opts: GenerateOptions = {}
       state: { ext: `${pext}-s${si + 1}` },
       priority: priorities[n]!,
       // Mostly the owner, a quarter for the agent, some unassigned.
-      assignees: roll < 0.6 ? assignees[0]! : roll < 0.85 ? assignees[1 + (p.humans ? Math.floor(rand() * (p.humans + 1)) : 0)]! : [],
-      labels: shuffle(rand, LABELS.map((_, i) => ({ ext: `${pext}-l${i + 1}` }))).slice(0, lc),
+      assignees:
+        roll < 0.6
+          ? assignees[0]!
+          : roll < 0.85
+            ? assignees[1 + (p.humans ? Math.floor(rand() * (p.humans + 1)) : 0)]!
+            : [],
+      labels: shuffle(
+        rand,
+        LABELS.map((_, i) => ({ ext: `${pext}-l${i + 1}` })),
+      ).slice(0, lc),
       startDate: rand() < 0.1 ? iso(created + 2 * day).slice(0, 10) : null,
       dueDate: rand() < 0.2 ? iso(created + 14 * day).slice(0, 10) : null,
       createdBy: { ext: rand() < 0.7 ? "u-owner" : "u-agent" },
@@ -137,7 +271,13 @@ export function generate(preset: PresetName | Preset, opts: GenerateOptions = {}
     issues.push(issue);
   }
 
-  const header: BundleHeader = { m: "Bundle", version: 1, source, workspace: { slug, name: opts.name ?? `Fixture ${slug}` }, owner: { ext: "u-owner" } };
+  const header: BundleHeader = {
+    m: "Bundle",
+    version: 1,
+    source,
+    workspace: { slug, name: opts.name ?? `Fixture ${slug}` },
+    owner: { ext: "u-owner" },
+  };
   return [header, ...users, ...projects, ...states, ...labels, ...issues];
 }
 

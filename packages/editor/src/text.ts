@@ -9,5 +9,7 @@ export function docText(node: DocNode): string {
   if (node.type === "image") return "";
   const parts = (node.content ?? []).map(docText);
   if (node.type === "table_row") return parts.join(" | ");
-  return node.type === "doc" || !(node.content ?? []).some((c) => c.type === "text") ? parts.join("\n") : parts.join("");
+  return node.type === "doc" || !(node.content ?? []).some((c) => c.type === "text")
+    ? parts.join("\n")
+    : parts.join("");
 }

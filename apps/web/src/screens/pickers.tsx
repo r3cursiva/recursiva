@@ -56,9 +56,17 @@ export const StatePicker = observer(function StatePicker({
   );
 });
 
-const PRIORITY_OPTIONS = PRIORITIES.map((p) => ({ value: String(p.code), label: p.name, icon: <PriorityIcon priority={p.code} /> }));
+const PRIORITY_OPTIONS = PRIORITIES.map((p) => ({
+  value: String(p.code),
+  label: p.name,
+  icon: <PriorityIcon priority={p.code} />,
+}));
 
-export function PriorityPicker({ value, onChange, ...rest }: PickerShell & { value: number; onChange: (priority: number) => void }) {
+export function PriorityPicker({
+  value,
+  onChange,
+  ...rest
+}: PickerShell & { value: number; onChange: (priority: number) => void }) {
   return (
     <SearchSelect
       {...shell(rest)}
@@ -100,7 +108,9 @@ export const LabelsPicker = observer(function LabelsPicker({
       {...shell(rest)}
       multiple
       placeholder="Add labels…"
-      options={store.labelsOf(projectId).map((l) => ({ value: l.id, label: l.name, icon: <ColorDot color={l.color} /> }))}
+      options={store
+        .labelsOf(projectId)
+        .map((l) => ({ value: l.id, label: l.name, icon: <ColorDot color={l.color} /> }))}
       value={value}
       onChange={onChange}
     />
@@ -111,13 +121,22 @@ export const LabelsPicker = observer(function LabelsPicker({
 const NO_CYCLE = "";
 
 /** One member or nobody: a cycle's lead (PLNR-63). */
-export const LeadPicker = observer(function LeadPicker({ value, onChange, ...rest }: PickerShell & { value: string | null; onChange: (userId: string | null) => void }) {
-  const users = [...store.users.values()].filter((u) => u.role !== null && u.kind !== "agent").sort((a, b) => a.name.localeCompare(b.name));
+export const LeadPicker = observer(function LeadPicker({
+  value,
+  onChange,
+  ...rest
+}: PickerShell & { value: string | null; onChange: (userId: string | null) => void }) {
+  const users = [...store.users.values()]
+    .filter((u) => u.role !== null && u.kind !== "agent")
+    .sort((a, b) => a.name.localeCompare(b.name));
   return (
     <SearchSelect
       {...shell(rest)}
       placeholder="Lead…"
-      options={[...users.map((u) => ({ value: u.id, label: u.name, icon: <UserAvatar {...face(u)} className="size-4" /> })), { value: NO_CYCLE, label: "No lead", icon: <MinusIcon /> }]}
+      options={[
+        ...users.map((u) => ({ value: u.id, label: u.name, icon: <UserAvatar {...face(u)} className="size-4" /> })),
+        { value: NO_CYCLE, label: "No lead", icon: <MinusIcon /> },
+      ]}
       value={value ?? NO_CYCLE}
       onChange={(v) => onChange(v === NO_CYCLE ? null : v)}
     />
@@ -134,11 +153,23 @@ export const CyclePicker = observer(function CyclePicker({
   onChange,
   ...rest
 }: PickerShell & { projectId: string; value: string | null; onChange: (cycleId: string | null) => void }) {
-  const GROUP = { active: "Active", ended: "Active", upcoming: "Upcoming", draft: "Drafts", completed: "Completed" } as const;
+  const GROUP = {
+    active: "Active",
+    ended: "Active",
+    upcoming: "Upcoming",
+    draft: "Drafts",
+    completed: "Completed",
+  } as const;
   const cycles = sortedCycles(store.cyclesOf(projectId)).map((c): SearchSelectOption => {
     const status = statusOf(c);
-    const meta = status === "draft" ? "no dates" : status === "active" ? `${cycleRange(c)} · ${daysLeft(c)}` : cycleRange(c);
-    return { value: c.id, label: `${c.name} · ${meta}`, group: GROUP[status], icon: status === "draft" ? <CircleDashedIcon /> : <ArrowsClockwiseIcon /> };
+    const meta =
+      status === "draft" ? "no dates" : status === "active" ? `${cycleRange(c)} · ${daysLeft(c)}` : cycleRange(c);
+    return {
+      value: c.id,
+      label: `${c.name} · ${meta}`,
+      group: GROUP[status],
+      icon: status === "draft" ? <CircleDashedIcon /> : <ArrowsClockwiseIcon />,
+    };
   });
   return (
     <SearchSelect
@@ -149,7 +180,9 @@ export const CyclePicker = observer(function CyclePicker({
       options={[...cycles, { value: NO_CYCLE, label: "No cycle", icon: <MinusIcon />, group: "" }]}
       value={value ?? NO_CYCLE}
       onChange={(v) => onChange(v === NO_CYCLE ? null : v)}
-      footer={<p className="px-2 py-1.5 text-caption text-ink-3">Completed cycles are read-only, so they aren’t offered.</p>}
+      footer={
+        <p className="px-2 py-1.5 text-caption text-ink-3">Completed cycles are read-only, so they aren’t offered.</p>
+      }
     />
   );
 });

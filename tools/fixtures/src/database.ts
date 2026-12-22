@@ -7,9 +7,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import postgres from "postgres";
+import { SQL } from "bun";
 import type { PresetName } from "./generate.ts";
-
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const DEFAULT_URL = "postgres://rsva:rsva@127.0.0.1:5438/rsva_test";
@@ -27,18 +26,20 @@ export interface FixtureDatabase {
  * empty: the server migrates it when it starts (the demo, which seeds itself).
  */
 export async function fixtureDatabase(name: string, preset: PresetName | null, slug = ""): Promise<FixtureDatabase> {
-  if (!/^[a-z0-9_]+_test$/.test(name)) throw new Error(`refusing to recreate database "${name}": its name must end in _test`);
+  if (!/^[a-z0-9_]+_test$/.test(name))
+    throw new Error(`refusing to recreate database "${name}": its name must end in _test`);
   const base = new URL(process.env.DATABASE_URL ?? DEFAULT_URL);
   const admin = new URL(base);
   admin.pathname = "/postgres";
-  // One connection that lives until drop: the lock is held by its session.
-  const sql = postgres(admin.href, { max: 1, max_lifetime: null, onnotice: () => {} });
+  // One connection that lives until drop (Bun.sql has no idle timeout or lifetime unless asked): the lock is held by its
+  // session.
+  const sql = new SQL({ url: admin.href, max: 1 });
   const drop = async () => {
     try {
       await sql.unsafe(`drop database if exists ${name} with (force)`);
     } finally {
       // Ending the session releases the lock.
-      await sql.end();
+      await sql.close();
     }
   };
   const url = new URL(base);
@@ -51,8 +52,14 @@ export async function fixtureDatabase(name: string, preset: PresetName | null, s
     await sql.unsafe(`create database ${name}`);
     if (!preset) return { url: url.href, drop };
     const bundle = join(dir, "bundle.ndjson");
-    execFileSync(process.execPath, [join(ROOT, "tools/fixtures/src/cli.ts"), preset, "--slug", slug, "--out", bundle], { env, stdio: "inherit" });
-    execFileSync(process.execPath, [join(ROOT, "apps/server/src/cli/import.ts"), bundle], { env, stdio: ["ignore", "ignore", "inherit"] });
+    execFileSync(process.execPath, [join(ROOT, "tools/fixtures/src/cli.ts"), preset, "--slug", slug, "--out", bundle], {
+      env,
+      stdio: "inherit",
+    });
+    execFileSync(process.execPath, [join(ROOT, "apps/server/src/cli/import.ts"), bundle], {
+      env,
+      stdio: ["ignore", "ignore", "inherit"],
+    });
   } catch (e) {
     await drop();
     throw e;

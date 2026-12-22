@@ -4,11 +4,11 @@
 //    `font-display: optional` (globals.css), so that load paints in Onest from the first frame, and a first visit keeps
 //    the system font instead of swapping to Onest a moment later (PLNR-209).
 // 3. Every text file precompressed (brotli 11, zstd 19, gzip 9): the server serves them as is, at levels higher than
-//    on-the-fly compression. Measured on Plane's bundles: brotli 11 is 19% smaller than Caddy's zstd.
-import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+//    on-the-fly compression. Measured on Plane's bundles: brotli 11 is 19% smaller than Caddy's zstd. gzip and zstd are
+//    Bun's own; brotli is node:zlib's, Bun has none.
+import { readdirSync } from "node:fs";
 import { extname, join, relative, sep } from "node:path";
-import { brotliCompressSync, constants, gzipSync, zstdCompressSync } from "node:zlib";
+import { brotliCompressSync, constants } from "node:zlib";
 import { PRECOMPRESSED, SERVER_PATHS } from "@rsva/schema/models";
 import type { Plugin, ResolvedConfig } from "vite";
 
@@ -26,10 +26,10 @@ export const FIRST_FONT = /^onest-latin-wght-normal-[\w-]+\.woff2$/;
 const COMPRESSIBLE = new Set([".html", ".js", ".css", ".svg", ".json", ".webmanifest", ".txt"]);
 
 /** Each copy of PRECOMPRESSED at its highest level. */
-const COMPRESS: Record<(typeof PRECOMPRESSED)[number][0], (raw: Buffer) => Buffer> = {
+const COMPRESS: Record<(typeof PRECOMPRESSED)[number][0], (raw: Uint8Array<ArrayBuffer>) => Uint8Array> = {
   br: (raw) => brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }),
-  zstd: (raw) => zstdCompressSync(raw, { params: { [constants.ZSTD_c_compressionLevel]: 19 } }),
-  gzip: (raw) => gzipSync(raw, { level: 9 }),
+  zstd: (raw) => Bun.zstdCompressSync(raw, { level: 19 }),
+  gzip: (raw) => Bun.gzipSync(raw, { level: 9 }),
 };
 
 export function shell(): Plugin {
@@ -49,7 +49,7 @@ export function shell(): Plugin {
         return [{ tag: "script", children: firstFontPreload(config.base + font), injectTo: "head" }];
       },
     },
-    closeBundle() {
+    async closeBundle() {
       const out = config.build.outDir;
       const files = [...walk(out)].map((p) => "/" + relative(out, p).split(sep).join("/"));
       // Of the fonts only FIRST_FONT is precached: the others are needed by unicode-range, a few at most, and
@@ -63,19 +63,19 @@ export function shell(): Plugin {
           !f.endsWith(".png") &&
           !f.endsWith(".webmanifest"),
       );
-      const version = createHash("sha256")
-        .update(shellFiles.map((f) => f + ":" + statSync(join(out, f)).size).join("\n"))
-        .update(readFileSync(join(out, "index.html")))
+      const version = new Bun.CryptoHasher("sha256")
+        .update(shellFiles.map((f) => f + ":" + Bun.file(join(out, f)).size).join("\n"))
+        .update(await Bun.file(join(out, "index.html")).bytes())
         .digest("base64url")
         .slice(0, 12);
-      writeFileSync(join(out, "sw.js"), serviceWorker(version, shellFiles));
+      await Bun.write(join(out, "sw.js"), serviceWorker(version, shellFiles));
 
       for (const abs of walk(out)) {
         if (!COMPRESSIBLE.has(extname(abs)) || abs.includes(`${sep}.vite${sep}`)) continue;
-        const raw = readFileSync(abs);
+        const raw = await Bun.file(abs).bytes();
         for (const [encoding, suffix] of PRECOMPRESSED) {
           const body = COMPRESS[encoding](raw);
-          if (body.length < raw.length) writeFileSync(abs + suffix, body);
+          if (body.length < raw.length) await Bun.write(abs + suffix, body);
         }
       }
     },
@@ -94,12 +94,17 @@ export function serviceWorker(version: string, files: string[]): string {
   // A new version installs in the background and takes over open tabs at once (skipWaiting, clients.claim): a tab reloads
   // into it at a moment that interrupts nobody (src/lib/new-version.ts), and before that, if a lazy chunk it asks for is
   // gone (src/screens/load-edit-chunk.ts).
+  // A push (RSVA-647, server notify/push.ts) is shown as it came: a later one about the same issue (its tag) takes the
+  // earlier one's place. A click opens its path in a window of the app already open (main.tsx moves it there), or a new one.
   return `const V=${JSON.stringify(version)},F=${JSON.stringify(files.filter((f) => f !== "/index.html"))},P=${JSON.stringify(SERVER_PATHS)};
 self.addEventListener("install",e=>e.waitUntil(caches.open(V).then(c=>c.addAll(["/",...F])).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==V).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{const r=e.request;if(r.method!=="GET")return;const u=new URL(r.url);if(u.origin!==location.origin)return;
 if(r.mode==="navigate"){if(P.includes(u.pathname.split("/")[1]))return;e.respondWith(caches.match("/",{cacheName:V}).then(m=>m||fetch(r)));return}
 if(u.pathname.startsWith("/assets/"))e.respondWith(caches.match(r,{cacheName:V}).then(m=>m||fetch(r).then(res=>{if(res.ok){const c=res.clone();caches.open(V).then(x=>x.put(r,c))}return res})))});
+self.addEventListener("push",e=>{let d={};try{d=e.data.json()}catch{}e.waitUntil(self.registration.showNotification(d.title||"recursiva",{body:d.body||"",icon:"/icon-192.png",data:{url:d.url||"/"},...(d.tag?{tag:d.tag,renotify:true}:{})}))});
+self.addEventListener("notificationclick",e=>{e.notification.close();const u=new URL(e.notification.data&&e.notification.data.url||"/",location.origin),p=u.pathname+u.search+u.hash;
+e.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(w=>{const c=w.find(x=>new URL(x.url).origin===location.origin);if(!c)return self.clients.openWindow(p);c.postMessage({type:"rsva:open",path:p});return c.focus()}))});
 `;
 }
 

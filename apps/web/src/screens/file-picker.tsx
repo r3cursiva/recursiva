@@ -3,7 +3,10 @@
 import { useRef } from "react";
 
 /** `field` goes anywhere in the tree; `pick` opens the dialog. */
-export function useFilePicker(onFiles: (files: File[]) => void, { multiple = true, accept }: { multiple?: boolean; accept?: string } = {}) {
+export function useFilePicker(
+  onFiles: (files: File[]) => void,
+  { multiple = true, accept }: { multiple?: boolean; accept?: string } = {},
+) {
   const input = useRef<HTMLInputElement>(null);
   return {
     pick: () => input.current?.click(),

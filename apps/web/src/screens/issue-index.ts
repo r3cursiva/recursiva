@@ -6,5 +6,9 @@ import { store } from "../store.ts";
 
 export function liveIssueIndex(): SearchDoc<Issue>[] {
   const all = [...store.issues.values()].filter(isLiveIssue).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
-  return buildIndex(all, (i) => store.issueKey(i), (i) => i.title);
+  return buildIndex(
+    all,
+    (i) => store.issueKey(i),
+    (i) => i.title,
+  );
 }

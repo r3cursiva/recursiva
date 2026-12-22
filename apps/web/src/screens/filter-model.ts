@@ -2,13 +2,53 @@
 import type { Filter, QueryContext } from "@rsva/query";
 import { priorityName } from "@rsva/schema/models";
 
-export type ListKey = "project" | "state" | "stateGroup" | "priority" | "assignee" | "label" | "createdBy" | "delegate" | "parent" | "is" | "has";
+export type ListKey =
+  | "project"
+  | "state"
+  | "stateGroup"
+  | "priority"
+  | "assignee"
+  | "label"
+  | "createdBy"
+  | "delegate"
+  | "parent"
+  | "is"
+  | "has";
 export type DateKey = "startDate" | "dueDate" | "createdAt" | "updatedAt" | "completedAt";
 export type FilterKey = ListKey | DateKey;
 
 /** Menu order, as in Plane's filter list. */
-const MENU_KEYS: readonly FilterKey[] = ["project", "priority", "state", "stateGroup", "assignee", "createdBy", "delegate", "label", "parent", "is", "has", "startDate", "dueDate", "createdAt", "updatedAt", "completedAt"];
-const LIST_KEYS = new Set<FilterKey>(["project", "state", "stateGroup", "priority", "assignee", "label", "createdBy", "delegate", "parent", "is", "has"]);
+const MENU_KEYS: readonly FilterKey[] = [
+  "project",
+  "priority",
+  "state",
+  "stateGroup",
+  "assignee",
+  "createdBy",
+  "delegate",
+  "label",
+  "parent",
+  "is",
+  "has",
+  "startDate",
+  "dueDate",
+  "createdAt",
+  "updatedAt",
+  "completedAt",
+];
+const LIST_KEYS = new Set<FilterKey>([
+  "project",
+  "state",
+  "stateGroup",
+  "priority",
+  "assignee",
+  "label",
+  "createdBy",
+  "delegate",
+  "parent",
+  "is",
+  "has",
+]);
 const isListKey = (k: FilterKey): k is ListKey => LIST_KEYS.has(k);
 
 /** Date presets each date filter offers in the menu; anything else is typed as a query (due:2026-10-01..2026-10-31). */

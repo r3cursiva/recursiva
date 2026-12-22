@@ -46,7 +46,9 @@ export class Undo {
     if (!change) return null;
     const now = current(change.id) as Record<string, unknown> | undefined;
     const patch: Record<string, unknown> = {};
-    if (now) for (const [k, v] of Object.entries(change.before)) if (still(k, now[k], (change.after as Record<string, unknown>)[k])) patch[k] = v;
+    if (now)
+      for (const [k, v] of Object.entries(change.before))
+        if (still(k, now[k], (change.after as Record<string, unknown>)[k])) patch[k] = v;
     return { change, patch: patch as IssueUpdate };
   }
 }

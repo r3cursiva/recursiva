@@ -34,7 +34,15 @@ export function useSteadyIssue(open: Issue | null): { issue: Issue | null; walke
   const swap = () => setPane({ issue: open, walked: !!pane.issue && !!open });
   const behind = open?.id !== pane.issue?.id;
   // Nothing to keep beside a closed pane or another project, and a picker's key acts on the open issue.
-  if (behind && (!pane.issue || !open || open.projectId !== pane.issue.projectId || listView.picker || store.feed(open.id).status !== "loading")) swap();
+  if (
+    behind &&
+    (!pane.issue ||
+      !open ||
+      open.projectId !== pane.issue.projectId ||
+      listView.picker ||
+      store.feed(open.id).status !== "loading")
+  )
+    swap();
   useEffect(() => {
     if (!behind) return;
     const t = setTimeout(swap, HOLD_MS);

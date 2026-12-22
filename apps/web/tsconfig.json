@@ -5,7 +5,10 @@
     "moduleResolution": "bundler",
     "lib": ["es2023", "dom", "dom.iterable"],
     "jsx": "react-jsx",
-    "types": ["vite/client"]
+    // bun:test for the tests, without Bun's globals: those would replace the DOM's event types. Node's types (node:fs
+    // in the tests) come with vite's.
+    "types": ["vite/client", "vite", "bun-types/test"]
   },
-  "include": ["src", "vite.config.ts", "build"]
+  // The Vite config and its plugins run on Bun, not in the browser: tsconfig.node.json, with Bun's globals.
+  "include": ["src"]
 }

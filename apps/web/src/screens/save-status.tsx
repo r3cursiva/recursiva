@@ -72,10 +72,19 @@ class SettingsSave {
 const settingsSave = new SettingsSave();
 
 /** A REST save from a settings page: in the header's status, and a refusal's reason in a toast. */
-export const saving = (p: Promise<unknown>) => void settingsSave.track(p).catch((e: unknown) => notice.show(errorText(e)));
+export const saving = (p: Promise<unknown>) =>
+  void settingsSave.track(p).catch((e: unknown) => notice.show(errorText(e)));
 
 /** The header's status: the page's note until a change, then how that change went. */
-export const SaveStatus = observer(function SaveStatus({ page, note, className }: { page: string; note?: string; className?: string }) {
+export const SaveStatus = observer(function SaveStatus({
+  page,
+  note,
+  className,
+}: {
+  page: string;
+  note?: string;
+  className?: string;
+}) {
   useEffect(() => {
     settingsSave.reset();
     const queue = reaction(
@@ -108,7 +117,7 @@ export const SaveStatus = observer(function SaveStatus({ page, note, className }
       className={cn(
         "inline-flex items-center gap-1.5 truncate font-mono text-meta",
         phase === "saved" ? "text-success" : phase === "failed" ? "text-signal-text" : "text-ink-3",
-        phase === "saved" && "animate-in fade-in-0 slide-in-from-bottom-0.5 duration-200",
+        phase === "saved" && "slide-in-from-bottom-0.5 animate-in duration-200 fade-in-0",
         className,
       )}
     >

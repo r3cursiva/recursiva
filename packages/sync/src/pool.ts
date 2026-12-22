@@ -3,7 +3,30 @@
 // Rows are shallow observables (each field is its own atom, values are kept by reference), so a component that reads
 // issue.title re-renders only when that title changes. Derived lists are MobX computeds cached per key: a read is a
 // cache hit until a field the list depends on changes.
-import { isLinkKind, isLiveIssue, isOpenIssue, issueKey, movedKeysOf, parseIssueKey, projectsByKey, type Attachment, type Comment, type Cycle, type Equal, type GithubLink, type Issue, type IssueModelName, type IssueModels, type Label, type ModelName, type Models, type Project, type Reaction, type WorkflowState, type WorkspaceInfo } from "@rsva/schema/models";
+import {
+  isLinkKind,
+  isLiveIssue,
+  isOpenIssue,
+  issueKey,
+  movedKeysOf,
+  parseIssueKey,
+  projectsByKey,
+  type Attachment,
+  type Comment,
+  type Cycle,
+  type Equal,
+  type GithubLink,
+  type Issue,
+  type IssueModelName,
+  type IssueModels,
+  type Label,
+  type ModelName,
+  type Models,
+  type Project,
+  type Reaction,
+  type WorkflowState,
+  type WorkspaceInfo,
+} from "@rsva/schema/models";
 import { computed, observable, type IComputedValue, type ObservableMap, type ObservableSet } from "mobx";
 import { groupBy } from "@rsva/schema/util";
 
@@ -19,7 +42,16 @@ export type IssueShelf = "live" | "archived" | "deleted";
 type Maps = { [M in AnyModel]: ObservableMap<string, All[M]> };
 
 /** Snapshot models: replaced by a new snapshot and written to IndexedDB. */
-export const MODELS = ["User", "Project", "WorkflowState", "Label", "Cycle", "Issue", "Attachment", "Decision"] as const satisfies readonly ModelName[];
+export const MODELS = [
+  "User",
+  "Project",
+  "WorkflowState",
+  "Label",
+  "Cycle",
+  "Issue",
+  "Attachment",
+  "Decision",
+] as const satisfies readonly ModelName[];
 true satisfies Equal<(typeof MODELS)[number], ModelName>;
 
 /**
@@ -58,7 +90,8 @@ const byPosition = (a: { position: number }, b: { position: number }) => a.posit
 /** Creation order; UUIDv7 ids break ties the same way. */
 const byCreated = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) =>
   a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1;
-const bySortOrder = (a: Issue, b: Issue) => (a.sortOrder < b.sortOrder ? -1 : a.sortOrder > b.sortOrder ? 1 : a.id < b.id ? -1 : 1);
+const bySortOrder = (a: Issue, b: Issue) =>
+  a.sortOrder < b.sortOrder ? -1 : a.sortOrder > b.sortOrder ? 1 : a.id < b.id ? -1 : 1;
 
 /** Both ends of an issue's relations, live issues only. */
 export interface IssueRelations {
@@ -132,7 +165,8 @@ export class Pool {
    */
   clear(): void {
     for (const m of MODELS) this.maps[m].clear();
-    for (const [k, b] of this.buckets) if (!k.startsWith("Comment:") && !k.startsWith("Reaction:") && !k.startsWith("GithubLink:")) b.clear();
+    for (const [k, b] of this.buckets)
+      if (!k.startsWith("Comment:") && !k.startsWith("Reaction:") && !k.startsWith("GithubLink:")) b.clear();
   }
 
   /** Columnar rows → pool. Call inside an action. */
@@ -150,7 +184,10 @@ export class Pool {
    * optimistic values are swapped for server ones, so the stored copy is exactly the server state at lastSyncId.
    * `extra`: server rows that are not in the pool (removed here, the removal not confirmed yet).
    */
-  toBatches(view: (m: ModelName, row: Row) => Row | null, extra?: (m: ModelName) => Row[]): { m: ModelName; c: string[]; r: unknown[][] }[] {
+  toBatches(
+    view: (m: ModelName, row: Row) => Row | null,
+    extra?: (m: ModelName) => Row[],
+  ): { m: ModelName; c: string[]; r: unknown[][] }[] {
     const out = [];
     for (const m of MODELS) {
       const rows = [...(this.maps[m].values() as Iterable<Row>), ...(extra?.(m) ?? [])];
@@ -192,12 +229,16 @@ export class Pool {
 
   projectList(): Project[] {
     return this.memo("projects", () =>
-      [...this.maps.Project.values()].filter((p) => !p.archivedAt).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
+      [...this.maps.Project.values()]
+        .filter((p) => !p.archivedAt)
+        .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
     );
   }
 
   archivedProjects(): Project[] {
-    return this.memo("archived", () => [...this.maps.Project.values()].filter((p) => p.archivedAt).sort((a, b) => (a.key < b.key ? -1 : 1)));
+    return this.memo("archived", () =>
+      [...this.maps.Project.values()].filter((p) => p.archivedAt).sort((a, b) => (a.key < b.key ? -1 : 1)),
+    );
   }
 
   /** By key, or by a key the project had before a rename (old links); a current key always wins. */
@@ -210,7 +251,9 @@ export class Pool {
   }
 
   labelsOf(projectId: string): Label[] {
-    return this.memo(`l:${projectId}`, () => [...this.rows("Label", projectId), ...this.rows("Label", null)].sort(byPosition));
+    return this.memo(`l:${projectId}`, () =>
+      [...this.rows("Label", projectId), ...this.rows("Label", null)].sort(byPosition),
+    );
   }
 
   /** A project's cycles by number, completed ones too (PLNR-63); screens order them with sortedCycles (packages/query). */
@@ -233,7 +276,8 @@ export class Pool {
   }
 
   issuesOf(projectId: string, shelf: IssueShelf = "live"): Issue[] {
-    if (shelf === "live") return this.memo(`i:${projectId}`, () => this.rows("Issue", projectId).filter(isLiveIssue).sort(bySortOrder));
+    if (shelf === "live")
+      return this.memo(`i:${projectId}`, () => this.rows("Issue", projectId).filter(isLiveIssue).sort(bySortOrder));
     // The project's archive and trash: most recently put there first.
     const field = shelf === "archived" ? "archivedAt" : "deletedAt";
     return this.memo(`${shelf}:${projectId}`, () =>
@@ -359,7 +403,12 @@ export class Pool {
 
   /** It is open and an open issue waits on it. */
   isBlocking(issue: Issue): boolean {
-    return this.isActive(issue) && !!this.reverseRelations().get(issue.id)?.blocks.some((b) => this.isActive(b));
+    return (
+      this.isActive(issue) &&
+      !!this.reverseRelations()
+        .get(issue.id)
+        ?.blocks.some((b) => this.isActive(b))
+    );
   }
 
   /** A link, a pull request or a commit is attached to it; files do not count. One set for the pool, not a lookup per row. */
@@ -385,7 +434,8 @@ export class Pool {
     if (!k) return undefined;
     const p = this.projectByKey(k.projectKey);
     // Archived issues stay reachable by key; numbers are only read here, so titles and states don't invalidate it.
-    const own = p && this.memo(`n:${p.id}`, () => new Map(this.rows("Issue", p.id).map((i) => [i.number, i]))).get(k.number);
+    const own =
+      p && this.memo(`n:${p.id}`, () => new Map(this.rows("Issue", p.id).map((i) => [i.number, i]))).get(k.number);
     if (own) return own;
     const moved = this.memo("moved", () => {
       const m = new Map<string, Issue>();

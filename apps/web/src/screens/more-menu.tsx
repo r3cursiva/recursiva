@@ -1,7 +1,13 @@
 // The phone's More tab: what the sidebar holds on a wider screen. The workspaces and their menu, the views,
 // the theme, the account and the connection.
 import { BookmarksIcon } from "@phosphor-icons/react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@rsva/ui/components/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@rsva/ui/components/dropdown-menu";
 import { observer } from "mobx-react-lite";
 import { useState } from "react";
 import { paths, router } from "../router.ts";

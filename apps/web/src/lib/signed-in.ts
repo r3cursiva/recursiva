@@ -20,4 +20,5 @@ export function sessionEnded(): void {
 export const passkeysSupported = (): boolean => typeof PublicKeyCredential !== "undefined" && !!navigator.credentials;
 
 /** The person closed the passkey dialog or another request replaced it: nothing to report. */
-export const dismissed = (e: unknown): boolean => e instanceof DOMException && (e.name === "AbortError" || e.name === "NotAllowedError");
+export const dismissed = (e: unknown): boolean =>
+  e instanceof DOMException && (e.name === "AbortError" || e.name === "NotAllowedError");

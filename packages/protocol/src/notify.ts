@@ -1,4 +1,4 @@
-// Notifications by email and Telegram (PLNR-198): which events reach a person where. The inbox gets everything (inbox.ts);
+// Notifications by email, Telegram and push (PLNR-198, RSVA-647): which events reach a person where. The inbox gets everything (inbox.ts);
 // these rules decide the other channels. One table for the server, which sends, and the settings page, which edits it.
 //
 // A person's settings keep only the cells they changed from the defaults: a default that improves later reaches everyone
@@ -12,7 +12,7 @@ import type { InboxKind } from "./inbox.ts";
 
 /** How an event reaches a channel: at once, in the morning digest (PLNR-201), or not at all. */
 export type Delivery = "now" | "digest" | "off";
-export type Channel = "email" | "telegram";
+export type Channel = "email" | "telegram" | "push";
 
 export type NotifyEvent = "plan" | "review" | "mention" | "assigned" | "reply" | "comment" | "state" | "due" | "cycle";
 
@@ -26,6 +26,8 @@ export interface NotifyRow {
   inbox?: false;
   email: Delivery;
   telegram: Delivery;
+  /** Push to the person's devices (RSVA-647): Instantly or Off, as Telegram, and the same defaults. */
+  push: Delivery;
 }
 
 /** The rows of "What reaches you where", by group, with their defaults (NotifRules artboard). */
@@ -33,30 +35,82 @@ export const NOTIFY_GROUPS: readonly { name: string; rows: readonly NotifyRow[] 
   {
     name: "Waiting on you",
     rows: [
-      { id: "plan", label: "Agent asks for a review", hint: "An agent moved your issue into review", personal: true, email: "now", telegram: "now" },
-      { id: "review", label: "Review requested", hint: "Someone hands work back to you", personal: true, email: "now", telegram: "now" },
+      {
+        id: "plan",
+        label: "Agent asks for a review",
+        hint: "An agent moved your issue into review",
+        personal: true,
+        email: "now",
+        telegram: "now",
+        push: "now",
+      },
+      {
+        id: "review",
+        label: "Review requested",
+        hint: "Someone hands work back to you",
+        personal: true,
+        email: "now",
+        telegram: "now",
+        push: "now",
+      },
     ],
   },
   {
     name: "About you",
     rows: [
-      { id: "mention", label: "Mentioned", hint: "@you in a comment or description", personal: true, email: "now", telegram: "now" },
-      { id: "assigned", label: "Assigned to you", personal: true, email: "now", telegram: "off" },
-      { id: "reply", label: "Reply to your comment", personal: true, email: "digest", telegram: "now" },
+      {
+        id: "mention",
+        label: "Mentioned",
+        hint: "@you in a comment or description",
+        personal: true,
+        email: "now",
+        telegram: "now",
+        push: "now",
+      },
+      { id: "assigned", label: "Assigned to you", personal: true, email: "now", telegram: "off", push: "off" },
+      { id: "reply", label: "Reply to your comment", personal: true, email: "digest", telegram: "now", push: "now" },
     ],
   },
   {
     name: "Issues you follow",
     rows: [
-      { id: "comment", label: "New comment", personal: false, email: "digest", telegram: "off" },
-      { id: "state", label: "State changed", hint: "In review, approved, done, canceled", personal: false, email: "off", telegram: "off" },
+      { id: "comment", label: "New comment", personal: false, email: "digest", telegram: "off", push: "off" },
+      {
+        id: "state",
+        label: "State changed",
+        hint: "In review, approved, done, canceled",
+        personal: false,
+        email: "off",
+        telegram: "off",
+        push: "off",
+      },
       // Telegram off: the artboard's Digest, which Telegram does not have (account-notifications.tsx draws it as Off).
-      { id: "due", label: "Due today", hint: "Your open issues, at your digest time", personal: false, inbox: false, email: "digest", telegram: "off" },
+      {
+        id: "due",
+        label: "Due today",
+        hint: "Your open issues, at your digest time",
+        personal: false,
+        inbox: false,
+        email: "digest",
+        telegram: "off",
+        push: "off",
+      },
     ],
   },
   {
     name: "Cycles",
-    rows: [{ id: "cycle", label: "Cycle starts or ends", hint: "Cycles you lead, on their first and last day", personal: false, inbox: false, email: "now", telegram: "off" }],
+    rows: [
+      {
+        id: "cycle",
+        label: "Cycle starts or ends",
+        hint: "Cycles you lead, on their first and last day",
+        personal: false,
+        inbox: false,
+        email: "now",
+        telegram: "off",
+        push: "off",
+      },
+    ],
   },
 ];
 
@@ -141,7 +195,11 @@ const WAITING = new Set<NotifyEvent>(["plan", "review", "mention"]);
 
 /** The presets under the matrix ("Start from"): every cell of a channel at once. */
 export const NOTIFY_PRESETS = [
-  { id: "waiting", label: "Only what waits on me", pick: (r: NotifyRow): Delivery => (WAITING.has(r.id) ? "now" : "digest") },
+  {
+    id: "waiting",
+    label: "Only what waits on me",
+    pick: (r: NotifyRow): Delivery => (WAITING.has(r.id) ? "now" : "digest"),
+  },
   { id: "everything", label: "Everything instantly", pick: (): Delivery => "now" },
   { id: "digest", label: "Digest only", pick: (): Delivery => "digest" },
 ] as const;
@@ -169,9 +227,22 @@ export const WEEKDAYS: readonly string[] = ["Sun", "Mon", "Tue", "Wed", "Thu", "
 
 /** A moment on the person's wall clock: their date, "HH:MM" and weekday (as getDay counts). */
 export function wallClock(at: Date, timeZone: string): { date: string; time: string; weekday: number } {
-  const f = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" });
+  const f = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    weekday: "short",
+  });
   const p = Object.fromEntries(f.formatToParts(at).map((x) => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}`, weekday: WEEKDAYS.indexOf(p.weekday!) };
+  return {
+    date: `${p.year}-${p.month}-${p.day}`,
+    time: `${p.hour}:${p.minute}`,
+    weekday: WEEKDAYS.indexOf(p.weekday!),
+  };
 }
 
 /** "20:30", or "Thu 09:15" on another day than `now`, on the person's wall clock: when a /mute ends (RSVA-255). */
@@ -182,7 +253,9 @@ export function untilClock(at: Date, now: Date, timeZone: string | null): string
 
 /** The zone's offset from UTC at that moment, in minutes ("GMT+02:00" → 120). */
 function offset(at: Date, timeZone: string): number {
-  const name = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(at).find((p) => p.type === "timeZoneName")!.value;
+  const name = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" })
+    .formatToParts(at)
+    .find((p) => p.type === "timeZoneName")!.value;
   const m = /([+-])(\d{2}):?(\d{2})?/.exec(name);
   return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0;
 }
@@ -231,7 +304,11 @@ export const TELEGRAM_COMMANDS: readonly { command: string; args: string; descri
   { command: "my", args: "", description: "Your My work, five at a time" },
   { command: "inbox", args: "", description: "Unread, with buttons to mark read" },
   { command: "find", args: "query", description: "Search issues, e.g. #INFRA @me !urgent" },
-  { command: "triage", args: "#project", description: "Proposed issues one card at a time: open to approve, or cancel" },
+  {
+    command: "triage",
+    args: "#project",
+    description: "Proposed issues one card at a time: open to approve, or cancel",
+  },
   { command: "new", args: "Title", description: "New issue in your last project; a photo becomes an attachment" },
   { command: "mute", args: "2h", description: "Pause everything but urgent" },
   { command: "help", args: "", description: "All commands" },
@@ -264,7 +341,16 @@ export interface TelegramView {
    * `actions`: the chat's buttons, commands and replies act for the person; off, it gets notifications only (RSVA-496).
    * `mutedUntil`: while a /mute runs, when it ends; null once it has run out (RSVA-255).
    */
-  chat: { username: string | null; name: string; linkedAt: string; error: string | null; errorAt: string | null; fallbacks: number; actions: boolean; mutedUntil: string | null } | null;
+  chat: {
+    username: string | null;
+    name: string;
+    linkedAt: string;
+    error: string | null;
+    errorAt: string | null;
+    fallbacks: number;
+    actions: boolean;
+    mutedUntil: string | null;
+  } | null;
   groups: TelegramGroupView[];
 }
 
@@ -298,8 +384,32 @@ export interface NotifySettingsView {
   prefs: NotifyPrefs;
   workspaces: { id: string; slug: string; name: string; color: TileColor | null; role: string }[];
   telegram: TelegramView;
+  push: PushView;
   /** Where replies to notification emails go (PLNR-211), as in `infra-112.<token>@<domain>`; null when the server takes none. */
   replyDomain: string | null;
+}
+
+/** A device that takes push (RSVA-647): a browser's subscription, named after the browser and system that made it. */
+export interface PushDevice {
+  id: string;
+  name: string;
+  /** The push service's address of the subscription: the page finds its own device by it. */
+  endpoint: string;
+  createdAt: string;
+  /** The last push its service took. */
+  sentAt: string | null;
+}
+
+/** Push as the person sees it: the server's VAPID key to subscribe with (null: the server sends no push) and their devices. */
+export interface PushView {
+  key: string | null;
+  devices: PushDevice[];
+}
+
+/** POST /auth/push: a browser's subscription, as PushSubscription.toJSON() gives it. */
+export interface PushSubscribe {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
 }
 
 /** Whether Telegram gets anything: a linked chat that has not failed. */
@@ -310,7 +420,17 @@ export const telegramDelivering = (t: TelegramView): boolean => !!t.chat && !t.c
  * Off, so "The same as email" takes only email's Instantly cells.
  */
 export const TELEGRAM_STARTS = [
-  { id: "waiting", label: "Only what waits on me", hint: "Plans, reviews and mentions", pick: (r: NotifyRow): Delivery => (WAITING.has(r.id) ? "now" : "off") },
-  { id: "email", label: "The same as email", hint: "Whatever is set to Instantly for email", pick: (r: NotifyRow, p: NotifyPrefs): Delivery => (delivery(p, r.id, "email") === "now" ? "now" : "off") },
+  {
+    id: "waiting",
+    label: "Only what waits on me",
+    hint: "Plans, reviews and mentions",
+    pick: (r: NotifyRow): Delivery => (WAITING.has(r.id) ? "now" : "off"),
+  },
+  {
+    id: "email",
+    label: "The same as email",
+    hint: "Whatever is set to Instantly for email",
+    pick: (r: NotifyRow, p: NotifyPrefs): Delivery => (delivery(p, r.id, "email") === "now" ? "now" : "off"),
+  },
   { id: "everything", label: "Everything instantly", hint: "Every event on the list", pick: (): Delivery => "now" },
 ] as const;

@@ -51,14 +51,23 @@ export interface NewToken {
 }
 
 /** Who set a custom token's grants: the person making it. A change records its author whatever the scope (setTokenGrants). */
-const granted = (scope: Scope, by: string | null) => (scope === "custom" ? { grantedById: by, grantedAt: new Date().toISOString() } : { grantedById: null, grantedAt: null });
+const granted = (scope: Scope, by: string | null) =>
+  scope === "custom"
+    ? { grantedById: by, grantedAt: new Date().toISOString() }
+    : { grantedById: null, grantedAt: null };
 
 /** Creates a token; the secret is returned once and never stored. */
 export async function createToken(t: NewToken): Promise<{ id: string; secret: string }> {
   const secret = TOKEN_PREFIX + randomSecret();
   const [row] = await db
     .insert(apiToken)
-    .values({ ...t, grants: t.scope === "custom" ? (t.grants ?? []) : [], ...granted(t.scope, t.createdById), expiresAt: t.expiresAt?.toISOString() ?? null, hash: sha256(secret) })
+    .values({
+      ...t,
+      grants: t.scope === "custom" ? (t.grants ?? []) : [],
+      ...granted(t.scope, t.createdById),
+      expiresAt: t.expiresAt?.toISOString() ?? null,
+      hash: sha256(secret),
+    })
     .returning({ id: apiToken.id });
   return { id: row!.id, secret };
 }
@@ -67,14 +76,29 @@ export async function createToken(t: NewToken): Promise<{ id: string; secret: st
  * Sets a live token's scope and grants; false if there is no such token in the workspace. The cached lookup goes at once,
  * so the next request holds the new grants; the caller closes the token's sockets, which reconnect with them.
  */
-export async function setTokenGrants(workspaceId: string, id: string, scope: Scope, grants: Grant[], by: string): Promise<boolean> {
+export async function setTokenGrants(
+  workspaceId: string,
+  id: string,
+  scope: Scope,
+  grants: Grant[],
+  by: string,
+): Promise<boolean> {
   // Who changed it and when, for every scope: an email change undone revokes what was widened since, read to write too.
   // Only a custom token's grants read the granter's role (tokenGrants), so recording it on the others gives nothing.
-  return changeLive(workspaceId, id, { scope, grants: scope === "custom" ? grants : [], grantedById: by, grantedAt: new Date().toISOString() });
+  return changeLive(workspaceId, id, {
+    scope,
+    grants: scope === "custom" ? grants : [],
+    grantedById: by,
+    grantedAt: new Date().toISOString(),
+  });
 }
 
 /** Changes a live token of the workspace and drops its cached lookup; false if there is no such token. */
-async function changeLive(workspaceId: string, id: string, set: Partial<typeof apiToken.$inferInsert>): Promise<boolean> {
+async function changeLive(
+  workspaceId: string,
+  id: string,
+  set: Partial<typeof apiToken.$inferInsert>,
+): Promise<boolean> {
   const rows = await db
     .update(apiToken)
     .set(set)
@@ -159,7 +183,10 @@ export async function revokeTokensSince(tx: Tx, userId: string, since: string): 
     .set({ revokedAt: new Date().toISOString() })
     .where(
       and(
-        or(and(or(eq(apiToken.userId, userId), eq(apiToken.createdById, userId)), gte(apiToken.createdAt, since)), and(eq(apiToken.grantedById, userId), gte(apiToken.grantedAt, since))),
+        or(
+          and(or(eq(apiToken.userId, userId), eq(apiToken.createdById, userId)), gte(apiToken.createdAt, since)),
+          and(eq(apiToken.grantedById, userId), gte(apiToken.grantedAt, since)),
+        ),
         isNull(apiToken.revokedAt),
       ),
     )
@@ -198,9 +225,18 @@ export async function listTokens(workspaceId: string, rights: readonly string[],
     })
     .from(apiToken)
     .innerJoin(user, eq(user.id, apiToken.userId))
-    .leftJoin(holderMember, and(eq(holderMember.userId, apiToken.userId), eq(holderMember.workspaceId, apiToken.workspaceId)))
+    .leftJoin(
+      holderMember,
+      and(eq(holderMember.userId, apiToken.userId), eq(holderMember.workspaceId, apiToken.workspaceId)),
+    )
     .leftJoin(granter, eq(granter.id, apiToken.grantedById))
-    .where(and(eq(apiToken.workspaceId, workspaceId), isNull(apiToken.revokedAt), userId ? eq(apiToken.userId, userId) : undefined))
+    .where(
+      and(
+        eq(apiToken.workspaceId, workspaceId),
+        isNull(apiToken.revokedAt),
+        userId ? eq(apiToken.userId, userId) : undefined,
+      ),
+    )
     .orderBy(desc(apiToken.createdAt));
   return rows.map(({ role, ...t }) => ({ ...t, held: isRole(role) ? [...tokenGrants(t.grants, role, rights)] : [] }));
 }

@@ -1,5 +1,4 @@
-// pnpm check:copies: fails on a copy of a shared pattern outside its home (copies.ts), with file:line and what to use.
-import { execFileSync } from "node:child_process";
+// bun run check:copies: fails on a copy of a shared pattern outside its home (copies.ts), with file:line and what to use.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ALLOWED } from "./allowed.ts";
@@ -11,7 +10,13 @@ const ROOT = join(import.meta.dirname, "../../..");
 const SOURCES = ["*.ts", "*.tsx", "*.js", "*.mjs", "*.cjs"];
 const SKIP = ["tools/copies/"];
 
-const paths = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...SOURCES], { cwd: ROOT, encoding: "utf8" })
+const listed = Bun.spawnSync(
+  ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...SOURCES],
+  { cwd: ROOT, stderr: "inherit" },
+);
+if (!listed.success) throw new Error(`git ls-files exited with ${listed.exitCode}`);
+const paths = listed.stdout
+  .toString()
   .split("\0")
   .filter((p) => p && !SKIP.some((s) => p.startsWith(s)));
 
@@ -33,7 +38,9 @@ const lines = report(copies, stale, ALLOWED);
 const took = `${Math.round(performance.now() - started)} ms`;
 if (lines.length) {
   console.error(lines.join("\n"));
-  console.error(`check:copies: ${copies.length} copies, ${stale.length} stale allowances in ${paths.length} files (${took})`);
+  console.error(
+    `check:copies: ${copies.length} copies, ${stale.length} stale allowances in ${paths.length} files (${took})`,
+  );
   process.exitCode = 1;
 } else {
   console.log(`check:copies: no copies of ${all.length} patterns in ${paths.length} files (${took})`);

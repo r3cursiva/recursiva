@@ -113,7 +113,12 @@ export function watch(page: Page): NewVersion {
   // A worker in control of this load, or one registered before it (a hard reload leaves the page without one), makes a
   // takeover a newer version; a hard reload that already fetched it costs one needless reload, at a quiet moment. With
   // neither this is a first visit, and the first worker to take over is this very version.
-  const known = sw.controller ? Promise.resolve(true) : sw.getRegistration().then((r) => !!r?.active, () => false);
+  const known = sw.controller
+    ? Promise.resolve(true)
+    : sw.getRegistration().then(
+        (r) => !!r?.active,
+        () => false,
+      );
   const registration = known.then(() => sw.register("/sw.js"));
   registration.catch(() => {}); // no worker: no new versions either, and nothing to report
   let firstTakeover = true;
@@ -173,7 +178,8 @@ export function watch(page: Page): NewVersion {
     });
   });
   const input = () => void (inputAt = Date.now());
-  for (const type of ["pointerdown", "keydown", "wheel"] as const) page.window.addEventListener(type, input, { capture: true, passive: true });
+  for (const type of ["pointerdown", "keydown", "wheel"] as const)
+    page.window.addEventListener(type, input, { capture: true, passive: true });
   doc.addEventListener("visibilitychange", () => {
     // Back after a real absence, not from a picker or a glance at another tab a moment after a click.
     if (doc.visibilityState === "visible" && Date.now() - inputAt >= IDLE_MS) shownAt = Date.now();

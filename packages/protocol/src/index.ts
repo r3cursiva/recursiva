@@ -26,6 +26,9 @@ import type {
 import type { InboxFrame, InboxRequestFrame, MarkFrame, MarksFrame } from "./inbox.ts";
 import type { ViewsFrame, ViewsRequestFrame, ViewWriteFrame } from "./views.ts";
 
+/** A function shaped like `fetch`: Bun's `typeof fetch` also carries `fetch.preconnect`, which a wrapper or a test double has no use for. */
+export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
 export * from "./account.ts";
 export * from "./api.ts";
 export * from "./cycles.ts";
@@ -156,7 +159,10 @@ export type ReactionCreate = { issueId: string; commentId?: string | null; emoji
 export type ListBase = Partial<Record<(typeof ISSUE_LISTS)[number], string[]>>;
 export const ISSUE_LISTS = ["assigneeIds", "labelIds", "blockedByIds", "relatedIds"] as const;
 // Every list a client may change: a new one merges like these or fails here.
-true satisfies Equal<(typeof ISSUE_LISTS)[number], { [K in keyof IssuePatch]-?: NonNullable<IssuePatch[K]> extends readonly unknown[] ? K : never }[keyof IssuePatch]>;
+true satisfies Equal<
+  (typeof ISSUE_LISTS)[number],
+  { [K in keyof IssuePatch]-?: NonNullable<IssuePatch[K]> extends readonly unknown[] ? K : never }[keyof IssuePatch]
+>;
 
 /**
  * Every op names its model and row and carries its fields in `set`, so the client's optimistic machinery treats them
@@ -230,7 +236,8 @@ export interface TxFrame {
   ops: Op[];
 }
 
-export type ClientFrame = SubFrame | TxFrame | PingFrame | InboxRequestFrame | MarkFrame | ViewsRequestFrame | ViewWriteFrame;
+export type ClientFrame =
+  SubFrame | TxFrame | PingFrame | InboxRequestFrame | MarkFrame | ViewsRequestFrame | ViewWriteFrame;
 
 export interface HelloFrame {
   t: "hello";
@@ -291,7 +298,17 @@ export interface CaughtUpFrame {
   t: "caught-up";
 }
 
-export type ServerFrame = HelloFrame | DeltaFrame | AckFrame | RejectFrame | ResyncFrame | CaughtUpFrame | PongFrame | InboxFrame | MarksFrame | ViewsFrame;
+export type ServerFrame =
+  | HelloFrame
+  | DeltaFrame
+  | AckFrame
+  | RejectFrame
+  | ResyncFrame
+  | CaughtUpFrame
+  | PongFrame
+  | InboxFrame
+  | MarksFrame
+  | ViewsFrame;
 
 const SERVER_FRAMES = new Set(["hello", "d", "ack", "rej", "resync", "caught-up", "pong", "inbox", "marks", "views"]);
 

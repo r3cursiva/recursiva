@@ -4,7 +4,16 @@
 // any network and asks only for what changed meanwhile. The rest of the viewer's sidebar comes along: their order of
 // projects (ADR 0020), their pins, the projects they hid (PLNR-292) and their groups of projects (RSVA-566). Theirs alone, each a whole list written at once,
 // and a start must draw the sidebar as they left it.
-import { NO_GROUPS, type ClientFrame, type PinRef, type SavedView, type SidebarGroups, type ViewFields, type ViewsFrame, type ViewWrite } from "@rsva/protocol";
+import {
+  NO_GROUPS,
+  type ClientFrame,
+  type PinRef,
+  type SavedView,
+  type SidebarGroups,
+  type ViewFields,
+  type ViewsFrame,
+  type ViewWrite,
+} from "@rsva/protocol";
 import { computed, makeObservable, observable, observableRef, runInAction } from "mobx";
 import type { ViewsStore } from "./store.ts";
 
@@ -71,14 +80,17 @@ export class Views implements ViewsStore {
       else if (w.op === "save") {
         const was = out.get(w.id);
         if (was) out.set(w.id, { ...was, ...w.set });
-        else if (isFull(w.set)) out.set(w.id, { id: w.id, ownerId: this.me(), createdAt: now, updatedAt: now, ...w.set });
+        else if (isFull(w.set))
+          out.set(w.id, { id: w.id, ownerId: this.me(), createdAt: now, updatedAt: now, ...w.set });
       }
     }
     return out;
   }
 
   private sorted(): SavedView[] {
-    return [...this.shown.values()].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+    return [...this.shown.values()].sort((a, b) =>
+      a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0,
+    );
   }
 
   get list(): SavedView[] {
@@ -94,7 +106,11 @@ export class Views implements ViewsStore {
   }
 
   /** A list as the viewer expects it to end up: the latest write of it still in flight, or the server's. */
-  private latest<O extends "order" | "pins" | "hidden" | "groups", T>(op: O, server: T, of: (w: Extract<ViewWrite, { op: O }>) => T): T {
+  private latest<O extends "order" | "pins" | "hidden" | "groups", T>(
+    op: O,
+    server: T,
+    of: (w: Extract<ViewWrite, { op: O }>) => T,
+  ): T {
     for (let k = this.outbox.length - 1; k >= 0; k--) {
       const w = this.outbox[k]!;
       if (w.op === op) return of(w as Extract<ViewWrite, { op: O }>);
@@ -190,7 +206,17 @@ export class Views implements ViewsStore {
   }
 
   persisted(): SavedViews | undefined {
-    return this.status === "ready" ? { v: [...this.server.values()], o: this.order, s: this.pinList, h: this.hiddenList, g: this.groupSet, at: this.at, w: this.outbox } : undefined;
+    return this.status === "ready"
+      ? {
+          v: [...this.server.values()],
+          o: this.order,
+          s: this.pinList,
+          h: this.hiddenList,
+          g: this.groupSet,
+          at: this.at,
+          w: this.outbox,
+        }
+      : undefined;
   }
 
   onViews(f: ViewsFrame): void {
@@ -233,4 +259,11 @@ export class Views implements ViewsStore {
 }
 
 const isFull = (set: Partial<ViewFields>): set is ViewFields =>
-  !!set.name && !!set.icon && set.query !== undefined && !!set.display && !!set.layout && set.shared !== undefined && set.tab !== undefined && set.position !== undefined;
+  !!set.name &&
+  !!set.icon &&
+  set.query !== undefined &&
+  !!set.display &&
+  !!set.layout &&
+  set.shared !== undefined &&
+  set.tab !== undefined &&
+  set.position !== undefined;

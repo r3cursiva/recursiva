@@ -7,15 +7,25 @@
 import { can, GRANTS, ROLES } from "@rsva/policy";
 import { defaultOffOps, deleteLabelOps, deleteStateOps, newProjectOps, uuidv7, type Op } from "@rsva/protocol";
 import { sortedStates } from "@rsva/query";
-import { STATE_GROUPS, TILE_COLORS, type Project, type ProjectCreate, type StateGroup, type TileColor, type WorkflowState } from "@rsva/schema/models";
+import {
+  STATE_GROUPS,
+  TILE_COLORS,
+  type Project,
+  type ProjectCreate,
+  type StateGroup,
+  type TileColor,
+  type WorkflowState,
+} from "@rsva/schema/models";
 import { LABEL_COLORS, labelTree, positionAt } from "@rsva/schema/settings";
 import { and, eq, sql as dsql } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
 import { labelIds, loadNames, NameError, stateId, type Names } from "./api-names.ts";
 import { createInProject, needChange, okTx, projectOf, workspaceOf, writeAll, writeTx } from "./api-tx.ts";
 import type { Access } from "./auth/access.ts";
 import { db, schema } from "./db.ts";
 import { readViews } from "./sync/views.ts";
+import type { Registrar } from "./http/app.ts";
+import type { Ctx } from "./http/route.ts";
+import { answer } from "./http/reply.ts";
 
 type Ws = { ws: string };
 type Named = Ws & { name: string };
@@ -51,15 +61,33 @@ const labelId = (n: Names, projectId: string, name: unknown) => labelIds(n, proj
 
 // ── What agents read ──────────────────────────────────────────────────────────────────────────────────────────
 
-const projectView = (p: Project) => ({ key: p.key, name: p.name, color: p.color, formerKeys: p.formerKeys, archivedAt: p.archivedAt, rollover: p.cycleRollover });
+const projectView = (p: Project) => ({
+  key: p.key,
+  name: p.name,
+  color: p.color,
+  formerKeys: p.formerKeys,
+  archivedAt: p.archivedAt,
+  rollover: p.cycleRollover,
+});
 
-const statesOf = (n: Names, projectId: string) => sortedStates([...n.states.values()].filter((s) => s.projectId === projectId));
+const statesOf = (n: Names, projectId: string) =>
+  sortedStates([...n.states.values()].filter((s) => s.projectId === projectId));
 
 /** The project's states in the app's order, with how many issues each holds, archived and deleted ones too: a state is deleted only once none is left. */
 async function statesView(n: Names, p: Project) {
-  const rows = await db.select({ id: issue.stateId, n: dsql<number>`count(*)::int` }).from(issue).where(eq(issue.projectId, p.id)).groupBy(issue.stateId);
+  const rows = await db
+    .select({ id: issue.stateId, n: dsql<number>`count(*)::int` })
+    .from(issue)
+    .where(eq(issue.projectId, p.id))
+    .groupBy(issue.stateId);
   const counts = new Map(rows.map((r) => [r.id, r.n]));
-  return statesOf(n, p.id).map((s) => ({ name: s.name, group: s.group, default: s.isDefault, onlyPeople: s.onlyPeople, issues: counts.get(s.id) ?? 0 }));
+  return statesOf(n, p.id).map((s) => ({
+    name: s.name,
+    group: s.group,
+    default: s.isDefault,
+    onlyPeople: s.onlyPeople,
+    issues: counts.get(s.id) ?? 0,
+  }));
 }
 
 /** The labels the project's issues can use, its own and the workspace's, as a tree, with how many issues carry each (any project, archived and deleted too). */
@@ -84,7 +112,13 @@ async function labelsView(n: Names, w: Access, p: Project) {
  * Where a state goes in `group`: before or after a state of that group, by name, else last in it. Halfway between its
  * new neighbours, as a drag in the app puts it (positionAt).
  */
-function statePosition(n: Names, projectId: string, group: StateGroup, b: Record<string, unknown>, self?: string): number {
+function statePosition(
+  n: Names,
+  projectId: string,
+  group: StateGroup,
+  b: Record<string, unknown>,
+  self?: string,
+): number {
   if (b.before !== undefined && b.after !== undefined) throw new NameError("before or after, not both");
   const others = statesOf(n, projectId).filter((s) => s.group === group && s.id !== self);
   const positions = others.map((s) => s.position);
@@ -96,18 +130,18 @@ function statePosition(n: Names, projectId: string, group: StateGroup, b: Record
 }
 
 /** The project of `?project=` and the state of the path. */
-async function stateOf(req: FastifyRequest<{ Params: Named } & InProject>) {
+async function stateOf(req: Ctx<{ Params: Named } & InProject>) {
   const found = await projectOf(req, req.query.project);
   return { ...found, s: found.n.states.get(stateId(found.n, found.p.id, req.params.name))! };
 }
 
 /** The project of `?project=` and the label of the path, one of those the project can use. */
-async function labelOf(req: FastifyRequest<{ Params: Named } & InProject>) {
+async function labelOf(req: Ctx<{ Params: Named } & InProject>) {
   const found = await projectOf(req, req.query.project);
   return { ...found, l: found.n.labels.get(labelId(found.n, found.p.id, req.params.name))! };
 }
 
-export function settingsRoutes(app: FastifyInstance): void {
+export function settingsRoutes(app: Registrar): void {
   // ── Workspace, members, views ──────────────────────────────────────────────────────────────────────────────
 
   // The workspace and who asks: the token's person, their role, the token's scope and what it may change now (`grants`),
@@ -115,16 +149,38 @@ export function settingsRoutes(app: FastifyInstance): void {
   app.get<{ Params: Ws }>("/api/v1/workspaces/:ws/workspace", async (req) => {
     const w = await workspaceOf(req);
     const [[ws], [me]] = await Promise.all([
-      db.select({ slug: workspace.slug, name: workspace.name, color: workspace.color, memberRights: workspace.memberRights }).from(workspace).where(eq(workspace.id, w.workspaceId)),
-      db.select({ email: user.email, name: user.name, kind: user.kind }).from(user).where(eq(user.id, req.actor!.userId)),
+      db
+        .select({
+          slug: workspace.slug,
+          name: workspace.name,
+          color: workspace.color,
+          memberRights: workspace.memberRights,
+        })
+        .from(workspace)
+        .where(eq(workspace.id, w.workspaceId)),
+      db
+        .select({ email: user.email, name: user.name, kind: user.kind })
+        .from(user)
+        .where(eq(user.id, req.actor!.userId)),
     ]);
-    return { ...ws!, me: { ...me!, role: w.role, scope: req.actor!.token?.scope ?? null, grants: GRANTS.filter((g) => can(w.viewer, g)) } };
+    return {
+      ...ws!,
+      me: {
+        ...me!,
+        role: w.role,
+        scope: req.actor!.token?.scope ?? null,
+        grants: GRANTS.filter((g) => can(w.viewer, g)),
+      },
+    };
   });
 
   app.patch<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/workspace", async (req) => {
     const w = await workspaceOf(req);
     const b = req.body ?? {};
-    const set = { ...(b.name !== undefined && { name: b.name }), ...(b.color !== undefined && { color: tileColor(b.color) }) };
+    const set = {
+      ...(b.name !== undefined && { name: b.name }),
+      ...(b.color !== undefined && { color: tileColor(b.color) }),
+    };
     needChange(set, "name, color");
     // Alone in its transaction: the pipeline locks the workspace row early (sync/settings.ts).
     return okTx(await writeTx(req, w, [{ op: "update", m: "Workspace", id: w.workspaceId, set } as Op]));
@@ -148,7 +204,16 @@ export function settingsRoutes(app: FastifyInstance): void {
     const w = await workspaceOf(req);
     const me = req.actor!.userId;
     const { v } = await readViews(w.workspaceId, me);
-    return v.filter((x) => x.layout !== "home").map((x) => ({ name: x.name, id: x.id, query: x.query, layout: x.layout, shared: x.shared, mine: x.ownerId === me }));
+    return v
+      .filter((x) => x.layout !== "home")
+      .map((x) => ({
+        name: x.name,
+        id: x.id,
+        query: x.query,
+        layout: x.layout,
+        shared: x.shared,
+        mine: x.ownerId === me,
+      }));
   });
 
   // ── Projects ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -168,14 +233,18 @@ export function settingsRoutes(app: FastifyInstance): void {
   });
 
   // A new project with the app's default workflow: {"key": "WEB", "name": "Website", "color": "teal"}.
-  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/projects", async (req, reply) => {
+  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/projects", async (req) => {
     const w = await workspaceOf(req);
     const b = req.body ?? {};
     if (typeof b.key !== "string" || typeof b.name !== "string") throw new NameError("key and name: text");
-    const set = { key: b.key.toUpperCase(), name: b.name, color: b.color === undefined ? null : tileColor(b.color) } satisfies ProjectCreate;
+    const set = {
+      key: b.key.toUpperCase(),
+      name: b.name,
+      color: b.color === undefined ? null : tileColor(b.color),
+    } satisfies ProjectCreate;
     const id = uuidv7();
     const r = await writeTx(req, w, newProjectOps(id, set, uuidv7));
-    return reply.code(201).send({ ok: true, key: set.key, id, lastSyncId: r.s });
+    return answer(201, { ok: true, key: set.key, id, lastSyncId: r.s });
   });
 
   // Name, key (the old one stays an alias: its links still lead here), color; `archived` true or false; `rollover` true or
@@ -206,13 +275,13 @@ export function settingsRoutes(app: FastifyInstance): void {
 
   // {"project": "PLNR", "name": "In Review", "group": "started", "after": "In Progress"}: last in its group unless
   // `before` or `after` names a state of that group.
-  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/states", async (req, reply) => {
+  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/states", async (req) => {
     const made = await createInProject(req, "WorkflowState", (n, p, b) => {
       const group = stateGroup(b.group);
       return { name: b.name, group, position: statePosition(n, p.id, group, b) };
     });
     // The name as stored: cleaned of what cannot be seen (cleanName).
-    return reply.code(201).send({ ok: true, name: made.row.name, lastSyncId: made.r.s });
+    return answer(201, { ok: true, name: made.row.name, lastSyncId: made.r.s });
   });
 
   // Name; group (last in it unless placed); `before` or `after` a state of its group; `default: true`. A default is
@@ -220,7 +289,8 @@ export function settingsRoutes(app: FastifyInstance): void {
   app.patch<{ Params: Named; Body: Body } & InProject>("/api/v1/workspaces/:ws/states/:name", async (req) => {
     const { w, n, p, s } = await stateOf(req);
     const b = req.body ?? {};
-    if (b.default !== undefined && b.default !== true) throw new NameError("default: true; a default is replaced by making another state the default");
+    if (b.default !== undefined && b.default !== true)
+      throw new NameError("default: true; a default is replaced by making another state the default");
     const group = b.group === undefined ? (s.group as StateGroup) : stateGroup(b.group);
     const moved = group !== s.group || b.before !== undefined || b.after !== undefined;
     const set: Partial<WorkflowState> = {
@@ -236,17 +306,23 @@ export function settingsRoutes(app: FastifyInstance): void {
 
   // Deletes a state, moving its issues (archived and deleted ones too) to `moveTo` first, which also becomes the default
   // if this one was: `DELETE …/states/Review?project=PLNR&moveTo=In%20Progress`. An empty state needs no `moveTo`.
-  app.delete<{ Params: Named; Querystring: { project?: string; moveTo?: string } }>("/api/v1/workspaces/:ws/states/:name", async (req) => {
-    const { w, n, p, s } = await stateOf(req);
-    const ids = (await db.select({ id: issue.id }).from(issue).where(eq(issue.stateId, s.id))).map((r) => r.id);
-    const moveTo = req.query.moveTo;
-    if (moveTo === undefined && (ids.length || s.isDefault)) throw new NameError(`moveTo: the state ${ids.length ? `its ${ids.length} issues go to` : "that becomes the default"}`);
-    // Without moveTo nothing moves, and the target is unused.
-    const target = moveTo === undefined ? s.id : stateId(n, p.id, moveTo);
-    if (moveTo !== undefined && target === s.id) throw new NameError("moveTo: another state");
-    const last = await writeAll(req, w, deleteStateOps(s, ids, target));
-    return { ok: true, moved: ids.length, lastSyncId: last };
-  });
+  app.delete<{ Params: Named; Querystring: { project?: string; moveTo?: string } }>(
+    "/api/v1/workspaces/:ws/states/:name",
+    async (req) => {
+      const { w, n, p, s } = await stateOf(req);
+      const ids = (await db.select({ id: issue.id }).from(issue).where(eq(issue.stateId, s.id))).map((r) => r.id);
+      const moveTo = req.query.moveTo;
+      if (moveTo === undefined && (ids.length || s.isDefault))
+        throw new NameError(
+          `moveTo: the state ${ids.length ? `its ${ids.length} issues go to` : "that becomes the default"}`,
+        );
+      // Without moveTo nothing moves, and the target is unused.
+      const target = moveTo === undefined ? s.id : stateId(n, p.id, moveTo);
+      if (moveTo !== undefined && target === s.id) throw new NameError("moveTo: another state");
+      const last = await writeAll(req, w, deleteStateOps(s, ids, target));
+      return { ok: true, moved: ids.length, lastSyncId: last };
+    },
+  );
 
   // ── Labels ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -257,7 +333,7 @@ export function settingsRoutes(app: FastifyInstance): void {
 
   // {"project": "PLNR", "name": "security", "color": "red", "parent": "area"}. Without a color, the next of the app's
   // after the labels the project can use, as its settings screen picks it; last in the list, as there.
-  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/labels", async (req, reply) => {
+  app.post<{ Params: Ws; Body: Body }>("/api/v1/workspaces/:ws/labels", async (req) => {
     const made = await createInProject(req, "Label", (n, p, b) => {
       const usable = [...n.labels.values()].filter((l) => l.projectId === null || l.projectId === p.id);
       return {
@@ -267,7 +343,7 @@ export function settingsRoutes(app: FastifyInstance): void {
         position: Math.max(0, ...usable.map((l) => l.position)) + 1,
       };
     });
-    return reply.code(201).send({ ok: true, name: made.row.name, color: made.row.color, lastSyncId: made.r.s });
+    return answer(201, { ok: true, name: made.row.name, color: made.row.color, lastSyncId: made.r.s });
   });
 
   // Name, color, parent (a label's name, or null for the top level).

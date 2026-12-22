@@ -17,7 +17,17 @@ import { toggleSubscription } from "./subscription.ts";
 const ROLE = { assignee: "you’re the assignee", creator: "you created it", commenter: "you commented" } as const;
 
 /** The bell, and with `labelled` the word for what a press does: a phone's top bar has no room for it. */
-export const SubscribeButton = observer(function SubscribeButton({ issue, labelled, className, wordClassName }: { issue: Issue; labelled?: boolean; className?: string; /** The word beside the bell: a caller hides it where room runs out (the button keeps its name). */ wordClassName?: string }) {
+export const SubscribeButton = observer(function SubscribeButton({
+  issue,
+  labelled,
+  className,
+  wordClassName,
+}: {
+  issue: Issue;
+  labelled?: boolean;
+  className?: string;
+  /** The word beside the bell: a caller hides it where room runs out (the button keeps its name). */ wordClassName?: string;
+}) {
   const s = store.inbox.subscription(issue);
   const key = store.issueKey(issue);
   const tipId = useId();
@@ -57,7 +67,14 @@ export const SubscribeButton = observer(function SubscribeButton({ issue, labell
               />
             }
           >
-            <Icon key={pressed} data-icon="inline-start" className={cn("transition-transform group-active/tip:scale-[.88]", pressed > 0 && (s.following ? "origin-[50%_15%] animate-bell-ring" : "animate-bell-hush"))} />
+            <Icon
+              key={pressed}
+              data-icon="inline-start"
+              className={cn(
+                "transition-transform group-active/tip:scale-[.88]",
+                pressed > 0 && (s.following ? "origin-[50%_15%] animate-bell-ring" : "animate-bell-hush"),
+              )}
+            />
             {labelled && (
               // Both words take one cell, so the button keeps its width and a second press lands on it.
               <span className={cn("grid justify-items-center", wordClassName)}>
@@ -68,7 +85,13 @@ export const SubscribeButton = observer(function SubscribeButton({ issue, labell
               </span>
             )}
           </TooltipTrigger>
-          <TooltipContent side="bottom" align="end" alignOffset={labelled ? 0 : -6} sideOffset={8} className="max-w-[248px] flex-col items-stretch gap-0 px-2.5 pt-2 pb-[9px] pointer-coarse:hidden has-data-[slot=kbd]:pr-2.5 max-md:hidden">
+          <TooltipContent
+            side="bottom"
+            align="end"
+            alignOffset={labelled ? 0 : -6}
+            sideOffset={8}
+            className="max-w-[248px] flex-col items-stretch gap-0 px-2.5 pt-2 pb-[9px] has-data-[slot=kbd]:pr-2.5 pointer-coarse:hidden max-md:hidden"
+          >
             <span className="flex items-center gap-2 text-label font-semibold">
               {title}
               <Kbd inverse className="ml-auto">
@@ -76,7 +99,9 @@ export const SubscribeButton = observer(function SubscribeButton({ issue, labell
               </Kbd>
             </span>
             <span className="mt-[3px] block text-caption opacity-90">{body}</span>
-            <span className="mt-1.5 block border-t border-kbd-on-inverse pt-1.5 text-[11.5px] text-kbd-ink-on-inverse">{why}</span>
+            <span className="mt-1.5 block border-t border-kbd-on-inverse pt-1.5 text-[11.5px] text-kbd-ink-on-inverse">
+              {why}
+            </span>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -91,9 +116,15 @@ export const SubscribeButton = observer(function SubscribeButton({ issue, labell
 /** What still arrives after Unsubscribe. */
 export function UnsubscribedNote() {
   return (
-    <div role="status" className="flex animate-in items-center gap-2.5 rounded-md border bg-ground px-3 py-2 text-label text-ink-2 duration-300 fade-in-0 slide-in-from-bottom-1">
+    <div
+      role="status"
+      className="flex animate-in items-center gap-2.5 rounded-md border bg-ground px-3 py-2 text-label text-ink-2 duration-300 fade-in-0 slide-in-from-bottom-1"
+    >
       <BellSlashIcon className="size-3.5 shrink-0 text-ink-3" />
-      <span className="flex-1">Unsubscribed. Earlier notifications stay in your Inbox; assignments, reviews, approvals, mentions and replies to you still arrive.</span>
+      <span className="flex-1">
+        Unsubscribed. Earlier notifications stay in your Inbox; assignments, reviews, approvals, mentions and replies to
+        you still arrive.
+      </span>
     </div>
   );
 }

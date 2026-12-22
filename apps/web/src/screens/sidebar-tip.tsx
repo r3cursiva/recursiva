@@ -13,7 +13,7 @@ export function TipNote({ children }: { children: ReactNode }) {
  */
 export function Tip({ children, kbd }: { children: ReactNode; kbd?: string }) {
   return (
-    <span aria-hidden className="pointer-events-none fixed z-40 hidden size-0 strip:block in-data-dragging:hidden!">
+    <span aria-hidden className="pointer-events-none fixed z-40 hidden size-0 in-data-dragging:hidden! strip:block">
       <span className="absolute top-0 left-[36px] flex -translate-x-1 -translate-y-1/2 items-center gap-2 rounded-[5px] bg-inverse px-2 py-1 text-caption font-medium whitespace-nowrap text-inverse-ink opacity-0 transition duration-150 group-hover/tip:translate-x-0 group-hover/tip:opacity-100 group-focus-visible/tip:translate-x-0 group-focus-visible/tip:opacity-100">
         {children}
         {kbd && <Kbd inverse>{kbd}</Kbd>}

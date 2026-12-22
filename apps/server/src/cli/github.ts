@@ -15,7 +15,10 @@ import { githubFromEnv } from "../github/api.ts";
 import { backfillLinks, saveInstallation, saveRepo } from "../github/events.ts";
 import { db, migrateDb, schema, sql } from "../db.ts";
 
-const { positionals, values } = parseArgs({ allowPositionals: true, options: { projects: { type: "string" }, "dry-run": { type: "boolean" } } });
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { projects: { type: "string" }, "dry-run": { type: "boolean" } },
+});
 const [command, name, slug] = positionals;
 const { githubInstallation, githubRepo, project, workspace } = schema;
 
@@ -54,9 +57,21 @@ switch (command) {
       .leftJoin(githubInstallation, eq(githubInstallation.id, githubRepo.installationId))
       .orderBy(githubRepo.fullName);
     // Bound by id (PLNR-454): shown by the keys the projects have now.
-    const keyOf = new Map((await db.select({ id: project.id, key: project.key }).from(project)).map((p) => [p.id, p.key]));
+    const keyOf = new Map(
+      (await db.select({ id: project.id, key: project.key }).from(project)).map((p) => [p.id, p.key]),
+    );
     const projects = (ids: string[]) => ids.map((id) => keyOf.get(id) ?? "(no project)").join(",") || "all projects";
-    for (const r of rows) console.log([r.repo.fullName, r.slug ?? "(not bound)", r.repo.enabled ? "on" : "off", r.repo.defaultBranch, projects(r.repo.projectIds), r.account ?? "(no installation)"].join("\t"));
+    for (const r of rows)
+      console.log(
+        [
+          r.repo.fullName,
+          r.slug ?? "(not bound)",
+          r.repo.enabled ? "on" : "off",
+          r.repo.defaultBranch,
+          projects(r.repo.projectIds),
+          r.account ?? "(no installation)",
+        ].join("\t"),
+      );
     break;
   }
   case "bind": {
@@ -65,14 +80,29 @@ switch (command) {
     const [w] = await db.select({ id: workspace.id }).from(workspace).where(eq(workspace.slug, slug));
     if (!w) fail(`no workspace ${slug}`);
     // A key, a former one too, names its project; the binding keeps the project through any later rename (PLNR-454).
-    const byKey = projectsByKey(await db.select({ id: project.id, key: project.key, formerKeys: project.formerKeys }).from(project).where(eq(project.workspaceId, w.id)));
-    const keys = values.projects?.split(",").map((k) => k.trim().toUpperCase()).filter(Boolean) ?? [];
+    const byKey = projectsByKey(
+      await db
+        .select({ id: project.id, key: project.key, formerKeys: project.formerKeys })
+        .from(project)
+        .where(eq(project.workspaceId, w.id)),
+    );
+    const keys =
+      values.projects
+        ?.split(",")
+        .map((k) => k.trim().toUpperCase())
+        .filter(Boolean) ?? [];
     const unknown = keys.filter((k) => !byKey.has(k));
     if (unknown.length) fail(`no project ${unknown.join(", ")} in ${slug}`);
     const bound = [...new Set(keys.map((k) => byKey.get(k)!))];
-    await db.update(githubRepo).set({ workspaceId: w.id, projectIds: bound.map((p) => p.id), enabled: true }).where(eq(githubRepo.id, r.id));
+    await db
+      .update(githubRepo)
+      .set({ workspaceId: w.id, projectIds: bound.map((p) => p.id), enabled: true })
+      .where(eq(githubRepo.id, r.id));
     console.log(`${r.fullName} → ${slug}${bound.length ? ` (${bound.map((p) => p.key).join(",")})` : ""}`);
-    if (!bound.length) console.log("Every project of the workspace: the repository's collaborators can read issue titles in the bot's comment. Limit it with --projects.");
+    if (!bound.length)
+      console.log(
+        "Every project of the workspace: the repository's collaborators can read issue titles in the bot's comment. Limit it with --projects.",
+      );
     break;
   }
   case "unbind": {
@@ -83,7 +113,10 @@ switch (command) {
   case "on":
   case "off": {
     const r = await repoNamed(name);
-    await db.update(githubRepo).set({ enabled: command === "on" }).where(eq(githubRepo.id, r.id));
+    await db
+      .update(githubRepo)
+      .set({ enabled: command === "on" })
+      .where(eq(githubRepo.id, r.id));
     break;
   }
   case "backfill": {
@@ -93,10 +126,14 @@ switch (command) {
     const lines = await backfillLinks(api, dryRun);
     for (const l of lines) console.log([l.result, l.key, l.ref, l.why ?? ""].join("\t"));
     const count = (result: string) => lines.filter((l) => l.result === result).length;
-    console.log(`${dryRun ? "dry run: " : ""}${count("moved")} moved, ${count("kept")} kept, ${count("failed")} failed`);
+    console.log(
+      `${dryRun ? "dry run: " : ""}${count("moved")} moved, ${count("kept")} kept, ${count("failed")} failed`,
+    );
     break;
   }
   default:
-    fail("usage: github.ts sync | list | bind <owner/repo> <ws> [--projects A,B] | unbind <owner/repo> | on|off <owner/repo> | backfill [--dry-run]");
+    fail(
+      "usage: github.ts sync | list | bind <owner/repo> <ws> [--projects A,B] | unbind <owner/repo> | on|off <owner/repo> | backfill [--dry-run]",
+    );
 }
 await sql.end();

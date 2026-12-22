@@ -3,7 +3,11 @@
 import { PROJECT_KEY, type Project } from "@rsva/schema/models";
 
 /** Why `key` cannot become the project's key (`project` null: a new one), or null if it can (the server checks the same). */
-export function keyProblem(key: string, project: Pick<Project, "id"> | null, projects: Iterable<Project>): string | null {
+export function keyProblem(
+  key: string,
+  project: Pick<Project, "id"> | null,
+  projects: Iterable<Project>,
+): string | null {
   if (!key) return "Enter a key";
   if (!PROJECT_KEY.test(key)) return "A letter, then up to 11 letters or digits";
   for (const p of projects) {
@@ -15,8 +19,39 @@ export function keyProblem(key: string, project: Pick<Project, "id"> | null, pro
 }
 
 const RU: Record<string, string> = {
-  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p",
-  р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
+  а: "a",
+  б: "b",
+  в: "v",
+  г: "g",
+  д: "d",
+  е: "e",
+  ё: "e",
+  ж: "zh",
+  з: "z",
+  и: "i",
+  й: "y",
+  к: "k",
+  л: "l",
+  м: "m",
+  н: "n",
+  о: "o",
+  п: "p",
+  р: "r",
+  с: "s",
+  т: "t",
+  у: "u",
+  ф: "f",
+  х: "h",
+  ц: "ts",
+  ч: "ch",
+  ш: "sh",
+  щ: "sch",
+  ъ: "",
+  ы: "y",
+  ь: "",
+  э: "e",
+  ю: "yu",
+  я: "ya",
 };
 
 /** A name in lower-case Latin letters, Cyrillic spelled out: "Мой отдел" → "moy otdel". Keys and addresses start here. */
@@ -28,7 +63,11 @@ export const latin = (name: string) => [...name.toLowerCase()].map((c) => RU[c] 
  * number ("INF2"). Empty when the name has no letter.
  */
 export function keyFrom(name: string, projects: Iterable<Project> = []): string {
-  const all = latin(name).replace(/[^a-z0-9]/g, "").replace(/^[0-9]+/, "").toUpperCase().slice(0, 12);
+  const all = latin(name)
+    .replace(/[^a-z0-9]/g, "")
+    .replace(/^[0-9]+/, "")
+    .toUpperCase()
+    .slice(0, 12);
   const base = all.slice(0, 3);
   if (!base) return "";
   const taken = new Set<string>();

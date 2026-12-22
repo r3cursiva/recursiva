@@ -4,14 +4,34 @@
 // the list's keys (J, K, c, g) reach the screen behind. The days stay out of the tab order, the field has the keyboard.
 // On a phone there is no field (it would raise the native picker): the popup takes focus itself. A due date's chip and
 // cell open a menu of quick dates first (DatePresetMenu); its Pick a date hands over to the calendar.
-import { ArrowBendUpRightIcon, CalendarBlankIcon, CaretLeftIcon, CaretRightIcon, XCircleIcon } from "@phosphor-icons/react";
+import {
+  ArrowBendUpRightIcon,
+  CalendarBlankIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  XCircleIcon,
+} from "@phosphor-icons/react";
 import { Button } from "@rsva/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@rsva/ui/components/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@rsva/ui/components/dropdown-menu";
 import { Popover, PopoverContent } from "@rsva/ui/components/popover";
 import { Hint } from "@rsva/ui/components/tooltip";
 import { cn } from "@rsva/ui/lib/utils";
 import { observer } from "mobx-react-lite";
-import { useRef, useState, type ChangeEvent, type ComponentProps, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ComponentProps,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { account } from "../account.ts";
 import { monthOf, shifted } from "../lib/cycle-calendar.ts";
 import { cycleEnd, datePresets } from "@rsva/display/date-presets";
@@ -55,7 +75,21 @@ export function useDateDraft(value: string | null) {
  * The native date field, to type in. Not controlled: setting the value of a field holding a half-typed year would throw
  * the typing away. `onDraft` gets each whole date; Enter calls `onEnter`.
  */
-export function DateField({ name, value, onDraft, onEnter, inputRef, className }: { name: string; value: string | null; onDraft: (day: string | null) => void; onEnter: () => void; inputRef?: React.Ref<HTMLInputElement>; className?: string }) {
+export function DateField({
+  name,
+  value,
+  onDraft,
+  onEnter,
+  inputRef,
+  className,
+}: {
+  name: string;
+  value: string | null;
+  onDraft: (day: string | null) => void;
+  onEnter: () => void;
+  inputRef?: React.Ref<HTMLInputElement>;
+  className?: string;
+}) {
   const read = (field: HTMLInputElement) => {
     const day = field.value;
     if (day >= FIRST_DAY) onDraft(day);
@@ -89,7 +123,7 @@ export function DateField({ name, value, onDraft, onEnter, inputRef, className }
         onChange={onChange}
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
-        className="w-[92px] bg-transparent font-mono text-[12.5px] text-ink outline-none scheme-light dark:scheme-dark [&::-webkit-calendar-picker-indicator]:hidden"
+        className="w-[92px] bg-transparent font-mono text-[12.5px] text-ink scheme-light outline-none dark:scheme-dark [&::-webkit-calendar-picker-indicator]:hidden"
       />
     </label>
   );
@@ -129,7 +163,15 @@ export function DateCalendar({
   const now = localToday();
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverContent anchor={anchor} side={side} align="start" sideOffset={8} initialFocus={initialFocus} finalFocus={finalFocus} className="w-[264px] gap-2 p-3 max-md:w-full">
+      <PopoverContent
+        anchor={anchor}
+        side={side}
+        align="start"
+        sideOffset={8}
+        initialFocus={initialFocus}
+        finalFocus={finalFocus}
+        className="w-[264px] gap-2 p-3 max-md:w-full"
+      >
         <TabWrap to="last" />
         {top}
         <div className="flex items-center gap-0.5">
@@ -144,14 +186,32 @@ export function DateCalendar({
             </Hint>
           )}
           <Hint label="This month">
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="This month" onClick={() => onMonth(() => monthOf(now))}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="This month"
+              onClick={() => onMonth(() => monthOf(now))}
+            >
               <ArrowBendUpRightIcon />
             </Button>
           </Hint>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Earlier month" onClick={() => onMonth((v) => shifted(v, -1))}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Earlier month"
+            onClick={() => onMonth((v) => shifted(v, -1))}
+          >
             <CaretLeftIcon />
           </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Later month" onClick={() => onMonth((v) => shifted(v, 1))}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Later month"
+            onClick={() => onMonth((v) => shifted(v, 1))}
+          >
             <CaretRightIcon />
           </Button>
         </div>
@@ -171,8 +231,18 @@ export function DateCalendar({
                   onClick={() => onPick(d)}
                   className="relative grid h-8 place-items-center font-mono text-[11.5px] outline-none max-md:h-11 max-md:text-[13px]"
                 >
-                  <span className={cn("grid h-6 w-7 place-items-center rounded-[4px] max-md:h-9 max-md:w-10", !own && "text-faint", isPicked ? "bg-inverse text-inverse-ink" : "hover:bg-row-selected")}>{Number(d.slice(8))}</span>
-                  {d === now && !isPicked && <span className="absolute top-[3px] right-[5px] size-1 rounded-full bg-signal" />}
+                  <span
+                    className={cn(
+                      "grid h-6 w-7 place-items-center rounded-[4px] max-md:h-9 max-md:w-10",
+                      !own && "text-faint",
+                      isPicked ? "bg-inverse text-inverse-ink" : "hover:bg-row-selected",
+                    )}
+                  >
+                    {Number(d.slice(8))}
+                  </span>
+                  {d === now && !isPicked && (
+                    <span className="absolute top-[3px] right-[5px] size-1 rounded-full bg-signal" />
+                  )}
                 </button>
               );
             }}
@@ -197,7 +267,9 @@ function TabWrap({ to }: { to: "first" | "last" }) {
       aria-hidden
       className="sr-only"
       onFocus={(e) => {
-        const inside = [...(e.currentTarget.parentElement?.querySelectorAll<HTMLElement>("input, button") ?? [])].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
+        const inside = [
+          ...(e.currentTarget.parentElement?.querySelectorAll<HTMLElement>("input, button") ?? []),
+        ].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
         (to === "first" ? inside[0] : inside.at(-1))?.focus();
       }}
     />
@@ -210,7 +282,19 @@ function TabWrap({ to }: { to: "first" | "last" }) {
  * date typed (a click elsewhere or Enter with nothing typed writes nothing, so a date changed meanwhile by another
  * client stays). Escape leaves the date as it was.
  */
-export function DatePopup({ name, anchor, value, onChange, onClose }: { name: string; anchor: Content["anchor"]; value: string | null; onChange: (day: string | null) => void; onClose: () => void }) {
+export function DatePopup({
+  name,
+  anchor,
+  value,
+  onChange,
+  onClose,
+}: {
+  name: string;
+  anchor: Content["anchor"];
+  value: string | null;
+  onChange: (day: string | null) => void;
+  onClose: () => void;
+}) {
   const phone = useIsPhone();
   const field = useRef<HTMLInputElement>(null);
   const cell = useRef(anchor instanceof HTMLElement ? anchor : null); // Focus goes back to where the calendar was asked for: the field has it when the popup mounts.
@@ -223,7 +307,18 @@ export function DatePopup({ name, anchor, value, onChange, onClose }: { name: st
       anchor={anchor}
       finalFocus={cell}
       initialFocus={phone ? true : field}
-      top={phone ? null : <DateField name={name} value={value} onDraft={typed} onEnter={() => finish(chosen)} inputRef={field} className="px-1" />}
+      top={
+        phone ? null : (
+          <DateField
+            name={name}
+            value={value}
+            onDraft={typed}
+            onEnter={() => finish(chosen)}
+            inputRef={field}
+            className="px-1"
+          />
+        )
+      }
       month={month}
       onMonth={setMonth}
       picked={draft}
@@ -243,16 +338,30 @@ export interface PresetsOf {
  * Where the quick dates open: at the caller's chip, which opens them, or placed at `anchor` and open from the start (a
  * list or board cell, row-popup-host.tsx), where `onClose` takes the menu away: a press on an item does its own close.
  */
-type PresetMenuAt = { trigger: ReactElement } | { anchor: NonNullable<ComponentProps<typeof DropdownMenuContent>["anchor"]>; onClose: () => void };
+type PresetMenuAt =
+  | { trigger: ReactElement }
+  | { anchor: NonNullable<ComponentProps<typeof DropdownMenuContent>["anchor"]>; onClose: () => void };
 
 /**
  * A due date's quick dates (PLNR-117, the LedgerNewIssue artboard), each with its day; Pick a date opens the calendar. A
  * preset is written at once, as a day picked in the calendar is.
  */
-export function DatePresetMenu({ projectId, cycleId, onPick, onCalendar, ...at }: PresetsOf & PresetMenuAt & { onPick: (day: string) => void; onCalendar: () => void }) {
+export function DatePresetMenu({
+  projectId,
+  cycleId,
+  onPick,
+  onCalendar,
+  ...at
+}: PresetsOf & PresetMenuAt & { onPick: (day: string) => void; onCalendar: () => void }) {
   const placed = "anchor" in at ? at : null;
   return (
-    <DropdownMenu {...(placed && { open: true, onOpenChange: (open: boolean, details: { reason: string }) => !open && details.reason !== "item-press" && placed.onClose() })}>
+    <DropdownMenu
+      {...(placed && {
+        open: true,
+        onOpenChange: (open: boolean, details: { reason: string }) =>
+          !open && details.reason !== "item-press" && placed.onClose(),
+      })}
+    >
       {"trigger" in at && <DropdownMenuTrigger render={at.trigger} />}
       <DropdownMenuContent className="w-[212px]" {...(placed && { anchor: placed.anchor })}>
         {/* A sheet on a phone says what it sets, as the pickers' sheets do. */}
@@ -269,7 +378,11 @@ export function DatePresetMenu({ projectId, cycleId, onPick, onCalendar, ...at }
 }
 
 /** Counted as the menu opens: today is the day it opens on. */
-const PresetItems = observer(function PresetItems({ projectId, cycleId, onPick }: PresetsOf & { onPick: (day: string) => void }) {
+const PresetItems = observer(function PresetItems({
+  projectId,
+  cycleId,
+  onPick,
+}: PresetsOf & { onPick: (day: string) => void }) {
   const now = localToday();
   const end = cycleEnd(cycleId ? store.cycles.get(cycleId) : undefined, store.cyclesOf(projectId), now);
   return datePresets(now, account.settings.weekStart, end).map((p) => (

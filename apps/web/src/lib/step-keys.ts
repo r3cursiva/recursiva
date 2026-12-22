@@ -4,7 +4,8 @@
 export const normKey = (e: KeyboardEvent): string => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
 
 /** One row down for J and ↓, one up for K and ↑, 0 for any other key. */
-export const stepKey = (key: string): -1 | 0 | 1 => (key === "j" || key === "ArrowDown" ? 1 : key === "k" || key === "ArrowUp" ? -1 : 0);
+export const stepKey = (key: string): -1 | 0 | 1 =>
+  key === "j" || key === "ArrowDown" ? 1 : key === "k" || key === "ArrowUp" ? -1 : 0;
 
 /** The row `by` rows from row `at`, staying at the ends; the first row when none is at hand (`at` < 0). */
 export function stepIn<T>(rows: readonly T[], at: number, by: number): T | undefined {

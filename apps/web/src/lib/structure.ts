@@ -58,7 +58,11 @@ export function structure(by: StructureBy, issues: readonly Issue[], f: Structur
   const rootOf = (i: Issue): Issue => {
     const seen = new Set<string>([i.id]);
     let at = i;
-    for (let up = at.parentId ? byId.get(at.parentId) : undefined; up && !seen.has(up.id); up = at.parentId ? byId.get(at.parentId) : undefined) {
+    for (
+      let up = at.parentId ? byId.get(at.parentId) : undefined;
+      up && !seen.has(up.id);
+      up = at.parentId ? byId.get(at.parentId) : undefined
+    ) {
       seen.add(up.id);
       at = up;
     }
@@ -67,7 +71,23 @@ export function structure(by: StructureBy, issues: readonly Issue[], f: Structur
   const rows = new Map<string, StructureRow>();
   const row = (id: string, kind: StructureRow["kind"]) => {
     let r = rows.get(id);
-    if (!r) rows.set(id, (r = { id, kind, wait: 0, doing: 0, agents: 0, review: 0, blocked: 0, done: 0, open: 0, backlog: 0, changed: null }));
+    if (!r)
+      rows.set(
+        id,
+        (r = {
+          id,
+          kind,
+          wait: 0,
+          doing: 0,
+          agents: 0,
+          review: 0,
+          blocked: 0,
+          done: 0,
+          open: 0,
+          backlog: 0,
+          changed: null,
+        }),
+      );
     return r;
   };
   for (const i of issues) {
@@ -114,5 +134,10 @@ export const groupOfRow = (r: StructureRow, now: number): StructureGroup =>
 /** The rows in their groups' order, the most open work first; the rest row last in its group. */
 export function sortRows(rows: StructureRow[], now: number): StructureRow[] {
   const at = (r: StructureRow) => STRUCTURE_GROUPS.findIndex((g) => g.id === groupOfRow(r, now));
-  return rows.sort((a, b) => at(a) - at(b) || Number(a.kind === "rest") - Number(b.kind === "rest") || b.open + b.backlog - (a.open + a.backlog));
+  return rows.sort(
+    (a, b) =>
+      at(a) - at(b) ||
+      Number(a.kind === "rest") - Number(b.kind === "rest") ||
+      b.open + b.backlog - (a.open + a.backlog),
+  );
 }

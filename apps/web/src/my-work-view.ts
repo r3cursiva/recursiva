@@ -22,7 +22,6 @@ class MyWorkView {
   setGroupBy(by: MyWorkGroupBy): void {
     this.groupBy = by;
   }
-
 }
 
 export const myWorkView = new MyWorkView();
@@ -34,8 +33,7 @@ persistForViewer(
       scope?: unknown;
       groupBy?: unknown;
     } | null;
-    if (GROUP_BYS.includes(saved?.groupBy as MyWorkGroupBy))
-      myWorkView.setGroupBy(saved!.groupBy as MyWorkGroupBy);
+    if (GROUP_BYS.includes(saved?.groupBy as MyWorkGroupBy)) myWorkView.setGroupBy(saved!.groupBy as MyWorkGroupBy);
     if (typeof saved?.scope === "string") myWorkView.setScope(saved.scope);
   },
   () => ({

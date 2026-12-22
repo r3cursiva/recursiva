@@ -27,7 +27,13 @@ export interface IssueFull extends IssueRow {
   archivedAt?: string | null;
   deletedAt?: string | null;
   description: string;
-  relations: { blockedBy: string[]; blocks: string[]; related: string[]; duplicateOf: string | null; duplicates: string[] };
+  relations: {
+    blockedBy: string[];
+    blocks: string[];
+    related: string[];
+    duplicateOf: string | null;
+    duplicates: string[];
+  };
   links: { id: string; url: string; title: string }[];
   files: { id: string; name: string; size: number }[];
   branch?: string;
@@ -95,7 +101,10 @@ function lines(rows: string[][], s: Style = PLAIN, paint: readonly Painter[] = [
   const widths = widthsOf(cells, s);
   return cells.map((r, row) =>
     r
-      .map((cell, i) => (paint[i]?.(cell, row) ?? cell) + (i === r.length - 1 ? "" : " ".repeat(widths[i]! - s.width(cell))))
+      .map(
+        (cell, i) =>
+          (paint[i]?.(cell, row) ?? cell) + (i === r.length - 1 ? "" : " ".repeat(widths[i]! - s.width(cell))),
+      )
       .join("  ")
       .trimEnd(),
   );
@@ -105,7 +114,8 @@ const table = (rows: string[][], s?: Style, paint?: readonly Painter[]) => lines
 
 const none = (v: string) => (v === "none" ? "" : v);
 /** A word in the colour its table gives it; a word the table does not know stays as it is, or becomes `other`. */
-const word = (s: Style, colours: Record<string, Colour>, w: string, other = w) => (Object.hasOwn(colours, w) ? s[colours[w]!](w) : other);
+const word = (s: Style, colours: Record<string, Colour>, w: string, other = w) =>
+  Object.hasOwn(colours, w) ? s[colours[w]!](w) : other;
 /** What a reference does: merging one that only links leaves the issue's state. */
 const linked = (x: { closing: boolean }) => (x.closing ? "" : " (linked)");
 
@@ -113,13 +123,21 @@ const linked = (x: { closing: boolean }) => (x.closing ? "" : " (linked)");
 type Colour = Exclude<keyof Style, "on" | "columns" | "link" | "width">;
 
 // A state's colour by its group, beside its glyph (stateGlyph); a group the app does not know reads as unstarted.
-const TONE: Record<string, Colour> = { backlog: "gray", unstarted: "bold", started: "yellow", completed: "green", cancelled: "red" };
+const TONE: Record<string, Colour> = {
+  backlog: "gray",
+  unstarted: "bold",
+  started: "yellow",
+  completed: "green",
+  cancelled: "red",
+};
 
-const tone = (s: Style, group: string | null | undefined) => s[Object.hasOwn(TONE, group ?? "") ? TONE[group!]! : "bold"];
+const tone = (s: Style, group: string | null | undefined) =>
+  s[Object.hasOwn(TONE, group ?? "") ? TONE[group!]! : "bold"];
 const glyph = (s: Style, group: string | null | undefined) => tone(s, group)(stateGlyph(group));
 /** A state that is not found reads as "?", as an unknown author does. */
 const stateName = (i: { state: string | null }) => i.state ?? "?";
-const stateOf = (s: Style, i: { state: string | null; stateGroup?: string | null }) => `${glyph(s, i.stateGroup)} ${tone(s, i.stateGroup)(stateName(i))}`;
+const stateOf = (s: Style, i: { state: string | null; stateGroup?: string | null }) =>
+  `${glyph(s, i.stateGroup)} ${tone(s, i.stateGroup)(stateName(i))}`;
 
 const PRIORITY: Record<string, Colour> = { high: "red", medium: "yellow", low: "blue" };
 const priority = (s: Style, p: string) => (p === "urgent" ? s.bold(s.red(p)) : word(s, PRIORITY, p, ""));
@@ -129,7 +147,8 @@ const count = (total: number, shown: number, s: Style, more?: string) =>
   total > shown ? `${shown} of ${total}${s.on && more ? ` · ${more}` : ""}` : plural(total, "issue");
 
 /** The cells a window leaves the last column after fixed columns this wide, `lead` cells before them; Infinity without one. */
-const roomAfter = (s: Style, widths: readonly number[], lead: number) => (s.columns ? s.columns - lead - widths.reduce((a, w) => a + w + 2, 0) : Infinity);
+const roomAfter = (s: Style, widths: readonly number[], lead: number) =>
+  s.columns ? s.columns - lead - widths.reduce((a, w) => a + w + 2, 0) : Infinity;
 
 /** In colour: a block per state, the columns no row fills left out, the title cut to the window. */
 function issueGroups(issues: readonly IssueRow[], s: Style, links: Links): string[] {
@@ -147,7 +166,11 @@ function issueGroups(issues: readonly IssueRow[], s: Style, links: Links): strin
   const rows = fixed.map((r, n) => [...r, titles[n]!.filter(Boolean).join("  ")]);
   const closed = (n: number) => isClosedGroup(issues[n]!.stateGroup);
   const painters: Painter[] = used.map((c) =>
-    c === 0 ? (cell) => s.link(links.issue(cell) ?? "", s.gray(cell)) : c === 1 ? (cell) => priority(s, cell) : (cell) => s.gray(cell),
+    c === 0
+      ? (cell) => s.link(links.issue(cell) ?? "", s.gray(cell))
+      : c === 1
+        ? (cell) => priority(s, cell)
+        : (cell) => s.gray(cell),
   );
   painters.push((_, n) => {
     const [t, labels] = titles[n]!;
@@ -173,9 +196,26 @@ export interface SimilarRow {
 /** One similar issue as a line of stderr: `similar: PLNR-12  Title  (0.71)`. */
 export const similarLine = (r: SimilarRow): string => `similar: ${r.key}  ${oneLine(r.title)}  (${r.score.toFixed(2)})`;
 
-export function issueList(issues: readonly IssueRow[], total: number, s: Style = PLAIN, links: Links = NO_LINKS, more?: string): string {
-  if (s.on) return [...issueGroups(issues, s, links), ...(issues.length ? [""] : []), s.gray(count(total, issues.length, s, more))].join("\n");
-  const rows = issues.map((i) => [i.key, stateName(i), none(i.priority), i.cycle ?? "", i.title + (i.labels.length ? ` [${i.labels.join(", ")}]` : "")]);
+export function issueList(
+  issues: readonly IssueRow[],
+  total: number,
+  s: Style = PLAIN,
+  links: Links = NO_LINKS,
+  more?: string,
+): string {
+  if (s.on)
+    return [
+      ...issueGroups(issues, s, links),
+      ...(issues.length ? [""] : []),
+      s.gray(count(total, issues.length, s, more)),
+    ].join("\n");
+  const rows = issues.map((i) => [
+    i.key,
+    stateName(i),
+    none(i.priority),
+    i.cycle ?? "",
+    i.title + (i.labels.length ? ` [${i.labels.join(", ")}]` : ""),
+  ]);
   return [table(rows), count(total, issues.length, s)].filter(Boolean).join("\n");
 }
 
@@ -216,8 +256,17 @@ function markdown(text: string, s: Style, links: Links = NO_LINKS): string {
 }
 
 const PR_STATE: Record<string, Colour> = { open: "green", merged: "magenta", closed: "red", draft: "gray" };
-const VERDICT: Record<string, Colour> = { approved: "green", pass: "green", success: "green", changes_requested: "red", fail: "red", failure: "red", pending: "yellow" };
-const size = (b: number) => (b < 1024 ? `${b} B` : b < 1024 ** 2 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1024 ** 2).toFixed(1)} MB`);
+const VERDICT: Record<string, Colour> = {
+  approved: "green",
+  pass: "green",
+  success: "green",
+  changes_requested: "red",
+  fail: "red",
+  failure: "red",
+  pending: "yellow",
+};
+const size = (b: number) =>
+  b < 1024 ? `${b} B` : b < 1024 ** 2 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1024 ** 2).toFixed(1)} MB`;
 
 /**
  * A line of the card: the plain text is "label: value" as before; in colour the labels line up and the value is painted,
@@ -237,7 +286,8 @@ function fit(s: Style, room: number, parts: (t: Style) => [head: string, title: 
 }
 
 /** Out of the lists: in the trash or the archive, since that day. */
-const gone = (i: IssueFull) => (i.deletedAt ? `deleted ${i.deletedAt.slice(0, 10)}` : i.archivedAt ? `archived ${i.archivedAt.slice(0, 10)}` : "");
+const gone = (i: IssueFull) =>
+  i.deletedAt ? `deleted ${i.deletedAt.slice(0, 10)}` : i.archivedAt ? `archived ${i.archivedAt.slice(0, 10)}` : "";
 
 export function issueCard(i: IssueFull, s: Style = PLAIN, links: Links = NO_LINKS): string {
   const keys = (v: readonly string[]) => v.map((k) => s.link(links.issue(k) ?? "", k)).join(", ");
@@ -255,7 +305,11 @@ export function issueCard(i: IssueFull, s: Style = PLAIN, links: Links = NO_LINK
     ["related", r.related.join(", "), keys(r.related)],
     ["duplicate of", r.duplicateOf ?? "", r.duplicateOf ? keys([r.duplicateOf]) : ""],
     ["duplicates", r.duplicates.join(", "), keys(r.duplicates)],
-    ...i.links.map((l): Field => ["link", `${l.url}${l.title ? ` (${l.title})` : ""}`, l.title ? `${s.link(l.url, oneLine(l.title))}  ${s.gray(l.url)}` : s.link(l.url, l.url)]),
+    ...i.links.map((l): Field => [
+      "link",
+      `${l.url}${l.title ? ` (${l.title})` : ""}`,
+      l.title ? `${s.link(l.url, oneLine(l.title))}  ${s.gray(l.url)}` : s.link(l.url, l.url),
+    ]),
     ...i.files.map((f): Field => ["file", `${f.name} (${f.size} B)`, `${oneLine(f.name)}  ${s.gray(size(f.size))}`]),
     ["branch", i.branch ?? "", i.branch ? s.cyan(i.branch) : ""],
     ...(i.pullRequests ?? []).map((p): Field => {
@@ -264,29 +318,49 @@ export function issueCard(i: IssueFull, s: Style = PLAIN, links: Links = NO_LINK
       const review = live ? p.review : null;
       const checks = live ? p.checks : null;
       return [
-      "pr",
-      `${p.repo}#${p.number} ${p.state}${linked(p)} ${p.head} → ${p.base}${review ? ` review ${review}` : ""}${checks ? ` checks ${checks}` : ""} ${p.title}`,
-      (room) =>
-        fit(s, room, (t) => [
-          `${t.link(p.url, `${p.repo}#${p.number}`)} ${word(t, PR_STATE, p.state)}${t.gray(linked(p))}${review ? ` review ${word(t, VERDICT, review)}` : ""}${checks ? ` checks ${word(t, VERDICT, checks)}` : ""}`,
-          oneLine(p.title),
-          t.gray(`${p.head} → ${p.base}`),
-        ]),
+        "pr",
+        `${p.repo}#${p.number} ${p.state}${linked(p)} ${p.head} → ${p.base}${review ? ` review ${review}` : ""}${checks ? ` checks ${checks}` : ""} ${p.title}`,
+        (room) =>
+          fit(s, room, (t) => [
+            `${t.link(p.url, `${p.repo}#${p.number}`)} ${word(t, PR_STATE, p.state)}${t.gray(linked(p))}${review ? ` review ${word(t, VERDICT, review)}` : ""}${checks ? ` checks ${word(t, VERDICT, checks)}` : ""}`,
+            oneLine(p.title),
+            t.gray(`${p.head} → ${p.base}`),
+          ]),
       ];
     }),
-    ...(i.commits ?? []).map((c): Field => ["commit", `${c.repo}@${c.sha.slice(0, SHA_SHOWN)}${linked(c)} ${c.title}`, (room) => fit(s, room, (t) => [`${t.link(c.url, `${c.repo}@${t.yellow(c.sha.slice(0, SHA_SHOWN))}`)}${t.gray(linked(c))}`, oneLine(c.title)])]),
+    ...(i.commits ?? []).map((c): Field => [
+      "commit",
+      `${c.repo}@${c.sha.slice(0, SHA_SHOWN)}${linked(c)} ${c.title}`,
+      (room) =>
+        fit(s, room, (t) => [
+          `${t.link(c.url, `${c.repo}@${t.yellow(c.sha.slice(0, SHA_SHOWN))}`)}${t.gray(linked(c))}`,
+          oneLine(c.title),
+        ]),
+    ]),
   ];
   const fields = all.filter(([, v]) => v !== "");
   const out = gone(i);
-  const status = [s.on ? stateOf(s, i) : stateName(i), priority(s, i.priority) || none(i.priority), s.on ? s.gray(i.cycle ?? "") : i.cycle, i.deletedAt ? s.red(out) : s.yellow(out)].filter(Boolean).join(s.on ? s.gray(" · ") : " · ");
+  const status = [
+    s.on ? stateOf(s, i) : stateName(i),
+    priority(s, i.priority) || none(i.priority),
+    s.on ? s.gray(i.cycle ?? "") : i.cycle,
+    i.deletedAt ? s.red(out) : s.yellow(out),
+  ]
+    .filter(Boolean)
+    .join(s.on ? s.gray(" · ") : " · ");
   const one = new Set(["link", "file", "pr", "commit"]);
   const labelWidth = Math.max(0, ...fields.map(([label]) => s.width(label)));
   const room = s.columns ? s.columns - labelWidth - 2 : Infinity;
   const body = s.on
-    ? fields.map(([label, v, painted]) => `${s.gray(label)}${" ".repeat(labelWidth - s.width(label))}  ${typeof painted === "function" ? painted(room) : (painted ?? v)}`)
+    ? fields.map(
+        ([label, v, painted]) =>
+          `${s.gray(label)}${" ".repeat(labelWidth - s.width(label))}  ${typeof painted === "function" ? painted(room) : (painted ?? v)}`,
+      )
     : fields.map(([label, v]) => (one.has(label) ? oneLine(`${label}: ${v}`) : `${label}: ${v}`));
   return [
-    s.on ? `${s.link(links.issue(i.key) ?? "", s.gray(i.key))}  ${s.bold(oneLine(i.title))}` : `${i.key}  ${oneLine(i.title)}`,
+    s.on
+      ? `${s.link(links.issue(i.key) ?? "", s.gray(i.key))}  ${s.bold(oneLine(i.title))}`
+      : `${i.key}  ${oneLine(i.title)}`,
     status,
     ...(s.on && body.length ? ["", ...body] : body),
     ...(i.description ? ["", markdown(i.description, s, links)] : []),
@@ -296,7 +370,13 @@ export function issueCard(i: IssueFull, s: Style = PLAIN, links: Links = NO_LINK
 const dates = (c: CycleRow) => (c.startDate ? `${c.startDate} – ${c.endDate}` : "no dates");
 const progress = (c: CycleRow) => `${c.done}/${c.issues} done`;
 
-const CYCLE: Record<string, Colour> = { active: "green", upcoming: "blue", ended: "yellow", draft: "gray", completed: "gray" };
+const CYCLE: Record<string, Colour> = {
+  active: "green",
+  upcoming: "blue",
+  ended: "yellow",
+  draft: "gray",
+  completed: "gray",
+};
 /** A bar of eight cells for the share of the cycle that is done. */
 const bar = (s: Style, c: CycleRow) => {
   const full = c.issues ? Math.round((c.done / c.issues) * 8) : 0;
@@ -304,15 +384,45 @@ const bar = (s: Style, c: CycleRow) => {
 };
 
 /** The bar is as wide in every row, so the column pads on the count alone. */
-const CYCLE_PAINT = (s: Style, cycles: readonly CycleRow[]): Painter[] => [s.bold, (cell) => word(s, CYCLE, cell), s.gray, (_, n) => bar(s, cycles[n]!)];
+const CYCLE_PAINT = (s: Style, cycles: readonly CycleRow[]): Painter[] => [
+  s.bold,
+  (cell) => word(s, CYCLE, cell),
+  s.gray,
+  (_, n) => bar(s, cycles[n]!),
+];
 
 export const cycleList = (cycles: readonly CycleRow[], s: Style = PLAIN): string =>
-  cycles.length ? table(cycles.map((c) => [c.short, c.status, dates(c), progress(c), c.name]), s, s.on ? CYCLE_PAINT(s, cycles) : []) : s.gray("no cycles");
+  cycles.length
+    ? table(
+        cycles.map((c) => [c.short, c.status, dates(c), progress(c), c.name]),
+        s,
+        s.on ? CYCLE_PAINT(s, cycles) : [],
+      )
+    : s.gray("no cycles");
 
 export function cycleCard(c: CycleRow, issues: string, s: Style = PLAIN, links: Links = NO_LINKS): string {
-  if (!s.on) return [`${c.short}  ${oneLine(c.name)}`, [c.status, dates(c), progress(c), `${c.open} open`, c.lead].filter(Boolean).join(" · "), c.description, "", issues].filter((l, i) => l || i === 3).join("\n");
-  const status = [word(s, CYCLE, c.status), s.gray(dates(c)), bar(s, c), `${c.open} open`, c.lead ?? ""].filter(Boolean).join(s.gray(" · "));
-  return [`${s.bold(c.short)}  ${s.bold(oneLine(c.name))}`, status, c.description ? markdown(c.description, s, links) : "", "", issues].filter((l, i) => l || i === 3).join("\n");
+  if (!s.on)
+    return [
+      `${c.short}  ${oneLine(c.name)}`,
+      [c.status, dates(c), progress(c), `${c.open} open`, c.lead].filter(Boolean).join(" · "),
+      c.description,
+      "",
+      issues,
+    ]
+      .filter((l, i) => l || i === 3)
+      .join("\n");
+  const status = [word(s, CYCLE, c.status), s.gray(dates(c)), bar(s, c), `${c.open} open`, c.lead ?? ""]
+    .filter(Boolean)
+    .join(s.gray(" · "));
+  return [
+    `${s.bold(c.short)}  ${s.bold(oneLine(c.name))}`,
+    status,
+    c.description ? markdown(c.description, s, links) : "",
+    "",
+    issues,
+  ]
+    .filter((l, i) => l || i === 3)
+    .join("\n");
 }
 
 export interface InboxLine {
@@ -327,7 +437,14 @@ export interface InboxLine {
   snoozedUntil: string | null;
 }
 
-const KIND: Record<string, Colour> = { mention: "magenta", reply: "magenta", review: "yellow", assigned: "blue", approved: "green", state: "gray" };
+const KIND: Record<string, Colour> = {
+  mention: "magenta",
+  reply: "magenta",
+  review: "yellow",
+  assigned: "blue",
+  approved: "green",
+  state: "gray",
+};
 
 /** A moment to the minute: the server's UTC in plain text, a person's own clock in colour. */
 function minute(at: string, s: Style): string {
@@ -338,14 +455,31 @@ function minute(at: string, s: Style): string {
 }
 
 /** The inbox, newest first: one line per issue, as in the app. Unread lines carry a dot, or "unread" in plain text. */
-export function inboxList(items: readonly InboxLine[], unread: number, s: Style = PLAIN, links: Links = NO_LINKS): string {
+export function inboxList(
+  items: readonly InboxLine[],
+  unread: number,
+  s: Style = PLAIN,
+  links: Links = NO_LINKS,
+): string {
   const footer = `${unread} unread`;
   if (!items.length) return s.gray(`nothing in the inbox · ${footer}`);
-  const when = (l: InboxLine) => `${minute(l.at, s)}${l.snoozedUntil ? ` snoozed to ${minute(l.snoozedUntil, s)}` : ""}`;
-  if (!s.on) return [table(items.map((l) => [l.key, l.unread ? "unread" : "", l.kind, l.by ?? "?", when(l), l.title])), footer].join("\n");
+  const when = (l: InboxLine) =>
+    `${minute(l.at, s)}${l.snoozedUntil ? ` snoozed to ${minute(l.snoozedUntil, s)}` : ""}`;
+  if (!s.on)
+    return [
+      table(items.map((l) => [l.key, l.unread ? "unread" : "", l.kind, l.by ?? "?", when(l), l.title])),
+      footer,
+    ].join("\n");
   const rows = items.map((l) => [l.key, l.kind, l.by ?? "?", when(l), l.title]);
   // Two cells for the unread dot and its space.
-  const room = roomAfter(s, widthsOf(rows.map((r) => r.slice(0, 4)), s), 2);
+  const room = roomAfter(
+    s,
+    widthsOf(
+      rows.map((r) => r.slice(0, 4)),
+      s,
+    ),
+    2,
+  );
   const paint: Painter[] = [
     (cell) => s.link(links.issue(cell) ?? "", s.gray(cell)),
     (cell) => word(s, KIND, cell),
@@ -353,7 +487,11 @@ export function inboxList(items: readonly InboxLine[], unread: number, s: Style 
     s.gray,
     (cell, n) => (items[n]!.unread ? s.bold : s.dim)(room === Infinity ? cell : cut(cell, room)),
   ];
-  return [...lines(rows, s, paint).map((l, n) => `${items[n]!.unread ? s.blue("●") : " "} ${l}`), "", s.gray(footer)].join("\n");
+  return [
+    ...lines(rows, s, paint).map((l, n) => `${items[n]!.unread ? s.blue("●") : " "} ${l}`),
+    "",
+    s.gray(footer),
+  ].join("\n");
 }
 
 /** A comment's handle: the end of its id, which is random (uuidv7 starts with the time); `comment --reply-to` takes it. */
@@ -364,7 +502,12 @@ export const handle = (id: string) => id.slice(-6);
  * the page marked with ↳. The bodies are indented: a line of a comment cannot pass for the next comment's author.
  * `older`, when the page has one before it, is how to read that page.
  */
-export function commentList(comments: readonly CommentRow[], older: string | undefined, s: Style = PLAIN, links: Links = NO_LINKS): string {
+export function commentList(
+  comments: readonly CommentRow[],
+  older: string | undefined,
+  s: Style = PLAIN,
+  links: Links = NO_LINKS,
+): string {
   const ids = new Set(comments.map((c) => c.id));
   const replies = new Map<string, CommentRow[]>();
   for (const c of comments) {
@@ -374,17 +517,27 @@ export function commentList(comments: readonly CommentRow[], older: string | und
     else replies.set(c.parentId, [c]);
   }
   const head = (c: CommentRow) => {
-    const when = [minute(c.createdAt, s), handle(c.id), ...(c.via === "telegram" ? ["from Telegram"] : c.via === "email" ? ["from Email"] : []), ...(c.editedAt ? ["edited"] : [])].join(" · ");
+    const when = [
+      minute(c.createdAt, s),
+      handle(c.id),
+      ...(c.via === "telegram" ? ["from Telegram"] : c.via === "email" ? ["from Email"] : []),
+      ...(c.editedAt ? ["edited"] : []),
+    ].join(" · ");
     return s.on ? `${s.bold(c.author ?? "?")} ${s.gray(when)}` : `${c.author ?? "?"}, ${when}`;
   };
   const draw = (c: CommentRow, depth: number): string => {
     const pad = "  ".repeat(depth);
     const mark = depth || c.parentId ? "↳ " : "";
     const body = markdown(c.body, s, links).replaceAll("\n", `\n${pad}  `);
-    return [`${pad}${mark}${head(c)}\n${pad}  ${body}`, ...(replies.get(c.id) ?? []).map((r) => draw(r, depth + 1))].join("\n\n");
+    return [
+      `${pad}${mark}${head(c)}\n${pad}  ${body}`,
+      ...(replies.get(c.id) ?? []).map((r) => draw(r, depth + 1)),
+    ].join("\n\n");
   };
   const list = comments.filter((c) => !c.parentId || !ids.has(c.parentId)).map((c) => draw(c, 0));
-  return [list.join("\n\n") || s.gray("no comments"), older ? s.gray(`older: ${older}`) : ""].filter(Boolean).join("\n\n");
+  return [list.join("\n\n") || s.gray("no comments"), older ? s.gray(`older: ${older}`) : ""]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 // ── The workspace's settings (PLNR-239) ─────────────────────────────────────────────────────────────────────────
@@ -449,15 +602,33 @@ export interface WorkspaceInfo {
 
 const issueCount = (n: number) => plural(n, "issue");
 const projectNote = (p: ProjectRow) =>
-  [p.archivedAt ? "archived" : "", p.formerKeys.length ? `was ${p.formerKeys.join(", ")}` : "", p.rollover ? "cycle rollover" : ""].filter(Boolean).join(" · ");
+  [
+    p.archivedAt ? "archived" : "",
+    p.formerKeys.length ? `was ${p.formerKeys.join(", ")}` : "",
+    p.rollover ? "cycle rollover" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 export const projectList = (projects: readonly ProjectRow[], s: Style = PLAIN): string =>
-  projects.length ? table(projects.map((p) => [p.key, p.name, projectNote(p)]), s, [s.bold, undefined, s.gray]) : s.gray("no projects");
+  projects.length
+    ? table(
+        projects.map((p) => [p.key, p.name, projectNote(p)]),
+        s,
+        [s.bold, undefined, s.gray],
+      )
+    : s.gray("no projects");
 
 /** States in the app's order, each with its group's glyph. */
 export const stateList = (states: readonly StateRow[], s: Style = PLAIN): string =>
   table(
-    states.map((x) => [stateGlyph(x.group), x.name, x.group, [x.default ? "default" : "", x.onlyPeople ? "only people" : ""].filter(Boolean).join(" · "), issueCount(x.issues)]),
+    states.map((x) => [
+      stateGlyph(x.group),
+      x.name,
+      x.group,
+      [x.default ? "default" : "", x.onlyPeople ? "only people" : ""].filter(Boolean).join(" · "),
+      issueCount(x.issues),
+    ]),
     s,
     [(cell, n) => tone(s, states[n]!.group)(cell), undefined, s.gray, s.green, s.gray],
   );
@@ -466,7 +637,12 @@ export const stateList = (states: readonly StateRow[], s: Style = PLAIN): string
 export const labelList = (labels: readonly LabelRow[], s: Style = PLAIN): string =>
   labels.length
     ? table(
-        labels.map((l) => [`${"· ".repeat(l.depth)}${l.name}`, l.color, [l.workspace ? "workspace" : "", l.onlyPeople ? "only people" : ""].filter(Boolean).join(" · "), issueCount(l.issues)]),
+        labels.map((l) => [
+          `${"· ".repeat(l.depth)}${l.name}`,
+          l.color,
+          [l.workspace ? "workspace" : "", l.onlyPeople ? "only people" : ""].filter(Boolean).join(" · "),
+          issueCount(l.issues),
+        ]),
         s,
         [undefined, s.gray, s.gray, s.gray],
       )
@@ -475,14 +651,35 @@ export const labelList = (labels: readonly LabelRow[], s: Style = PLAIN): string
 export function projectCard(p: ProjectFull, s: Style = PLAIN): string {
   const head = `${s.bold(p.key)}  ${s.bold(oneLine(p.name))}`;
   const meta = [p.color ?? "", projectNote(p)].filter(Boolean).join(" · ");
-  return [head, meta ? s.gray(meta) : "", "", s.bold("States"), stateList(p.states, s), "", s.bold("Labels"), labelList(p.labels, s)].filter((l, i) => l || i > 1).join("\n");
+  return [
+    head,
+    meta ? s.gray(meta) : "",
+    "",
+    s.bold("States"),
+    stateList(p.states, s),
+    "",
+    s.bold("Labels"),
+    labelList(p.labels, s),
+  ]
+    .filter((l, i) => l || i > 1)
+    .join("\n");
 }
 
 export const memberList = (members: readonly MemberRow[], s: Style = PLAIN): string =>
-  table(members.map((m) => [m.email, m.name, m.role, m.kind === "agent" ? "agent" : ""]), s, [undefined, undefined, s.gray, s.gray]);
+  table(
+    members.map((m) => [m.email, m.name, m.role, m.kind === "agent" ? "agent" : ""]),
+    s,
+    [undefined, undefined, s.gray, s.gray],
+  );
 
 export const viewList = (views: readonly ViewRow[], s: Style = PLAIN): string =>
-  views.length ? table(views.map((v) => [v.name, v.shared ? "shared" : "mine", v.query]), s, [s.bold, s.gray]) : s.gray("no saved views");
+  views.length
+    ? table(
+        views.map((v) => [v.name, v.shared ? "shared" : "mine", v.query]),
+        s,
+        [s.bold, s.gray],
+      )
+    : s.gray("no saved views");
 
 /** An agent's run on an issue (RSVA-636), as the API answers it. */
 export interface RunRow {
@@ -500,15 +697,24 @@ export interface RunRow {
   endedAt: string | null;
 }
 
-const OUTCOME: Record<string, Colour> = { live: "green", done: "green", failed: "red", stopped: "red", expired: "yellow", blocked: "yellow" };
+const OUTCOME: Record<string, Colour> = {
+  live: "green",
+  done: "green",
+  failed: "red",
+  stopped: "red",
+  expired: "yellow",
+  blocked: "yellow",
+};
 /** Live, or its lease passed with nobody closing it yet: what the next claim will find. */
 const runState = (r: RunRow) => r.outcome ?? (r.live ? "live" : "expired");
 
 /** One run in a line: its issue, stage and attempt, how it stands, and until or since when. */
-export const runLine = (r: RunRow): string => `${r.issue} ${r.stage} attempt ${r.attempt}: ${runState(r)} ${r.outcome ? `at ${r.endedAt}` : `until ${r.leaseUntil}`}`;
+export const runLine = (r: RunRow): string =>
+  `${r.issue} ${r.stage} attempt ${r.attempt}: ${runState(r)} ${r.outcome ? `at ${r.endedAt}` : `until ${r.leaseUntil}`}`;
 
 /** Numbered lines, the number in grey. */
-const numbered = (items: readonly string[], s: Style, indent = "") => items.map((t, i) => `${indent}${s.gray(`${i + 1}.`)} ${oneLine(t)}`);
+const numbered = (items: readonly string[], s: Style, indent = "") =>
+  items.map((t, i) => `${indent}${s.gray(`${i + 1}.`)} ${oneLine(t)}`);
 
 /**
  * An issue's runs, newest first: attempt, stage, outcome, agent, when, then the note or the error's first line; under a
@@ -517,26 +723,49 @@ const numbered = (items: readonly string[], s: Style, indent = "") => items.map(
 export function runList(runs: readonly RunRow[], s: Style = PLAIN, more = false): string {
   if (!runs.length) return s.gray("no runs");
   const rows = lines(
-    runs.map((r) => [`#${r.attempt}`, r.stage, runState(r), r.agent ?? "?", minute(r.endedAt ?? r.leaseUntil, s), r.note ?? r.error?.split("\n")[0] ?? ""]),
+    runs.map((r) => [
+      `#${r.attempt}`,
+      r.stage,
+      runState(r),
+      r.agent ?? "?",
+      minute(r.endedAt ?? r.leaseUntil, s),
+      r.note ?? r.error?.split("\n")[0] ?? "",
+    ]),
     s,
     [s.gray, undefined, (cell) => word(s, OUTCOME, cell), undefined, s.gray],
   );
-  const out = rows.flatMap((row, i) => [row, ...numbered((runs[i]!.evidence ?? []).map((p) => `${p.criterion} — ${p.evidence}`), s, "    ")]);
+  const out = rows.flatMap((row, i) => [
+    row,
+    ...numbered(
+      (runs[i]!.evidence ?? []).map((p) => `${p.criterion} — ${p.evidence}`),
+      s,
+      "    ",
+    ),
+  ]);
   return [...out, ...(more ? [s.gray(`the newest ${runs.length}; older runs are not listed`)] : [])].join("\n");
 }
 
 /** An issue's Done when criteria, numbered; none said so. */
 export const criteriaList = (criteria: readonly string[], s: Style = PLAIN, more = 0): string =>
   criteria.length
-    ? [...numbered(criteria, s), ...(more ? [s.gray(`and ${more} more: complete refuses a list this long; shorten it`)] : [])].join("\n")
+    ? [
+        ...numbered(criteria, s),
+        ...(more ? [s.gray(`and ${more} more: complete refuses a list this long; shorten it`)] : []),
+      ].join("\n")
     : s.gray("no Done when list: complete needs no evidence");
 
 /** The workspace and whose token this is: a person's or the agent's, its role and scope, what it may change, and what members may beyond issues. */
 export function workspaceCard(w: WorkspaceInfo, s: Style = PLAIN): string {
-  const token = [w.me.role, w.me.kind === "agent" ? "agent" : "", w.me.scope ? `${w.me.scope} token` : ""].filter(Boolean).join(" · ");
+  const token = [w.me.role, w.me.kind === "agent" ? "agent" : "", w.me.scope ? `${w.me.scope} token` : ""]
+    .filter(Boolean)
+    .join(" · ");
   const lines = [`${s.bold(oneLine(w.name))}  ${s.gray(w.slug)}`, `${w.me.email}  ${s.gray(token)}`];
   // An older server sends no grants: say nothing rather than "reads only".
-  if (w.me.grants) lines.push(`${s.gray("may change")}  ${w.me.grants.length ? w.me.grants.join(", ") : "nothing, reads only"}`);
-  if (w.memberRights) lines.push(`${s.gray("members may also change")}  ${w.memberRights.length ? w.memberRights.join(", ") : "nothing beyond issues, comments, cycles and views"}`);
+  if (w.me.grants)
+    lines.push(`${s.gray("may change")}  ${w.me.grants.length ? w.me.grants.join(", ") : "nothing, reads only"}`);
+  if (w.memberRights)
+    lines.push(
+      `${s.gray("members may also change")}  ${w.memberRights.length ? w.memberRights.join(", ") : "nothing beyond issues, comments, cycles and views"}`,
+    );
   return lines.join("\n");
 }

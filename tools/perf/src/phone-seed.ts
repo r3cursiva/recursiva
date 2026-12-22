@@ -25,7 +25,12 @@ export async function seed(page: Page, base: string, s: Seed): Promise<{ made: s
   const api = (method: string, path: string, body?: unknown) =>
     page.evaluate(
       async ([method, url, body]) => {
-        const r = await fetch(url, body === undefined ? { method } : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        const r = await fetch(
+          url,
+          body === undefined
+            ? { method }
+            : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+        );
         if (!r.ok) throw new Error(`${method} ${url}: HTTP ${r.status} ${await r.text()}`);
         return r.json() as Promise<unknown>;
       },
@@ -43,7 +48,9 @@ export async function seed(page: Page, base: string, s: Seed): Promise<{ made: s
 
   const { comments } = (await api("GET", `/issues/${s.issue}/comments`)) as { comments: unknown[] };
   if (comments.length === 0) {
-    await api("POST", `/issues/${s.issue}/comments`, { body: "Checked on a phone: the sheet opens from the comment's actions." });
+    await api("POST", `/issues/${s.issue}/comments`, {
+      body: "Checked on a phone: the sheet opens from the comment's actions.",
+    });
     made.push(`a comment on ${s.issue}`);
   }
 
@@ -64,7 +71,10 @@ export async function seed(page: Page, base: string, s: Seed): Promise<{ made: s
   }
   const { lines } = (await api("GET", "/inbox?all=1")) as { lines: unknown[] };
   if (lines.length < INBOX_LINES) {
-    if (!s.token) missing.push(`the owner's Inbox has ${lines.length} of ${INBOX_LINES} lines: PHONE_TOKEN, another member's token, makes them`);
+    if (!s.token)
+      missing.push(
+        `the owner's Inbox has ${lines.length} of ${INBOX_LINES} lines: PHONE_TOKEN, another member's token, makes them`,
+      );
     else {
       const { me } = (await api("GET", "/workspace")) as { me: { email: string } };
       for (let n = 11; n < 11 + INBOX_LINES - lines.length; n++) {

@@ -2,21 +2,45 @@
 // progress by state, the burn-up, the reviews waiting on the viewer and the assignees; a cycle past its end and not
 // completed yet asks to be completed there. Upcoming, Drafts and Completed fold below, each row a link to the cycle's
 // page. Everything is read from the store; only the burn-up's past days come from the server, once a day.
-import { ArrowRightIcon, ArrowsClockwiseIcon, CircleDashedIcon, DotsThreeIcon, FlagCheckeredIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import {
+  ArrowRightIcon,
+  ArrowsClockwiseIcon,
+  CircleDashedIcon,
+  DotsThreeIcon,
+  FlagCheckeredIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
 import { pinRef } from "@rsva/protocol";
 import { sortedCycles } from "@rsva/query";
 import { startedStage, type Cycle, type Issue, type Project } from "@rsva/schema/models";
 import { Button, buttonVariants } from "@rsva/ui/components/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@rsva/ui/components/collapsible";
 import { CollapsibleCaret } from "@rsva/ui/components/collapsible-caret";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@rsva/ui/components/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@rsva/ui/components/dropdown-menu";
 import { Hint } from "@rsva/ui/components/tooltip";
 import { UserAvatar } from "@rsva/ui/components/user-avatar";
 import { face } from "../lib/face.ts";
 import { cn } from "@rsva/ui/lib/utils";
 import { observer } from "mobx-react-lite";
 import { useState, type ReactNode } from "react";
-import { burnSeries, countIssues, cycleProgress, cycleRange, cycleWhen, percentDone, statusOf, summaryCounts, type CycleCounts } from "../lib/cycles.ts";
+import {
+  burnSeries,
+  countIssues,
+  cycleProgress,
+  cycleRange,
+  cycleWhen,
+  percentDone,
+  statusOf,
+  summaryCounts,
+  type CycleCounts,
+} from "../lib/cycles.ts";
 import { paths } from "../router.ts";
 import { store } from "../store.ts";
 import { CompleteCycleDialog } from "./cycle-complete.tsx";
@@ -55,7 +79,11 @@ export function cycleCounts(c: Cycle): CycleCounts {
 /** Reviews waiting on the viewer: their items in the review stage, mostly an agent's finished work. */
 export function waitingOnMe(issues: readonly Issue[]): Issue[] {
   const me = store.me?.id;
-  return me ? issues.filter((i) => i.assigneeIds.includes(me) && startedStage(store.statesOf(i.projectId), i.stateId) === "review") : [];
+  return me
+    ? issues.filter(
+        (i) => i.assigneeIds.includes(me) && startedStage(store.statesOf(i.projectId), i.stateId) === "review",
+      )
+    : [];
 }
 
 /** The header's tools on both cycle screens: the project's pages, then the screen's own buttons. */
@@ -74,6 +102,13 @@ export const ProjectCycles = observer(function ProjectCycles({ ws, project }: { 
   const by = (s: string) => all.filter((c) => statusOf(c) === s);
   const current = [...by("active"), ...by("ended")];
   const completed = by("completed").reverse();
+  // Upcoming cycles and drafts take a new cycle and edits; completed ones are read-only.
+  const editable = {
+    ws,
+    project,
+    onAdd: () => open({ kind: "new" }),
+    onEdit: (c: Cycle) => open({ kind: "edit", cycle: c }),
+  };
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-ground">
       <ProjectHeader ws={ws} project={project}>
@@ -92,10 +127,21 @@ export const ProjectCycles = observer(function ProjectCycles({ ws, project }: { 
         ) : (
           <div className="flex flex-col gap-5 p-5 max-md:gap-4 max-md:p-3 max-md:pb-24">
             {current.map((c) => (
-              <CurrentCard key={c.id} ws={ws} project={project} cycle={c} onComplete={() => open({ kind: "complete", cycle: c })} />
+              <CurrentCard
+                key={c.id}
+                ws={ws}
+                project={project}
+                cycle={c}
+                onComplete={() => open({ kind: "complete", cycle: c })}
+              />
             ))}
-            <Section ws={ws} project={project} title="Upcoming" note="start in date order" cycles={by("upcoming")} onAdd={() => open({ kind: "new" })} onEdit={(c) => open({ kind: "edit", cycle: c })} />
-            <Section ws={ws} project={project} title="Drafts" note="no dates yet: plan issues before picking dates" cycles={by("draft")} onAdd={() => open({ kind: "new" })} onEdit={(c) => open({ kind: "edit", cycle: c })} />
+            <Section {...editable} title="Upcoming" note="start in date order" cycles={by("upcoming")} />
+            <Section
+              {...editable}
+              title="Drafts"
+              note="no dates yet: plan issues before picking dates"
+              cycles={by("draft")}
+            />
             <Section ws={ws} project={project} title="Completed" note="read-only" cycles={completed} />
           </div>
         )}
@@ -114,8 +160,8 @@ function Empty({ project, onCreate }: { project: Project; onCreate: () => void }
         </span>
         <h2 className="text-body-lg font-semibold">No cycles in {project.name} yet</h2>
         <p className="text-label text-ink-2">
-          A cycle is a time box for the project’s work, usually two weeks. Each issue sits in one cycle at most, and unfinished items can move to the next
-          one when it ends.
+          A cycle is a time box for the project’s work, usually two weeks. Each issue sits in one cycle at most, and
+          unfinished items can move to the next one when it ends.
         </p>
         <Button onClick={onCreate}>Create cycle</Button>
       </div>
@@ -124,7 +170,17 @@ function Empty({ project, onCreate }: { project: Project; onCreate: () => void }
 }
 
 /** The cycle in progress, or one past its end that waits to be completed. */
-const CurrentCard = observer(function CurrentCard({ ws, project, cycle, onComplete }: { ws: string; project: Project; cycle: Cycle; onComplete: () => void }) {
+const CurrentCard = observer(function CurrentCard({
+  ws,
+  project,
+  cycle,
+  onComplete,
+}: {
+  ws: string;
+  project: Project;
+  cycle: Cycle;
+  onComplete: () => void;
+}) {
   const issues = store.issuesInCycle(cycle.id);
   const counts = cycleCounts(cycle);
   const series = burnSeries(cycle, cycleProgress(cycle), counts);
@@ -135,7 +191,11 @@ const CurrentCard = observer(function CurrentCard({ ws, project, cycle, onComple
   return (
     <section aria-label={cycle.name} className="overflow-hidden rounded-(--float-radius) border bg-panel">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-5 py-3.5 max-md:gap-y-1.5 max-md:px-4">
-        <span className={cn("font-mono text-[10.5px] tracking-wider uppercase", ended ? "text-signal-text" : "text-ink-3")}>{ended ? "Ended" : "Active"}</span>
+        <span
+          className={cn("font-mono text-[10.5px] tracking-wider uppercase", ended ? "text-signal-text" : "text-ink-3")}
+        >
+          {ended ? "Ended" : "Active"}
+        </span>
         <Link href={href} className="link-plate text-title-md font-semibold">
           {cycle.name}
         </Link>
@@ -172,14 +232,20 @@ const CurrentCard = observer(function CurrentCard({ ws, project, cycle, onComple
         <div className="flex flex-col gap-3 p-5 max-md:p-4">
           <p className="flex items-center gap-2 text-label font-semibold">
             Waiting on you
-            <span className={cn("font-mono text-meta font-normal", waiting.length ? "text-signal-text" : "text-ink-3")}>{waiting.length} to review</span>
+            <span className={cn("font-mono text-meta font-normal", waiting.length ? "text-signal-text" : "text-ink-3")}>
+              {waiting.length} to review
+            </span>
           </p>
           {waiting.length === 0 ? (
             <p className="text-caption text-ink-3">Nothing in this cycle waits for your review.</p>
           ) : (
             <div className="flex flex-col">
               {waiting.map((i) => (
-                <Link key={i.id} href={listIssuePath(ws, i)} className="flex h-7 items-center gap-2 rounded-sm px-1 outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring max-md:h-11">
+                <Link
+                  key={i.id}
+                  href={listIssuePath(ws, i)}
+                  className="flex h-7 items-center gap-2 rounded-sm px-1 outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring max-md:h-11"
+                >
                   <IssueLine issue={i} titleClassName="text-label" />
                 </Link>
               ))}
@@ -189,7 +255,10 @@ const CurrentCard = observer(function CurrentCard({ ws, project, cycle, onComple
             <p className="mb-1 flex items-center text-caption font-semibold text-ink-2">
               Assignees <span className="ml-auto font-mono text-meta font-normal text-ink-3">done / issues</span>
             </p>
-            <AssigneeRows issues={issues} counts={(list) => countIssues(list, store.states, (p) => store.statesOf(p))} />
+            <AssigneeRows
+              issues={issues}
+              counts={(list) => countIssues(list, store.states, (p) => store.statesOf(p))}
+            />
           </div>
         </div>
       </div>
@@ -218,7 +287,12 @@ const Section = observer(function Section({
   const [shut, setShut] = useState(false);
   if (!cycles.length) return null;
   return (
-    <Collapsible render={<section aria-label={title} />} open={!shut} onOpenChange={(open) => setShut(!open)} className="overflow-hidden rounded-(--float-radius) border bg-panel">
+    <Collapsible
+      render={<section aria-label={title} />}
+      open={!shut}
+      onOpenChange={(open) => setShut(!open)}
+      className="overflow-hidden rounded-(--float-radius) border bg-panel"
+    >
       <div className="flex h-9 items-center gap-2 border-b bg-group pr-3 pl-3 max-md:h-11 max-md:pr-1">
         <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <CollapsibleCaret open={!shut} />
@@ -243,17 +317,39 @@ const Section = observer(function Section({
   );
 });
 
-const CycleRow = observer(function CycleRow({ ws, project, cycle, onEdit }: { ws: string; project: Project; cycle: Cycle; onEdit?: () => void }) {
+const CycleRow = observer(function CycleRow({
+  ws,
+  project,
+  cycle,
+  onEdit,
+}: {
+  ws: string;
+  project: Project;
+  cycle: Cycle;
+  onEdit?: () => void;
+}) {
   const counts = cycleCounts(cycle);
   const status = statusOf(cycle);
   const href = paths.cycle(ws, project.key, cycle.number);
   const pin = pinRef("cycle", cycle.id);
   const lead = cycle.leadId ? store.users.get(cycle.leadId) : undefined;
-  const moved = cycle.summary ? cycle.summary.open.filter((id) => store.issues.get(id)?.cycleId !== cycle.id).length : 0;
-  const sub = [cycle.description, status === "upcoming" ? cycleWhen(cycle) : null, moved ? `${moved} moved on` : null].filter(Boolean).join(" · ");
+  const moved = cycle.summary
+    ? cycle.summary.open.filter((id) => store.issues.get(id)?.cycleId !== cycle.id).length
+    : 0;
+  const sub = [cycle.description, status === "upcoming" ? cycleWhen(cycle) : null, moved ? `${moved} moved on` : null]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div className="group/row relative grid grid-cols-[22px_minmax(0,1fr)_150px_120px_40px_44px_24px_28px] items-center gap-3 border-b border-rule-soft px-3.5 py-[calc(8px+var(--air))] last:border-b-0 hover:bg-row-hover max-md:min-h-14 max-md:grid-cols-[22px_minmax(0,1fr)_44px_auto] max-md:py-1.5 max-md:pr-1">
-      <span className="text-ink-3">{status === "draft" ? <CircleDashedIcon className="size-4" /> : status === "completed" ? <FlagCheckeredIcon className="size-4" /> : <ArrowsClockwiseIcon className="size-4" />}</span>
+      <span className="text-ink-3">
+        {status === "draft" ? (
+          <CircleDashedIcon className="size-4" />
+        ) : status === "completed" ? (
+          <FlagCheckeredIcon className="size-4" />
+        ) : (
+          <ArrowsClockwiseIcon className="size-4" />
+        )}
+      </span>
       <Link href={href} className="min-w-0 outline-none after:absolute after:inset-0 focus-visible:underline">
         <span className="block truncate text-label max-md:text-[15px] max-md:font-medium">{cycle.name}</span>
         {sub && <span className="block truncate text-caption text-ink-3">{sub}</span>}
@@ -266,7 +362,16 @@ const CycleRow = observer(function CycleRow({ ws, project, cycle, onEdit }: { ws
       <span className="relative z-1">
         {/* Anyone pins a cycle (PLNR-292); those who may change it also edit and delete it. */}
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`${cycle.name} options`} className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100 max-md:text-ink-3" />}>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`${cycle.name} options`}
+                className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100 max-md:text-ink-3"
+              />
+            }
+          >
             <DotsThreeIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
@@ -283,7 +388,9 @@ const CycleRow = observer(function CycleRow({ ws, project, cycle, onEdit }: { ws
                 <DropdownMenuItem variant="destructive" onClick={() => store.deleteCycle(cycle.id)}>
                   <TrashIcon />
                   Delete
-                  <span className="ml-auto text-caption text-ink-3">{counts.total ? `${counts.total} leave it` : ""}</span>
+                  <span className="ml-auto text-caption text-ink-3">
+                    {counts.total ? `${counts.total} leave it` : ""}
+                  </span>
                 </DropdownMenuItem>
               </>
             )}
@@ -293,4 +400,3 @@ const CycleRow = observer(function CycleRow({ ws, project, cycle, onEdit }: { ws
     </div>
   );
 });
-
