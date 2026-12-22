@@ -130,6 +130,12 @@ const DISPATCH: Binding = {
   help: ["d", "dispatch to an agent"],
   ...withIssue((app, i) => app.dispatch(i)),
 };
+/** A conversation about the issue (RSVA-693), not its work done: the sheet and the menu have it, the line keeps the artboards'. */
+const TALK: Binding = {
+  keys: ["t"],
+  help: ["t", "talk it over with Claude: its tab in Rex, or a new one"],
+  ...withIssue((app, i) => app.talk(i)),
+};
 const BROWSER: Binding = { keys: ["o"], help: ["o", "open in the browser"], ...withIssue((app, i) => app.browse(i)) };
 const EDIT: Binding = {
   keys: ["e"],
@@ -211,6 +217,7 @@ export const LIST_KEYS: readonly Binding[] = [
   quiet(ASSIGN),
   LABELS,
   DISPATCH,
+  TALK,
   MENU,
   {
     keys: ["g q"],
@@ -289,6 +296,7 @@ export const ISSUE_KEYS: readonly Binding[] = [
   LABELS,
   REPLY,
   DISPATCH,
+  TALK,
   MENU,
   NEW,
   NEW_SUB,
