@@ -19,7 +19,8 @@ import { plain } from "@rsva/terminal/text";
 import { subIssuesLeft } from "@rsva/display/move";
 import { watchAgents } from "./agents.ts";
 import { copyText, exec } from "./commands.ts";
-import { loadConfig } from "./dispatch.ts";
+import { loadConfig, withProjects } from "./dispatch.ts";
+import { talk } from "./talk.ts";
 import { draftCard, draftOf, HOW, lineContext, type Creating, type Draft } from "./create.ts";
 import { Flow } from "./flow.ts";
 import { Grid, GridScreen } from "./grid.ts";
@@ -175,6 +176,8 @@ export interface App {
   /** Out of the archive or the trash. */
   restore(issue: Issue): void;
   dispatch(issue: Issue): void;
+  /** To the issue's tab in Rex, or a new one with Claude to talk it over (RSVA-693). */
+  talk(issue: Issue): void;
   browse(issue: Issue): void;
   /** The issue's link (y) or its key (Y, the web's ⌘.) to the clipboard. */
   copy(issue: Issue, what: "link" | "key"): void;
@@ -275,6 +278,8 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
   /** A chord begun on the list or the issue screen (g q, g g). */
   const held: Held = { chord: "" };
   let session = "—";
+  /** A `t` on its way (talk.ts). */
+  let talking = false;
   void exec("rex", ["session", "inspect", host.env.REX_SESSION ?? "", "--json"])
     .then((out) => (session = (JSON.parse(out) as { label?: string }).label ?? "—"))
     .catch(() => undefined);
@@ -506,6 +511,25 @@ export async function runTui(api: Client, host: TuiHost): Promise<TuiEnd> {
       const fromQueue = reading.get()?.from === "queue";
       if (fromQueue) stopReading();
       later(flow.startDispatch(issue.id, fromQueue ? "queue" : "list"));
+    },
+    talk(issue) {
+      const k = store.issueKey(issue);
+      if (!host.env.REX_BLOCK) return void say(`${k}: rsva tui is not in Rex, there is no tab to open`, true);
+      // A second t while the first looks for the tab would open another.
+      if (talking) return;
+      talking = true;
+      const folder = withProjects(config, [...store.projects.values()]).repos[k.split("-")[0]!];
+      later(
+        talk(k, folder, exec)
+          .then(
+            (t) =>
+              t.did === "opened"
+                ? say(`${k}: Claude opened in a new tab`)
+                : t.session && say(`${k}: its tab is in Rex session ${plain(t.session)}`),
+            (e: unknown) => say(`${k}: ${errorText(e).split("\n")[0]}`, true),
+          )
+          .finally(() => (talking = false)),
+      );
     },
     browse(issue) {
       browser(api.browse(store.issueKey(issue)));

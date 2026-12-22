@@ -108,6 +108,7 @@ function issueCommands(app: App, item: Issue, section: string, menu: boolean): C
     c("Reply…", `Reply to ${key}…`, () => app.reply(item), "r"),
     c("Sub-issue…", `Create a sub-issue of ${key}…`, () => app.newIssue(true), "C"),
     c("Dispatch to an agent…", `Dispatch ${key} to an agent…`, () => app.dispatch(item), "d"),
+    c("Talk with Claude", `Talk ${key} over with Claude`, () => app.talk(item), "t"),
     c("Copy the link", `Copy the link to ${key}`, () => app.copy(item, "link"), "y"),
     c("Copy the key", `Copy the key ${key}`, () => app.copy(item, "key"), "Y"),
     c("Open in the browser", `Open ${key} in the browser`, () => app.browse(item), "o"),
